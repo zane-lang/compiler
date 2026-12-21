@@ -1,0 +1,73 @@
+/// Exported lambdas that take and lend values whose lists cross as
+/// `zane_span` views (packages.md §8.2, ffi.md §3.3, §3.6): `mixer_feed`
+/// takes a `Block` that holds a list of samples, and `mixer_queue` a list
+/// of `Event`s, whose fields Zane places otherwise than C; each is
+/// converted from the host's layout into a value of the library's own.
+/// `mixer_events` lends the host the list of events, and `mixer_latest`
+/// the last block, each converted into the host's layout, in blocks that
+/// last until the next call that borrows the mixer mutably or ends it.
+package spans;
+
+alias Unit = @primitives$Unit;
+alias U8 = @primitives$U8;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+alias List[T Type] = @primitives$List[T];
+
+type Event = struct {
+	time I64;
+	code U8;
+	value F32;
+}
+
+type Block = struct {
+	channel I32;
+	samples List[F32];
+}
+
+Block(channel I32) => init{ channel; samples = @primitives$List(F32); }
+
+type Mixer = #struct {
+	blocks List[Block];
+	events List[Event];
+}
+
+Mixer() => init{ blocks = @primitives$List(Block); events = @primitives$List(Event); }
+
+make ^Mixer() {
+	return Mixer();
+} export "mixer_new";
+
+feed Unit(this Mixer, block Block) mut {
+	this.blocks!push(block);
+	return Unit();
+} export "mixer_feed";
+
+queue Unit(this Mixer, given List[Event]) mut {
+	i I64 = I64(1);
+	@controlflow$repeat(given:size(), {
+		this.events!push(given[i]);
+		i = @operators$add(i, I64(1));
+	});
+	return Unit();
+} export "mixer_queue";
+
+events List[Event](this Mixer) mut {
+	copy List[Event] = this.events;
+	return copy;
+} export "mixer_events";
+
+latest Block(this Mixer) mut {
+	last Block = Block(I32(0));
+	i I64 = I64(1);
+	@controlflow$repeat(this.blocks:size(), {
+		last = this.blocks[i];
+		i = @operators$add(i, I64(1));
+	});
+	return last;
+} export "mixer_latest";
+
+end Unit(mixer ^Mixer) {
+	return Unit();
+} export "mixer_end";

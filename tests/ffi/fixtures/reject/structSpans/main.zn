@@ -1,0 +1,124 @@
+/// A C-compatible value type that holds a list crosses into C only where a
+/// list does, as a parameter (ffi.md §3.5, §3.6), and its C struct holds a
+/// `zane_span` for each list (§3.3). A list's element type, or a struct
+/// that holds a list, with more than 65,536 structs and fields inline,
+/// counting each struct field's own, is too large for the glue to convert
+/// (docs/design/ffi.md ffi-F10).
+package structSpans;
+
+alias Unit = @primitives$Unit;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+
+type Block = struct {
+	channel I32;
+	samples @primitives$List[F32];
+}
+
+type W0 = struct {
+	byte @primitives$U8;
+}
+
+type W1 = struct {
+	left W0;
+	right W0;
+}
+
+type W2 = struct {
+	left W1;
+	right W1;
+}
+
+type W3 = struct {
+	left W2;
+	right W2;
+}
+
+type W4 = struct {
+	left W3;
+	right W3;
+}
+
+type W5 = struct {
+	left W4;
+	right W4;
+}
+
+type W6 = struct {
+	left W5;
+	right W5;
+}
+
+type W7 = struct {
+	left W6;
+	right W6;
+}
+
+type W8 = struct {
+	left W7;
+	right W7;
+}
+
+type W9 = struct {
+	left W8;
+	right W8;
+}
+
+type W10 = struct {
+	left W9;
+	right W9;
+}
+
+type W11 = struct {
+	left W10;
+	right W10;
+}
+
+type W12 = struct {
+	left W11;
+	right W11;
+}
+
+type W13 = struct {
+	left W12;
+	right W12;
+}
+
+type W14 = struct {
+	left W13;
+	right W13;
+}
+
+type W15 = struct {
+	left W14;
+	right W14;
+}
+
+type W16 = struct {
+	left W15;
+	right W15;
+}
+
+type Tagged = struct {
+	tags @primitives$List[I32];
+	body W16;
+}
+
+/// A list of a struct whose expansion is too large.
+I64 passWide(wide @primitives$List[W16]) foreign "pass_wide";
+/// A struct that holds a list and a struct whose expansion is too large.
+I64 passTagged(tagged Tagged) foreign "pass_tagged";
+
+/// A foreign result that holds a list.
+Block makeBlock() foreign "make_block";
+/// A list field whose C field is a pointer.
+I64 rawTotal(raw Block) foreign "raw_total";
+/// A function value whose result holds a list.
+I64 withMade(f [Block|I32]) foreign "with_made";
+/// An array of structs, which crosses as no C type here.
+I64 passBlocks(blocks @primitives$Array[Block, 2]) foreign "pass_blocks";
+
+Unit main() {
+	return Unit();
+}

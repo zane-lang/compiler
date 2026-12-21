@@ -1,0 +1,10 @@
+event 10 1 0.25
+event 20 2 0.75
+padding zero
+latest 1: 0.5 1.5 2.5
+latest 2: 8
+event 10 1 0.25
+event 20 2 0.75
+padding zero
+latest 1: 0.5 1.5 2.5
+latest 2: 8

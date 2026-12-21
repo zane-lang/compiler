@@ -41,10 +41,21 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
      none. *)
   | _ -> None
 
+(* A value of [t] that C passes a function value, or that an exported
+   lambda returns, in C's layout, converted by a plan (C_views): a list of
+   structs C lays out otherwise than Zane, or a C-compatible value type
+   that holds a list. Its handles are as the program's own values hold
+   them. A plan that runs out of fuel raises C_views.Exhausted, which
+   [c_signature] and [export_signature] turn into no C entry, never into a
+   view of the Zane layout. *)
+let converted st span (t : Tty.t) =
+  Option.map (fun plan -> (C_views.c_type st span t, plan)) (C_views.plan st span ~narrow:(Ref32.frames ()) t)
+
 (* The form in which C passes a function value a parameter of the Zane type
-   [t] (spec ffi.md §3.6): the C type [c_shape] gives, a string or a list as
-   its view, an array as a pointer to its elements, and a data handle as its
-   C object's pointer, which the lambda takes over for a roaming owner. *)
+   [t] (spec ffi.md §3.6): the C type [c_shape] gives, a value whose lists
+   are views converted by a plan, a string or a list as its view, an array
+   as a pointer to its elements, and a data handle as its C object's
+   pointer, which the lambda takes over for a roaming owner. *)
 let c_param st span (t : Tty.t) : Callback.shape option =
   let handle t = match Types.definition st.types t with Some (Types.Handle _) -> true | _ -> false in
   match t with
@@ -53,12 +64,14 @@ let c_param st span (t : Tty.t) : Callback.shape option =
   (* Default: only a scalar, a handle and a struct of shaped fields reach C as they are; any other
      type has no shape, so the compiler refuses the callback. *)
   | _ -> (
-      match c_shape st span t with
-      | Some s -> Some s
-      | None when (Types.is_text t || Types.is_list t) && not (Types.is_list_ref t) ->
+      match (c_shape st span t, converted st span t) with
+      | Some s, _ -> Some s
+      | None, Some (c, plan) when not (Types.is_list_ref t) ->
+          Some (Callback.Converted { c; plan; ty = ty st span t; layout = layout st span t })
+      | None, _ when (Types.is_text t || Types.is_list t) && not (Types.is_list_ref t) ->
           let stride = match Types.element t with Some e -> stride st span e | None -> 1 in
           Some (Callback.View { layout = layout st span t; text = Types.is_text t; stride })
-      | None -> (
+      | None, _ -> (
           match Types.array_of t with
           | Some (e, n) when Types.scalar e && not (Types.is_array_ref t) -> Some (Callback.Elements (Callback.Scalar (ty st span e), n))
           | _ -> if handle t then Some (Callback.Object { owned = false }) else None))
@@ -104,7 +117,10 @@ let context_reached st (fv : Tty.verb) =
    that type: no abort, no subject but a context, which C passes first as
    a `void *` (spec ffi.md §3.8), and C types for its parameters and
    result, where a `Unit` result returns nothing. *)
-let c_signature st span (fv : Tty.verb) =
+let rec c_signature st span (fv : Tty.verb) =
+  match signature st span fv with exception C_views.Exhausted -> None | s -> s
+
+and signature st span (fv : Tty.verb) =
   let subject =
     match fv.Tty.this_ with None -> Some [] | Some t when context st t -> Some [ Some Callback.Context ] | Some _ -> None
   in
@@ -138,9 +154,13 @@ let rec c_held st (t : Tty.t) =
    too, each passed as a pointer to the object's bytes. A `^T` result is a
    new object C is given; a `T` parameter or a subject borrows one, and a
    `this T mut` subject writes it; a `^T` parameter ends one. With a
-   `this T mut` subject, a list of scalars may also be the result, which C
-   reads as a view into the subject's scope. *)
-let export_signature st span (fv : Tty.verb) =
+   `this T mut` subject, a value whose lists C reads as views may also be
+   the result, a list or a C-compatible value type that holds one, which
+   lives in the subject's scope. *)
+let rec export_signature st span (fv : Tty.verb) =
+  match exported st span fv with exception C_views.Exhausted -> None | s -> s
+
+and exported st span (fv : Tty.verb) =
   if Option.is_some fv.Tty.abort then None
   else
     let held role t =
@@ -169,8 +189,8 @@ let export_signature st span (fv : Tty.verb) =
       | r -> (
           match Tty.strip_mode r with
           | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
-          | r when Types.is_list r && fv.Tty.is_mut && Option.is_some fv.Tty.this_ ->
-              Some (Callback.Lent { layout = layout st span r })
+          | r when fv.Tty.is_mut && Option.is_some fv.Tty.this_ && (Types.is_list r || Option.is_some (converted st span r)) ->
+              Some (Callback.Lent { layout = layout st span r; ty = ty st span r; convert = converted st span r })
           | r -> c_shape st span r)
     in
     match gives with
@@ -181,6 +201,12 @@ let export_signature st span (fv : Tty.verb) =
    semantics has already checked is possible. *)
 let crossing st span (t : Tty.t) : Foreign.crossing =
   let t = Tty.strip_mode t in
+  let plan () =
+    match C_views.plan st span ~narrow:false t with
+    | exception C_views.Exhausted ->
+        Diagnostic.bug ~span ("lowering: the conversion of `" ^ Tty.to_string t ^ "`, which semantics let cross, is too large to plan")
+    | plan -> plan
+  in
   match t with
   | _ when Tty.prim t = Some (Tst.Intrinsic.Bool, []) -> Foreign.Bool
   | _ when Tty.prim t = Some (Tst.Intrinsic.Unit, []) -> Foreign.Unit
@@ -189,7 +215,10 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
      a `ListRef` or a worker pool, which pass 5 accepts as a context too. *)
   | _ when context st t -> Foreign.Address
   | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
-  | _ when Types.is_text t || Types.is_list t -> Foreign.View
+  (* A list's slot holds its `zane_span`, whose count is 64 bits wide
+     whatever the handle's (Codegen.Emit). *)
+  | _ when Types.is_list t -> ( match plan () with Some plan -> Foreign.Converted plan | None -> Foreign.View)
+  | _ when Types.is_text t -> Foreign.View
   | _ when Option.is_some (Types.array_of t) -> Foreign.Address
   (* A function value hands C its lambda's C entry (ffi-F11), which only a
      lambda of a type that [c_signature] accepts has. *)
@@ -201,7 +230,11 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
          passed the place's address (spec ffi.md §5.1). *)
       | Some (Types.Handle { Tst.Handle.extern = Some _; _ }) -> Foreign.Address
       | Some (Types.Handle _) -> Foreign.Handle
-      | _ -> Foreign.Value)
+      | _ -> (
+          (* A struct that holds a list is converted from its Zane layout,
+             which its slot holds, a list there as its handle; its own
+             handle, if it is one list, is a `zane_span` in the slot. *)
+          match plan () with Some plan -> Foreign.Converted plan | None -> Foreign.Value))
   (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
      build. *)
   | _ -> Diagnostic.bug ~span ("lowering: `" ^ Tty.to_string t ^ "` crosses into C as nothing it lays out")

@@ -374,7 +374,7 @@ type crossing =
   | Unit
   | Bytes
   | Array of scalar * int
-  | Span of scalar
+  | Span of Ty.t
   | Value of Ty.type_id * (string * Ty.t) list
   | Handle of Ty.type_id * Nodes.Handle.t
   | Function of Ty.verb
@@ -398,50 +398,146 @@ let scalar_name s =
     | F64 -> Intrinsic.F64)
 
 (* A value type declared with `struct` whose fields are scalars, arrays of
-   them, or such structs in turn: a C-compatible value type (§3.3), with its
-   fields' types.
+   them, lists of C-compatible element types, or such structs in turn: a
+   C-compatible value type (§3.3), with its fields' types.
 
-   A struct that holds itself, which [path] finds, has no size and so is not
-   C-compatible. Only a struct whose arguments grow at each step, as `N[T]`
-   holding an `N[Wrap[T]]`, never repeats; it has no size either, and the
-   walk gives up on it after [budget] types. [checked] holds the result for
-   each type the walk has already examined, so a type that a struct holds
-   many times, as when each field holds two of the previous field's type,
-   counts once. *)
-let rec value_struct env ?(path = []) ?(budget = ref 100_000) ?(checked = Hashtbl.create 16) (t : Ty.t) =
+   A struct that holds itself inline, which [path] finds, has no size and
+   so is not C-compatible. A list's elements lie in its block, so a struct
+   may hold a list of itself, or of a struct that holds it inline: the walk
+   starts a new [path] at a list's element type, and a type it is already
+   examining, which [examining] holds, is taken to be C-compatible when it
+   is reached past a list. [assumed] counts each such type, so that a
+   result reached through one is not kept in [checked], as it holds only
+   if the struct being examined turns out C-compatible. Only a struct whose
+   arguments grow at each step, as `N[T]` holding a list of `N[Wrap[T]]`,
+   never repeats; it has no size either, and the walk gives up on it after
+   [budget] types. [checked] holds the result for each type the walk has
+   already examined, so a type that a struct holds many times, as when each
+   field holds two of the previous field's type, counts once.
+
+   [expansion] holds, for each struct found C-compatible, how many structs
+   and fields its value holds inline once each struct field is replaced by
+   its own, and whether it holds a list: the glue converts a value that
+   holds a list piece by piece (lib/cgt/c_views.ml), so such a struct whose
+   expansion exceeds [limit] is refused (docs/design/ffi.md ffi-F10). A
+   struct that holds no list crosses as it is, whatever its size, unless
+   it is a list's element type. *)
+let expansion_limit = 65_536
+
+let rec value_struct env ?(limit = expansion_limit) ?(path = []) ?(examining = []) ?(budget = ref 100_000)
+    ?(checked = Hashtbl.create 16) ?(expansion = Hashtbl.create 16) ?(assumed = ref 0) (t : Ty.t) =
   match t with
   | Ty.Named _ when Hashtbl.mem checked t -> Hashtbl.find checked t
   | Ty.Named (tid, _) when (not (List.mem t path)) && !budget > 0 -> (
       decr budget;
       match (Type_decls.type_info_of_id env tid, Types.definition (Type_decls.types env) t) with
       | Some { reference = Some false; _ }, Some (Struct fields) ->
-          let path = t :: path in
+          let path = t :: path and examining = t :: examining in
+          let before = !assumed in
           let found =
-            if List.for_all (fun (_, f) -> field_compatible env ~path ~budget ~checked f) fields then Some (tid, fields)
+            if List.for_all (fun (_, f) -> field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed f) fields
+            then
+              let size, lists =
+                List.fold_left
+                  (fun (n, l) (_, f) ->
+                    let f = Ty.strip_mode f in
+                    let fn, fl =
+                      match Hashtbl.find_opt expansion f with
+                      | Some e -> e
+                      (* A field that is no struct this walk found: a list holds a list, and a struct
+                         reached past one, being examined, is taken to hold one. *)
+                      | None -> (1, Option.is_none (scalar_of f) && Option.is_none (array_of f))
+                    in
+                    (n + fn, l || fl))
+                  (1, false) fields
+              in
+              if size <= limit || not lists then begin
+                Hashtbl.replace expansion t (size, lists);
+                Some (tid, fields)
+              end
+              else None
             else None
           in
-          Hashtbl.replace checked t found;
+          if !assumed = before || found = None then Hashtbl.replace checked t found;
           found
       | _ -> None)
   (* Default: only a named value type can be a C-compatible struct; any other type, a new one
      included, is not one, and the crossing check rejects it. *)
   | _ -> None
 
-and field_compatible env ~path ~budget ~checked t =
+and field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed t =
   Option.is_some (scalar_of t)
   || Option.is_some (array_of t)
-  || Option.is_some (value_struct env ~path ~budget ~checked t)
+  || (List.mem t examining && (not (List.mem t path)) && assume assumed)
+  || Option.is_some (value_struct env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed t)
+  ||
+  match Ty.prim_args Intrinsic.List t with
+  | Some [ Ty.Type e ] when List.mem e examining -> assume assumed
+  | Some [ Ty.Type e ] -> Option.is_some (scalar_of e) || element env ~limit ~examining ~budget ~checked ~expansion ~assumed e
+  | _ -> false
+
+(* Whether [e], a list's element type, is a C-compatible value type that
+   a plan can walk: one within [limit] whether or not it holds a list,
+   since the glue converts or lends a list's elements by its plan. *)
+and element env ~limit ~examining ~budget ~checked ~expansion ~assumed e =
+  Option.is_some (value_struct env ~limit ~examining ~budget ~checked ~expansion ~assumed e)
+  && match Hashtbl.find_opt expansion e with Some (size, _) -> size <= limit | None -> true
+
+and assume assumed =
+  incr assumed;
+  true
 
 and array_of t =
   match Ty.prim_args Intrinsic.Array t with
   | Some [ Ty.Type e; Ty.Number (Ty.Known n) ] -> Option.map (fun s -> (s, n)) (scalar_of e)
   | _ -> None
 
-let list_of t = match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> scalar_of e | _ -> None
+(* Whether [e] is a C-compatible element type within [limit]. *)
+let element_of env ?(limit = expansion_limit) e =
+  Option.is_some (scalar_of e)
+  || element env ~limit ~examining:[] ~budget:(ref 100_000) ~checked:(Hashtbl.create 16) ~expansion:(Hashtbl.create 16)
+       ~assumed:(ref 0) e
+
+(* Whether [t], or the element type of the list [t], is a struct that
+   would be C-compatible but for [expansion_limit]. *)
+let too_large env t =
+  let large t = value_struct env t = None && value_struct env ~limit:max_int t <> None in
+  large t
+  ||
+  match Ty.prim_args Intrinsic.List t with
+  | Some [ Ty.Type e ] -> large e || ((not (element_of env e)) && element_of env ~limit:max_int e)
+  | _ -> false
+
+(* The element type of a list of C-compatible elements (§3.3): a scalar or
+   a C-compatible value type. *)
+let list_of env t =
+  match Ty.prim_args Intrinsic.List t with
+  | Some [ Ty.Type e ] when element_of env e -> Some e
+  | _ -> None
+
+(* Whether a value of [t] holds a list C reads as a view (§3.3, §3.5): a
+   list of C-compatible elements, or a C-compatible value type with such a
+   list among its fields at any depth. Only a list breaks a cycle of
+   C-compatible value types, so the walk, which stops at a list, ends;
+   [seen] keeps each type's answer, so a type held many times counts once. *)
+let holds_list env t =
+  let seen = Hashtbl.create 16 in
+  let rec holds t =
+    match Hashtbl.find_opt seen t with
+    | Some r -> r
+    | None ->
+        let r =
+          Option.is_some (list_of env t)
+          || match value_struct env t with Some (_, fields) -> List.exists (fun (_, f) -> holds f) fields | None -> false
+        in
+        Hashtbl.replace seen t r;
+        r
+  in
+  holds t
 
 (* The C shape a type other than a primitive or a function type crosses as. *)
 let shaped env t =
-  match (scalar_of t, array_of t, list_of t, value_struct env t, handle_of env t) with
+  match (scalar_of t, array_of t, list_of env t, value_struct env t, handle_of env t) with
   | Some s, _, _, _, _ -> Some (Scalar s)
   | _, Some (s, n), _, _, _ -> Some (Array (s, n))
   | _, _, Some s, _, _ -> Some (Span s)
@@ -496,12 +592,14 @@ let narrow_i32 (c : C.ctype) =
 let scalar_layout = function U8 -> (1, 1) | I32 | F32 -> (4, 4) | I64 | F64 -> (8, 8)
 
 let rec layout env (t : Ty.t) =
-  match (scalar_of t, array_of t, value_struct env t) with
-  | Some s, _, _ -> scalar_layout s
-  | _, Some (s, n), _ ->
+  match (scalar_of t, array_of t, list_of env t, value_struct env t) with
+  | Some s, _, _, _ -> scalar_layout s
+  | _, Some (s, n), _, _ ->
       let size, align = scalar_layout s in
       (size * n, align)
-  | _, _, Some (_, fields) ->
+  (* A `zane_span`: a pointer and a `size_t`. *)
+  | _, _, Some _, _ -> (16, 8)
+  | _, _, _, Some (_, fields) ->
       let _, size, align = field_offsets env fields in
       (size, align)
   | _ -> (0, 1)
@@ -518,10 +616,24 @@ and field_offsets env fields =
   in
   (List.rev offsets, round next align, align)
 
+(* Whether [iface]'s struct [name] is a view as `<zane_ffi.h>` declares it
+   (§3.4): a `const` pointer to a type [element] accepts, then a `size_t`,
+   and nothing else. A header may declare its own struct with the same tag,
+   and the tag alone does not determine the struct's layout. *)
+let is_view iface name element =
+  match List.assoc_opt name iface.C.records with
+  | Some { C.union = false; layout = Some { C.size; fields = [ p; n ]; _ }; _ } -> (
+      match (p.C.ty, n.C.ty) with
+      | C.Pointer { const = true; pointee }, C.Int { signed = false; size = bits; width; _ } ->
+          element pointee && width = bits && p.C.offset = 0 && n.C.offset = bits && size = 2 * bits
+          && p.C.bit_width = None && n.C.bit_width = None
+      | _ -> false)
+  | _ -> false
+
 (* Whether a C-compatible value type's fields lay out as [record]'s do: the
    same number of fields, in order, each at the same offset, and each of a
-   full-width C type of the Zane field's scalar, an array of such a type, or
-   a struct that corresponds in turn; and the two structs have the same size
+   full-width C type of the Zane field's scalar, an array of such a type, a
+   `zane_span` for a list, or a struct that corresponds in turn; and the two structs have the same size
    and alignment. C passes a struct aligned more strictly than its fields,
    as `_Alignas` makes one, differently, and its slot would be
    under-aligned. A struct with a bit-field corresponds to no Zane type
@@ -540,10 +652,11 @@ let rec struct_matches env iface fields record =
   | _ -> false
 
 and field_matches env iface t (c : C.ctype) =
-  match (scalar_of t, array_of t, value_struct env t, c) with
-  | Some s, _, _, c -> full_width s c
-  | _, Some (s, n), _, C.Array { count; element } -> count = n && full_width s element
-  | _, _, Some (_, fields), C.Record { union = false; name } -> struct_matches env iface fields name
+  match (scalar_of t, array_of t, list_of env t, value_struct env t, c) with
+  | Some s, _, _, _, c -> full_width s c
+  | _, Some (s, n), _, _, C.Array { count; element } -> count = n && full_width s element
+  | _, _, Some _, _, C.Record { union = false; name = "struct zane_span" as r } -> is_view iface r (( = ) C.Void)
+  | _, _, _, Some (_, fields), C.Record { union = false; name } -> struct_matches env iface fields name
   | _ -> false
 
 (* ---------------------------------------------------------------------- *)
@@ -589,20 +702,6 @@ let handle_pointer env (v : verb) tid kind position =
   | Nodes.Decl.Data, Subject -> Ok (not mut)
   | Nodes.Decl.Data, Param -> Ok true
 
-(* Whether [iface]'s struct [name] is a view as `<zane_ffi.h>` declares it
-   (§3.4): a `const` pointer to a type [element] accepts, then a `size_t`,
-   and nothing else. A header may declare its own struct with the same tag,
-   and the tag alone does not determine the struct's layout. *)
-let is_view iface name element =
-  match List.assoc_opt name iface.C.records with
-  | Some { C.union = false; layout = Some { C.size; fields = [ p; n ]; _ }; _ } -> (
-      match (p.C.ty, n.C.ty) with
-      | C.Pointer { const = true; pointee }, C.Int { signed = false; size = bits; width; _ } ->
-          element pointee && width = bits && p.C.offset = 0 && n.C.offset = bits && size = 2 * bits
-          && p.C.bit_width = None && n.C.bit_width = None
-      | _ -> false)
-  | _ -> false
-
 (* The type a string's view points to: bytes, `uint8_t`. *)
 let bytes = function C.Int { signed = false; size = 8; width = 8; _ } -> true | _ -> false
 
@@ -628,6 +727,16 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
         (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
            "a foreign method's subject is a reference type: a handle, a foreign capability, or a context; %s is a value type, which goes to C only as an ordinary parameter, a copy"
            (quote (Ty.to_string t)))
+  | None when (match Ty.prim_args Intrinsic.Array t with Some (Ty.Type e :: _) -> value_struct env e <> None | _ -> false) ->
+      Error
+        (Printf.sprintf
+           "%s is an array of a C-compatible value type, which ffi.md §3.3 lets cross as a `const` pointer to its C structs, and this compiler lends C arrays of scalars only (docs/spec-divergences.md §26)"
+           (quote (Ty.to_string t)))
+  | None when too_large env t ->
+      Error
+        (Printf.sprintf
+           "%s holds a struct, a list's element type or one that holds a list, with more than %d structs and fields inline, counting each struct field's own; ffi.md §3.3 lets it cross, and this compiler does not convert one so large (docs/design/ffi.md ffi-F10)"
+           (quote (Ty.to_string t)) expansion_limit)
   | None ->
       Error
         (Printf.sprintf "%s crosses into C as no C type: the types a foreign verb takes and gives are listed in ffi.md §3.3"
@@ -664,12 +773,17 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
       | C.Record { union = false; name = "struct zane_span" } -> not_view "zane_span" "const void *data; size_t count;"
       | _ -> differ "a `@primitives$List` crosses as a `zane_span`")
   | Some (Array _ | Span _) -> Error (Cite.spec "ffi.md" [ "3.5" ] "an array and a list cross into C only as parameters")
+  | Some (Value _) when position = Result && holds_list env t ->
+      Error
+        (Cite.spec "ffi.md" [ "3.5" ] @@ Printf.sprintf
+           "%s holds a list, and a C-compatible value type that holds a list crosses into C only where a list does, as a parameter"
+           (quote (Ty.to_string t)))
   | Some (Value (_, fields)) -> (
       match c with
       | C.Record { union = false; name } when struct_matches env iface fields name -> Ok ()
       | C.Record { union = false; name } ->
           Error
-            (Cite.spec "ffi.md" [ "3.3" ] @@ Printf.sprintf "%s and the C type %s are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment"
+            (Cite.spec "ffi.md" [ "3.3" ] @@ Printf.sprintf "%s and the C type %s are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment"
                (quote (Ty.to_string t)) (quote name))
       | _ -> differ (Printf.sprintf "%s crosses as a C struct of the same layout" (quote (Ty.to_string t))))
   | Some (Handle (tid, h)) -> handle_corresponds env iface v position tid h c
@@ -704,8 +818,9 @@ and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
                (quote tid.Ty.name) (quote h.Nodes.Handle.c_type) (quote (C.to_string c))))
 
 (* Whether C may pass a value of [t] to a function value (§3.6): a scalar,
-   a `Bool`, a C-compatible value type, a string, a list or array of
-   scalars, or a data handle, borrowed or as a roaming owner. *)
+   a `Bool`, a C-compatible value type, a string, a list of C-compatible
+   elements, an array of scalars, or a data handle, borrowed or as a roaming
+   owner. *)
 and function_param env (t : Ty.t) =
   let data_handle tid = Verbs.handle_kind (Env.verbs env) tid = Some Nodes.Decl.Data in
   match (t, crossing env t) with
@@ -720,9 +835,12 @@ and function_param env (t : Ty.t) =
   | _ -> false
 
 (* Whether a function value may give C a value of [t] (§3.6): a scalar, a
-   `Bool`, a C-compatible value type, or `Unit`. *)
+   `Bool`, a C-compatible value type that holds no list, or `Unit`. *)
 and function_result env (t : Ty.t) =
-  match crossing env t with Some (Scalar _ | Bool | Value _ | Unit) -> true | _ -> false
+  match crossing env t with
+  | Some (Value _) -> not (holds_list env t)
+  | Some (Scalar _ | Bool | Unit) -> true
+  | _ -> false
 
 (* A function value crosses as a C function pointer (§3.6) when it has no
    abort type and no subject other than the context of the foreign method
@@ -752,7 +870,7 @@ and function_corresponds env iface v (f : Ty.verb) c =
   in
   if f.Ty.abort <> None || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret) then
     Error
-      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
+      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists of C-compatible elements, arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type that holds no list, or `@primitives$Unit`")
   else if Result.is_error subject then subject
   else
     let contexts = if f.Ty.this_ = None then 0 else 1 in

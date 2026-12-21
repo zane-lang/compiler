@@ -45,6 +45,9 @@ typedef struct zane_c_held {
 	zane_mark mark;
 	zane_context context;
 	zane_lent *lent;
+	/* The blocks the glue converted the lent values into for C, chained
+	   through their first words (lib/foreign/glue.ml, `__zane_keep`). */
+	void *kept;
 	zane_epochs epochs;
 	pthread_rwlock_t lock;
 } zane_c_held;
@@ -89,6 +92,18 @@ void zane_c_held_lend(char *object, char *value, int64_t size, const zane_type *
 	h->lent = l;
 }
 
+/* The blocks `kept`, chained through their first words, in which the glue
+   converted a value the object at `object` lent C into C's layout
+   (spec ffi.md §3.4): they last as the value's views do. Only the glue
+   calls it, and the glue declares it, so zane.h does not. */
+void zane_c_held_keep(const void *object, void *kept) {
+	zane_c_held *h = zane_c_held_of((const char *)object);
+	void **last = kept;
+	while (*last) last = *last;
+	*last = h->kept;
+	h->kept = kept;
+}
+
 /* Every value the object's subject calls lent C ends, and its blocks go
    back to the object's scope. */
 static void zane_c_held_return(zane_c_held *h) {
@@ -97,6 +112,11 @@ static void zane_c_held_return(zane_c_held *h) {
 		h->lent = l->next;
 		zane_end(l->value, l->type);
 		free(l);
+	}
+	while (h->kept) {
+		void *next = *(void **)h->kept;
+		free(h->kept);
+		h->kept = next;
 	}
 }
 

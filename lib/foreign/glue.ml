@@ -15,12 +15,28 @@
    as the package's sources are, with its settings, and kept in the cache
    alike. *)
 
+(* How a value whose lists C reads as views moves between Zane's layout and
+   C's (Cgt.Nodes.Plan, docs/design/ffi.md ffi-F10): bytes copied from one
+   offset to another, and lists, a handle in Zane's layout, its count and
+   room 32 bits wide when [narrow], and a `zane_span` in C's. A list's
+   elements are read in place, [stride] bytes apart, or converted as the
+   [n]th of the plan's structs. *)
+type piece =
+  | Bytes of { zane : int; c : int; size : int }
+  | Span of { zane : int; c : int; narrow : bool; element : element }
+
+and element = In_place of int | Struct of int
+
+type layout = { zane_size : int; c_size : int; pieces : piece list }
+type plan = { top : layout; structs : layout list }
+
 (* How a value is passed to C, as the slot holding it is read: a scalar of the
    Zane type whose C type is given, which C converts to its own, a `Bool`
    as a byte, `Unit` as no value, a string's handle as a `const char *` to
-   its bytes and a NUL, a string C returns as a `zane_bytes`, and any other
-   as the C type itself. *)
-type kind = Scalar of string | Bool | Unit | Terminated | Text | Same
+   its bytes and a NUL, a string C returns as a `zane_bytes`, a value in
+   Zane's layout that the thunk converts by a plan, and any other as the C
+   type itself. *)
+type kind = Scalar of string | Bool | Unit | Terminated | Text | Same | Converted of plan
 
 (* A thunk: its label, which is its symbol after the target's global
    prefix, the C function it calls, and how each argument and the result
@@ -43,15 +59,152 @@ let escaped s =
    frame: a path or an identifier, as most C strings are. *)
 let short_string = 256
 
+(* The memory conversions take: each block is zeroed, so padding C reads is
+   zero (spec ffi.md §3.3), and chained through its first word, so that one
+   walk frees a call's blocks, which the runtime also does for a lent
+   value's (runtime/held.c). Its second word holds its size, by which
+   `__zane_kept` finds whether a string C returns lies in one. *)
+let keeping =
+  String.concat "\n"
+    [
+      "__attribute__((unused)) static void *__zane_keep(void **__zane_k, __SIZE_TYPE__ __zane_size) {";
+      "  void **__zane_b = (void **)__builtin_malloc(__zane_size + 16);";
+      "  if (!__zane_b) __builtin_trap();";
+      "  __builtin_memset(__zane_b, 0, __zane_size + 16);";
+      "  __zane_b[0] = *__zane_k;";
+      "  ((__SIZE_TYPE__ *)__zane_b)[1] = __zane_size;";
+      "  *__zane_k = __zane_b;";
+      "  return (unsigned char *)__zane_b + 16;";
+      "}";
+      "__attribute__((unused)) static int __zane_kept(void *__zane_k, const void *__zane_p) {";
+      "  for (; __zane_k; __zane_k = *(void **)__zane_k) {";
+      "    __UINTPTR_TYPE__ __zane_at = (__UINTPTR_TYPE__)__zane_k + 16;";
+      "    __UINTPTR_TYPE__ __zane_n = ((__SIZE_TYPE__ *)__zane_k)[1];";
+      "    if ((__UINTPTR_TYPE__)__zane_p >= __zane_at && (__UINTPTR_TYPE__)__zane_p <= __zane_at + __zane_n) return 1;";
+      "  }";
+      "  return 0;";
+      "}";
+      "__attribute__((unused)) static void __zane_release(void *__zane_k) {";
+      "  while (__zane_k) {";
+      "    void *__zane_next = *(void **)__zane_k;";
+      "    __builtin_free(__zane_k);";
+      "    __zane_k = __zane_next;";
+      "  }";
+      "}";
+      "";
+    ]
+
+(* The static functions that convert a value by [plan]: [name] the value
+   itself and [name]_[n] the elements of the [n]th struct. Each reads the
+   value at its first argument, writes it at its second, which is zeroed,
+   and chains each block it takes onto its third. [to_c] converts from
+   Zane's layout into C's, else back; a list C lends is given the room of
+   its elements, so that the adapter's copy, which copies only a handle
+   with room, copies them (Cgt.Callbacks). *)
+let converters ~name ~to_c (plan : plan) =
+  let b = Buffer.create 512 in
+  let line fmt = Printf.ksprintf (fun s -> Buffer.add_string b s; Buffer.add_char b '\n') fmt in
+  let fn n = Printf.sprintf "%s_%d" name n in
+  let all = (name, plan.top) :: List.mapi (fun n l -> (fn n, l)) plan.structs in
+  let decl f =
+    Printf.sprintf "static void %s(const unsigned char *__zane_from, unsigned char *__zane_to, void **__zane_k)" f
+  in
+  List.iter (fun (f, _) -> line "%s;" (decl f)) all;
+  let piece = function
+    | Bytes { zane; c; size } ->
+        let into, from = if to_c then (c, zane) else (zane, c) in
+        line "  __builtin_memcpy(__zane_to + %d, __zane_from + %d, %d);" into from size
+    | Span { zane; c; narrow; element } when to_c ->
+        line "  {";
+        line "    const unsigned char *__zane_d;";
+        line "    long long __zane_n;";
+        line "    __builtin_memcpy(&__zane_d, __zane_from + %d, sizeof __zane_d);" zane;
+        if narrow then begin
+          line "    unsigned int __zane_m;";
+          line "    __builtin_memcpy(&__zane_m, __zane_from + %d, sizeof __zane_m);" (zane + 8);
+          line "    __zane_n = __zane_m;"
+        end
+        else line "    __builtin_memcpy(&__zane_n, __zane_from + %d, sizeof __zane_n);" (zane + 8);
+        (match element with
+        | In_place _ -> line "    const void *__zane_e = __zane_d;"
+        | Struct n ->
+            let l = List.nth plan.structs n in
+            line "    unsigned char *__zane_e = 0;";
+            line "    if (__zane_n > 0) {";
+            line "      __zane_e = (unsigned char *)__zane_keep(__zane_k, (__SIZE_TYPE__)__zane_n * %d);" l.c_size;
+            line "      for (long long __zane_i = 0; __zane_i < __zane_n; __zane_i++)";
+            line "        %s(__zane_d + __zane_i * %d, __zane_e + __zane_i * %d, __zane_k);" (fn n) l.zane_size l.c_size;
+            line "    }");
+        line "    struct { const void *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_s = { __zane_e, (__SIZE_TYPE__)__zane_n };";
+        line "    __builtin_memcpy(__zane_to + %d, &__zane_s, sizeof __zane_s);" c;
+        line "  }"
+    | Span { zane; c; narrow; element } ->
+        line "  {";
+        line "    struct { const unsigned char *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_s;";
+        line "    __builtin_memcpy(&__zane_s, __zane_from + %d, sizeof __zane_s);" c;
+        line "    long long __zane_n = (long long)__zane_s.__zane_n;";
+        let unit =
+          match element with
+          | In_place stride ->
+              line "    const void *__zane_e = __zane_s.__zane_d;";
+              stride
+          | Struct n ->
+              let l = List.nth plan.structs n in
+              line "    unsigned char *__zane_e = 0;";
+              line "    if (__zane_n > 0) {";
+              line "      __zane_e = (unsigned char *)__zane_keep(__zane_k, (__SIZE_TYPE__)__zane_n * %d);" l.zane_size;
+              line "      for (long long __zane_i = 0; __zane_i < __zane_n; __zane_i++)";
+              line "        %s(__zane_s.__zane_d + __zane_i * %d, __zane_e + __zane_i * %d, __zane_k);" (fn n) l.c_size l.zane_size;
+              line "    }";
+              l.zane_size
+        in
+        if narrow then
+          line "    struct { const void *__zane_d; int __zane_n, __zane_r; } __zane_h = { __zane_e, (int)__zane_n, (int)__zane_n };"
+        else
+          line "    struct { const void *__zane_d; long long __zane_n, __zane_r; } __zane_h = { __zane_e, __zane_n, __zane_n * %d };" unit;
+        line "    __builtin_memcpy(__zane_to + %d, &__zane_h, sizeof __zane_h);" zane;
+        line "  }"
+  in
+  List.iter
+    (fun (f, l) ->
+      line "%s {" (decl f);
+      line "  (void)__zane_from;";
+      line "  (void)__zane_to;";
+      line "  (void)__zane_k;";
+      List.iter piece l.pieces;
+      line "}")
+    all;
+  Buffer.contents b
+
+(* The converter of the [i]th argument of the [n]th thunk. *)
+let to_c_name n i = Printf.sprintf "__zane_to_c_%d_%d" n i
+
 (* One thunk, the [n]th of its file, calling [f] whose parameters and
    result the header spells as [spelled] and [spelled_result]. *)
 let thunk n (e : entry) (f : C_interface.func) =
   let b = Buffer.create 256 in
   let line fmt = Printf.ksprintf (fun s -> Buffer.add_string b s; Buffer.add_char b '\n') fmt in
   let name = Printf.sprintf "__zane_thunk_%d" n in
+  List.iteri (fun i k -> match k with Converted plan -> Buffer.add_string b (converters ~name:(to_c_name n i) ~to_c:true plan) | _ -> ()) e.params;
+  let converted = List.exists (function Converted _ -> true | _ -> false) e.params in
   line "void %s(void *const *__zane_args, void *__zane_result) __asm__(\"%s\");" name (escaped e.label);
   line "void %s(void *const *__zane_args, void *__zane_result) {" name;
   List.iteri (fun i s -> line "  typedef __typeof__(%s) __zane_p%d;" s i) f.C_interface.spelled;
+  (* A value converted by its plan (spec ffi.md §3.4): into a local of
+     the parameter's C type, through blocks freed after the call. The
+     local's type is the parameter's without a `const` the header gives
+     it, which a comma expression's value drops, since the conversion
+     writes it. *)
+  if converted then line "  void *__zane_k = 0;";
+  List.iteri
+    (fun i k ->
+      match k with
+      | Converted _ ->
+          line "  __typeof__(((void)0, *(__zane_p%d *)0)) __zane_v%d;" i i;
+          line "  __builtin_memset(&__zane_v%d, 0, sizeof __zane_v%d);" i i;
+          line "  %s((const unsigned char *)__zane_args[%d], (unsigned char *)&__zane_v%d, &__zane_k);" (to_c_name n i) i i
+      | _ -> ())
+    e.params;
   (* A terminated string (spec ffi.md §3.4): its handle's bytes and
      length copied with a NUL after them, into the thunk's frame when they
      are short, and the copy freed after the call. A string's block is as
@@ -74,6 +227,7 @@ let thunk n (e : entry) (f : C_interface.func) =
     | Scalar c -> Printf.sprintf "(__zane_p%d)*(const %s *)__zane_args[%d]" i c i
     | Bool -> Printf.sprintf "(__zane_p%d)(*(const unsigned char *)__zane_args[%d] & 1)" i i
     | Same | Unit | Text -> Printf.sprintf "*(const __zane_p%d *)__zane_args[%d]" i i
+    | Converted _ -> Printf.sprintf "__zane_v%d" i
   in
   let call = Printf.sprintf "%s(%s)" e.c_function (String.concat ", " (List.mapi arg e.params)) in
   (match e.result with
@@ -84,28 +238,37 @@ let thunk n (e : entry) (f : C_interface.func) =
   | Unit -> line "  %s;" call
   | Scalar c -> line "  *(%s *)__zane_result = (%s)%s;" c c call
   | Bool -> line "  *(unsigned char *)__zane_result = (unsigned char)(%s != 0);" call
-  | Same | Terminated | Text ->
+  | Same | Terminated | Text | Converted _ ->
       line "  typedef __typeof__(%s) __zane_r;" f.C_interface.spelled_result;
       line "  __zane_r __zane_value = %s;" call;
-      (* A string C returns from inside a terminated argument's copy,
-         which is freed or whose frame ends as the thunk returns, is moved
-         into a block the runtime takes as it is (ffi-F10). The view is read
-         through a struct of the glue's own, since a header's `zane_bytes`
-         is checked by its layout and may name its fields otherwise. *)
-      if e.result = Text && List.mem Terminated e.params then begin
+      (* A string C returns from inside a terminated argument's copy, or
+         from inside a block a conversion took, either of which is freed or
+         whose frame ends as the thunk returns, is moved into a block the
+         runtime takes as it is (ffi-F10). The view is read through a
+         struct of the glue's own, since a header's `zane_bytes` is checked
+         by its layout and may name its fields otherwise. *)
+      let inside =
+        List.concat
+          (List.mapi
+             (fun i k ->
+               if k = Terminated then
+                 [
+                   Printf.sprintf
+                     "((__UINTPTR_TYPE__)__zane_v.__zane_d >= (__UINTPTR_TYPE__)__zane_c%d && (__UINTPTR_TYPE__)__zane_v.__zane_d <= (__UINTPTR_TYPE__)(__zane_c%d + __zane_n%d))"
+                     i i i;
+                 ]
+               else [])
+             e.params)
+        @ if converted then [ "__zane_kept(__zane_k, __zane_v.__zane_d)" ] else []
+      in
+      if e.result = Text && inside <> [] then begin
         line "  struct { const uint8_t *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_v;";
         line "  __builtin_memcpy(&__zane_v, &__zane_value, sizeof __zane_v);";
-        List.iteri
-          (fun i k ->
-            if k = Terminated then begin
-              line "  if (__zane_v.__zane_d && (__UINTPTR_TYPE__)__zane_v.__zane_d >= (__UINTPTR_TYPE__)__zane_c%d" i;
-              line "      && (__UINTPTR_TYPE__)__zane_v.__zane_d <= (__UINTPTR_TYPE__)(__zane_c%d + __zane_n%d)) {" i i;
-              line "    uint8_t *__zane_k = zane_bytes_alloc(__zane_v.__zane_n);";
-              line "    if (__zane_v.__zane_n) __builtin_memcpy(__zane_k, __zane_v.__zane_d, __zane_v.__zane_n);";
-              line "    __zane_v.__zane_d = __zane_k;";
-              line "  }"
-            end)
-          e.params;
+        line "  if (__zane_v.__zane_d && (%s)) {" (String.concat "\n      || " inside);
+        line "    uint8_t *__zane_m = zane_bytes_alloc(__zane_v.__zane_n);";
+        line "    if (__zane_v.__zane_n) __builtin_memcpy(__zane_m, __zane_v.__zane_d, __zane_v.__zane_n);";
+        line "    __zane_v.__zane_d = __zane_m;";
+        line "  }";
         line "  __builtin_memcpy(&__zane_value, &__zane_v, sizeof __zane_v);"
       end;
       line "  __builtin_memcpy(__zane_result, &__zane_value, sizeof __zane_value);");
@@ -114,6 +277,7 @@ let thunk n (e : entry) (f : C_interface.func) =
       if k = Terminated then
         line "  if (__zane_c%d != __zane_s%d) __builtin_free(__zane_c%d);" i i i)
     e.params;
+  if converted then line "  __zane_release(__zane_k);";
   line "}";
   Buffer.contents b
 
@@ -135,6 +299,8 @@ let file ~header (entries : (entry * C_interface.func) list) =
   Buffer.add_string b "uint8_t *zane_bytes_alloc(__SIZE_TYPE__ __zane_size);\n";
   let called = List.sort_uniq compare (List.map (fun ((e : entry), _) -> e.c_function) entries) in
   List.iter (fun c -> Buffer.add_string b (Printf.sprintf "#undef %s\n" c)) called;
+  if List.exists (fun ((e : entry), _) -> List.exists (function Converted _ -> true | _ -> false) e.params) entries then
+    Buffer.add_string b keeping;
   List.iteri (fun n (e, f) -> Buffer.add_string b (thunk n e f)) entries;
   Buffer.contents b
 
@@ -173,7 +339,11 @@ let files tables entries =
    Zane value type is, a `zane_bytes` or `zane_span` C lends, which the
    slot holds as a handle whose room is [unit] per element, its count and
    room 32 bits wide when [narrow], a pointer, an array's or a C
-   object's, or a context, the `void *` C hands back (spec ffi.md §3.8). *)
+   object's, a context, the `void *` C hands back (spec ffi.md §3.8), a
+   `zane_span` a record holds, or a value of the C type [c] whose lists are
+   views, converted by [plan]: from C's layout into the slot for a
+   parameter, and from the slot into C's for an exported lambda's lent
+   result, whose blocks the runtime keeps with the subject. *)
 type shape =
   | Value of string
   | Truth
@@ -182,6 +352,8 @@ type shape =
   | View of { unit : int; narrow : bool }
   | Pointer
   | Context
+  | Span
+  | Converted of { c : shape; plan : plan }
 
 (* A lambda's C entry, under [label], calling its adapter [adapter]. An
    [export] is an exported lambda's C function (packages.md §8.2), which a
@@ -201,12 +373,13 @@ let callbacks_file (callbacks : callback list) =
     | Value c -> c
     | Truth -> "_Bool"
     | Nothing -> "void"
-    | View _ ->
+    | View _ | Span ->
         if not !view then begin
           view := true;
           Buffer.add_string structs "struct __zane_view { const void *__zane_d; __SIZE_TYPE__ __zane_n; };\n"
         end;
         "struct __zane_view"
+    | Converted { c; _ } -> c_type c
     | Pointer -> "const void *"
     | Context -> "void *"
     | Record members as r -> (
@@ -240,9 +413,19 @@ let callbacks_file (callbacks : callback list) =
   (* An export's call of its adapter is a host's call, whose context's range
      is `fixed-region` (runtime/snapshot.c). *)
   if List.exists (fun (c : callback) -> c.export) callbacks then line "extern _Thread_local int zane_host_call;";
+  let converts (c : callback) = List.exists (function Converted _ -> true | _ -> false) (c.result :: c.params) in
+  if List.exists converts callbacks then Buffer.add_string b keeping;
+  if List.exists (fun (c : callback) -> match c.result with Converted _ -> true | _ -> false) callbacks then
+    line "void zane_c_held_keep(const void *__zane_object, void *__zane_kept);";
   List.iteri
     (fun n (c : callback) ->
       let name = Printf.sprintf "__zane_entry_%d" n and adapter = Printf.sprintf "__zane_adapter_%d" n in
+      let of_c i = Printf.sprintf "__zane_of_c_%d_%d" n i and to_c = Printf.sprintf "__zane_to_c_%d" n in
+      List.iteri
+        (fun i p -> match p with Converted { plan; _ } -> Buffer.add_string b (converters ~name:(of_c i) ~to_c:false plan) | _ -> ())
+        c.params;
+      (match c.result with Converted { plan; _ } -> Buffer.add_string b (converters ~name:to_c ~to_c:true plan) | _ -> ());
+      let converted = List.exists (function Converted _ -> true | _ -> false) c.params in
       let params = List.mapi (fun i p -> Printf.sprintf "%s __zane_a%d" (c_type p) i) c.params in
       let params = if params = [] then "void" else String.concat ", " params in
       let result = c_type c.result in
@@ -262,9 +445,23 @@ let callbacks_file (callbacks : callback list) =
               let w = if narrow then "int" else "long long" in
               line "  struct { const void *__zane_d; %s __zane_n, __zane_r; } __zane_b%d = { __zane_a%d.__zane_d, (%s)__zane_a%d.__zane_n, (%s)(__zane_a%d.__zane_n * %d) };"
                 w i i w i w i unit
+          (* A value whose lists are views: converted into Zane's layout,
+             through blocks freed once the adapter returns, by when the
+             adapter has copied them. *)
+          | Converted { plan; _ } ->
+              if i = 0 || not (List.exists (function Converted _ -> true | _ -> false) (List.filteri (fun j _ -> j < i) c.params))
+              then line "  void *__zane_k = 0;";
+              line "  unsigned char __zane_b%d[%d] __attribute__((aligned(16)));" i (max 1 plan.top.zane_size);
+              line "  __builtin_memset(__zane_b%d, 0, sizeof __zane_b%d);" i i;
+              line "  %s((const unsigned char *)&__zane_a%d, __zane_b%d, &__zane_k);" (of_c i) i i
           | _ -> ())
         c.params;
-      let slot i p = if p = Truth || (match p with View _ -> true | _ -> false) then Printf.sprintf "&__zane_b%d" i else Printf.sprintf "&__zane_a%d" i in
+      let slot i p =
+        match p with
+        | Truth | View _ -> Printf.sprintf "&__zane_b%d" i
+        | Converted _ -> Printf.sprintf "__zane_b%d" i
+        | _ -> Printf.sprintf "&__zane_a%d" i
+      in
       (match c.params with
       | [] -> line "  void *__zane_args[1] = { 0 };"
       | ps -> line "  void *__zane_args[] = { %s };" (String.concat ", " (List.mapi slot ps)));
@@ -275,7 +472,8 @@ let callbacks_file (callbacks : callback list) =
           line "  %s(__zane_args, %s);" adapter slot;
           line "  zane_host_call = __zane_host;"
         end
-        else line "  %s(__zane_args, %s);" adapter slot
+        else line "  %s(__zane_args, %s);" adapter slot;
+        if converted then line "  __zane_release(__zane_k);"
       in
       (match c.result with
       | Nothing -> call "0"
@@ -291,6 +489,21 @@ let callbacks_file (callbacks : callback list) =
           line "  __builtin_memset(&__zane_h, 0, sizeof __zane_h);";
           call "&__zane_h";
           line "  %s __zane_r = { __zane_h.__zane_d, (__SIZE_TYPE__)__zane_h.__zane_n };" result;
+          line "  return __zane_r;"
+      (* A value an exported lambda lends C whose lists are views (packages.md
+         §8.2): the adapter writes it in Zane's layout, and its conversion
+         into C's takes blocks that the subject's scope keeps until the next
+         call that borrows the subject mutably, or ends it, ends the value
+         (runtime/held.c). The subject is the first parameter. *)
+      | Converted { plan; _ } ->
+          line "  unsigned char __zane_h[%d] __attribute__((aligned(16)));" (max 1 plan.top.zane_size);
+          line "  __builtin_memset(__zane_h, 0, sizeof __zane_h);";
+          call "__zane_h";
+          line "  %s __zane_r;" result;
+          line "  __builtin_memset(&__zane_r, 0, sizeof __zane_r);";
+          line "  void *__zane_kept = 0;";
+          line "  %s(__zane_h, (unsigned char *)&__zane_r, &__zane_kept);" to_c;
+          line "  if (__zane_kept) zane_c_held_keep(__zane_a0, __zane_kept);";
           line "  return __zane_r;"
       | _ ->
           line "  %s __zane_r;" result;

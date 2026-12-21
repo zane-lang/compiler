@@ -458,6 +458,22 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
   match Codegen.global_prefix ?target () with
   | Error message -> fail [ Diagnostic.about_invocation message ]
   | Ok global_prefix -> (
+      let module P = Cgt.Nodes.Plan in
+      let plan (p : P.t) =
+        let piece = function
+          | P.Bytes { zane; c; size } -> Foreign.Glue.Bytes { zane; c; size }
+          | P.Span { zane; c; narrow; element } ->
+              Foreign.Glue.Span
+                {
+                  zane;
+                  c;
+                  narrow;
+                  element = (match element with P.In_place { stride } -> Foreign.Glue.In_place stride | P.Struct n -> Foreign.Glue.Struct n);
+                }
+        in
+        let layout (l : P.layout) = { Foreign.Glue.zane_size = l.P.zane_size; c_size = l.P.c_size; pieces = List.map piece l.P.pieces } in
+        { Foreign.Glue.top = layout p.P.top; structs = List.map layout p.P.structs }
+      in
       let kind = function
         | F.Scalar Cgt.Nodes.Ty.I32 -> Foreign.Glue.Scalar "int32_t"
         | F.Scalar Cgt.Nodes.Ty.I64 -> Foreign.Glue.Scalar "int64_t"
@@ -470,6 +486,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | F.Bool -> Foreign.Glue.Bool
         | F.Unit -> Foreign.Glue.Unit
         | F.Terminated -> Foreign.Glue.Terminated
+        | F.Converted p -> Foreign.Glue.Converted (plan p)
         | F.View | F.Address | F.Value | F.Handle | F.Function -> Foreign.Glue.Same
       in
       let entry ?(label = fun (t : F.t) -> t.F.thunk) (t : F.t) =
@@ -630,7 +647,10 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | C.Elements _ | C.Object _ | C.Held _ -> Foreign.Glue.Pointer
         | C.Context -> Foreign.Glue.Context
         (* A lent list's handle, which the glue gives C as its view. *)
-        | C.Lent _ -> Foreign.Glue.View { unit = 1; narrow = Cgt.Ref32.frames () }
+        | C.Lent { convert = None; _ } -> Foreign.Glue.View { unit = 1; narrow = Cgt.Ref32.frames () }
+        | C.Lent { convert = Some (c, p); _ } | C.Converted { c; plan = p; _ } ->
+            Foreign.Glue.Converted { c = shape c; plan = plan p }
+        | C.Span -> Foreign.Glue.Span
         (* Default: a scalar here is never passed to a function value C calls; any scalar, a new
            type included, is a compiler bug and stops the build. *)
         | C.Scalar _ -> Diagnostic.bug "codegen: a function value C calls with a type it does not take"

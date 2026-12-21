@@ -318,6 +318,7 @@ let crossing = function
   | Foreign.Value -> "value"
   | Foreign.Handle -> "handle"
   | Foreign.Function -> "function"
+  | Foreign.Converted _ -> "converted"
 
 let thunk (f : Foreign.t) =
   group "thunk"

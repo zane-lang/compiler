@@ -174,6 +174,8 @@ let pointer p = M.Ptr p
    and a zeroed slot for the result, which is read back. *)
 let call prog c (f : Foreign.t) (args : (v * Ty.t) list) (ret : Ty.t) =
   let ir = match prog.ir with Some ir -> ir | None -> stop "a call into C whose body is not in the build" in
+  if List.exists (function Foreign.Converted _ -> true | _ -> false) f.Foreign.params then
+    stop "a value whose lists the thunk converts for C";
   let slots = List.map (fun (v, t) -> slot prog c t v) args in
   let table = M.alloc M.Stack ~size:(8 * max 1 (List.length slots)) ~align:8 in
   List.iteri (fun i s -> M.store table (8 * i) C_ir.Ptr (pointer s)) slots;
@@ -206,6 +208,7 @@ let rec shape_ty (s : Callback.shape) =
   (* A context is the address of a place of the program's, which C hands
      back unread (spec ffi.md §3.8). *)
   | Callback.Context -> stop "a context C hands back to a function value"
+  | Callback.Span | Callback.Converted _ -> stop "a value whose lists C converts for a function value"
 
 (* A value of the shape [s], its members moved between C's order and the
    order Zane lays them out in (Callback.to_c, Callback.of_c): from C's

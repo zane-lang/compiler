@@ -61,11 +61,11 @@ Error: `box` ends a C-held object, which the body reads and never moves: the obj
 File "fixtures/typing/exports/lib/lib.zn", line 52, characters 35-45:
 52 | lent I64(x &Box) => I64(1) export "lib_lent";
    |                                   ^^^^^^^^^^
-Error: an exported lambda takes what C passes a function value or a C-held object, and C passes no `&lib$Box`: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list or array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T` (packages.md §8.2, §8.5, ffi.md §3.6)
+Error: an exported lambda takes what C passes a function value or a C-held object, and C passes no `&lib$Box`: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list of C-compatible elements, an array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T` (packages.md §8.2, §8.5, ffi.md §3.6)
 File "fixtures/typing/exports/lib/lib.zn", line 54, characters 46-56:
 54 | text String() => String.escaped("no") export "lib_text";
    |                                              ^^^^^^^^^^
-Error: an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a list C reads as a view, and C takes no `@primitives$String`: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, or a list (packages.md §8.2, §8.5, ffi.md §3.6)
+Error: an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a value whose lists C reads as views, and C takes no `@primitives$String`: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, a list, or a C-compatible value type that holds one (packages.md §8.2, §8.5, ffi.md §3.6)
 File "fixtures/typing/exports/lib/lib.zn", line 56, characters 30-44:
 56 | named I64() => I64(1) export "not a C name";
    |                              ^^^^^^^^^^^^^^
@@ -78,3 +78,7 @@ File "fixtures/typing/exports/lib/lib.zn", line 60, characters 18-23:
 60 | held [I64|I64] = twice;
    |                  ^^^^^
 Error: `twice` is an exported lambda, an entry point a host calls, and only the root package's entry points call one; `lib` is a library package (packages.md §8.4)
+File "fixtures/typing/exports/lib/lib.zn", line 75, characters 53-66:
+75 | sampled Samples(this Box) => Samples(I64(1)) export "lib_sampled";
+   |                                                     ^^^^^^^^^^^^^
+Error: an exported lambda returns a value whose lists cross as views only when its subject is `this T mut`, whose top-level scope the value lives in (packages.md §8.2, §8.5)
