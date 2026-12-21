@@ -233,6 +233,27 @@ To reconcile the two, the compiler lends such an array as it lends a list
 of structs: in place when C lays the elements out as Zane does, and
 otherwise converted by a plan into a block of C's layout.
 
+## 27. A struct too large to convert does not cross into C
+
+**Spec** — [`ffi.md`](https://github.com/zane-lang/spec/blob/7cfe2f9/spec/ffi.md#33-types-at-the-boundary)
+§3.3 sets no size on a C-compatible value type: any struct whose fields are
+scalars, arrays of them, lists of C-compatible element types, or such
+structs in turn, is one.
+
+**Compiler** — the glue converts a struct between Zane's layout and C's
+piece by piece ([`design/ffi.md`](design/ffi.md) ffi-F10), so pass 5
+refuses a struct that holds more than 65,536 structs and fields inline,
+counting each struct field's own (`Foreign_decls.expansion_limit`). A
+chain of 15 structs, each holding two of the struct before it, passes that
+limit, though its source is short.
+`tests/ffi/fixtures/reject/structSpans` holds the refusal.
+
+A program observes the difference only when it passes C such a struct or a
+list of them.
+
+To reconcile the two, the glue converts a struct it has already converted
+by calling one function per struct type rather than copying each piece.
+
 ---
 
 ## Closed

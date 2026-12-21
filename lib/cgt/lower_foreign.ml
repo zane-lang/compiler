@@ -47,9 +47,9 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
    that holds a list. Its handles are as the program's own values hold
    them. *)
 let converted st span (t : Tty.t) =
-  Option.map
-    (fun plan -> (C_views.c_type st span t, plan))
-    (C_views.plan st span ~narrow:(Ref32.frames ()) t)
+  match C_views.plan st span ~narrow:(Ref32.frames ()) t with
+  | exception C_views.Exhausted -> None
+  | plan -> Option.map (fun plan -> (C_views.c_type st span t, plan)) plan
 
 (* The form in which C passes a function value a parameter of the Zane type
    [t] (spec ffi.md §3.6): the C type [c_shape] gives, a value whose lists
@@ -195,6 +195,12 @@ let export_signature st span (fv : Tty.verb) =
    semantics has already checked is possible. *)
 let crossing st span (t : Tty.t) : Foreign.crossing =
   let t = Tty.strip_mode t in
+  let plan () =
+    match C_views.plan st span ~narrow:false t with
+    | exception C_views.Exhausted ->
+        Diagnostic.bug ~span ("lowering: the conversion of `" ^ Tty.to_string t ^ "`, which semantics let cross, is too large to plan")
+    | plan -> plan
+  in
   match t with
   | _ when Tty.prim t = Some (Tst.Intrinsic.Bool, []) -> Foreign.Bool
   | _ when Tty.prim t = Some (Tst.Intrinsic.Unit, []) -> Foreign.Unit
@@ -205,9 +211,8 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
   (* A list's slot holds its `zane_span`, whose count is 64 bits wide
      whatever the handle's (Codegen.Emit). *)
-  | _ when Types.is_list t && Option.is_some (C_views.plan st span ~narrow:false t) ->
-      Foreign.Converted (Option.get (C_views.plan st span ~narrow:false t))
-  | _ when Types.is_text t || Types.is_list t -> Foreign.View
+  | _ when Types.is_list t -> ( match plan () with Some plan -> Foreign.Converted plan | None -> Foreign.View)
+  | _ when Types.is_text t -> Foreign.View
   | _ when Option.is_some (Types.array_of t) -> Foreign.Address
   (* A function value hands C its lambda's C entry (ffi-F11), which only a
      lambda of a type that [c_signature] accepts has. *)
@@ -223,7 +228,7 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
           (* A struct that holds a list is converted from its Zane layout,
              which its slot holds, a list there as its handle; its own
              handle, if it is one list, is a `zane_span` in the slot. *)
-          match C_views.plan st span ~narrow:false t with Some plan -> Foreign.Converted plan | None -> Foreign.Value))
+          match plan () with Some plan -> Foreign.Converted plan | None -> Foreign.Value))
   (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
      build. *)
   | _ -> Diagnostic.bug ~span ("lowering: `" ^ Tty.to_string t ^ "` crosses into C as nothing it lays out")

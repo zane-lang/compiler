@@ -773,8 +773,17 @@ list as its `zane_span`, and the thunk's static converters, which the glue
 writes from the plan (`Glue.converters`), copy it into a local of the C
 parameter's type, each list's elements into a block of their own. Every
 block is zeroed, so C reads zero padding, and chained through its first
-word, and the thunk frees the chain once the C function returns. A struct
-that holds a list of itself gets one converter that calls itself. An
+word, with its size in the second, and the thunk frees the chain once the
+C function returns. A string C returns from inside one of those blocks is
+copied into a block of `zane_bytes_alloc` first (`__zane_kept`), as one
+from inside a terminated argument's copy is. A struct that holds a list
+of itself gets one converter that calls itself. A plan's walk spends fuel
+at each type it reaches, and one that runs out raises
+`C_views.Exhausted`, never an answer that the value needs no plan: a
+crossing then stops the build as a compiler bug, and a lambda's type that
+holds the value gives the lambda no C entry. Pass 5 refuses a struct too
+large for the walk ([`../spec-divergences.md`](../spec-divergences.md)
+§27), so a crossing it accepts never runs out. An
 array lent in place is one of scalars, since pass 5 refuses an array of
 structs ([`../spec-divergences.md`](../spec-divergences.md) §26). So no
 struct lies in memory that Zane and C both read unless its two layouts

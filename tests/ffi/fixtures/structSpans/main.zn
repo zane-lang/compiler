@@ -66,9 +66,27 @@ type Node = struct {
 
 Node(value I32) => init{ value; kids = @primitives$List(Node); }
 
+type Owner = struct {
+	tag I32;
+	leaves @primitives$List[Leaf];
+}
+
+Owner(tag I32) => init{ tag; leaves = @primitives$List(Leaf); }
+
+type Leaf = struct {
+	weight I32;
+	owner Owner;
+}
+
+Leaf(weight I32, owner Owner) => init{ weight; owner; }
+
 I64 sumEvents(events @primitives$List[Event]) foreign "sum_events";
 F64 sumVecs(vecs @primitives$List[Vec2]) foreign "sum_vecs";
 F64 blockTotal(block Block) foreign "block_total";
+F64 constTotal(block Block) foreign "const_total";
+String firstCode(events @primitives$List[Event]) foreign "first_code";
+I64 ownerSum(owners @primitives$List[Owner]) foreign "owner_sum";
+I64 leafSum(leaves @primitives$List[Leaf]) foreign "leaf_sum";
 I64 busDigest(bus Bus) foreign "bus_digest";
 I64 treeSum(node Node) foreign "tree_sum";
 I64 withEvents(f [I64|@primitives$List[Event]]) foreign "with_events";
@@ -103,6 +121,21 @@ Unit main(out Out) {
 	left.samples!push(F32(0.25));
 	left.samples!push(F32(0.5));
 	out!show(String(blockTotal(left)));
+	out!show(String(constTotal(left)));
+
+	codes @primitives$List[Event] = @primitives$List(Event);
+	codes!push(Event(I64(1), U8(122), F32(0.0)));
+	out!show(firstCode(codes));
+
+	inner Owner = Owner(I32(3));
+	inner.leaves!push(Leaf(I32(4), Owner(I32(5))));
+	owners @primitives$List[Owner] = @primitives$List(Owner);
+	owners!push(inner);
+	owners!push(Owner(I32(6)));
+	out!show(String(ownerSum(owners)));
+	leaves @primitives$List[Leaf] = @primitives$List(Leaf);
+	leaves!push(Leaf(I32(7), inner));
+	out!show(String(leafSum(leaves)));
 
 	right Block = Block(I32(2));
 	right.samples!push(F32(8.0));

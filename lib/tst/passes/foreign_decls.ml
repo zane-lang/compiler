@@ -403,28 +403,48 @@ let scalar_name s =
 
    A struct that holds itself inline, which [path] finds, has no size and
    so is not C-compatible. A list's elements lie in its block, so a struct
-   may hold a list of itself: a list whose element type the walk is already
-   examining is taken to be C-compatible, and [assumed] counts each such
-   list, so that a result reached through one is not kept in [checked], as
-   it holds only if the struct being examined turns out C-compatible. Only a struct whose arguments grow at each step, as `N[T]`
-   holding an `N[Wrap[T]]`, never repeats; it has no size either, and the
-   walk gives up on it after [budget] types. [checked] holds the result for
-   each type the walk has already examined, so a type that a struct holds
-   many times, as when each field holds two of the previous field's type,
-   counts once. *)
-let rec value_struct env ?(path = []) ?(budget = ref 100_000) ?(checked = Hashtbl.create 16) ?(assumed = ref 0)
-    (t : Ty.t) =
+   may hold a list of itself, or of a struct that holds it inline: the walk
+   starts a new [path] at a list's element type, and a type it is already
+   examining, which [examining] holds, is taken to be C-compatible when it
+   is reached past a list. [assumed] counts each such type, so that a
+   result reached through one is not kept in [checked], as it holds only
+   if the struct being examined turns out C-compatible. Only a struct whose
+   arguments grow at each step, as `N[T]` holding a list of `N[Wrap[T]]`,
+   never repeats; it has no size either, and the walk gives up on it after
+   [budget] types. [checked] holds the result for each type the walk has
+   already examined, so a type that a struct holds many times, as when each
+   field holds two of the previous field's type, counts once.
+
+   [expansion] holds, for each struct found C-compatible, how many structs
+   and fields its value holds inline once each struct field is replaced by
+   its own: the glue converts such a value piece by piece
+   (lib/cgt/c_views.ml), so a struct whose expansion exceeds
+   [limit] is refused (docs/spec-divergences.md §27). *)
+let expansion_limit = 65_536
+
+let rec value_struct env ?(limit = expansion_limit) ?(path = []) ?(examining = []) ?(budget = ref 100_000)
+    ?(checked = Hashtbl.create 16) ?(expansion = Hashtbl.create 16) ?(assumed = ref 0) (t : Ty.t) =
   match t with
   | Ty.Named _ when Hashtbl.mem checked t -> Hashtbl.find checked t
   | Ty.Named (tid, _) when (not (List.mem t path)) && !budget > 0 -> (
       decr budget;
       match (Type_decls.type_info_of_id env tid, Types.definition (Type_decls.types env) t) with
       | Some { reference = Some false; _ }, Some (Struct fields) ->
-          let path = t :: path in
+          let path = t :: path and examining = t :: examining in
           let before = !assumed in
           let found =
-            if List.for_all (fun (_, f) -> field_compatible env ~path ~budget ~checked ~assumed f) fields then
-              Some (tid, fields)
+            if List.for_all (fun (_, f) -> field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed f) fields
+            then
+              let size =
+                List.fold_left
+                  (fun n (_, f) -> n + Option.value ~default:1 (Hashtbl.find_opt expansion (Ty.strip_mode f)))
+                  1 fields
+              in
+              if size <= limit then begin
+                Hashtbl.replace expansion t size;
+                Some (tid, fields)
+              end
+              else None
             else None
           in
           if !assumed = before || found = None then Hashtbl.replace checked t found;
@@ -434,22 +454,32 @@ let rec value_struct env ?(path = []) ?(budget = ref 100_000) ?(checked = Hashtb
      included, is not one, and the crossing check rejects it. *)
   | _ -> None
 
-and field_compatible env ~path ~budget ~checked ~assumed t =
+and field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed t =
   Option.is_some (scalar_of t)
   || Option.is_some (array_of t)
-  || Option.is_some (value_struct env ~path ~budget ~checked ~assumed t)
+  || (List.mem t examining && (not (List.mem t path)) && assume assumed)
+  || Option.is_some (value_struct env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed t)
   ||
   match Ty.prim_args Intrinsic.List t with
-  | Some [ Ty.Type e ] when List.mem e path ->
-      incr assumed;
-      true
-  | Some [ Ty.Type e ] -> Option.is_some (scalar_of e) || Option.is_some (value_struct env ~path ~budget ~checked ~assumed e)
+  | Some [ Ty.Type e ] when List.mem e examining -> assume assumed
+  | Some [ Ty.Type e ] ->
+      Option.is_some (scalar_of e) || Option.is_some (value_struct env ~limit ~examining ~budget ~checked ~expansion ~assumed e)
   | _ -> false
+
+and assume assumed =
+  incr assumed;
+  true
 
 and array_of t =
   match Ty.prim_args Intrinsic.Array t with
   | Some [ Ty.Type e; Ty.Number (Ty.Known n) ] -> Option.map (fun s -> (s, n)) (scalar_of e)
   | _ -> None
+
+(* Whether [t], or the element type of the list [t], is a struct that
+   would be C-compatible but for [expansion_limit]. *)
+let too_large env t =
+  let large t = value_struct env t = None && value_struct env ~limit:max_int t <> None in
+  large t || match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> large e | _ -> false
 
 (* The element type of a list of C-compatible elements (§3.3): a scalar or
    a C-compatible value type. *)
@@ -461,10 +491,22 @@ let list_of env t =
 (* Whether a value of [t] holds a list C reads as a view (§3.3, §3.5): a
    list of C-compatible elements, or a C-compatible value type with such a
    list among its fields at any depth. Only a list breaks a cycle of
-   C-compatible value types, so the walk, which stops at a list, ends. *)
-let rec holds_list env t =
-  Option.is_some (list_of env t)
-  || match value_struct env t with Some (_, fields) -> List.exists (fun (_, f) -> holds_list env f) fields | None -> false
+   C-compatible value types, so the walk, which stops at a list, ends;
+   [seen] keeps each type's answer, so a type held many times counts once. *)
+let holds_list env t =
+  let seen = Hashtbl.create 16 in
+  let rec holds t =
+    match Hashtbl.find_opt seen t with
+    | Some r -> r
+    | None ->
+        let r =
+          Option.is_some (list_of env t)
+          || match value_struct env t with Some (_, fields) -> List.exists (fun (_, f) -> holds f) fields | None -> false
+        in
+        Hashtbl.replace seen t r;
+        r
+  in
+  holds t
 
 (* The C shape a type other than a primitive or a function type crosses as. *)
 let shaped env t =
@@ -663,6 +705,11 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
         (Printf.sprintf
            "%s is an array of a C-compatible value type, which ffi.md §3.3 lets cross as a `const` pointer to its C structs, and this compiler lends C arrays of scalars only (docs/spec-divergences.md §26)"
            (quote (Ty.to_string t)))
+  | None when too_large env t ->
+      Error
+        (Printf.sprintf
+           "%s holds a struct that holds more than %d structs and fields inline, counting each struct field's own; ffi.md §3.3 lets it cross, and this compiler does not convert one so large (docs/spec-divergences.md §27)"
+           (quote (Ty.to_string t)) expansion_limit)
   | None ->
       Error
         (Printf.sprintf "%s crosses into C as no C type: the types a foreign verb takes and gives are listed in ffi.md §3.3"

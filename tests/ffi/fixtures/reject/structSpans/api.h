@@ -15,3 +15,4 @@ block_t make_block(void);
 int64_t raw_total(raw_t raw);
 int64_t with_made(block_t (*f)(int32_t channel));
 int64_t pass_blocks(const block_t *blocks);
+int64_t pass_wide(zane_span wide);

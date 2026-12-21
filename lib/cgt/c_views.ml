@@ -25,40 +25,58 @@ let members ?(path = []) st t =
   (* Default: any other type, a new one included, is no struct C lays out. *)
   | _ -> raise Not_c
 
-(* A walk of a type spends [fuel] at each type it reaches, so that a type
-   whose members each hold two of the previous member's type, which no C
-   value could hold, ends the walk as one that is no C-compatible type. *)
-let spend fuel =
-  decr fuel;
-  if !fuel < 0 then raise Not_c
+(* A walk that ran out of [fuel]: a type it cannot plan, which is no
+   type C lays out as it is. A crossing that semantics accepted stops the
+   build on it (Lower_foreign.crossing); a lambda's type that holds such a
+   type gives the lambda no C entry. *)
+exception Exhausted
 
-let walk_fuel () = ref 100_000
+(* A walk of a type: the [fuel] it spends at each type it reaches, so that
+   a type no struct of finite size holds, as `N[T]` holding a list of
+   `N[Wrap[T]]`, ends it, and the C [sizes] of the types it has laid out,
+   so that a type a struct holds many times is laid out once. *)
+type walk = { fuel : int ref; sizes : (Tty.t, int * int) Hashtbl.t }
+
+let spend w =
+  decr w.fuel;
+  if !(w.fuel) < 0 then raise Exhausted
+
+(* Enough for any value type semantics lets cross, whose expansion
+   Foreign_decls.value_struct bounds. *)
+let walk () = { fuel = ref 10_000_000; sizes = Hashtbl.create 16 }
 
 (* The size and alignment C gives a C-compatible element type, an array of
    one, or a list, which is a `zane_span`: each struct's fields in
    declaration order, each at the next offset its alignment allows, and
    the struct rounded up to its largest alignment. *)
-let rec c_layout ?(path = []) ~fuel st span (t : Tty.t) =
+let rec c_layout ?(path = []) w st span (t : Tty.t) =
   let t = Tty.strip_mode t in
-  spend fuel;
-  if Types.scalar t then Ty.size_align (ty st span t)
-  else
-    match Types.array_of t with
-    | Some (e, n) ->
-        let size, align = c_layout ~path ~fuel st span e in
-        (size * n, align)
-    | None when Types.is_list t -> (16, 8)
-    | None ->
-        let _, size, align = c_offsets ~path:(t :: path) ~fuel st span (members ~path st t) in
-        (size, align)
+  spend w;
+  match Hashtbl.find_opt w.sizes t with
+  | Some l when not (List.mem t path) -> l
+  | _ ->
+      let l =
+        if Types.scalar t then Ty.size_align (ty st span t)
+        else
+          match Types.array_of t with
+          | Some (e, n) ->
+              let size, align = c_layout ~path w st span e in
+              (size * n, align)
+          | None when Types.is_list t -> (16, 8)
+          | None ->
+              let _, size, align = c_offsets ~path:(t :: path) w st span (members ~path st t) in
+              (size, align)
+      in
+      Hashtbl.replace w.sizes t l;
+      l
 
 (* The offsets C gives the declared members [ms], the struct's size and
    its alignment. *)
-and c_offsets ?(path = []) ~fuel st span ms =
+and c_offsets ?(path = []) w st span ms =
   let offsets, next, align =
     List.fold_left
       (fun (offsets, next, align) (_, m) ->
-        let size, a = c_layout ~path ~fuel st span m in
+        let size, a = c_layout ~path w st span m in
         let at = Ty.round_up next a in
         (at :: offsets, at + size, max align a))
       ([], 0, 1) ms
@@ -83,7 +101,7 @@ type builder = {
   mutable indexes : (Tty.t * int) list;
   mutable layouts : (int * Plan.layout) list;
   mutable next : int;
-  fuel : int ref;
+  walk : walk;
 }
 
 (* Whether [pieces], a struct of [zane] bytes in Zane's layout and [c] in
@@ -104,12 +122,12 @@ let identity pieces ~zane ~c =
    (Ref32.frames), and the value's own handle as its slot holds it. *)
 let rec pieces ?(path = []) b st span ~narrow (t : Tty.t) zane c : Plan.piece list =
   let t = Tty.strip_mode t in
-  spend b.fuel;
+  spend b.walk;
   if Types.scalar t then [ Plan.Bytes { zane; c; size = fst (Ty.size_align (ty st span t)) } ]
   else
     match Types.array_of t with
     | Some (_, 0) -> []
-    | Some (e, n) -> [ Plan.Bytes { zane; c; size = n * fst (c_layout ~fuel:b.fuel st span e) } ]
+    | Some (e, n) -> [ Plan.Bytes { zane; c; size = n * fst (c_layout b.walk st span e) } ]
     | None when Types.is_list t -> (
         match Types.element t with
         | Some e -> [ Plan.Span { zane; c; narrow; element = element b st span e } ]
@@ -120,7 +138,7 @@ let rec pieces ?(path = []) b st span ~narrow (t : Tty.t) zane c : Plan.piece li
         (* A struct of one member is that member, its handle where the
            struct's would be. *)
         let narrow = if Types.collapsed st.types t then narrow else Ref32.frames () in
-        let cs, _, _ = c_offsets ~path ~fuel:b.fuel st span ms in
+        let cs, _, _ = c_offsets ~path b.walk st span ms in
         List.concat
           (List.map2
              (fun ((_, m), z) c' -> pieces ~path b st span ~narrow m (zane + z) (c + c'))
@@ -144,7 +162,7 @@ and element b st span (e : Tty.t) : Plan.element =
         b.next <- n + 1;
         b.indexes <- (e, n) :: b.indexes;
         let ps = pieces b st span ~narrow:(Ref32.frames ()) e 0 0 in
-        let c_size = max 1 (fst (c_layout ~fuel:b.fuel st span e)) in
+        let c_size = max 1 (fst (c_layout b.walk st span e)) in
         if identity ps ~zane:stride ~c:c_size then begin
           b.next <- n;
           b.indexes <- List.remove_assoc e b.indexes;
@@ -156,18 +174,20 @@ and element b st span (e : Tty.t) : Plan.element =
         end
 
 (* The plan that converts a value of [t], or none when C reads it as it
-   is: a list whose elements C reads in place, or a value with no list.
+   is: a list whose elements C reads in place, or a value with no list. It
+   raises Exhausted when the walk runs out of fuel, which is no answer:
+   a value whose layout is unknown is never lent as it is.
    [narrow] is whether the value's own handle, if it is a list, is 32 bits
    wide in its count and room as its slot holds it. *)
 let plan st span ~narrow (t : Tty.t) : Plan.t option =
   let t = Tty.strip_mode t in
-  let b = { indexes = []; layouts = []; next = 0; fuel = walk_fuel () } in
+  let b = { indexes = []; layouts = []; next = 0; walk = walk () } in
   match pieces b st span ~narrow t 0 0 with
   | exception Not_c -> None
   | [ Plan.Span { element = Plan.In_place _; _ } ] when Types.is_list t -> None
   | ps when not (List.exists (function Plan.Span _ -> true | Plan.Bytes _ -> false) ps) -> None
   | ps ->
-      let top = { Plan.zane_size = fst (Ty.size_align (ty st span t)); c_size = fst (c_layout ~fuel:(walk_fuel ()) st span t); pieces = ps } in
+      let top = { Plan.zane_size = fst (Ty.size_align (ty st span t)); c_size = fst (c_layout b.walk st span t); pieces = ps } in
       Some { Plan.top; structs = List.init b.next (fun n -> List.assoc n b.layouts) }
 
 (* The C type of a value whose lists C reads as views, as a function

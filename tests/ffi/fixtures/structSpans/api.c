@@ -24,6 +24,38 @@ double block_total(block_t block) {
 	return total;
 }
 
+double const_total(const block_t block) {
+	return block_total(block) * 2;
+}
+
+/* A view of the first event's code, inside the block its conversion took,
+   which the glue frees as the call returns: the glue copies the bytes
+   first. */
+zane_bytes first_code(zane_span events) {
+	const event_t *e = events.data;
+	return events.count ? (zane_bytes){ &e[0].code, 1 } : (zane_bytes){ 0, 0 };
+}
+
+static int64_t owner_weight(owner_t owner);
+
+int64_t leaf_sum(zane_span leaves) {
+	const leaf_t *l = leaves.data;
+	int64_t total = 0;
+	for (size_t i = 0; i < leaves.count; i++) total += l[i].weight + owner_weight(l[i].owner);
+	return total;
+}
+
+static int64_t owner_weight(owner_t owner) {
+	return owner.tag * 100 + leaf_sum(owner.leaves);
+}
+
+int64_t owner_sum(zane_span owners) {
+	const owner_t *o = owners.data;
+	int64_t total = 0;
+	for (size_t i = 0; i < owners.count; i++) total += owner_weight(o[i]);
+	return total;
+}
+
 /* The bus's digest: its name's bytes, each block's total and the events'
    sum, or -1 when some padding byte of an event is not zero
    (ffi.md §3.3). */
