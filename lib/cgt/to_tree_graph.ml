@@ -338,6 +338,7 @@ let callback (c : Callback.t) =
        @ [
          ("symbol", Leaf c.Callback.symbol);
          ]
+       @ (if c.Callback.export then [ ("export", Leaf "only") ] else [])
        @ (if c.Callback.entry <> Callback.entry c.Callback.symbol then [ ("entry", Leaf c.Callback.entry) ] else [])
        @ [
          ("takes", map_seq (fun t -> Leaf (Callback.spell t)) c.Callback.takes);

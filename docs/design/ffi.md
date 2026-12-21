@@ -819,9 +819,11 @@ object C passes, which the running program alone makes values of. Every
 lambda of such a type gets the three functions, so one taking a string
 does whether or not C is ever handed it.
 
-A foreign method whose subject is a reference type that is no handle
+A foreign method whose subject is a reference type that is no handle, a
+reference struct or an intrinsic reference type such as a `ListRef`,
 passes C the address of the subject's place, the context, in the slot
-ffi-F10 gives an address (`Lower_foreign.crossing`), and passes nothing
+ffi-F10 gives an address (`Lower_foreign.crossing`, which tests for a
+context before any other crossing), and passes nothing
 else for it: C reads no byte of the object, so pass 5 accepts a `void *`
 or a `const void *` for it (`Foreign_decls.void_pointer`). A lambda
 whose subject is such a type, `this T` or `this T mut`, has a C-compatible
@@ -841,6 +843,17 @@ and a C-compatible value type goes to C as an ordinary parameter, the copy
 ffi-F10 makes of any value argument. A fold
 stops at an adapter that takes a context (`C_cross.shape_ty`), whose
 place the running program alone holds.
+
+An exported lambda whose subject is a reference type is both: its value's
+C entry takes a context, and its export takes a C-held object
+(ffi-F22), which C passes as a pointer to the object's bytes rather than
+to a place. The two cannot share an entry, so such an export is a
+callback record of its own (`Callback.export`), with an adapter named
+apart (`Callback.adapter_of`), which C reaches only by the export's name;
+the lambda's value keeps the context's entry, which a foreign method
+passing it a context reaches (`Lower_lambda.lambda`,
+`tests/ffi/fixtures/pluginContexts`). An export with the same shapes as
+its lambda's value, or whose lambda's value C cannot call, stays one record.
 
 The object that defines the lambda defines all three, after
 lowering (`lib/cgt/callbacks.ml`), and the object's C entries
@@ -1589,8 +1602,10 @@ running program makes.
   `fixtures/contexts` passes a generic reference struct holding a value
   type of a string and a list as the context of a `mut` method, whose
   function values write it through `this T mut`, and of a read-only one
-  whose C declares the context `const void *`, and a C-compatible value as
-  an ordinary parameter;
+  whose C declares the context `const void *`, a `ListRef` as a context,
+  and a C-compatible value as an ordinary parameter;
+  `fixtures/pluginContexts` exports a lambda with a `this T mut` subject
+  and passes the same lambda to a foreign method as a context's callback;
   `fixtures/reject/contexts` holds §3.8's refusals.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).

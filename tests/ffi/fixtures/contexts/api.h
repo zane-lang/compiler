@@ -13,3 +13,7 @@ int64_t app_peek(const void *app, int64_t (*size)(const void *app, int64_t at));
 
 /* Reads a copy of a C-compatible value. */
 int64_t pair_total(pair p);
+
+/* Calls `at` with the context `nums` and each of 1 and 2, and returns ten
+   times the first result plus the second. */
+int64_t nums_walk(const void *nums, int64_t (*at)(const void *nums, int64_t i));

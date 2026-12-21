@@ -184,7 +184,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     | _ -> [ into_c call ]
   in
   {
-    Func.symbol = Callback.adapter f.Func.symbol;
+    Func.symbol = Callback.adapter_of c;
     linkage = (if f.Func.linkage = Linkage.Exported then Linkage.Exported else Linkage.Shared);
     params = [ (0, Ty.Ptr); (1, Ty.Ptr) ];
     places = [];

@@ -13,3 +13,5 @@ int64_t app_peek(const void *app, int64_t (*size)(const void *app, int64_t at)) 
 }
 
 int64_t pair_total(pair p) { return p.a + p.b; }
+
+int64_t nums_walk(const void *nums, int64_t (*at)(const void *nums, int64_t i)) { return 10 * at(nums, 1) + at(nums, 2); }

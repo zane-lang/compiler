@@ -898,7 +898,11 @@ end
    symbol of the entry. A lambda that other objects define too, as each
    object that makes a generic instance holding the lambda does, has an
    entry in each object, named after that object's package, and their
-   adapters merge into one. *)
+   adapters merge into one. An [export] record is an exported lambda's C
+   function (packages.md §8.2) when its shapes differ from those of the
+   lambda's value, as a C-held subject's do from a context's: it has an
+   adapter of its own, and C reaches it only by its export's name, while the
+   lambda's value keeps the entry of the record that is no export. *)
 module Callback = struct
   type shape =
     | Scalar of Ty.t
@@ -946,11 +950,15 @@ module Callback = struct
      subject borrows one mutably, and a `^T` parameter ends one. *)
   and held = Made | Borrowed | Written | Ended
 
-  type t = { symbol : string; takes : shape list; gives : shape; here : bool; entry : string }
+  type t = { symbol : string; takes : shape list; gives : shape; here : bool; entry : string; export : bool }
 
   let entry symbol = symbol ^ ".c"
   let shared_entry package symbol = Printf.sprintf "%s$entry %s" package symbol
   let adapter symbol = symbol ^ ".adapter"
+
+  (* The adapter of [c]: an export record's is named apart from the
+     lambda's value's. *)
+  let adapter_of c = if c.export then c.symbol ^ ".export.adapter" else adapter c.symbol
 
   let rec spell = function
     | Scalar t -> Ty.to_string t

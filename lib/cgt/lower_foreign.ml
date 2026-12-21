@@ -154,6 +154,10 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   match t with
   | _ when Tty.prim t = Some (Tst.Intrinsic.Bool, []) -> Foreign.Bool
   | _ when Tty.prim t = Some (Tst.Intrinsic.Unit, []) -> Foreign.Unit
+  (* A context is the address of the subject's place (§3.8), whatever
+     reference type it is: a reference struct, or an intrinsic one such as
+     a `ListRef` or a worker pool, which pass 5 accepts as a context too. *)
+  | _ when context st t -> Foreign.Address
   | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
   | _ when Types.is_text t || Types.is_list t -> Foreign.View
   | _ when Option.is_some (Types.array_of t) -> Foreign.Address
@@ -167,8 +171,6 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
          passed the place's address (spec ffi.md §5.1). *)
       | Some (Types.Handle { Tst.Handle.extern = Some _; _ }) -> Foreign.Address
       | Some (Types.Handle _) -> Foreign.Handle
-      (* A context is the address of the subject's place (§3.8). *)
-      | _ when context st t -> Foreign.Address
       | _ -> Foreign.Value)
   (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
      build. *)

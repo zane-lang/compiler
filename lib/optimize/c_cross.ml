@@ -26,7 +26,10 @@ type program = {
 let program ir (foreign : Foreign.t list) (callbacks : Callback.t list) =
   let thunks = Hashtbl.create 16 and by_symbol = Hashtbl.create 16 in
   List.iter (fun (f : Foreign.t) -> Hashtbl.replace thunks f.Foreign.thunk f) foreign;
-  List.iter (fun (c : Callback.t) -> if c.Callback.here then Hashtbl.replace by_symbol c.Callback.symbol c) callbacks;
+  (* A function value's entry, never an exported lambda's export record. *)
+  List.iter
+    (fun (c : Callback.t) -> if c.Callback.here && not c.Callback.export then Hashtbl.replace by_symbol c.Callback.symbol c)
+    callbacks;
   { ir; thunks; callbacks = by_symbol }
 
 (* ---------------------------------------------------------------------- *)

@@ -9,8 +9,10 @@
 /// frame, and a lambda declared at package scope that writes the frame
 /// count; `peek`, a read-only method, has C call a lambda that reads the
 /// app through `this Running[App]`, with C's context a `const void *`.
-/// `total` passes C a copy of a `Pair` as an ordinary parameter: a value
-/// type is never a foreign method's subject.
+/// `walk` passes C a `ListRef[I64]`, an intrinsic reference type, as a
+/// context, whose lambda indexes it. `total` passes C a copy of a `Pair`
+/// as an ordinary parameter: a value type is never a foreign method's
+/// subject.
 package contexts;
 
 alias Unit = @primitives$Unit;
@@ -55,6 +57,7 @@ Unit runLoop(this Running[App], onResize [Unit|this Running[App], I32, I32] mut,
 		onFrame [I64|this Running[App], I64] mut, frames I32) mut foreign "app_run_loop";
 I64 peek(this Running[App], size [I64|this Running[App], I64]) foreign "app_peek";
 I64 total(p Pair) foreign "pair_total";
+I64 walk(this @primitives$ListRef[I64], at [I64|this @primitives$ListRef[I64], I64]) foreign "nums_walk";
 
 /// A lambda declared at package scope with a context subject.
 counted I64(this Running[App], n I64) mut {
@@ -74,5 +77,9 @@ Unit main(out Out) {
 	out!show(String(running.app.sizes[I64(3)]));
 	out!show(String(running:peek(I64(this Running[App], at I64) => this.app.sizes[at])));
 	out!show(String(total(Pair(I64(40), I32(2)))));
+	nums @primitives$ListRef[I64] = @primitives$ListRef(I64);
+	nums!push(I64(5));
+	nums!push(I64(7));
+	out!show(String(nums:walk(I64(this @primitives$ListRef[I64], at I64) => this[at])));
 	return Unit();
 }

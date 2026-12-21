@@ -1,0 +1,39 @@
+/// An exported lambda that is also a foreign method's callback (ffi.md
+/// §3.8, packages.md §8.2, §8.5): `add` is exported as `tally_add`, whose
+/// `this Tally mut` subject is a C-held object the host holds, and is also
+/// the function value `tally_local` passes `twice`, whose subject, a
+/// `Tally` of the library's own, C hands back to it as a context. The two
+/// C entries pass the subject differently, so each has its own.
+package ctx;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+type Tally = #struct {
+	total I64;
+}
+
+Tally(start I64) => init{ total = start; }
+
+make ^Tally(start I64) {
+	return Tally(start);
+} export "tally_new";
+
+add I64(this Tally, n I64) mut {
+	this.total = @operators$add(this.total, n);
+	return this.total;
+} export "tally_add";
+
+total I64(this Tally) => this.total export "tally_total";
+
+I64 twice(this Tally, f [I64|this Tally, I64] mut, n I64) mut foreign "ctx_twice";
+
+/// A `Tally` that is no C-held object, written twice through `add` by C.
+local I64(start I64) {
+	t Tally = Tally(start);
+	return t!twice(add, I64(5));
+} export "tally_local";
+
+end Unit(tally ^Tally) {
+	return Unit();
+} export "tally_end";

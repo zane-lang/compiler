@@ -3309,6 +3309,54 @@
   (diff golden/plugin.plugin.out plugin.plugin.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/pluginContexts))
+ (targets pluginContexts.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginContexts.plugin.library --package fixtures/pluginContexts/ctx)))
+
+(rule
+ (deps (source_tree fixtures/pluginContexts))
+ (targets pluginContexts.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginContexts.plugin.optimized.library --optimize --package fixtures/pluginContexts/ctx)))
+
+(rule
+ (deps fixtures/pluginContexts/host.c)
+ (targets pluginContexts.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginContexts.host.exe fixtures/pluginContexts/host.c)))
+
+(rule
+ (deps pluginContexts.plugin.library pluginContexts.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginContexts.plugin.checked.out.actual
+    (run ./pluginContexts.host.exe pluginContexts.plugin.library pluginContexts.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginContexts.plugin.out pluginContexts.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginContexts.plugin.library pluginContexts.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginContexts.plugin.unchecked.out.actual
+    (run ./pluginContexts.host.exe pluginContexts.plugin.optimized.library pluginContexts.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginContexts.plugin.out pluginContexts.plugin.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/pluginDepth))
  (targets pluginDepth.plugin.library)
  (action
