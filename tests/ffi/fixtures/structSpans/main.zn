@@ -44,6 +44,13 @@ type Vec2 = struct {
 
 Vec2(x F32, y F32) => init{ x; y; }
 
+type Path = struct {
+	from @primitives$List[Vec2];
+	to @primitives$List[Vec2];
+}
+
+Path() => init{ from = @primitives$List(Vec2); to = @primitives$List(Vec2); }
+
 type Block = struct {
 	channel I32;
 	samples @primitives$List[F32];
@@ -82,6 +89,7 @@ Leaf(weight I32, owner Owner) => init{ weight; owner; }
 
 I64 sumEvents(events @primitives$List[Event]) foreign "sum_events";
 F64 sumVecs(vecs @primitives$List[Vec2]) foreign "sum_vecs";
+F64 pathLength(path Path) foreign "path_length";
 F64 blockTotal(block Block) foreign "block_total";
 F64 constTotal(block Block) foreign "const_total";
 String firstCode(events @primitives$List[Event]) foreign "first_code";
@@ -116,6 +124,10 @@ Unit main(out Out) {
 	vecs!push(Vec2(F32(2.0), F32(3.0)));
 	vecs!push(Vec2(F32(4.0), F32(5.0)));
 	out!show(String(sumVecs(vecs)));
+	path Path = Path();
+	path.from!push(Vec2(F32(1.0), F32(2.0)));
+	path.to!push(Vec2(F32(3.0), F32(4.0)));
+	out!show(String(pathLength(path)));
 
 	left Block = Block(I32(1));
 	left.samples!push(F32(0.25));

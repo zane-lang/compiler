@@ -96,8 +96,11 @@ let zane_offsets st span t ms =
       List.mapi (fun i _ -> offsets.(order.(i))) ms
 
 (* The structs a plan converts the elements of, as they are found: each
-   element type with its index, and each index's layout once known. *)
+   element type with its index, and each index's layout once known; and
+   the stride of each element type C reads in place, so that a struct with
+   many lists of one such type walks it once. *)
 type builder = {
+  in_place : (Tty.t, int) Hashtbl.t;
   mutable indexes : (Tty.t * int) list;
   mutable layouts : (int * Plan.layout) list;
   mutable next : int;
@@ -153,7 +156,7 @@ let rec pieces ?(path = []) b st span ~narrow (t : Tty.t) zane c : Plan.piece li
 and element b st span (e : Tty.t) : Plan.element =
   let e = Tty.strip_mode e in
   let stride = stride st span e in
-  if Types.scalar e then Plan.In_place { stride }
+  if Types.scalar e || Hashtbl.mem b.in_place e then Plan.In_place { stride }
   else
     match List.assoc_opt e b.indexes with
     | Some n -> Plan.Struct n
@@ -166,6 +169,7 @@ and element b st span (e : Tty.t) : Plan.element =
         if identity ps ~zane:stride ~c:c_size then begin
           b.next <- n;
           b.indexes <- List.remove_assoc e b.indexes;
+          Hashtbl.replace b.in_place e stride;
           Plan.In_place { stride }
         end
         else begin
@@ -181,7 +185,7 @@ and element b st span (e : Tty.t) : Plan.element =
    wide in its count and room as its slot holds it. *)
 let plan st span ~narrow (t : Tty.t) : Plan.t option =
   let t = Tty.strip_mode t in
-  let b = { indexes = []; layouts = []; next = 0; walk = walk () } in
+  let b = { in_place = Hashtbl.create 4; indexes = []; layouts = []; next = 0; walk = walk () } in
   match pieces b st span ~narrow t 0 0 with
   | exception Not_c -> None
   | [ Plan.Span { element = Plan.In_place _; _ } ] when Types.is_list t -> None

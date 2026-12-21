@@ -41,8 +41,15 @@ typedef struct {
 	owner_t owner;
 } leaf_t;
 
+/* Two lists of one element type C reads in place. */
+typedef struct {
+	zane_span from; /* vec2_t */
+	zane_span to;   /* vec2_t */
+} path_t;
+
 int64_t sum_events(zane_span events);
 double sum_vecs(zane_span vecs);
+double path_length(path_t path);
 double block_total(block_t block);
 double const_total(const block_t block);
 zane_bytes first_code(zane_span events);

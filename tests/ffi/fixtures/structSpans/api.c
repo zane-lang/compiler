@@ -17,6 +17,10 @@ double sum_vecs(zane_span vecs) {
 	return total;
 }
 
+double path_length(path_t path) {
+	return sum_vecs(path.from) + 10 * sum_vecs(path.to);
+}
+
 double block_total(block_t block) {
 	const float *s = block.samples.data;
 	double total = block.channel * 1000.0;
