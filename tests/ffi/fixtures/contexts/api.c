@@ -6,7 +6,7 @@ void app_run_loop(void *app, void (*on_resize)(void *app, int32_t w, int32_t h),
 	(void)on_frame(app, frames);
 }
 
-int64_t app_peek(void *app, int64_t (*size)(void *app, int64_t at)) {
+int64_t app_peek(const void *app, int64_t (*size)(const void *app, int64_t at)) {
 	int64_t sum = 0;
 	for (int64_t at = 1; at <= 3; at++) sum += size(app, at);
 	return sum;

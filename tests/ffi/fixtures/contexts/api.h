@@ -9,7 +9,7 @@ void app_run_loop(void *app, void (*on_resize)(void *app, int32_t w, int32_t h),
 
 /* Calls `size` with the context `app` and each of 1, 2 and 3, and returns
    the sum of what it returns. */
-int64_t app_peek(void *app, int64_t (*size)(void *app, int64_t at));
+int64_t app_peek(const void *app, int64_t (*size)(const void *app, int64_t at));
 
-/* Reads its subject, a copy of a C-compatible value. */
+/* Reads a copy of a C-compatible value. */
 int64_t pair_total(pair p);

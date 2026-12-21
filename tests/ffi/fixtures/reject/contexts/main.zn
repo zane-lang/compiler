@@ -1,11 +1,11 @@
 /// Foreign methods' subjects and contexts that the compiler refuses (ffi.md
-/// §3.8): a `mut` method on a C-compatible value type, whose copy
-/// C cannot write back; a method on a value type that is not C-compatible;
-/// a context C declares other than as a `void *`; and function values
+/// §3.8): methods on value types, C-compatible or not, `mut` or not, since
+/// a foreign method's subject is a reference type; a context C declares
+/// other than as a `void *` or `const void *`; and function values
 /// whose subject is not the context of the method they are passed to: one
 /// passed to a function, one of another type, a `this T mut` one passed
-/// to a method that is not `mut`, one whose C parameter is not a
-/// `void *`, and one passed to a method on a value type.
+/// to a method that is not `mut`, one whose C parameter is no
+/// `void` pointer, and one passed to a method on a value type.
 package contexts;
 
 alias I64 = @primitives$I64;
@@ -31,7 +31,6 @@ type Other = #struct {
 Unit bump(this Pair) mut foreign "pair_bump";
 I64 size(this Titled) foreign "title_size";
 I64 loose(f [I64|this App, I64]) foreign "loose";
-I64 constContext(this App) foreign "const_context";
 I64 typedContext(this App) foreign "typed_context";
 I64 otherSubject(this App, f [I64|this Other, I64]) foreign "other_subject";
 I64 readOnly(this App, f [I64|this App, I64] mut) foreign "read_only";
