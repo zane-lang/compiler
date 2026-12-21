@@ -1323,8 +1323,7 @@ join of the pool's threads waits for calls still running there, and each
 other library's destructor too, and on Windows a destructor whose flush waits for a mutex a thread
 `ExitProcess` ended may hold. So a stop writes out the stopping library's
 output and nothing else: what the host's C library buffers and what
-another Zane library buffers are lost
-([`../spec-divergences.md`](../spec-divergences.md) §25). A fault's stop
+another Zane library buffers are lost, as `packages.md` §6.3 states. A fault's stop
 writes the library's output only where `zane_flush_output_in_fault` can
 without blocking: a pipe's output is dropped on Windows and on systems
 other than Linux. Everything a call

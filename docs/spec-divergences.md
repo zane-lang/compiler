@@ -211,35 +211,6 @@ section, or the spec limits the rule to aliases it can see.
 
 ---
 
-## 25. A stop inside a dynamic library writes out only that library's output
-
-**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/7cfe2f9/spec/packages.md#63-a-program-ends-with-an-exit-status)
-§6.3: "A stop inside a dynamic library ends the host's whole process, as a
-stop ends a program." It leaves open whether the process writes out the output
-the host's C library has buffered, and the output another Zane library in
-the same host has printed and not yet written.
-
-**Compiler** — the stopping library writes out what it printed and the
-stop's message, then ends the process with status 1 by `_exit`, or
-`TerminateProcess` on Windows, without running any `atexit` handler or
-library destructor. The host's buffered `stdio` output and another
-library's buffered output are lost. A fault's stop (a full region or
-stack, `runtime/region.c`) writes the stopping library's output only where
-it can without blocking, so on Windows, and on systems other than Linux,
-output bound for a pipe is lost too. Running the destructors instead could
-keep the process alive indefinitely, since a library's destructor joins its
-pool's threads. `zane_stops` in `runtime/main.c` is the decision,
-[`design/ffi.md`](design/ffi.md) ffi-F21 states why, and
-`tests/ffi/fixtures/pluginStop` holds it.
-
-A host observes the difference only when it, or another Zane library it
-loaded, has output buffered when the stop comes.
-
-To reconcile the two, the spec states which output a stop writes out in a
-host's process.
-
----
-
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on
@@ -273,8 +244,9 @@ shadowing for every declaration, which the compiler had forbidden for locals
 alone, the next, which was §21, when a parameter of kind `A` began carrying
 a requirement of `B` that `A` declares under its own name, the next,
 which was §18, when the checker stopped accepting a veiled value where
-another type is expected, and the last, which was §19, when the compiler
-implemented associated aliases.
+another type is expected, the next, which was §19, when the compiler
+implemented associated aliases, and the last, which was §25, when the spec
+stated which output a stop inside a dynamic library writes out.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -658,3 +630,16 @@ implemented associated aliases.
   declare alike, and drops a requirement that writes an alias `A or B`
   does not carry ([`design/semantics.md`](design/semantics.md) §9, "A
   kind's requirements").
+
+- **A stop inside a dynamic library writes out only that library's
+  output.** The spec stated that a stop inside a dynamic library "ends the host's
+  whole process, as a stop ends a program", and left open whether the
+  output the host's C library and another loaded library had buffered is
+  written. The compiler writes the stopping library's output and the
+  stop's message, then ends the process without running any `atexit`
+  handler or library destructor. Spec
+  [#335](https://github.com/zane-lang/spec/pull/335) adopted that rule:
+  the library writes what it printed, then a message naming the stop, and
+  output the host or another library has not yet written is lost
+  ([`packages.md`](https://github.com/zane-lang/spec/blob/4f88107/spec/packages.md#63-a-program-ends-with-an-exit-status)
+  §6.3, [`design/ffi.md`](design/ffi.md) ffi-F21).
