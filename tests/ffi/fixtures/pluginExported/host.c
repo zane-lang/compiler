@@ -96,7 +96,8 @@ static void run(void *library, const char *which) {
 	printf("clip_count: %s\n", count && *count > 0 && clip_count == -1 ? "the plugin's own" : "the host's");
 	printf("clip_seen: %s\n", seen(library) ? "right" : "wrong");
 #ifdef _WIN32
-	printf("clip_hidden: not offered\n");
+	/* COFF has no visibility, so the DLL offers it (docs/design/ffi.md ffi-F9). */
+	printf("clip_hidden: %s\n", find(library, "clip_hidden") ? "not offered" : "missing");
 #else
 	show(library, "clip_hidden");
 #endif

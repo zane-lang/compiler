@@ -307,7 +307,7 @@ class OptimizationTests(unittest.TestCase):
         self.assertTrue(result.stderr.startswith("usage: zanec"), result.stderr)
         self.assertFalse(kind.exists())
 
-    def test_a_c_name_of_an_exported_library_built_before_the_plugin_occurs_once(self):
+    def test_a_c_name_defined_by_the_plugin_and_an_exported_library_built_before_it_is_refused(self):
         # The library's C is in its object, so the compiler reads the C names
         # it defines there (packages.md §8.2).
         sources = {

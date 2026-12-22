@@ -130,9 +130,10 @@ val write_backs : Tst.Assembly.package list -> Tst.Nodes.Program.t -> output:str
     build without [root] builds a library, whose C globals are renamed for
     fetching to stamp. A stamped dependency's archives are renamed after
     the C names that [link]'s objects define with the dependency's prefix
-    (docs/design/ffi.md ffi-F15). The packages that keep their C
-    names in a [plugin] build or a test build are marked (ffi-F9). The modules of the dependency's C whose hashes
-    match [hashes], the rows its release published, are retained for an
+    (docs/design/ffi.md ffi-F15). A package whose C names
+    the build offers a host, in a [plugin] build or a test build, keeps its
+    objects and archives as they are (ffi-F9). The modules of the dependency's
+    C whose hashes match [hashes], the rows its release published, are retained for an
     optimized build to inline (ffi-F13). *)
 val c_modules :
   ?target:string ->

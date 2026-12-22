@@ -34,11 +34,14 @@
      program whose optimized build may print otherwise (spec ffi.md §5.5),
      and `golden/reject.NAME.err` what it reports for
      `fixtures/reject/NAME`, or, when that fixture holds a file named
-     `build`, what `zanec --build` reports for it, or
+     `build` or `library`, what `zanec --build` or `zanec --library`
+     reports for it, or
      `golden/reject.NAME.ll.err` what `zanec --ll` reports for one only
      codegen refuses, `golden/NAME.released.out` what the fixture's
      root prints linked against releases of its other packages, which
-     `released` builds, and `golden/NAME.released.calls` what of those
+     `released` builds, or, beside a `golden/NAME.plugin.out`, what the
+     C host prints given the plugin linked against them, and
+     `golden/NAME.released.calls` what of those
      packages the optimized build still calls, having inlined the rest
      of what it retained of their C, and `golden/NAME.plugin.out` what
      the C host `fixtures/NAME/host.c` prints, given the fixture built into

@@ -196,7 +196,7 @@ let renamed_apart ~library ~triple ~global_prefix p names =
     (if not p.keeps_names then Result.map fst (Rewrite.rename ~rename:by_name bytes)
      else if library then Rewrite.export ~exported:(fun s -> by_name s <> None) bytes
      else Ok bytes)
-    |> Result.map_error (Printf.sprintf "cannot rename %s: %s" what)
+    |> Result.map_error (Printf.sprintf "cannot rewrite the symbols of %s: %s" what)
   in
   let ( let* ) = Result.bind in
   let rec all f = function
@@ -260,7 +260,7 @@ let unretained packages =
   List.map (fun p -> if p.labels = None then p else { p with sources = []; glue = []; thunks = []; labels = None }) packages
 
 (* One package's C as one module, its globals renamed, in [ctx], with its
-   objects and archives renamed to match. The names its objects define are
+   objects and archives, as [renamed_apart] gives them. The names its objects define are
    renamed in the module first, declarations too, so the module's uses
    reach the objects' definitions; then every name renamed in the module
    renames the objects, so an object's uses reach the module's. *)

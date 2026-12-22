@@ -245,7 +245,7 @@ let analyze ?(c = []) ?placeholder packages =
    exports. *)
 type root_kind = Program | Plugin
 
-(* A root that declares `main` is a program's; one that declares none is a
+(* A root that declares a function `main` is a program's; one that declares none is a
    plugin's when it carries an export line or declares an exported lambda,
    and an error otherwise, however far the build goes. This is the only
    check for `main`: lowering assumes it. *)

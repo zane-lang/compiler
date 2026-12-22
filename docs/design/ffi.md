@@ -228,7 +228,8 @@ static library is read member by member with LLVM's archive reader
 (`lib/foreign/object_stubs.cpp`) when the package's C is compiled, so a
 check reports what a build would: a member for another architecture than
 the build's target is refused there, naming the member, rather than at
-the link. Each member is renamed (ffi-F9) and
+the link. Each member is renamed, unless the build offers a host the package's C
+names (ffi-F9), and
 written back as a static library by LLVM's archive writer
 (`lib/codegen/archive_stubs.cpp`), in the archive format the target's linker reads:
 GNU's for ELF, Darwin's for Apple's targets and COFF's for Windows, with
@@ -744,7 +745,7 @@ object carries its renamed C whichever build links it. The link then
 undoes the renaming (`Build.offer_c_names`): each object it takes, the
 program's own, the C's and each `--link` file, that names a symbol with
 one of those packages' prefixes is rewritten by the object rewriter,
-`PREFIX%c$NAME` becoming `NAME` in definitions and references alike. One
+`PACKAGE$%c$NAME` becoming `NAME` in definitions and references alike. One
 rule so covers C compiled with the root, a source holding assembly, and a
 release's object, in optimized and unoptimized builds. Those packages'
 archives are never renamed, so an archive's member reaches the package's C,
@@ -753,7 +754,8 @@ does, when code already linked uses one of its symbols, so a name that only
 an unused member defines is not offered.
 
 The definitions keep the visibility the C gives them, default unless a
-`visibility` attribute hides one. On COFF each object also gains an
+`visibility` attribute hides one. COFF has no visibility, so a DLL offers a
+hidden definition too. On COFF each object also gains an
 `/EXPORT:` directive for each such name it defines (`Rewrite.export`), in
 the one `.drectve` section lld reads. A thread-local definition gets none
 there: its address differs on each thread, while `GetProcAddress` gives
@@ -769,8 +771,9 @@ of them the C name of an exported lambda. `Driver.offered` reads every
 name they define, from their modules and archives and from the `--link`
 objects, and reports a second definition with both packages (`packages.md`
 §8.2). Under their C names these symbols are ordinary C symbols: another package's C
-that declares one reaches it, as it reaches an exported lambda, and so does
-C that calls a library function of the same name.
+that declares one reaches it, as it reaches an exported lambda. One of these
+packages that defines a function of the C library's, such as `strlen`, so
+defines it for all the C of the build.
 
 **ffi-F10. A foreign call is one CGT node, with its arguments laid out for C.**
 Lowering gives each foreign verb a Zane function whose body is one
@@ -1467,7 +1470,7 @@ and `function_result`, or the C-held objects of ffi-F22): no abort type, a
 subject only of a type whose objects C may hold, and a C identifier for
 the exported symbol, the string after `export`. The program's `exports` lists the exported
 lambdas the build gives C symbols: the root's own and those of the
-libraries its export lines name, each C name once (§8.3), and none in a
+libraries its export lines name, each C name once (§8.2), and none in a
 build without a root, where an exported lambda stays an ordinary lambda
 constant.
 
@@ -1777,7 +1780,10 @@ running program makes.
   that both have started, indexes past an array's end on another thread: the process ends at once with the stop's
   message, before either spawned call returns and without running the
   host's `atexit` handler, which would print a line (ffi-F21). `fixtures/testHost` is a test package whose C
-  calls the exports of a library its export line names and its own.
+  calls the exports and the C of a library its export line names, and its own
+  exports. `fixtures/pluginExported`'s host finds the C of a library an export
+  line names by its C names, compiled with the plugin and from a release, and
+  `fixtures/reject/exportedNames` defines one C name in two such packages (ffi-F9).
   `fixtures/contexts` passes a generic reference struct holding a value
   type of a string and a list as the context of a `mut` method, whose
   function values write it through `this T mut`, and of a read-only one

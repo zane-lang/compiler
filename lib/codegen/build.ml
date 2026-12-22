@@ -1,4 +1,4 @@
-(* A module to a : the target machine writes an object file, and the
+(* A module to a binary: the target machine writes an object file, and the
    system's C compiler links it with the runtime (docs/design/lowering.md low-L2, low-L17). *)
 
 external normalize_triple : string -> string = "zane_normalize_triple"
@@ -1381,9 +1381,9 @@ let c_object ?target ?cache ?(library = false) m dir =
           Ok (match stem with Some stem -> keep_c_files stem files | None -> files))
 
 (* The program's object [obj] and [c], with the objects of [link] among
-   [c]'s, for the link. When the build offers the C names of the packages whose C
-   prefixes [offered] holds, each object that names one of their globals is
-   written to [dir] with the C name in place of it, so every definition and
+   [c]'s, for the link. When the build offers the C names of the packages whose
+   C prefixes [offered] holds, each object that names one of their globals is
+   rewritten, [obj] in place and any other to [dir], with the C name for it, so every definition and
    reference meets under the C name, whichever build made the object
    (docs/design/ffi.md ffi-F9). *)
 let offer_c_names ~library ~triple ~offered ~link m obj dir (c : c_files) =

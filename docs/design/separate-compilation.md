@@ -40,7 +40,8 @@ In a program's or a plugin's build the first package is the root, whose
 and none of its
 exported lambdas gets a C symbol: the build that names the library in an
 export line defines that symbol, calling the adapter the library's object
-defines ([`ffi.md`](ffi.md) ffi-F20).
+defines ([`ffi.md`](ffi.md) ffi-F20), and gives the library's C its C names
+back (ffi-F9).
 
 **sep-C2. A dependency is read from source.** The compiler type-checks against a
 dependency's source, the same `.zn` files its objects were built from at the
