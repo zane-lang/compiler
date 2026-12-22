@@ -8,7 +8,6 @@
 #include "zane_internal.h"
 
 #include <errno.h>
-#include <inttypes.h>
 #include <locale.h>
 #include <math.h>
 
@@ -213,18 +212,15 @@ static void zane_text_special(zane_text *out, double value) {
 	zane_text_from_buffer(out, name, (int)strlen(name));
 }
 
-void zane_text_i32(zane_text *out, int32_t value) {
-	char buffer[32];
-	int length = snprintf(buffer, sizeof buffer, "%" PRId32, value);
-	if (length < 0 || (size_t)length >= sizeof buffer) zane_broken("formatting an I32");
-	zane_text_from_buffer(out, buffer, length);
-}
+void zane_text_i32(zane_text *out, int32_t value) { zane_text_i64(out, value); }
 
 void zane_text_i64(zane_text *out, int64_t value) {
 	char buffer[32];
-	int length = snprintf(buffer, sizeof buffer, "%" PRId64, value);
-	if (length < 0 || (size_t)length >= sizeof buffer) zane_broken("formatting an I64");
-	zane_text_from_buffer(out, buffer, length);
+	int sign = value < 0;
+	buffer[0] = '-';
+	/* Negated as unsigned, since the least I64 has no positive counterpart. */
+	uint64_t magnitude = sign ? -(uint64_t)value : (uint64_t)value;
+	zane_text_from_buffer(out, buffer, sign + zane_write_digits(buffer + sign, magnitude));
 }
 
 void zane_text_bytes(zane_text *out, const zane_list *bytes) {
