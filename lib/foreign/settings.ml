@@ -100,6 +100,46 @@ let relative_parts path =
     in
     walk 0 [] parts
 
+(* An `archive` row's archive that is downloaded (spec ffi.md §2.4): its URL
+   without the fragment, and the SHA-256 the fragment gives, in lower case. *)
+type download = { url : string; sha256 : string }
+
+(* The download that [value], an `archive` row's value, names, or why it
+   names none; [None] when it is a path. A value holding `://` is a URL,
+   whatever its scheme. *)
+let download value =
+  let scheme = "https://" and marker = "#sha256=" in
+  let holds part =
+    let n = String.length part in
+    let rec from i = i + n <= String.length value && (String.sub value i n = part || from (i + 1)) in
+    from 0
+  in
+  let refused why = Some (Error (Printf.sprintf "`%s` %s" value why)) in
+  let after n = String.sub value n (String.length value - n) in
+  if not (holds "://") then None
+  else if not (String.starts_with ~prefix:scheme value) then
+    refused "is not an HTTPS URL; an archive is downloaded from a URL that starts with `https://`"
+  else if String.exists (function '\000' .. ' ' | '\127' -> true | _ -> false) value then
+    refused "holds a space or a control character, which a URL writes as `%` and two hexadecimal digits"
+  else if (match after (String.length scheme) with "" -> true | rest -> List.mem rest.[0] [ '/'; '?'; '#'; ':'; '@' ]) then
+    refused "names no host"
+  else
+    let hex = function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false in
+    let start = Option.value ~default:(String.length value) (String.index_opt value '#') in
+    let fragment = after start in
+    let digits = String.length marker in
+    (* Coda reads an unquoted `#` as the start of a comment, so a URL written
+       without quotes arrives here without its fragment. *)
+    if fragment = "" then
+      refused
+        "gives no SHA-256: write `#sha256=` and the archive's 64 hexadecimal digits after the URL, and quote the whole value, since an unquoted `#` starts a comment"
+    else if
+      String.starts_with ~prefix:marker fragment
+      && String.length fragment = digits + 64
+      && String.for_all hex (after (start + digits))
+    then Some (Ok { url = String.sub value 0 start; sha256 = String.lowercase_ascii (after (start + digits)) })
+    else refused "does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits"
+
 let problem path row message = Diagnostic.in_file path (Printf.sprintf "row %d: %s" row message)
 
 (* The rows of the `c` table, in the order they are written, or the
@@ -141,7 +181,11 @@ let checked path (number, setting, value, target) =
   | Some setting -> (
       let check =
         match setting with
-        | Source | Include | Archive -> Result.map (fun _ -> ()) (relative_parts value)
+        | Source | Include -> Result.map (fun _ -> ()) (relative_parts value)
+        | Archive -> (
+            match download value with
+            | Some download -> Result.map (fun _ -> ()) download
+            | None -> Result.map (fun _ -> ()) (relative_parts value))
         | Define -> ( match define_problem value with Some why -> Error why | None -> Ok ())
         | System ->
             if value <> "" && String.for_all (function ' ' | '\t' | '/' | '\\' -> false | _ -> true) value then Ok ()

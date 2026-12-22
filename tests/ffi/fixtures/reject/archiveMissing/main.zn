@@ -1,0 +1,7 @@
+package archiveMissing;
+
+alias Unit = @primitives$Unit;
+
+Unit main() {
+	return Unit();
+}

@@ -269,7 +269,7 @@ let c_code t (b : build) packages =
   | Compiled c -> Some c
   | Refused -> None
   | Not_compiled -> (
-      match Driver.c_code ?target:b.flags.target packages with
+      match Driver.c_code ?target:b.flags.target ?archives:b.flags.archives packages with
       | Ok c ->
           b.c <- Compiled c;
           b.c_problems <- [];

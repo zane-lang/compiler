@@ -1,0 +1,20 @@
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 1: `http://example.org/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` is not an HTTPS URL; an archive is downloaded from a URL that starts with `https://`
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 2: `file:///libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` is not an HTTPS URL; an archive is downloaded from a URL that starts with `https://`
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 3: `HTTPS://example.org/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` is not an HTTPS URL; an archive is downloaded from a URL that starts with `https://`
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 4: `https:///libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` names no host
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 5: `https://example.org/lib/libtally.a` gives no SHA-256: write `#sha256=` and the archive's 64 hexadecimal digits after the URL, and quote the whole value, since an unquoted `#` starts a comment
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 6: `https://example.org/lib/libtally.a#sha256=4f2a` does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 7: `https://example.org/lib/libtally.a#md5=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 8: `https://example.org/lib/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e800` does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 9: `https://example.org/lib tally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8` holds a space or a control character, which a URL writes as `%` and two hexadecimal digits
+File "fixtures/reject/archiveUrl/c.coda":
+Error: row 10: `https://example.org/lib/libtally.a` gives no SHA-256: write `#sha256=` and the archive's 64 hexadecimal digits after the URL, and quote the whole value, since an unquoted `#` starts a comment

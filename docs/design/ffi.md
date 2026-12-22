@@ -253,6 +253,25 @@ for a foreign verb's thunk is the verb's symbol and `.ffi`. The error names
 the verb and the C function in their place
 (`tests/ffi/fixtures/reject/undefinedC`).
 
+An `archive` row whose value is a URL (`ffi.md` §2.4) names a file that `zane`
+downloads, and `zanec` opens no connection. The two divide the work over two
+flags. `--url-archives OUT` writes the archives that the build's packages
+have downloaded for its target, a line `SHA256 URL PACKAGE` for each: the
+hash in lower case, the URL without its fragment, and the package as the
+`--package` flag names it, its stamp included. It reads each package's
+`c.coda` and no other file, so `zane` can run it before the archives are
+there, and a line that repeats an earlier one is left out. `--archives DIR`
+gives every other run the directory in which `zane` keeps each archive under
+its hash, and the archive is then read as one in the package is. `zanec`
+computes the file's SHA-256 on each read, with LLVM's `SHA256`, and refuses a
+file whose hash is not the row's, naming the row, the URL and the file
+(`tests/ffi/fixtures/reject/archiveHash`), so a file damaged after its
+download reaches no link. A run that compiles the package's C without the
+flag, or without the file, is an error at the row; `--compile-commands`
+reads no archive and needs neither. A value holding `://` that is not such a
+URL is an error in every run that reads the `c.coda`, whatever the row's
+target (`Foreign.Settings.download`).
+
 **ffi-F5. `zanec` reads a package's `c.coda` itself.** The settings live in the
 package's directory (`ffi.md` §2.3), beside the `.c` and `.h` files the
 compiler already reads from each `--package` directory, so they need no flags
@@ -262,7 +281,7 @@ to the `.c` files they match (a `.h` or any other file a pattern matches is
 not a C source and is skipped; a `*` matches within one directory name, as
 `vendor/*.c` and `vendor/*/*.c` do), and checks that every path stays inside the
 package's directory (`ffi.md` §2.3), which is the `--package` directory the
-compiler was given. A path that leaves it, or a
+compiler was given. An `archive` row's URL names no such path (ffi-F4). A path that leaves it, or a
 `source` pattern that matches nothing, is an error naming the file and the
 row.
 

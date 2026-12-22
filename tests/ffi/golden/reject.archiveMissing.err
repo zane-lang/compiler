@@ -1,0 +1,2 @@
+File "fixtures/reject/archiveMissing/c.coda":
+Error: row 1: `https://example.org/lib/libtally.a` is a downloaded archive, and `--archives` gives no directory that holds it

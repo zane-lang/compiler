@@ -1,0 +1,2 @@
+File "fixtures/reject/archiveHash/c.coda":
+Error: row 1: the SHA-256 of `fixtures/reject/archiveHash/archives/4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8`, the archive downloaded from `https://example.org/lib/libtally.a`, is `f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5` and not the row's; the file does not hold what the row names, so nothing links it (ffi.md §2.4)

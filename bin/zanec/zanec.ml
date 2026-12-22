@@ -51,12 +51,12 @@ let print_usage () =
   prerr_endline "usage: zanec [--cst|--sst] (SOURCE|-)";
   prerr_endline
     "       zanec [--check|--decls|--tst|--cgt|--ll|--build OUT [--tiered]|--library OUT|--object OUT|--tier-up OUT";
-  prerr_endline "              |--compile-commands OUT|--write-backs OUT]";
+  prerr_endline "              |--compile-commands OUT|--url-archives OUT|--write-backs OUT]";
   prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
   prerr_endline "             [--fixed-region BYTES] [--spawned-fixed-region BYTES] [--pack-aggregates] [--no-memoize]";
-  prerr_endline "             [--import PACKAGE:PATH=PACKAGE ...] [--build-argument ARGUMENT ...]";
+  prerr_endline "             [--import PACKAGE:PATH=PACKAGE ...] [--build-argument ARGUMENT ...] [--archives DIR]";
   prerr_endline "             --package [[STAMP]PATH=]DIR [--package [[STAMP]PATH=]DIR ...]";
   prerr_endline "       zanec --lsp [--zane PATH]";
   prerr_endline "       zanec --rewrite STAMP INPUT OUTPUT";
@@ -174,7 +174,7 @@ let generate ~plugin packages c_code build program =
       let* () = Driver.object_file ?target ~pack ~memoize ~c ~regions:build.regions ~optimize cgt output in
       let* () = Driver.write_hashes ~output (Driver.hashes_of packages c_code c) in
       Driver.write_arguments_marker ~output ~read:read_arguments
-  | Assembled | Check | Declarations | Typed | Compile_commands _ | Write_backs _ -> Ok ()
+  | Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Write_backs _ -> Ok ()
 
 (* Without `--root` or `--no-root`, the root needs its `main`, or the
    exports of a plugin package, once the program is lowered, since lowering
@@ -182,13 +182,13 @@ let generate ~plugin packages c_code build program =
 let needs_entry build =
   match (build.root, build.view) with
   | Some true, _ | None, (Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _) -> true
-  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _) -> false
+  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _) -> false
 
 (* What the view builds the root into. *)
 let built_into = function
   | Build _ | Object _ | Tier_up _ -> `Executable
   | Library _ -> `Library
-  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Write_backs _ -> `Other
+  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Url_archives _ | Write_backs _ -> `Other
 
 (* No tree is printed when semantics found a problem, since neither tree view
    can show a tree with holes in it. *)
@@ -199,16 +199,20 @@ let run_packages build =
   Cgt.Ref32.library := (match build.view with Library _ -> true | _ -> false);
   let* () = match build.view with Build _ | Library _ | Tier_up _ -> Driver.buildable build.root | _ -> Ok () in
   let root = Option.value build.root ~default:true in
-  let* packages =
-    Driver.assemble ~root ~imports:build.imports ~stamps:build.stamps build.packages
-  in
+  let assembled () = Driver.assemble ~root ~imports:build.imports ~stamps:build.stamps build.packages in
   match build.view with
+  (* This view reads no Zane source, so nothing is assembled. *)
+  | Url_archives output -> Driver.url_archives ?target:build.target ~stamps:build.stamps build.packages output
   | Assembled ->
+      let* packages = assembled () in
       print_string (Tree_graph.render (Tst.Assembly.to_node packages));
       Ok ()
-  | Compile_commands output -> Driver.compile_commands ?target:build.target packages output
+  | Compile_commands output ->
+      let* packages = assembled () in
+      Driver.compile_commands ?target:build.target packages output
   | Check | Declarations | Typed | Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _ -> (
-      let* c = Driver.c_code ?target:build.target packages in
+      let* packages = assembled () in
+      let* c = Driver.c_code ?target:build.target ?archives:build.archives packages in
       let* program = Driver.check ~c packages in
       let* kind = if needs_entry build then Driver.root_kind program else Ok Driver.Program in
       let* () = Driver.built_as kind (built_into build.view) in
