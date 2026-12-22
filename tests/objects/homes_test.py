@@ -31,7 +31,7 @@ BUILD_TIMEOUT = 300
 
 
 def run(*args, env=None):
-    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=BUILD_TIMEOUT, env=env)
+    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT, env=env)
     if result.returncode:
         raise AssertionError(f"{args}\n{result.stdout}{result.stderr}")
     return result.stdout
