@@ -1,0 +1,27 @@
+/// Declares constructors and associated functions of `words$String`.
+package json;
+
+import words$String;
+
+alias I64 = @primitives$I64;
+
+type Json = struct { raw I64; }
+Json(raw I64) => init{ raw; }
+
+String(value Json) => String.of(@primitives$String(value.raw));
+String{ value Json; note String = String("json entry"); } => note;
+String.quoted(value Json) => String("quoted");
+I64 String.measure(value Json) => @operators$add(value.raw, I64(1));
+String.named(value Json) => String("json's own");
+
+/// An implicit generic constructor, and a direct one that is not implicit.
+type Wrapped[T Type] = struct { held T; }
+Wrapped[T](held T Type) => init{ held; }
+implicit String(value Wrapped[T Type]) => String("implicit");
+String(value Wrapped[I64]) => String("named");
+
+/// `words$String` satisfies this kind through this package.
+kind FromJson = Type;
+FromJson(value Json);
+
+T decode(this Json, T FromJson) => T(this);

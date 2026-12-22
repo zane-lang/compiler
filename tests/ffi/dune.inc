@@ -385,6 +385,128 @@
   (diff golden/archives.out archives.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/argumentHomes))
+ (targets argumentHomes.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build argumentHomes.exe --package fixtures/argumentHomes/app --package fixtures/argumentHomes/feed --package fixtures/argumentHomes/grid --package fixtures/argumentHomes/json --package fixtures/argumentHomes/maps --package fixtures/argumentHomes/printing --package fixtures/argumentHomes/shapes --package fixtures/argumentHomes/words)))
+
+(rule
+ (deps (source_tree fixtures/argumentHomes))
+ (targets argumentHomes.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build argumentHomes.optimized.exe --optimize --package fixtures/argumentHomes/app --package fixtures/argumentHomes/feed --package fixtures/argumentHomes/grid --package fixtures/argumentHomes/json --package fixtures/argumentHomes/maps --package fixtures/argumentHomes/printing --package fixtures/argumentHomes/shapes --package fixtures/argumentHomes/words)))
+
+(rule
+ (deps (source_tree fixtures/argumentHomes))
+ (targets argumentHomes.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build argumentHomes.tiered.exe --tiered --package fixtures/argumentHomes/app --package fixtures/argumentHomes/feed --package fixtures/argumentHomes/grid --package fixtures/argumentHomes/json --package fixtures/argumentHomes/maps --package fixtures/argumentHomes/printing --package fixtures/argumentHomes/shapes --package fixtures/argumentHomes/words)))
+
+(rule
+ (deps (source_tree fixtures/argumentHomes))
+ (targets argumentHomes.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up argumentHomes.tier1 --package fixtures/argumentHomes/app --package fixtures/argumentHomes/feed --package fixtures/argumentHomes/grid --package fixtures/argumentHomes/json --package fixtures/argumentHomes/maps --package fixtures/argumentHomes/printing --package fixtures/argumentHomes/shapes --package fixtures/argumentHomes/words)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    argumentHomes.checked.out.actual
+    (run ./argumentHomes.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    argumentHomes.unchecked.out.actual
+    (run ./argumentHomes.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    argumentHomes.optimized.checked.out.actual
+    (run ./argumentHomes.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    argumentHomes.optimized.unchecked.out.actual
+    (run ./argumentHomes.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.optimized.unchecked.out.actual)))
+
+(rule
+ (deps argumentHomes.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./argumentHomes.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    argumentHomes.tiered.checked.out.actual
+    (run ./argumentHomes.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.tiered.checked.out.actual)))
+
+(rule
+ (deps argumentHomes.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./argumentHomes.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    argumentHomes.tiered.unchecked.out.actual
+    (run ./argumentHomes.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.out argumentHomes.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/assembly))
  (targets assembly.exe)
  (action

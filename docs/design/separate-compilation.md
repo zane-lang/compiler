@@ -171,6 +171,15 @@ copy is the same code, and the linker keeps one. An instance the library
 itself uses is in the library's objects, and a consumer that needs the same
 instance emits a copy that merges with it.
 
+A program links the package that declares each verb it calls, imported or
+not. A call `T(...)` or `T.name(...)` searches the home packages of its
+arguments' types ([types.md §3.11](https://github.com/zane-lang/spec/blob/6062dcd/spec/types.md)), and an
+instance runs matches declared there. A value of such a type reaches the
+caller only through imports, its own or those of a package it imports, and a
+build holds every package reached that way (sep-C13), so the declaring
+package is always in the build and its objects at the link.
+`tests/objects/homes_test.py` links such a program from objects built apart.
+
 A package constant of a library is shared the same way. Its function and
 its two variables ([`lowering.md`](lowering.md) low-L16) are emitted in every
 object that reads the constant, with `linkonce_odr` linkage, so one program

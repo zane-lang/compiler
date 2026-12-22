@@ -212,6 +212,17 @@ let init env ctx span fields =
       invalid span
   | Some built -> (
       match definition env built with
+      (* Only a constructor in the type's own package assigns its fields,
+         public ones included (types.md §3.7, §3.11). *)
+      | Some (_, Struct _) when Verb_signatures.home built <> Some (S.Package ctx.package) ->
+          List.iter (fun (f : N.Field_arg.t) -> ignore (expr env ctx f.N.Field_arg.value)) fields;
+          error env span
+            (Cite.spec "types.md" [ "3.7"; "3.11" ] @@ Printf.sprintf
+               "`init{ }` is valid only in a constructor declared in the home package of the type it \
+                builds, and %s is not the home of %s; a constructor here returns a value that another \
+                constructor of the type builds"
+               (quote ctx.package) (quote (Ty.to_string built)));
+          invalid span
       | Some (tid, Struct declared) ->
           let seen = Hashtbl.create 8 in
           let values = List.filter_map (init_field env ctx built tid declared seen) fields in

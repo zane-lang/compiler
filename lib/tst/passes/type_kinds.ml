@@ -571,8 +571,8 @@ let rec satisfies env (t : Ty.t) k =
   | Ty.Concept Ty.Type_value -> Ty.has_error_kind k
   | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind env t ~reference:(is_reference env t) k
 
-(* The first requirement of a declared kind in [k] that the concrete type
-   [t] has no match for, with a kind declaring it, when [t] is on a side of the axis
+(* Why the concrete type [t] has no match for the first requirement of a
+   declared kind in [k] that it misses, with a kind declaring it, when [t] is on a side of the axis
    [k] includes. *)
 let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
   match k with
@@ -621,8 +621,8 @@ let unsatisfied_because env (t : Ty.t) k =
             (quote (Ty.to_string o)) (quote tid.Ty.name)
       | true, Some (tid, m) ->
           Printf.sprintf
-            "the home package of %s declares no match for %s, a requirement of the kind %s"
-            (quote (Ty.to_string o)) m (quote tid.Ty.name)
+            "%s, a requirement of the kind %s"
+            m (quote tid.Ty.name)
       | _ ->
           Printf.sprintf "%s is %s, and %s takes only %s" (quote (Ty.to_string o))
             (if is_reference env o then "a reference type" else "a value type")

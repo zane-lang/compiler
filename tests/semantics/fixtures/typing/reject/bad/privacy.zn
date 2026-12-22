@@ -3,8 +3,8 @@ package bad;
 import lib$Thing;
 
 /// A `_` field is private to the package that declares its type, so neither a
-/// function nor a method on the type reaches it from here, and neither does an
-/// `init{ }`.
+/// function nor a method on the type reaches it from here. An `init{ }`, which
+/// would assign it, belongs to that package alone (types.md §3.7).
 Int peekThing(thing Thing) => thing._hidden;
 
 Int peekSubject(this Thing) => this._hidden;

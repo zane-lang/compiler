@@ -1,0 +1,96 @@
+/// Constructors, associated functions and operators found in the home package
+/// of an argument's type (types.md §3.11, generics.md §3.12). This package
+/// imports neither `json` nor `grid`: the values `feed` returns lead to
+/// what they declare.
+package app;
+
+import feed;
+import maps;
+import printing;
+import shapes;
+import words$String;
+import words$Out;
+import words$named;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+
+/// A match of `printing$Printable` in the package of the type that satisfies
+/// it, for a constructor of `words$String`.
+type Step = struct { size I64; }
+Step(size I64) => init{ size; }
+String(step Step) => String.of(@primitives$String(step.size));
+
+/// A generic match, whose instance this program emits.
+type Pair[T Type] = struct { left T; right T; }
+Pair[T](left T Type, right T) => init{ left; right; }
+String(pair Pair[T Type]) => String("a pair");
+
+/// An operator whose match is in the package of its right operand.
+printing$Vec +(left printing$Vec, right Step) => printing$Vec(@operators$add(left.x, right.size));
+
+/// A match that takes a second parameter, which the body converts.
+String(step Step, width printing$Width) => String.of(@primitives$String(@operators$add(step.size, width.columns)));
+
+/// A field constructor's match, whose entries have names of their own and
+/// whose default is what a body that leaves the entry out gets.
+String{ step Step; text String = String("the match's default"); } => text;
+
+/// Matches of a generic requirement and of one over an associated alias.
+alias Step.Part = Pair[I64];
+Pair[I64] part(this Step) => Pair(I64(1), I64(2));
+String.mixed(step Step, other U Type) => String("mixed");
+
+/// A reference type's constructor of a value type elsewhere.
+type Lamp = #struct { level I64; }
+Lamp(level I64) => init{ level; }
+String.dim(lamp Lamp) => String.of(@primitives$String(lamp.level));
+
+/// `core`-like associated functions of this package's own type overload with
+/// one another by their arguments.
+Step.from(size I64) => Step(size);
+Step.from(step Step) => Step(@operators$add(step.size, I64(1)));
+
+Unit main(out Out) {
+	out!show(String(feed$sample()));
+	out!show(String{ value = feed$sample(); });
+	out!show(String{ value = feed$sample(); note = String("noted"); });
+	out!show(String.quoted(feed$sample()));
+	out!show(String.of(@primitives$String(String.measure(feed$sample()))));
+
+	// Direct in `json` before generic in `words`, as in any overload set; a
+	// generic body reaches only the generic one.
+	out!show(String.named(feed$sample()));
+	out!show(named(feed$sample()));
+
+	// Requirements matched outside the home package of `words$String`.
+	out!show(printing$shown(feed$sample()));
+	out!show(printing$shown(Step(I64(7))));
+	out!show(printing$shown(Pair(I64(1), I64(2))));
+	out!show(printing$padded(Step(I64(7))));
+	out!show(printing$titled(feed$sample()));
+	out!show(String.of(@primitives$String(printing$pushed(printing$Vec(I64(1)), Step(I64(4))).x)));
+
+	out!show(printing$noted(feed$sample()));
+	out!show(printing$noted(Step(I64(1))));
+	out!show(printing$unnoted(Step(I64(1))));
+	out!show(printing$mixed(Step(I64(1))));
+	out!show(printing$partOf(Step(I64(1))));
+	out!show(String.of(@primitives$String(printing$picked(printing$Row(@primitives$Array([I64(10), I64(20), I64(30)])), feed$small()))));
+
+	// A type that satisfies a kind through what another package declares.
+	out!show(feed$decoded(String));
+
+	// A coercion site runs the implicit constructor it selected, and a call
+	// that names the constructor the one overload resolution selects.
+	out!show(feed$wrapped());
+	out!show(String(feed$wrapped()));
+
+	// One name on two types of one name, declared by one package.
+	out!show(String.of(@primitives$String(shapes$Point.at(feed$cell()).x)));
+	out!show(String.of(@primitives$String(maps$Point.at(feed$cell()).x)));
+
+	out!show(String.dim(Lamp(I64(3))));
+	out!show(String.of(@primitives$String(Step.from(Step.from(I64(5))).size)));
+	return Unit();
+}

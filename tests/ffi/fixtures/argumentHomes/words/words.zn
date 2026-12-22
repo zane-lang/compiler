@@ -1,0 +1,22 @@
+/// A string type of its own, and the console it is written to.
+package words;
+
+alias Unit = @primitives$Unit;
+
+type String = struct { text @primitives$String; }
+String.of(text @primitives$String) => init{ text; }
+implicit String(text @concepts$String) => String.of(@primitives$String(text));
+String.named(value T Type) => String("generic");
+
+/// The body's own package reaches `String.named(value T Type)` alone, which
+/// every instance runs.
+String named(value T Type) => String.named(value);
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text.text);
+	this.console!print(@primitives$String.escaped("\n"));
+	return Unit();
+}

@@ -52,7 +52,12 @@ geometry$Point(%primitives$Int, %primitives$Int)
   with its name, as it is declared:
   `geometry$Point{x %primitives$Int; y %primitives$Int}`. A positional
   constructor of the same types is a different verb, and keeps its
-  parentheses.
+  parentheses. The type may be another package's
+  ([types.md §3.11](https://github.com/zane-lang/spec/blob/6062dcd/spec/types.md)), and is named bare all
+  the same, `feed$Text(feed$Json)` for `words`'s `Text`. A package that
+  declares a constructor of one name and the same parameter types for two
+  types of one name writes the package of each type that is not its own:
+  `grid$maps$Point.at(grid$Cell)` beside `grid$shapes$Point.at(grid$Cell)`.
 - A generic verb's instance writes its arguments after its name, as a type
   does, and its parameter types with those arguments in place:
   `pkg$first[%primitives$Int](this pkg$List[%primitives$Int])`. An explicit

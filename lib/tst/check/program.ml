@@ -268,21 +268,26 @@ let declaration env (d : decl) : T.Decl.t option =
    typed at its arguments, into the instances the program carries. *)
 let veiled_subst = Subscripts.veiled_subst
 
-(* The `==` operators [d]'s body applies through `@kinds$Equal`'s requirement,
-   which give `@primitives$Bool` in each instance too (generics.md §3.3):
-   the body is checked veiled, quietly and without requests, before its
-   first instance, and [Operator_calls] files each such operator
-   ([Subscripts.equal_unread]). A subscript's instance is read where its
-   call site types it ([Subscripts.subscript_result]). *)
-let equal_operators env (d : decl) (s : S.t) =
-  if Subscripts.equal_unread env d s then
-    Subscripts.preread_equal env d (fun quiet -> ignore (check_body quiet d s (veiled_subst s)))
+(* What the calls in [d]'s body choose where it is declared, for its
+   instances to run: the `==` operators it applies through `@kinds$Equal`'s
+   requirement, which give `@primitives$Bool` in each instance too
+   (generics.md §3.3), and the verbs its constructor and operator calls
+   resolve to ([Chosen]). The body and the defaults are checked veiled,
+   quietly and without requests, before the first instance
+   ([Subscripts.unread]). A subscript's instance is read where its call site
+   types it ([Subscripts.subscript_result]). *)
+let read_ahead env (d : decl) (s : S.t) =
+  if Subscripts.unread env d s then
+    Subscripts.preread env d (fun quiet ->
+        let subst = veiled_subst s in
+        ignore (typed_defaults quiet ~report:false d s subst);
+        ignore (check_body quiet d s subst))
 
 let check_instance env (p : pending) =
   match p.p_sig.kind with
   | S.Subscript -> ()
   | _ -> (
-      equal_operators env p.p_decl p.p_sig;
+      read_ahead env p.p_decl p.p_sig;
       (match typed_defaults env ~report:false p.p_decl p.p_sig p.p_subst with
       | [] -> ()
       | values ->

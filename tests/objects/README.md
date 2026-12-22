@@ -223,6 +223,14 @@ loop over the commands; and a loop that pushes and could read an element
 of `this.adj` at an index out of range, which it never reads, so the
 program must not stop. Each build prints the same total.
 
+`homes_test.py` checks that a program links every package a call reaches
+through its arguments (types.md §3.11, generics.md §3.12). It builds each
+library package of `tests/ffi`'s `argumentHomes` into an object of its own,
+against only the packages that one reaches, and links the program with them,
+plain and optimized: what it prints is what the program built whole prints.
+It also checks that one package's associated function on two types of one
+name gets two symbols.
+
 `options_test.py` checks what `zanec` accepts for the options that name and
 stamp packages. A package name in `--package NAME=DIR` or an `--import` key
 is held to the lexer's identifier rule, so `bücher` and `_bücher` bind a

@@ -13,6 +13,14 @@ open Arguments
 open Handlers
 open Constructor_calls
 
+(* What an operator call at [span] does with its outcome: it files what a
+   generic body chose, and an instance runs it ([Chosen]). `@kinds$Equal`'s
+   `==` is answered by the operator a comparison of the two values selects,
+   so an instance resolves it again. *)
+let settle env ctx ~form span ~required (o : outcome) =
+  if not (Requirements.is_equal_requirement o.sig_) then Chosen.record env ctx ~form span ~required o.sig_;
+  Chosen.settled env ctx ~form span o
+
 let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   let left = expr env ctx left in
   let right = expr env ctx right in
@@ -31,15 +39,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   (* An operator on a veiled operand is one the kind of its type requires
      (generics.md §3.8), or one generic over the parameter, such as one on
      `Box[T]`, which an operand of another type brings. *)
-  let veiled =
-    List.fold_left
-      (fun kept (e : T.Expr.t) ->
-        match Requirements.veiled_param e.T.Expr.ty with
-        (* Both operands of one parameter bring its requirements once. *)
-        | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
-        | Some _ | None -> kept)
-      [] passed
-  in
+  let veiled = Requirements.veiled_params (List.map (fun (e : T.Expr.t) -> e.T.Expr.ty) passed) in
   let required =
     List.concat_map
       (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Operator && s.S.name = token))
@@ -60,6 +60,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
     (Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
     |> List.filter (fun (s : S.t) -> List.mem s.home homes))
     @ required @ literal_equal
+    |> Chosen.candidates env ctx ~form:Operation span
   in
   let missing () =
     match veiled with
@@ -71,7 +72,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   in
   let e =
     Call_sites.(
-      call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
+      call env ~flow ctx ~at:op.N.Operator.span ~missing ~settle:(settle env ctx ~form:Operation span ~required) (site Operator ~callee:(quote token) ~span ~handle actuals)
         [ cands ])
       op_node
   in
@@ -112,7 +113,10 @@ let flip_call env ~flow ctx span value handle =
   (* `~` over `@primitives$Bool`, which has no home package: the
      compiler's own (operators.md §2.2). *)
   let provided = if Ty.same value.T.Expr.ty Ty.bool_primitive then [ Intrinsics.flip_bool ] else [] in
-  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required @ provided in
+  let cands =
+    List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required @ provided
+    |> Chosen.candidates env ctx ~form:Flipped span
+  in
   let missing () =
     match veiled with
     | Some p -> Veiled.unrequired env span ~form:"operator" ~name:"`~`" p
@@ -121,7 +125,7 @@ let flip_call env ~flow ctx span value handle =
         (Printf.sprintf "no operator `~` is declared for %s in its home package"
            (quote (Ty.to_string value.T.Expr.ty)))
   in
-  Call_sites.(call env ~flow ctx ~missing (site Flip ~callee:"`~`" ~span ~handle [ actual ]) [ cands ])
+  Call_sites.(call env ~flow ctx ~missing ~settle:(settle env ctx ~form:Flipped span ~required) (site Flip ~callee:"`~`" ~span ~handle [ actual ]) [ cands ])
     (fun impl args handler ->
       match List.filter_map (function T.Arg.Value e -> Some e | T.Arg.Block _ -> None) args with
       (* The compiler's `~` is a call to `@operators$not`. *)

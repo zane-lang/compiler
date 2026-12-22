@@ -190,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (169)
+### With a default arm (173)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -243,10 +243,12 @@ file against the code.
 - `rebinding` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
+- `at_declaration` in `lib/tst/check/chosen.ml`
 - `capabilities` in `lib/tst/check/constants.ml`
 - `without_capabilities` in `lib/tst/check/constants.ml`
 - `constructor_call` in `lib/tst/check/constructor_calls.ml`
 - `constructor_named` in `lib/tst/check/constructor_calls.ml`
+- `constructors_reached` in `lib/tst/check/constructor_calls.ml`
 - `positional_constructor_call` in `lib/tst/check/constructor_calls.ml`
 - `definition` in `lib/tst/check/context.ml`
 - `mk` in `lib/tst/check/context.ml`
@@ -320,6 +322,7 @@ file against the code.
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
 - `head` in `lib/tst/passes/package_instances.ml`
 - `spell_ty` in `lib/tst/passes/package_instances.ml`
+- `at_instance` in `lib/tst/passes/requirements.ml`
 - `converts_to_bool` in `lib/tst/passes/requirements.ml`
 - `home` in `lib/tst/passes/requirements.ml`
 - `introduces_alike` in `lib/tst/passes/requirements.ml`
@@ -359,6 +362,7 @@ file against the code.
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
 - `opposite_sides` in `lib/tst/passes/verb_signatures.ml`
 - `requirement` in `lib/tst/passes/verb_signatures.ml`
+- `told_apart` in `lib/tst/passes/verb_signatures.ml`
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 

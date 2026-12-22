@@ -383,3 +383,26 @@
  (alias runtest)
  (action
   (diff golden/paths.unkeyed.err paths.unkeyed.err.actual)))
+
+; Constructors, associated functions and matches outside the home package of
+; the type they belong to (types.md §3.11, generics.md §3.12): `argumentHomes`
+; is a build that breaks each rule. tests/codegen's `argumentHomes` is one that
+; keeps them all, and runs.
+
+(rule
+ (deps (source_tree fixtures/argumentHomes))
+ (action
+  (with-stderr-to
+   argumentHomes.err.actual
+   (with-accepted-exit-codes
+    1
+    (run
+     %{exe:../../bin/zanec/zanec.exe}
+     --check
+     --package fixtures/argumentHomes/bad
+     --package fixtures/argumentHomes/lib)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/argumentHomes.err argumentHomes.err.actual)))

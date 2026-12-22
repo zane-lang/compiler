@@ -1,0 +1,60 @@
+/// Kinds that require a constructor, an associated function or an operator of
+/// a type other than the one that satisfies them.
+package printing;
+
+import words$String;
+
+alias I64 = @primitives$I64;
+
+kind Printable = Type;
+String(value Printable);
+
+String shown(x T Printable) => String(x);
+
+type Width = struct { columns I64; }
+implicit Width(columns @concepts$Int) => init{ columns = I64(columns); }
+
+kind Padded = Type;
+String(value Padded, width Width);
+
+/// The body converts `100`, so the type of the argument written there does
+/// not lead to this package.
+String padded(x T Padded) => String(x, 100);
+
+kind Titled = Type;
+String.quoted(value Titled);
+I64 String.measure(value Titled);
+
+String titled(x T Titled) => String.of(@primitives$String(String.measure(x)));
+
+type Vec = struct { x I64; }
+Vec(x I64) => init{ x; }
+
+kind Pushed = Type;
+Vec +(left Vec, right Pushed);
+
+Vec pushed(vec Vec, x T Pushed) => vec + x;
+
+/// A field constructor, whose entries a call may write in any order.
+kind Noted = Type;
+String{ value Noted; note String = String("the requirement's default"); };
+String noted(x T Noted) => String{ note = String("from the body"); value = x; }
+
+String unnoted(x T Noted) => String{ value = x; }
+
+/// A requirement that introduces a type parameter, and one over a type the
+/// satisfying type names.
+kind Mixed = Type;
+alias Mixed.Part = Printable;
+Mixed.Part part(this Mixed);
+String.mixed(value Mixed, other T Type);
+
+String mixed(x T Mixed) => String.mixed(x, Width(1));
+String partOf(x T Mixed) => String(x:part());
+
+/// The call in a subscript another generic body applies.
+type Row = struct { items @primitives$Array[I64, 3]; }
+Row(items @primitives$Array[I64, 3]) => init{ items; }
+(this Row)[at T Titled] => this.items[String.measure(at)];
+
+I64 picked(row Row, x T Titled) => row[x];

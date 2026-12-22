@@ -67,23 +67,38 @@ let veiled_subst (s : S.t) =
       | Ty.Number_kind -> None)
     s.S.generics
 
-(* Whether [d]'s body, of signature [s], is to be read for the `==`
-   operators it applies through `@kinds$Equal`'s requirement before its first
-   instance is typed, and is not read yet ([Program.equal_operators]). A
-   body applies that requirement only through a type parameter of a
-   declared kind: `@kinds$Equal` itself, a kind that names it, or a kind with an
-   associated alias that reaches it. *)
-let equal_unread env (d : decl) (s : S.t) =
-  let carries (p : Ty.param) = p.Ty.kind = Ty.Type_kind && Requirements.carried p.Ty.of_kind <> [] in
-  List.exists carries s.S.generics && not (Hashtbl.mem (Env.instances env).equal_read d.id)
+(* Whether [d]'s body, of signature [s], is to be read where it is declared
+   before its first instance is typed, and is not read yet
+   ([Program.read_ahead]). A body applies a requirement only through a type
+   parameter of a declared kind: `@kinds$Equal` itself, a kind that names
+   it or has requirements of its own, or a kind with an associated alias that
+   reaches one. A constructor call with arguments, in any generic body or in a
+   field constructor's defaults, chooses its verb there ([Chosen]). *)
+let unread env (d : decl) (s : S.t) =
+  let over_types = List.filter (fun (p : Ty.param) -> p.Ty.kind = Ty.Type_kind) s.S.generics in
+  let carries (p : Ty.param) = Requirements.carried p.Ty.of_kind <> [] in
+  let constructs () =
+    let calls = match d.kind with Verb v -> Verb_signatures.body_calls v @ Verb_signatures.default_calls v | _ -> [] in
+    List.exists
+      (fun (c : N.Verb_call.t) ->
+        match c.N.Verb_call.node with
+        | N.Verb_call.Constructor { args = { N.Constructor_args.node = N.Constructor_args.Positional []; _ }; _ } -> false
+        | N.Verb_call.Constructor _ -> true
+        (* Default: any other call reaches its verb by name, or through a declared kind. *)
+        | _ -> false)
+      calls
+  in
+  over_types <> []
+  && (not (Hashtbl.mem (Env.instances env).read_ahead d.id))
+  && (List.exists carries over_types || constructs ())
 
-(* Reads [d]'s body by [read], quietly and without requests, for the
-   `==` operators it applies through `@kinds$Equal` ([equal_unread]). The subscript
+(* Reads [d]'s body by [read], quietly and without requests, for what its
+   calls choose ([unread]). The subscript
    results that read types are dropped after it: typed without requests,
    they hold no instance, and the call site that types one for the program
    must type it again to record its body. *)
-let preread_equal env (d : decl) read =
-  Hashtbl.replace (Env.instances env).equal_read d.id ();
+let preread env (d : decl) read =
+  Hashtbl.replace (Env.instances env).read_ahead d.id ();
   let results = (Env.instances env).subscript_results in
   let saved = Hashtbl.copy results in
   Fun.protect
@@ -101,11 +116,11 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
       Ty.Error
   | None -> (
       Hashtbl.replace (Env.instances env).subscript_results key None;
-      (* An instance is typed here, as its call site is, so the `==`
-         operators the body applies through `@kinds$Equal` are read first, as
-         for a verb's instance ([Program.equal_operators]). *)
-      if subst <> [] && equal_unread env d s then
-        preread_equal env d (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)));
+      (* An instance is typed here, as its call site is, so the
+         body is read ahead first, as for a verb's instance
+         ([Program.read_ahead]). *)
+      if subst <> [] && unread env d s then
+        preread env d (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)));
       let provenance = if subst <> [] then instance_provenance env ?args s subst at else Env.provenance env in
       let checked = subscript_body ~walk (Env.within env provenance) d s subst in
       match checked with

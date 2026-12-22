@@ -104,8 +104,10 @@ let finish env ~flow ctx ?at site o build =
   finish_call env ~flow ctx ?at ~span:site.span ~what:site.callee o site.handle build
 
 (* A call that names a verb, resolved among [stages] and built by [build]
-   from the verb's reference, the converted arguments and the handler. *)
-let call env ~flow ctx ?at ?missing site stages build =
+   from the verb's reference, the converted arguments and the handler.
+   [settle] replaces the outcome before anything is requested for it
+   ([Chosen.settled]). *)
+let call env ~flow ctx ?at ?missing ?(settle = Fun.id) site stages build =
   match resolve env ctx ?missing site stages with
   | None -> invalid site.span
-  | Some o -> finish env ~flow ctx ?at site o build
+  | Some o -> finish env ~flow ctx ?at site (settle o) build

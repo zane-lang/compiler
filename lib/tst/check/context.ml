@@ -180,6 +180,13 @@ let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   go Types.distinct_start t
 
 let accessible_sig ctx (s : S.t) =
+  let hidden =
+    match s.kind with
+    (* `Point._hidden` is private by its member's name, `_Point` by its type's. *)
+    | S.Constructor { member = Some m; _ } -> is_private m || is_private s.name
+    (* Default: any other verb is private by its own name. *)
+    | _ -> is_private s.name
+  in
   match s.home with
-  | S.Package p -> String.equal p ctx.package || not (is_private s.name)
+  | S.Package p -> String.equal p ctx.package || not hidden
   | S.Namespace _ -> true
