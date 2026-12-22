@@ -92,8 +92,9 @@ let read bytes =
 let emit ?cache ~triple ~cpu ~key bitcode =
   (* Named anew whenever the emitter changes its output, so an object
      an earlier one made is not taken from the cache: `init_array` since
-     constructors go there. *)
-  let emitter = "assembled.init_array" in
+     constructors go there, and `any_image` since a thread-local variable
+     is read as a dynamic library reads one. *)
+  let emitter = "assembled.init_array.any_image" in
   let key = Digest.to_hex (Digest.string (String.concat "\000" [ emitter; key; triple; cpu ])) in
   let kept = Option.map (fun c -> List.fold_left Filename.concat c [ "foreign"; "assembled"; key ^ ".o" ]) cache in
   match Option.bind kept Cache.read with

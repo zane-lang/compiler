@@ -112,8 +112,10 @@ let first ~funcs ~foreign root =
   next ()
 
 (* [symbol] as its source names it: a verb's name without its package or
-   parameter types, and a lifted lambda by the verb it is written in. *)
+   parameter types, an intrinsic type's constructor with the `@` a symbol
+   writes as `%`, and a lifted lambda by the verb it is written in. *)
 let named symbol =
+  let symbol = String.map (function '%' -> '@' | c -> c) symbol in
   let from i s = String.sub s i (String.length s - i) in
   let after =
     match String.index_opt symbol '$' with Some i -> from (i + 1) symbol | None -> symbol

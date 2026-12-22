@@ -1,0 +1,12 @@
+/// A plugin whose C defines a function that the C of `clip` defines too, a
+/// library whose C keeps its names because an export line names it, and
+/// one with the name of an exported lambda of `clip` (packages.md §8.2).
+package amp;
+
+import clip;
+
+export clip;
+
+alias I64 = @primitives$I64;
+
+I64 entered() foreign "clip_entry";

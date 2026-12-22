@@ -294,11 +294,44 @@ class OptimizationTests(unittest.TestCase):
             run(ZANEC, "--root-kind", kind, "--root", "--package", FIXTURES / "reached" / root)
             self.assertEqual(kind.read_text(), expected)
         kind.unlink()
+        plain, plain_object = f"{STAMP}plain", self.out / "plugin.plain.o"
+        run(ZANEC, "--no-root", "--object", plain_object, "--package", f"{plain}={FIXTURES / 'reached/plain'}")
+        library = self.out / "reached.plugin"
+        run(ZANEC, "--library", library, "--root", "--package", FIXTURES / "reached/plugin",
+            "--package", f"{plain}={FIXTURES / 'reached/plain'}", "--import", f"plugin:parts.plain={plain}",
+            "--link", plain_object)
+        self.assertTrue(library.exists())
         result = subprocess.run([ZANEC, "--root-kind", str(kind), "--no-root", "--package", str(FIXTURES / "reached/plain")],
                                 capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
         self.assertEqual(result.returncode, 2)
         self.assertTrue(result.stderr.startswith("usage: zanec"), result.stderr)
         self.assertFalse(kind.exists())
+
+    def test_a_c_name_of_an_exported_library_built_before_the_plugin_occurs_once(self):
+        # The library's C is in its object, so the compiler reads the C names
+        # it defines there (packages.md §8.2).
+        sources = {
+            "clip": ('gain @primitives$I64(x @primitives$I64) => x export "clip_gain";\n', "enter", 2),
+            "amp": ("import clip;\nexport clip;\n", "enter", 1),
+        }
+        for name, (zane, verb, value) in sources.items():
+            directory = self.out / "twice" / name
+            directory.mkdir(parents=True)
+            (directory / f"{name}.zn").write_text(
+                f'package {name};\n{zane}@primitives$I64 {verb}() foreign "clip_entry";\n', encoding="utf-8")
+            (directory / "api.h").write_text("#include <zane_ffi.h>\nint64_t clip_entry(void);\n", encoding="utf-8")
+            (directory / "api.c").write_text(
+                f'#include "api.h"\nint64_t clip_entry(void) {{ return {value}; }}\n', encoding="utf-8")
+        clip, clip_object = f"{STAMP}clip", self.out / "twice/clip.o"
+        run(ZANEC, "--no-root", "--object", clip_object, "--package", f"{clip}={self.out / 'twice/clip'}")
+        result = subprocess.run(
+            [str(a) for a in (ZANEC, "--library", self.out / "twice/amp.plugin", "--root", "--package", self.out / "twice/amp",
+                              "--package", f"{clip}={self.out / 'twice/clip'}", "--import", f"amp:clip={clip}",
+                              "--link", clip_object)],
+            capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("`clip_entry` is the C name of a C definition of the package `amp` and of a C definition of the "
+                      "package `clip`", result.stderr)
 
     def test_a_plugin_links_an_object_that_builds_an_intrinsic_type(self):
         # A linker reads `@` in a name that a dynamic library could offer as

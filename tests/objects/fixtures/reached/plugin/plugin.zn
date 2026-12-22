@@ -1,4 +1,10 @@
-/// A plugin that reaches `plain` through its export line alone.
+/// A plugin that reaches `plain` through its export line alone. Its method
+/// `main` is no entry point: only a function named `main` is one
+/// (packages.md §6.2).
 package plugin;
 
 export parts.plain;
+
+type Part = struct { width @primitives$I64; }
+
+@primitives$I64 main(this Part) => this.width;

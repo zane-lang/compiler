@@ -136,7 +136,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
-    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code cgt
+    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code program cgt
   in
   (* A call marked `comptime` runs in every build, and may call into C, so
      a build with one makes the C before evaluating it. *)
@@ -163,10 +163,12 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       Ok ()
   | Library output ->
       let* c = c () in
-      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~optimize ~link:build.link cgt output
+      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:build.link cgt output
   | Build output ->
       let* c = c () in
-      Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~optimize
+      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~offered ~optimize
         ~link:build.link cgt output
   | Tier_up output ->
       let* c = c () in

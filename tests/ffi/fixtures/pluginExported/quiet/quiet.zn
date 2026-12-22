@@ -1,0 +1,7 @@
+/// A library no export line names, whose C function has the name of none a
+/// host finds.
+package quiet;
+
+alias I64 = @primitives$I64;
+
+I64 entry() foreign "quiet_entry";

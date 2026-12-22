@@ -735,31 +735,42 @@ So is a Mach-O global symbol without the `_` every C name takes there,
 which an `__asm__` label or assembly can define: it has no C name to
 rename it by, so two versions of the package would both define it.
 
-The root package of a dynamic-library build or of a test build also
-offers its C globals under their C names (`Driver.keeps_c_names`). Its
-module is renamed as any package's is, so its own Zane code and C reach
-the renamed definitions, and then `zane_offer_c_names`
-(`lib/codegen/c_stubs.cpp`) gives each renamed definition an alias under
-its C name, thread-local when the definition is, of default visibility
-and, on COFF, marked for the DLL to export, and hides the renamed
-definition. A DLL cannot export a thread-local variable, whose address
-differs on each thread while `GetProcAddress` gives one, so on COFF a
-thread-local definition gets no alias. On Mach-O a thread-local alias
-names the variable's descriptor, as every Mach-O thread-local symbol does,
-so a host that finds it with `dlsym` calls the descriptor's thunk for the
-calling thread's variable. A host finds a symbol it
-looks up by a fixed name, such as CLAP's `clap_entry`, and the C that
-defines it calls exported lambdas by their C names (`packages.md` §8.1).
-A build holds one copy of its root, so the C names of no two copies can
-meet. The rule lives in that one predicate: `ffi.md` §2.5 renames every
-package's C, and the spec does not yet fix which C names a dynamic
-library offers, so the predicate is where a later rule would change it.
-Only the definitions of the root's sources and glue get an alias; its archives'
-members and the objects assembled from its sources holding assembly keep
-the renamed names only. On COFF a root's C does not mark a definition
+A dynamic-library build or a test build offers a host the C names of its root
+package and of each package that the root's export lines name
+(`packages.md` §8.3; `Driver.keeps_c_names`), so that a host finds a
+symbol by the fixed name it looks it up by, such as CLAP's `clap_entry`.
+Each module is still renamed as any package's is, since a dependency's
+object carries its renamed C whichever build links it. The link then
+undoes the renaming (`Build.offer_c_names`): each object it takes, the
+program's own, the C's and each `--link` file, that names a symbol with
+one of those packages' prefixes is rewritten by the object rewriter,
+`PREFIX%c$NAME` becoming `NAME` in definitions and references alike. One
+rule so covers C compiled with the root, a source holding assembly, and a
+release's object, in optimized and unoptimized builds. Those packages'
+archives are never renamed, so an archive's member reaches the package's C,
+and the C a member, under the C name. The link takes a member as any link
+does, when code already linked uses one of its symbols, so a name that only
+an unused member defines is not offered.
+
+The definitions keep the visibility the C gives them, default unless a
+`visibility` attribute hides one. On COFF each object also gains an
+`/EXPORT:` directive for each such name it defines (`Rewrite.export`), in
+the one `.drectve` section lld reads. A thread-local definition gets none
+there: its address differs on each thread, while `GetProcAddress` gives
+one. On Mach-O a thread-local variable's symbol names its descriptor, so a
+host that finds it with `dlsym` calls the descriptor's thunk for the
+calling thread's variable. A package's C does not mark a definition
 `__declspec(dllexport)` itself: the directive it writes names the C name
-the build renames, which the check below refuses, and the alias is
-exported in its place.
+the build renames, which the check above refuses.
+
+A build holds one copy of the root and links one version of each package an
+export line names, but two of these packages may define one C name, or one
+of them the C name of an exported lambda. `Driver.offered` reads every
+name they define, from their modules and archives and from the `--link`
+objects, and reports a second definition with both packages (`packages.md`
+§8.2). Under their C names these symbols are ordinary C symbols: another package's C
+that declares one reaches it, as it reaches an exported lambda, and so does
+C that calls a library function of the same name.
 
 **ffi-F10. A foreign call is one CGT node, with its arguments laid out for C.**
 Lowering gives each foreign verb a Zane function whose body is one
@@ -1541,16 +1552,20 @@ the output.
 
 Two Zane libraries in one host each have a runtime of their own, and
 share no runtime state. So nothing of either is reached from outside it
-but its exports and its root's C: the runtime is compiled with
+but its exports and the C names it offers (ffi-F9): the runtime is compiled with
 `-fvisibility=hidden`, codegen hides every definition of the Zane code
 before the C is linked in (`Build.hide_definitions`), and an ELF library
 links with `-Bsymbolic`, so its references to its own definitions bind to
 them even when another library offers the same name, as two copies of
-one release do. Mach-O's two-level namespace and a DLL's imports bind
+one release do, or when the host defines the name of one it offers. Mach-O's two-level namespace and a DLL's imports bind
 them so already. On ELF the runtime is position-independent and takes
 its thread's variables in the initial-exec model, which a library that
 `dlopen` loads may use where a program's local-exec model may not; the
 program's code reads the runtime's as it always does (`Walks.zane_open`).
+A C module is emitted without the "PIE Level" flag clang sets for an
+executable, in a library's object and a source holding assembly too, since a
+plugin may link either: with the flag, LLVM reads a thread-local variable
+of the module's own in the local-exec model.
 A release bundles the library runtime beside the program's
 (`Build.bundle_runtime`).
 

@@ -1,0 +1,30 @@
+-- first library
+amp_raise: 123
+amp_enter: 187
+clip_gain: 50
+clip_entry: 64
+clip_scaled: 14
+clip_weak: 10
+clip_assembled: 15
+level_of: 20
+level_unused: not offered
+quiet_entry: not offered
+clip_plugin: version 12, enters 64
+clip_count: the plugin's own
+clip_seen: right
+clip_hidden: not offered
+-- second library
+amp_raise: 123
+amp_enter: 187
+clip_gain: 50
+clip_entry: 64
+clip_scaled: 14
+clip_weak: 10
+clip_assembled: 15
+level_of: 20
+level_unused: not offered
+quiet_entry: not offered
+clip_plugin: version 12, enters 64
+clip_count: the plugin's own
+clip_seen: right
+clip_hidden: not offered

@@ -280,15 +280,25 @@ let ffi () =
       | [ "reject"; name; "err" ] ->
           let dir = "fixtures/reject/" ^ name in
           (* A fixture that the compiler refuses only at build time is
-             built, to a program the refused build never writes. *)
-          let view = if Sys.file_exists (dir // "build") then Printf.sprintf "build reject.%s.exe" name else "check" in
+             built, to a program the refused build never writes, or to a
+             dynamic library when it is a plugin. *)
+          let view =
+            if Sys.file_exists (dir // "build") then Printf.sprintf "build reject.%s.exe" name
+            else if Sys.file_exists (dir // "library") then Printf.sprintf "library reject.%s.library" name
+            else "check"
+          in
           Printf.printf
             "(rule\n (deps %s)\n (action\n  (with-stderr-to\n   %s.actual\n   (with-accepted-exit-codes\n    1\n    %s))))\n\n"
             (fixture_deps dir) golden (build ~dir view);
           diff golden (golden ^ ".actual")
       | [ name; "released"; ("out" | "calls" as what) ] ->
           let dir = "fixtures/" ^ name in
-          let mode = if what = "calls" then " --calls" else "" in
+          (* A plugin's C host loads the libraries the script builds. *)
+          let mode =
+            if what = "calls" then " --calls"
+            else if List.mem (name ^ ".plugin.out") goldens then Printf.sprintf " --host ./%%{dep:%s.host.exe}" name
+            else ""
+          in
           Printf.printf
             "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.actual\n   (run sh %%{dep:released}%s %s %s))))\n\n"
             (fixture_deps dir) golden mode zanec dir;

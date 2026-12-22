@@ -1,0 +1,2 @@
+Error: `clip_gain` is the C name of an exported lambda of the package `clip` and of a C definition of the package `amp`; each C name occurs once among the exported lambdas and the C of the packages this build exports (packages.md §8.2)
+Error: `clip_entry` is the C name of a C definition of the package `amp` and of a C definition of the package `clip`; each C name occurs once among the exported lambdas and the C of the packages this build exports (packages.md §8.2)

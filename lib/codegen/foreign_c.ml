@@ -41,10 +41,9 @@ type c_module = { key : string; bitcode : string; files : string list }
    module. Its thunks take the package's stamped names back before the
    module is linked, and every body in it is retained, never emitted.
 
-   A package that [keeps_names] has its C globals offered under their C
-   names too, as the root of a dynamic-library or test build does, so that
-   a host finds a symbol its C sources define by its name; its own code
-   reaches the renamed definitions (docs/design/ffi.md ffi-F9). *)
+   A package that [keeps_names] has its C names offered to a host
+   (docs/design/ffi.md ffi-F9): its objects and archives are not renamed, and
+   the link gives its module's globals their C names back ([offer]). *)
 type package = {
   prefix : string;
   sources : c_module list;
@@ -72,7 +71,6 @@ external rename : Llvm.llmodule -> string -> string -> string list -> string lis
   = "zane_rename_c_globals"
 
 external constructors : Llvm.llmodule -> string list = "zane_c_constructors"
-external offer_c_names : Llvm.llmodule -> string -> string list -> bool -> unit = "zane_offer_c_names"
 external drop_pie_level : Llvm.llmodule -> unit = "zane_drop_pie_level"
 external drop_defined : Llvm.llmodule -> Llvm.llmodule -> string list -> unit = "zane_drop_defined"
 external drop_defined_apart : Llvm.llmodule -> string -> string list -> unit = "zane_drop_defined_apart"
@@ -152,18 +150,52 @@ let renamed_symbol ~triple ~global_prefix ~prefix names =
   in
   renamed
 
+(* The C name that an object's [symbol] takes back when it starts with one
+   of [offered], the prefixes of the packages whose C names the build
+   offers, or [None] for any other symbol: [renamed_symbol] undone. *)
+let offered_symbol ~triple ~global_prefix offered symbol =
+  let import = if archive_kind triple = 2 && String.starts_with ~prefix:"__imp_" symbol then "__imp_" else "" in
+  let lead = import ^ global_prefix in
+  List.find_map
+    (fun prefix ->
+      let start = lead ^ prefix in
+      if String.starts_with ~prefix:start symbol then
+        let n = String.length start in
+        Some (lead ^ String.sub symbol n (String.length symbol - n))
+      else None)
+    offered
+
+(* The object [bytes] with the C names of the [offered] packages in place of
+   the names those packages' builds gave them, or [None] when it names none
+   of them (docs/design/ffi.md ffi-F9). For a DLL, [library] on COFF, the
+   object also exports those it defines. *)
+let offer ~library ~triple ~global_prefix offered bytes =
+  let fresh = Hashtbl.create 16 in
+  let rename symbol =
+    let name = offered_symbol ~triple ~global_prefix offered symbol in
+    Option.iter (fun n -> Hashtbl.replace fresh n ()) name;
+    name
+  in
+  Result.bind (Rewrite.rename ~rename bytes) (function
+    | _, 0 -> Ok None
+    | renamed, _ when library -> Result.map Option.some (Rewrite.export ~exported:(Hashtbl.mem fresh) renamed)
+    | renamed, _ -> Ok (Some renamed))
+
 (* [p]'s objects and archives renamed, each symbol whose C name is in
    [names] taking [p]'s prefix after [global_prefix], as the module's
    globals of those names did: definitions and references alike, by
    [renamed_symbol]. A symbol of any other name, such as the C library's,
-   keeps it. *)
-let renamed_apart ~triple ~global_prefix p names =
+   keeps it. A package that keeps its names has its objects and archives as
+   they are, each exporting for a DLL, [library] on COFF, the names it
+   defines. *)
+let renamed_apart ~library ~triple ~global_prefix p names =
   let table = Hashtbl.create 64 in
   List.iter (fun n -> Hashtbl.replace table n ()) names;
   let by_name = renamed_symbol ~triple ~global_prefix ~prefix:p.prefix (Hashtbl.mem table) in
   let one what bytes =
-    Rewrite.rename ~rename:by_name bytes
-    |> Result.map fst
+    (if not p.keeps_names then Result.map fst (Rewrite.rename ~rename:by_name bytes)
+     else if library then Rewrite.export ~exported:(fun s -> by_name s <> None) bytes
+     else Ok bytes)
     |> Result.map_error (Printf.sprintf "cannot rename %s: %s" what)
   in
   let ( let* ) = Result.bind in
@@ -232,7 +264,7 @@ let unretained packages =
    renamed in the module first, declarations too, so the module's uses
    reach the objects' definitions; then every name renamed in the module
    renames the objects, so an object's uses reach the module's. *)
-let package_module ctx ~triple ~data_layout p =
+let package_module ctx ~library ~triple ~data_layout p =
   let parsed = List.map (fun c -> (c, parse ctx c.bitcode)) in
   let sources = parsed p.sources in
   let glue = parsed p.glue in
@@ -269,7 +301,6 @@ let package_module ctx ~triple ~data_layout p =
     | Some m ->
         localize_shared m;
         let names = rename m p.prefix global_prefix p.thunks p.defined in
-        if p.keeps_names then offer_c_names m p.prefix names (List.mem "windows" (String.split_on_char '-' triple));
         if p.shared_thunks <> [] then share_thunks ~triple m p.shared_thunks;
         names
     | None -> []
@@ -283,7 +314,7 @@ let package_module ctx ~triple ~data_layout p =
   in
   let apart =
     if p.objects = [] && p.archives = [] then Ok nothing_apart
-    else renamed_apart ~triple ~global_prefix p (p.defined @ names)
+    else renamed_apart ~library ~triple ~global_prefix p (p.defined @ names)
   in
   match apart with
   | Ok apart -> Ok (m, apart)
@@ -297,11 +328,11 @@ let package_module ctx ~triple ~data_layout p =
    `available_externally` body only into a module that already uses it, so
    a retained module is linked into the program's own, never into the
    others' C. *)
-let program_module ctx ~triple ~data_layout packages =
+let program_module ctx ~library ~triple ~data_layout packages =
   let rec each modules retained apart = function
     | [] -> Ok (linked ~triple ~data_layout (List.rev modules), List.rev retained, apart)
     | p :: rest -> (
-        match package_module ctx ~triple ~data_layout p with
+        match package_module ctx ~library ~triple ~data_layout p with
         | Error _ as error ->
             List.iter Llvm.dispose_module (modules @ retained);
             error
