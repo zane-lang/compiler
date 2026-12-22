@@ -559,7 +559,9 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
     let signature = i.T.Instance.signature in
     let signature = { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort } in
     Option.iter
-      (fun f -> Hashtbl.replace st.foreign_verbs (key i.T.Instance.decl i.T.Instance.args) f)
+      (fun f ->
+        let f = Lower_foreign.at_instance st ~mut:signature.S.is_mut f i.T.Instance.params in
+        Hashtbl.replace st.foreign_verbs (key i.T.Instance.decl i.T.Instance.args) f)
       (Hashtbl.find_opt generic_foreign i.T.Instance.decl);
     add ~provenance:i.T.Instance.provenance i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
   in

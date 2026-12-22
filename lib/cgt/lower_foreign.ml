@@ -272,6 +272,22 @@ let made st ctx span (v : verb) (call : Expr.t) =
     Stat.Return (st.returns handle);
   ]
 
+(* The generic foreign verb's C function [f] for the instance whose
+   parameters are [params]: an instance whose context holds a foreign
+   capability or an outside handle as a type argument reaches it, as a
+   context declared with that field does (ffi.md §5.2). [mut] is whether the
+   verb is `mut`. *)
+let at_instance st ~mut (f : T.Foreign.t) (params : T.Parameter.t list) =
+  let outside tid =
+    match Hashtbl.find_opt st.handle_kinds tid with
+    | Some (T.Decl.Capability | T.Decl.Outside) -> true
+    | Some T.Decl.Data | None -> false
+  in
+  match params with
+  | { T.Parameter.subject = true; local; _ } :: _ when Types.holds_outside st.types ~outside local.T.Local.ty ->
+      { f with T.Foreign.access = (if mut then T.Foreign.Writes else T.Foreign.Reads) }
+  | _ -> f
+
 (* The function's body: [params] are its parameters' locals, as [env]
    binds them, and [f] is the C function the verb names. *)
 let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
@@ -317,9 +333,9 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     { Expr.node = Expr.Foreign_call { thunk = thunk symbol; args = List.map snd args }; ty = call_ty }
   in
   let package = match v.signature.S.home with S.Package p -> p | S.Namespace n -> n in
-  (* Every instance of a generic foreign verb calls one C function through
-     one thunk, the same for each, since only its context differs
-     (ffi.md §3.1): an instance adds no second copy. *)
+  (* Every instance of a generic foreign verb calls the one C function
+     (ffi.md §3.1), each through a thunk of its own symbol, since one
+     instance's context may hold a capability and another's not. *)
   let entry =
     {
       Foreign.thunk = thunk symbol;

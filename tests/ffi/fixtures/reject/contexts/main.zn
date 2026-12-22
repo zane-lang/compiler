@@ -5,7 +5,10 @@
 /// whose subject is not the context of the method they are passed to: one
 /// passed to a function, one of another type, a `this T mut` one passed
 /// to a method that is not `mut`, one whose C parameter is no
-/// `void` pointer, and one passed to a method on a value type.
+/// `void` pointer, and one passed to a method on a value type. A foreign
+/// method on a context whose type holds a capability in a field returns no
+/// handle (§5.2), not even a data handle, nor does one on a distinct type of
+/// a reference to that context.
 package contexts;
 
 alias I64 = @primitives$I64;
@@ -24,6 +27,15 @@ type App = #struct {
 	n I64;
 }
 
+type Token = #handle{ cType = "token_t"; free = "free_token"; }
+type Gate = #extern{ cType = "gate_t"; global = "gate"; }
+
+type Guarded = #struct {
+	gate &Gate;
+}
+
+type Watched = &Guarded;
+
 type Other = #struct {
 	n I64;
 }
@@ -36,6 +48,8 @@ I64 otherSubject(this App, f [I64|this Other, I64]) foreign "other_subject";
 I64 readOnly(this App, f [I64|this App, I64] mut) foreign "read_only";
 I64 notVoid(this App, f [I64|this App, I64]) foreign "not_void";
 I64 onPair(this Pair, f [I64|this Pair, I64]) foreign "on_pair";
+^Token token(this Guarded) mut foreign "make_token";
+^Token watchedToken(this Watched) mut foreign "make_token";
 
 Unit main() {
 	return Unit();
