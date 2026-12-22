@@ -229,6 +229,7 @@ let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
               result = Foreign.Unit;
               capability = kind = T.Decl.Outside;
               writes = kind = T.Decl.Outside;
+              instance = false;
             }
             :: st.thunks;
         name
@@ -268,6 +269,7 @@ let startup_call st ~package ~symbol ~init =
         result = Foreign.Unit;
         capability = true;
         writes = true;
+        instance = false;
       }
       :: st.thunks;
   let address = { Expr.node = Expr.Global global; ty = Nodes.Ty.Ptr } in

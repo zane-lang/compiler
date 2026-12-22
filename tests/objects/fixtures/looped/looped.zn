@@ -1,0 +1,23 @@
+/// A library with a foreign method generic over its context (ffi.md §3.1),
+/// which the library itself calls with `Running[I64]` only.
+package looped;
+
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+
+type Running[A @kinds$Either] = #struct {
+	app A;
+	frames I64;
+}
+
+Running[A](app A Type) => init{ app; frames = I64(0); }
+
+I64 runLoop(this Running[A Type], onFrame [I64|this Running[A], I64] mut, frames I32) mut foreign "loop_run";
+
+I64 total(start I64) {
+	sum Running[I64] = Running(start);
+	return sum!runLoop(I64(this Running[I64], n I64) mut {
+		this.app = @operators$add(this.app, n);
+		return this.app;
+	}, I32(3));
+}

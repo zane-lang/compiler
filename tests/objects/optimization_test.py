@@ -198,6 +198,8 @@ class OptimizationTests(unittest.TestCase):
         run(ZANEC, "--no-root", "--object", scaled_obj, "--package", f"{scaled}={FIXTURES / 'scaled'}")
         run(ZANEC, "--no-root", "--object", mid_obj, "--package", f"{mid}={FIXTURES / 'scaledmid'}",
             "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"{mid}:scaled={scaled}")
+        # `scaledmid` has no C of its own, and the glue is of `scaled`'s verb.
+        self.assertFalse(mid_obj.with_suffix(".c.hashes").exists())
         for optimize in [False, True]:
             exe = self.out / f"scaledboth-{optimize}"
             run(ZANEC, "--build", exe, "--link", scaled_obj, "--link", mid_obj, *(["--optimize"] if optimize else []),
@@ -205,6 +207,19 @@ class OptimizationTests(unittest.TestCase):
                 "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaledboth:scaled={scaled}",
                 "--import", f"scaledboth:scaledmid={mid}", "--import", f"{mid}:scaled={scaled}")
             self.assertEqual(run_program(exe), "one glue\n")
+
+    def test_a_generic_foreign_verb_of_a_library_built_before_its_instance(self):
+        # The library's object holds the glue of the one instance the library
+        # uses; the program's build writes the glue of both it uses.
+        looped = "v1.0%0123456789abcdef%looped"
+        obj = self.out / "looped.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{looped}={FIXTURES / 'looped'}")
+        for optimize in [False, True]:
+            exe = self.out / f"looper-{optimize}"
+            run(ZANEC, "--build", exe, "--link", obj, *(["--optimize"] if optimize else []),
+                "--package", f"looper={FIXTURES / 'looper'}",
+                "--package", f"{looped}={FIXTURES / 'looped'}", "--import", f"looper:looped={looped}")
+            self.assertEqual(run_program(exe), "xyy\n30\n16\n")
 
     def test_an_instance_whose_glue_needs_the_librarys_private_state_is_refused(self):
         # The header's counter is in the library's object, which the glue

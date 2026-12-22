@@ -1117,7 +1117,7 @@ let own_hashes () =
         libraries = [];
         labels = None;
         keeps_names = false;
-        shares_thunks = false;
+        shared_thunks = [];
       } )
   in
   let ps = [ package "lib"; package "olib" ] in

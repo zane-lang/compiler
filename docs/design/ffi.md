@@ -973,6 +973,15 @@ C function (`Cgt.Program.prepare`), and each instance's function calls
 a thunk of its own symbol (`Lower_foreign`), every one of which calls the C
 function the symbol names (`tests/ffi/fixtures/genericContexts`).
 
+An instance's function is emitted in each object that uses it
+([`separate-compilation.md`](separate-compilation.md) sep-C4), and so is the
+glue of its thunk: a dependency's object was built before the consumer's
+types existed, so the consumer's build writes the thunk against the C names
+that object defines. The driver treats these thunks as it treats those of a
+package instance's foreign verbs ([`semantics.md`](semantics.md) sem-D15). A
+library's own object shares the thunks of the instances the library uses, so
+the linker keeps one copy.
+
 An exported lambda whose subject is a reference type is both: its value's
 C entry takes a context, and its export takes a C-held object
 (ffi-F22), which C passes as a pointer to the object's bytes rather than
@@ -1137,7 +1146,7 @@ runs:
   hashes always match.
 
   The glue the consumer compares is the publisher's own: it is written
-  for every foreign verb of the package and the free and set thunks of
+  for every foreign verb of the package that is not generic and the free and set thunks of
   each of its handle types, as the package's library build lowers them,
   whichever of them the program reaches (only an optimized build given
   the hash file lowers them all), and each file of it holds its
