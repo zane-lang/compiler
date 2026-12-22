@@ -112,22 +112,8 @@ static void zane_text_from_buffer(zane_text *out, const char *buffer, int length
 	*out = (zane_text){ bytes, length, length };
 }
 
-static int zane_same_f32(float left, float right) {
-	uint32_t l, r;
-	memcpy(&l, &left, sizeof l);
-	memcpy(&r, &right, sizeof r);
-	return l == r;
-}
-
-static int zane_same_f64(double left, double right) {
-	uint64_t l, r;
-	memcpy(&l, &left, sizeof l);
-	memcpy(&r, &right, sizeof r);
-	return l == r;
-}
-
-/* One immutable C numeric locale, shared by all runtime threads. Formatting
-   must not change the host's process locale. POSIX selects it only on this
+/* One immutable C numeric locale, shared by all runtime threads. Reading a
+   number must not change the host's process locale. POSIX selects it only on this
    thread; Windows CRT calls take it explicitly. */
 static pthread_once_t zane_numeric_once = PTHREAD_ONCE_INIT;
 #ifdef _WIN32
@@ -145,120 +131,85 @@ static void zane_numeric_init(void) {
 	if (!zane_numeric_locale) zane_broken("creating the numeric locale");
 }
 
-/* Canonical scientific notation: no redundant mantissa zeroes, exponent
-   plus sign or exponent padding (which differs between C libraries). */
-static int zane_decimal_text(char *buffer) {
-	char *exponent = strchr(buffer, 'e');
-	if (exponent) {
-		int power = (int)strtol(exponent + 1, NULL, 10);
-		char *end = exponent;
-		if (strchr(buffer, '.')) {
-			while (end[-1] == '0') end--;
-			if (end[-1] == '.') end--;
-		}
-		/* The normalized exponent cannot be longer than the original. */
-		sprintf(end, "e%d", power);
-	}
-	return (int)strlen(buffer);
+/* The decimal digits of `value`, written at `out`, and how many there are. */
+static int zane_write_digits(char *out, uint64_t value) {
+	char reversed[20];
+	int count = 0;
+	do {
+		reversed[count++] = (char)('0' + value % 10);
+		value /= 10;
+	} while (value);
+	for (int i = 0; i < count; i++) out[i] = reversed[count - 1 - i];
+	return count;
 }
 
-/* Rounds an exact tie in candidate, printf's text of value with `digits`
-   significant digits, to the even digit, as glibc's printf and the
-   compile-time evaluator round it. MSVCRT's printf rounds a tie away from
-   zero, and both texts read back as value, so without this a Windows build
-   could print 446295.13 for the F32 446295.125 where every other build
-   prints 446295.12. Value m * 2^e2, with m odd, has an exact decimal
-   expansion of exponent - e2 + 1 significant digits, where exponent is its
-   decimal exponent, and only a value with e2 < 0 ends in a 5; it lies
-   halfway between two texts of `digits` digits exactly when its expansion
-   has digits + 1 significant digits. An integer can also sit on a tie,
-   but no such candidate reads back as the integer, so the caller rejects
-   it whichever way printf rounded it. The function leaves every other
-   candidate as printf wrote it, so it changes nothing where printf already
-   rounds ties to even. */
-static void zane_even_tie(char *candidate, double value, int digits) {
-	char *last = NULL, *first = NULL;
-	int shown = 0;
-	for (char *c = candidate; *c && *c != 'e'; c++) {
-		if (*c < '0' || *c > '9') continue;
-		if (!first && *c != '0') first = c;
-		if (first) {
-			shown++;
-			last = c;
-		}
+/* The `count` digits in scientific notation, the first of them worth
+   10^exponent: `1.5e-7`. */
+static int zane_write_scientific(char *out, const char *digits, int count, int exponent) {
+	char *at = out;
+	*at++ = digits[0];
+	if (count > 1) {
+		*at++ = '.';
+		memcpy(at, digits + 1, (size_t)count - 1);
+		at += count - 1;
 	}
-	/* Fewer digits than asked for: printf dropped a trailing 0, which is
-	   even. A lone leading 1 is a carry into the next power of ten, which
-	   both roundings give. */
-	if (shown != digits || !((*last - '0') & 1) || (last == first && *last == '1')) return;
-	char text[64];
-	snprintf(text, sizeof text, "%.16e", value);
-	/* 17 significant digits never round a double up to the next power of
-	   ten, so this exponent is the value's own. */
-	int exponent = (int)strtol(strchr(text, 'e') + 1, NULL, 10);
-	int e2;
-	uint64_t m = (uint64_t)ldexp(frexp(fabs(value), &e2), 53);
-	e2 -= 53;
-	while (m && !(m & 1)) {
-		m >>= 1;
-		e2++;
-	}
-	if (e2 < 0 && exponent - e2 == digits) (*last)--;
+	*at++ = 'e';
+	if (exponent < 0) *at++ = '-';
+	at += zane_write_digits(at, (uint64_t)abs(exponent));
+	return (int)(at - out);
 }
 
-static int zane_format_float(char *buffer, size_t room, double value, int single) {
-	if (isnan(value)) return snprintf(buffer, room, "nan");
-	if (isinf(value)) return snprintf(buffer, room, signbit(value) ? "-inf" : "inf");
-	if (pthread_once(&zane_numeric_once, zane_numeric_init))
-		zane_broken("initializing the numeric locale");
-#ifndef _WIN32
-	locale_t previous = uselocale(zane_numeric_locale);
-	if (!previous) zane_broken("selecting the numeric locale");
-#endif
-	int best = 0;
-	int limit = single ? 9 : 17;
-	for (int precision = 1; precision <= limit; precision++) {
-		/* %g can prefer fixed notation even when scientific text is shorter
-		   (0.0001), or scientific when fixed is shorter (10). Try both. */
-		for (int scientific = 0; scientific <= 1; scientific++) {
-			char candidate[64];
-			const char *format = scientific ? "%.*e" : "%.*g";
-#ifdef _WIN32
-			int length = _snprintf_l(candidate, sizeof candidate, format, zane_numeric_locale,
-			                         precision - scientific, value);
-#else
-			int length = snprintf(candidate, sizeof candidate, format, precision - scientific, value);
-#endif
-			if (length < 0 || (size_t)length >= sizeof candidate)
-				zane_broken("formatting a float");
-			zane_even_tie(candidate, value, precision);
-			length = zane_decimal_text(candidate);
-			char *end;
-#ifdef _WIN32
-			/* MinGW's MSVCRT lacks _strtof_l, so this branch rounds a
-			   parsed double to a single. That double rounding differs from
-			   strtof, and from the compile-time evaluator's exact check
-			   (Tst.Decimal), only when the double lands on the midpoint of
-			   two singles. */
-			int same = single
-			    ? zane_same_f32((float)value, (float)_strtod_l(candidate, &end, zane_numeric_locale))
-			    : zane_same_f64(value, _strtod_l(candidate, &end, zane_numeric_locale));
-#else
-			int same = single ? zane_same_f32((float)value, strtof(candidate, &end))
-			                  : zane_same_f64(value, strtod(candidate, &end));
-#endif
-			if (*end == '\0' && same && (!best || length < best)) {
-				if ((size_t)length >= room) zane_broken("formatting a float");
-				memcpy(buffer, candidate, (size_t)length + 1);
-				best = length;
-			}
-		}
-	}
-#ifndef _WIN32
-	if (!uselocale(previous)) zane_broken("restoring the numeric locale");
-#endif
-	if (!best) zane_broken("formatting a float");
-	return best;
+/* The same digits in fixed notation, for an exponent under `count`: `0.015`,
+   `1.5` or `15`. */
+static int zane_write_fixed(char *out, const char *digits, int count, int exponent) {
+	char *at = out;
+	int whole = exponent < 0 ? 0 : exponent + 1;
+	if (whole == 0) *at++ = '0';
+	memcpy(at, digits, (size_t)whole);
+	at += whole;
+	if (whole == count) return (int)(at - out);
+	*at++ = '.';
+	for (int i = exponent + 1; i < 0; i++) *at++ = '0';
+	memcpy(at, digits + whole, (size_t)(count - whole));
+	return (int)(at - out) + count - whole;
+}
+
+/* The text types.md §2.10 defines for a finite float's magnitude, whose
+   shortest digits `decimal` holds: the shorter of the digits in scientific
+   and in fixed notation. A float of the value's width has at most `limit`
+   digits, and only an exponent from -4 to under `limit` has a text in fixed
+   notation. */
+static int zane_write_float(char *out, double magnitude, zane_decimal decimal, int limit) {
+	char digits[20], fixed[32];
+	int count = zane_write_digits(digits, decimal.digits);
+	int exponent = decimal.exponent + count - 1;
+	while (count > 1 && digits[count - 1] == '0') count--;
+	int length = zane_write_scientific(out, digits, count, exponent);
+	if (exponent < -4 || exponent >= limit) return length;
+	/* A float whose shortest digits end before its units is an integer, and
+	   fixed notation writes all of that integer's own digits: 123456792, not
+	   123456790. That text has more digits, so a tie in length goes to
+	   scientific notation. Otherwise the digits are the same, and the tie
+	   goes to fixed notation. */
+	int whole = exponent >= count;
+	int other = whole ? zane_write_digits(fixed, (uint64_t)magnitude)
+	                  : zane_write_fixed(fixed, digits, count, exponent);
+	if (other > length || (whole && other == length)) return length;
+	memcpy(out, fixed, (size_t)other);
+	return other;
+}
+
+static void zane_text_float(zane_text *out, double value, zane_decimal decimal, int limit) {
+	char buffer[32];
+	int sign = signbit(value) != 0;
+	buffer[0] = '-';
+	zane_text_from_buffer(out, buffer, sign + zane_write_float(buffer + sign, fabs(value), decimal, limit));
+}
+
+/* The text of a NaN or an infinity. */
+static void zane_text_special(zane_text *out, double value) {
+	const char *name = isnan(value) ? "nan" : signbit(value) ? "-inf" : "inf";
+	zane_text_from_buffer(out, name, (int)strlen(name));
 }
 
 void zane_text_i32(zane_text *out, int32_t value) {
@@ -287,13 +238,13 @@ void zane_text_bytes(zane_text *out, const zane_list *bytes) {
 }
 
 void zane_text_f32(zane_text *out, float value) {
-	char buffer[64];
-	zane_text_from_buffer(out, buffer, zane_format_float(buffer, sizeof buffer, value, 1));
+	if (!isfinite(value)) zane_text_special(out, value);
+	else zane_text_float(out, value, zane_shortest_f32(value), 9);
 }
 
 void zane_text_f64(zane_text *out, double value) {
-	char buffer[64];
-	zane_text_from_buffer(out, buffer, zane_format_float(buffer, sizeof buffer, value, 0));
+	if (!isfinite(value)) zane_text_special(out, value);
+	else zane_text_float(out, value, zane_shortest_f64(value), 17);
 }
 
 /* `@capabilities$Console`'s `print` (effects.md §6.6): exactly the string's
@@ -429,8 +380,7 @@ int64_t zane_parse_i64(const zane_text *text, int64_t *out) {
    rounding half to even, or 0 when the text spells no number or one too
    large to round to a finite double. A number is a literal's digits with
    an optional `-` first and an optional `.` with digits on both sides
-   (types.md §2.10). Read in the C numeric locale, as floats are
-   formatted. */
+   (types.md §2.10). Read in the C numeric locale. */
 int64_t zane_parse_f64(const zane_text *text, double *out) {
 	/* The text is checked and its
 	   digits folded in one pass, then Clinger's fast path. With at most 19

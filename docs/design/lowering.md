@@ -687,7 +687,7 @@ with what it builds from in the parts it includes (`emit_types.ml`,
 binds what they lack (`llvm_stubs.c`), and `build.ml` writes the object file
 and links it with the runtime, reading a failed link's errors with
 `link_errors.ml`. The
-runtime is written as twelve parts in `runtime/` (`main.c`, `arena.c`,
+runtime is written as fifteen parts in `runtime/` (`main.c`, `arena.c`,
 `region.c`, `block.c` and so on), with `zane.h` as the ABI that emitted code calls,
 `zane_abi.h` as the offsets and sizes emitted code relies on, which codegen
 reads as `Abi`, and `zane_internal.h` as what the parts share. `runtime/dune` joins the parts in
