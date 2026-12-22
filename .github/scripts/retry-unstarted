@@ -4,7 +4,7 @@
 # nothing about the commit.
 #
 # A run is retried when all of these hold:
-#   - it is below MAX_ATTEMPTS attempts;
+#   - it is below MAX_ATTEMPTS attempts, and RUN_ATTEMPT is its latest;
 #   - its commit is still main's newest. A newer push tests its own commit,
 #     and a retry would take that push's place in CI's concurrency group;
 #   - some job never started: `cancelled`, no steps, and GitHub's annotation
@@ -47,10 +47,15 @@ unstarted=$(jq -r '.jobs[]
 [[ -n "$unstarted" ]] || leave "every job got a runner"
 
 for job in $unstarted; do
-	acquired=$(gh api "repos/$REPOSITORY/check-runs/$job/annotations" \
-		--jq 'all(.[]; .message | contains("was not acquired by Runner") | not)')
-	[[ "$acquired" == false ]] || leave "job $job was cancelled for another reason"
+	unacquired=$(gh api "repos/$REPOSITORY/check-runs/$job/annotations" \
+		--jq 'any(.[]; .message | type == "string" and contains("was not acquired by Runner"))')
+	[[ "$unacquired" == true ]] || leave "job $job was cancelled for another reason"
 done
+
+# The jobs above are the latest attempt's, and the re-run starts from it, so
+# leave an attempt newer than the event's to the event of its own completion.
+latest=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" --jq .run_attempt)
+[[ "$latest" == "$RUN_ATTEMPT" ]] || leave "attempt $latest has followed attempt $RUN_ATTEMPT"
 
 echo "retrying run $RUN_ID after attempt $RUN_ATTEMPT: no runner acquired jobs ${unstarted//$'\n'/, }"
 gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" --method POST

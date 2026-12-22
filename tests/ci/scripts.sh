@@ -167,9 +167,11 @@ rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
 
 # --- retry-unstarted ----------------------------------------------------------
 
-# Whether the script re-runs run 300, on $head, at the given attempt.
+# Whether the script re-runs run 300, on $head, at the given attempt, which is
+# the run's latest unless LATEST says otherwise.
 expect_retry() {
 	: >"$scratch/api/posted"
+	respond repos/zane-lang/compiler/actions/runs/300 "{\"run_attempt\": ${LATEST:-$2}}"
 	RUN_ATTEMPT="$2" REPOSITORY=zane-lang/compiler RUN_ID=300 HEAD_SHA="$head" \
 		"$root/.github/scripts/retry-unstarted" >/dev/null || fail "retry-unstarted failed: $3"
 	expected=
@@ -200,6 +202,8 @@ expect_retry yes 1 "a run whose only failure never got a runner is retried"
 expect_retry yes 4 "a run is retried up to its last attempt"
 expect_retry no 5 "a run is not retried past its last attempt"
 
+LATEST=5 expect_retry no 4 "a run already on a later attempt is not retried"
+
 main_at "$other"
 expect_retry no 1 "a run on a commit main has moved past is not retried"
 main_at "$head"
@@ -214,5 +218,7 @@ expect_retry no 1 "a run whose jobs all got a runner is not retried"
 jobs "$passed, $unstarted, $gate"
 annotated "The run was canceled by @someone."
 expect_retry no 1 "a run cancelled by hand is not retried"
+respond repos/zane-lang/compiler/check-runs/1/annotations '[{"message": null}]'
+expect_retry no 1 "a run cancelled with an empty annotation is not retried"
 
 echo "CI script tests passed"
