@@ -28,13 +28,22 @@ let rec bytes_of dl c =
   match Llvm.classify_type t with
   | Llvm.TypeKind.Integer -> (
       if size > 8 then raise No;
-      match Llvm.int64_of_const c with Some v -> le size v | None -> raise No)
+      (* `int64_of_const` extends the sign, and a store writes zeros in the bits
+         a byte has above the integer's width, so `true` is the byte 1. *)
+      let above = 64 - Llvm.integer_bitwidth t in
+      match Llvm.int64_of_const c with
+      | Some v -> le size Int64.(shift_right_logical (shift_left v above) above)
+      | None -> raise No)
   | Llvm.TypeKind.Double -> (
       match Llvm.float_of_const c with Some f -> le 8 (Int64.bits_of_float f) | None -> raise No)
   | Llvm.TypeKind.Float -> (
       match Llvm.float_of_const c with Some f -> le 4 (Int64.of_int32 (Int32.bits_of_float f)) | None -> raise No)
   | Llvm.TypeKind.Vector | Llvm.TypeKind.Array ->
       let e = Llvm.element_type t in
+      (* A vector packs integers of a width that is no whole number of bytes. *)
+      (match (Llvm.classify_type t, Llvm.classify_type e) with
+      | Llvm.TypeKind.Vector, Llvm.TypeKind.Integer when Llvm.integer_bitwidth e mod 8 <> 0 -> raise No
+      | _ -> ());
       let n = if Llvm.classify_type t = Llvm.TypeKind.Vector then Llvm.vector_size t else Llvm.array_length t in
       let es = Int64.to_int (Llvm_target.DataLayout.abi_size e dl) in
       let b = Bytes.make size '\000' in

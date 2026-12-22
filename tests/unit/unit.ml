@@ -1595,6 +1595,7 @@ let () =
   Loops.invariant_lists ();
   Loops.searches ();
   Loops.leaf_peel ();
+  Loops.constant_bytes ();
   Loops.strip_steps ();
   traverse_leaves ();
   light_references ();
