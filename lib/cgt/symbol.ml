@@ -12,6 +12,10 @@ module Tty = Tst.Ty
    (`name@VERSION`), and `%` means nothing to them. *)
 let namespace n = "%" ^ n
 
+(* A verb's own name. A constructor of an intrinsic type is named by that type
+   as the source writes it, `@primitives$I64`, so its `@` becomes `%` too. *)
+let verb_name = String.map (function '@' -> '%' | c -> c)
+
 (* The prefix before a package's name in a symbol: `!` for the library an
    object is built for, whose symbols fetching rewrites, a dependency's
    version and identity hash, or nothing
@@ -112,6 +116,6 @@ let verb ?(stamp = unstamped) (s : S.t) (instance : (Tty.param * Tty.arg) list) 
     | _ -> "(" ^ String.concat ", " (List.map param s.S.params) ^ ")"
   in
   (match s.S.home with S.Package p -> stamp p ^ p | S.Namespace n -> namespace n)
-  ^ "$" ^ s.S.name
+  ^ "$" ^ verb_name s.S.name
   ^ args_ stamp (List.map snd instance)
   ^ params

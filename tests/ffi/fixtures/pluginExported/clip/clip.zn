@@ -1,0 +1,11 @@
+/// A library whose C a host looks up by name once a plugin's export line
+/// names the library: a function, a variable, a thread-local variable, a
+/// weak function, one a source holding assembly defines, and one a member of
+/// the static library `level` defines.
+package clip;
+
+alias I64 = @primitives$I64;
+
+I64 scaled(x I64) foreign "clip_scaled";
+
+gain I64(x I64) => @operators$multiply(x, I64(10)) export "clip_gain";

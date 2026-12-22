@@ -288,6 +288,69 @@ class OptimizationTests(unittest.TestCase):
         self.assertIn("broken.zn", result.stderr)
         self.assertFalse(listed.exists())
 
+    def test_the_kind_of_the_root_is_written(self):
+        kind = self.out / "kind"
+        for root, expected in [("light", "program\n"), ("plugin", "plugin\n")]:
+            run(ZANEC, "--root-kind", kind, "--root", "--package", FIXTURES / "reached" / root)
+            self.assertEqual(kind.read_text(), expected)
+        kind.unlink()
+        plain, plain_object = f"{STAMP}plain", self.out / "plugin.plain.o"
+        run(ZANEC, "--no-root", "--object", plain_object, "--package", f"{plain}={FIXTURES / 'reached/plain'}")
+        library = self.out / "reached.plugin"
+        run(ZANEC, "--library", library, "--root", "--package", FIXTURES / "reached/plugin",
+            "--package", f"{plain}={FIXTURES / 'reached/plain'}", "--import", f"plugin:parts.plain={plain}",
+            "--link", plain_object)
+        self.assertTrue(library.exists())
+        result = subprocess.run([ZANEC, "--root-kind", str(kind), "--no-root", "--package", str(FIXTURES / "reached/plain")],
+                                capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(result.stderr.startswith("usage: zanec"), result.stderr)
+        self.assertFalse(kind.exists())
+
+    def test_a_c_name_defined_by_the_plugin_and_an_exported_library_built_before_it_is_refused(self):
+        # The library's C is in its object, so the compiler reads the C names
+        # it defines there (packages.md §8.2).
+        sources = {
+            "clip": ('gain @primitives$I64(x @primitives$I64) => x export "clip_gain";\n', "enter", 2),
+            "amp": ("import clip;\nexport clip;\n", "enter", 1),
+        }
+        for name, (zane, verb, value) in sources.items():
+            directory = self.out / "twice" / name
+            directory.mkdir(parents=True)
+            (directory / f"{name}.zn").write_text(
+                f'package {name};\n{zane}@primitives$I64 {verb}() foreign "clip_entry";\n', encoding="utf-8")
+            (directory / "api.h").write_text("#include <zane_ffi.h>\nint64_t clip_entry(void);\n", encoding="utf-8")
+            (directory / "api.c").write_text(
+                f'#include "api.h"\nint64_t clip_entry(void) {{ return {value}; }}\n', encoding="utf-8")
+        clip, clip_object = f"{STAMP}clip", self.out / "twice/clip.o"
+        run(ZANEC, "--no-root", "--object", clip_object, "--package", f"{clip}={self.out / 'twice/clip'}")
+        result = subprocess.run(
+            [str(a) for a in (ZANEC, "--library", self.out / "twice/amp.plugin", "--root", "--package", self.out / "twice/amp",
+                              "--package", f"{clip}={self.out / 'twice/clip'}", "--import", f"amp:clip={clip}",
+                              "--link", clip_object)],
+            capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("`clip_entry` is the C name of a C definition of the package `amp` and of a C definition of the "
+                      "package `clip`", result.stderr)
+
+    def test_a_plugin_links_an_object_that_builds_an_intrinsic_type(self):
+        # A linker reads `@` in a name that a dynamic library could offer as
+        # the start of a symbol version, so `levels` writes `%` for the `@` of
+        # the type its constructor builds.
+        levels, stamped = self.out / "levels.o", f"{STAMP}levels"
+        run(ZANEC, "--no-root", "--object", levels, "--package", f"{stamped}={FIXTURES / 'levels'}")
+        code = levels.read_bytes()
+        self.assertIn(b"levels$%primitives$I64(", code)
+        self.assertNotIn(b"levels$@", code)
+        # A process of its own loads the library, since Windows cannot delete
+        # a library that is loaded.
+        load = "import ctypes, sys; f = ctypes.CDLL(sys.argv[1]).leveler_raise; f.argtypes = [ctypes.c_int64]; f.restype = ctypes.c_int64; print(f(41))"
+        for optimize in ([], ["--optimize"]):
+            library = self.out / "leveler.dll"
+            run(ZANEC, "--library", library, *optimize, "--root", "--package", f"leveler={FIXTURES / 'leveler'}",
+                "--package", f"{stamped}={FIXTURES / 'levels'}", "--import", f"leveler:levels={stamped}", "--link", levels)
+            self.assertEqual(run(sys.executable, "-c", load, library), "42\n")
+
     def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
         # `weigher`'s object holds the glue of the instance it makes, and its
         # `comptime` call runs C of `weighed`, which stays in that package's

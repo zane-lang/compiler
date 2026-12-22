@@ -218,7 +218,7 @@ let with_c_modules ?target c f =
           Contexts.dispose ctx;
           Atomic.decr live)
         (fun () ->
-          match Foreign_c.program_module ctx ~triple ~data_layout c with
+          match Foreign_c.program_module ~library:false ctx ~triple ~data_layout c with
           | Error _ as e -> e
           | Ok (m, retained, apart) ->
               let modules = Option.to_list m @ retained in
@@ -259,10 +259,11 @@ let global_prefix ?target () =
     (fun (_, tm) -> Walks.global_prefix (Llvm_target.DataLayout.as_string (Llvm_target.TargetMachine.data_layout tm)))
     (Build.target_machine ?target ~optimize:false ())
 
-let executable ?target ?optimize ?tier ?link m output =
-  Build.executable ?target ?optimize ?tier ?link m output
+let executable ?target ?optimize ?tier ?link ?offered m output =
+  Build.executable ?target ?optimize ?tier ?link ?offered m output
 let shared_library ?target m output = Build.shared_library ?target m output
-let dynamic_library ?target ?optimize ?link m output = Build.dynamic_library ?target ?optimize ?link m output
+let dynamic_library ?target ?optimize ?link ?offered m output =
+  Build.dynamic_library ?target ?optimize ?link ?offered m output
 let object_file ?target ?optimize ?tier ?marker m output = Build.object_file ?target ?optimize ?tier ?marker m output
 let prepare ?target ?optimize ?tier m = Result.map ignore (Build.prepare ?target ?optimize ?tier m)
 let bundle_runtime ~target ~optimize dir = Build.bundle_runtime ~target ~optimize dir

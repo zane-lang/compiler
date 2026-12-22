@@ -1,0 +1,10 @@
+/// A library that builds an intrinsic type: its implicit constructor's name
+/// holds the intrinsic namespace of the type it builds, which its symbol
+/// writes with `%` (docs/design/symbols.md).
+package levels;
+
+type Level = struct { steps @primitives$I64; }
+
+Level(steps @primitives$I64) => init{ steps = @operators$add(steps, @primitives$I64(1)); }
+
+implicit @primitives$I64(level Level) => level.steps;

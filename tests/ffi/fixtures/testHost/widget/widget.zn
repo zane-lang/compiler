@@ -1,5 +1,6 @@
 /// A library package under test whose exported lambda the test package's
-/// export line gives a C symbol (packages.md §8.3).
+/// export line gives a C symbol, and whose C keeps its C names
+/// (packages.md §8.3).
 package widget;
 
 alias I64 = @primitives$I64;
@@ -8,3 +9,5 @@ scale I64(console @capabilities$Console, x I64) {
 	console!print(@primitives$String.escaped("widget scales\n"));
 	return @operators$multiply(x, I64(10));
 } export "widget_scale";
+
+I64 entry(x I64) foreign "widget_entry";

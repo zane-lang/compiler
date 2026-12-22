@@ -125,6 +125,10 @@ extern "C" value zane_object_emit(value bitcode, value triple, value cpu) {
       std::unique_ptr<llvm::TargetMachine> tm(target->createTargetMachine(
           triple, String_val(cpu), "", options, llvm::Reloc::PIC_, std::nullopt, llvm::CodeGenOptLevel::Default));
       m->setTargetTriple(triple);
+      // The object may link into a dynamic library, so it reads its
+      // thread-local variables as one does (docs/design/ffi.md ffi-F21): the
+      // C compiler marks a module as an executable's.
+      if (m->getModuleFlag("PIE Level")) m->setModuleFlag(llvm::Module::Override, "PIE Level", uint32_t(0));
       m->setDataLayout(tm->createDataLayout());
       llvm::LoopAnalysisManager lam;
       llvm::FunctionAnalysisManager fam;

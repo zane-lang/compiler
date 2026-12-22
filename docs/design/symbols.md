@@ -58,6 +58,8 @@ geometry$Point(%primitives$Int, %primitives$Int)
   declares a constructor of one name and the same parameter types for two
   types of one name writes the package of each type that is not its own:
   `grid$maps$Point.at(grid$Cell)` beside `grid$shapes$Point.at(grid$Cell)`.
+  A constructor of an intrinsic type is named by that type, with `%` for its
+  `@`: `geometry$%primitives$I64(geometry$Point)`.
 - A generic verb's instance writes its arguments after its name, as a type
   does, and its parameter types with those arguments in place:
   `pkg$first[%primitives$Int](this pkg$List[%primitives$Int])`. An explicit
@@ -132,13 +134,13 @@ The runtime is C, and it finds what it calls by a C name. These keep one:
 - an exported lambda's C function, under the C name its `export` gives
   it, which a dynamic library offers its host and a test package's C
   calls ([`ffi.md`](ffi.md) ffi-F20), and in a plugin's or a test package's
-  build the root's own C globals, under the names its C gives them
-  ([`ffi.md`](ffi.md) ffi-F21); a `$` in every Zane symbol keeps these apart
+  build the C globals of the root and of the packages its export lines name,
+  under the names their C gives them ([`ffi.md`](ffi.md) ffi-F9); a `$` in every Zane symbol keeps these apart
   from it;
 - the runtime's own functions, all `zane_*`. The program's entry and every
   Zane symbol stay apart from them, since the entry is the runtime's own
-  and every Zane symbol contains a `$`. An export's C name or a root C
-  global can still be one of them, since the spec reserves no prefix, and
+  and every Zane symbol contains a `$`. An export's C name or one of these C
+  globals can still be one of them, since the spec reserves no prefix, and
   the link then fails on the symbol both define.
 
 A function or variable the compiler makes for itself, with no declaration behind it, is named
@@ -167,8 +169,9 @@ program value such as the console an entry point receives holds
 - A program builds into one module ([`lowering.md`](lowering.md) low-L15), so
   every verb but `zane_main` is local to it: a verb's symbol is in the
   binary, for a debugger or a profiler, but no other object links against
-  it. A plugin's dynamic library hides every verb, and offers only its
-  exports ([`ffi.md`](ffi.md) ffi-F21). A walk table is private and has no
+  it. A plugin's dynamic library hides every verb its own build compiles, and
+  offers its host its exports and C names ([`ffi.md`](ffi.md) ffi-F9, ffi-F21);
+  a verb of a dependency's object keeps the visibility it was emitted with. A walk table is private and has no
   symbol in the binary at all, and its walks are local.
 - A library built into an object of its own carries the `!` placeholder
   before its package's name, in its verbs' names and in its types' names

@@ -4,13 +4,14 @@
    where it is set. Its arguments are passed on, and its status is this
    program's, but for `--loads-libraries`, which links what a host loading
    a dynamic library with `dlopen` needs: `-ldl` for a glibc that keeps
-   `dlopen` there, and nothing on Windows, whose `LoadLibrary` the C
-   library holds. *)
+   `dlopen` there, and `-rdynamic`, which offers the host's own symbols to
+   the libraries it loads, as many hosts do; and nothing on Windows, whose
+   `LoadLibrary` the C library holds. *)
 let () =
   let args = List.tl (Array.to_list Sys.argv) in
   let args =
     if List.mem "--loads-libraries" args then
-      List.filter (( <> ) "--loads-libraries") args @ if Sys.win32 then [] else [ "-ldl" ]
+      List.filter (( <> ) "--loads-libraries") args @ if Sys.win32 then [] else [ "-ldl"; "-rdynamic" ]
     else args
   in
   let prog, args =

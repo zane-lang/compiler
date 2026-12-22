@@ -34,11 +34,14 @@
      program whose optimized build may print otherwise (spec ffi.md §5.5),
      and `golden/reject.NAME.err` what it reports for
      `fixtures/reject/NAME`, or, when that fixture holds a file named
-     `build`, what `zanec --build` reports for it, or
+     `build` or `library`, what `zanec --build` or `zanec --library`
+     reports for it, or
      `golden/reject.NAME.ll.err` what `zanec --ll` reports for one only
      codegen refuses, `golden/NAME.released.out` what the fixture's
      root prints linked against releases of its other packages, which
-     `released` builds, and `golden/NAME.released.calls` what of those
+     `released` builds, or, beside a `golden/NAME.plugin.out`, what the
+     C host prints given the plugin linked against them, and
+     `golden/NAME.released.calls` what of those
      packages the optimized build still calls, having inlined the rest
      of what it retained of their C, and `golden/NAME.plugin.out` what
      the C host `fixtures/NAME/host.c` prints, given the fixture built into
@@ -280,15 +283,25 @@ let ffi () =
       | [ "reject"; name; "err" ] ->
           let dir = "fixtures/reject/" ^ name in
           (* A fixture that the compiler refuses only at build time is
-             built, to a program the refused build never writes. *)
-          let view = if Sys.file_exists (dir // "build") then Printf.sprintf "build reject.%s.exe" name else "check" in
+             built, to a program the refused build never writes, or to a
+             dynamic library when it is a plugin. *)
+          let view =
+            if Sys.file_exists (dir // "build") then Printf.sprintf "build reject.%s.exe" name
+            else if Sys.file_exists (dir // "library") then Printf.sprintf "library reject.%s.library" name
+            else "check"
+          in
           Printf.printf
             "(rule\n (deps %s)\n (action\n  (with-stderr-to\n   %s.actual\n   (with-accepted-exit-codes\n    1\n    %s))))\n\n"
             (fixture_deps dir) golden (build ~dir view);
           diff golden (golden ^ ".actual")
       | [ name; "released"; ("out" | "calls" as what) ] ->
           let dir = "fixtures/" ^ name in
-          let mode = if what = "calls" then " --calls" else "" in
+          (* A plugin's C host loads the libraries the script builds. *)
+          let mode =
+            if what = "calls" then " --calls"
+            else if List.mem (name ^ ".plugin.out") goldens then Printf.sprintf " --host ./%%{dep:%s.host.exe}" name
+            else ""
+          in
           Printf.printf
             "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.actual\n   (run sh %%{dep:released}%s %s %s))))\n\n"
             (fixture_deps dir) golden mode zanec dir;

@@ -11,6 +11,10 @@
 # which is printed once. The root is DIR's first subdirectory in name order and
 # imports the others, which import none of each other.
 #
+# With `--host HOST` first, the root is a plugin, built into a dynamic
+# library, and it prints what the C host HOST does given the unoptimized
+# library and then the optimized one.
+#
 # With `--calls` first, it prints instead what of the other packages the
 # optimized build's module still calls, their thunks and their C
 # functions, by their names without the stamp, one per line in name
@@ -20,9 +24,13 @@
 # where nothing is retained and every thunk is called.
 set -eu
 calls=
+host=
 if [ "$1" = --calls ]; then
 	calls=1
 	shift
+elif [ "$1" = --host ]; then
+	host=$2
+	shift 2
 fi
 zanec=$1
 dir=$2
@@ -69,6 +77,13 @@ for object in "$work"/*.o; do
 	"$zanec" --rewrite "$stamp" "$object" "$stamped"
 	set -- "$@" --link "$stamped"
 done
+if [ -n "$host" ]; then
+	for optimize in "" --optimize; do
+		"$zanec" --library "$work/$root$optimize.library" $optimize --package "$root=$dir/$root" "$@"
+	done
+	"$host" "$work/$root.library" "$work/$root--optimize.library"
+	exit 0
+fi
 first=
 for optimize in "" --optimize; do
 	"$zanec" --build "$work/$root.exe" $optimize --package "$root=$dir/$root" "$@"
