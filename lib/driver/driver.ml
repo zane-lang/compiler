@@ -170,10 +170,15 @@ let compile_commands ?target packages output =
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each
    package named by its path after its stamp, or by its directory's name.
-   This reads each package's `c.coda` and nothing else. *)
+   This reads each package's `c.coda` and nothing else, so it checks itself
+   that each directory is there: one without a `c.coda` has no rows. *)
 let url_archives ?target ?(stamps = []) requests output =
+  let missing (r : Assembly.request) = not (Sys.file_exists r.directory && Sys.is_directory r.directory) in
   match with_stamps stamps requests with
   | Error _ as e -> e
+  | Ok requests when List.exists missing requests ->
+      let named r = Diagnostic.about_invocation (Printf.sprintf "the package directory `%s` does not exist" r.Assembly.directory) in
+      fail (List.map named (List.filter missing requests))
   | Ok requests -> (
       match Foreign.url_archives ~target (List.map (fun r -> (Assembly.id_of r, r.Assembly.directory)) requests) with
       | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics

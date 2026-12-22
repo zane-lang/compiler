@@ -12,7 +12,8 @@
    compiler frontend selects it, with `--cst` or `--sst`, or `--tst` for the
    typed tree [Tst.To_span_text] walks. The TST is built from packages, not a
    file, so `--tst` takes `--package DIR` flags the way the compiler's own
-   `--tst` does.
+   `--tst` does. It takes no `--archives`, so a package whose `c.coda`
+   names an archive by URL is an error.
 
    The output is checked in under `tests/parser/golden/` and compared on every
    run, so a grammar change that moves a span shows the move as a diff rather

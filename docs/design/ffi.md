@@ -13,7 +13,7 @@
 > values as C functions, with a foreign method's subject as their context (ffi-F11); lists of
 > C-compatible structs and structs that hold lists, converted for C by a
 > plan (ffi-F10); and `c.coda`'s `archive` and `system`
-> rows, with an archive's members and each source holding assembly
+> rows, an `archive` row naming a file or a URL, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
 > release (ffi-F15); release archives' hashes of their C modules, with
 > a dependency's C retained for an optimized build to inline where the
@@ -257,10 +257,11 @@ An `archive` row whose value is a URL (`ffi.md` §2.4) names a file that `zane`
 downloads, and `zanec` opens no connection. The two divide the work over two
 flags. `--url-archives OUT` writes the archives that the build's packages
 have downloaded for its target, a line `SHA256 URL PACKAGE` for each: the
-hash in lower case, the URL without its fragment, and the package as the
-`--package` flag names it, its stamp included. It reads each package's
-`c.coda` and no other file, so `zane` can run it before the archives are
-there, and a line that repeats an earlier one is left out. `--archives DIR`
+hash in lower case, the URL without its fragment, and the package by its
+path after its stamp, or by its directory's name when its `--package` flag
+gives no path. It reads each package's `c.coda` and no other file, so `zane`
+can run it before the archives are there. It leaves out a line that repeats
+an earlier one, and writes an empty file when no row names a URL. `--archives DIR`
 gives every other run the directory in which `zane` keeps each archive under
 its hash, and the archive is then read as one in the package is. `zanec`
 computes the file's SHA-256 on each read, with LLVM's `SHA256`, and refuses a
@@ -281,9 +282,9 @@ to the `.c` files they match (a `.h` or any other file a pattern matches is
 not a C source and is skipped; a `*` matches within one directory name, as
 `vendor/*.c` and `vendor/*/*.c` do), and checks that every path stays inside the
 package's directory (`ffi.md` §2.3), which is the `--package` directory the
-compiler was given. An `archive` row's URL names no such path (ffi-F4). A path that leaves it, or a
-`source` pattern that matches nothing, is an error naming the file and the
-row.
+compiler was given. An `archive` row's URL names no such path (ffi-F4). A
+path that leaves it, or a `source` pattern that matches nothing, is an error
+naming the file and the row.
 
 ---
 
@@ -1182,8 +1183,9 @@ Apple's targets or Windows, so they stay apart: the release archive's
 `build/` directory holds them all (`dependencies.md` §3.1), fetching
 rewrites each (sep-C9 of [`separate-compilation.md`](separate-compilation.md)),
 and the consumer's link takes each with `--link`. An `archive` row's
-library is part of the source checkout and is renamed at the consumer's
-link (ffi-F4, ffi-F9). There they are renamed after the C names the
+library is a file of the source checkout, or one `zane` downloaded for the
+consumer, whose build reads it from `--archives` as the dependency's own
+build did. It is renamed at the consumer's link (ffi-F4, ffi-F9). There they are renamed after the C names the
 dependency's objects, the `--link` files, define with its stamped prefix:
 exactly the names its own build renamed, its glue's among them, which its
 archive's members use to reach the package's own C. Only the archives and
@@ -1748,7 +1750,8 @@ running program makes.
    type arguments and results (ffi-F8, ffi-F9, ffi-F10, ffi-F13, ffi-F14).
 5. Handles: free and set thunks, walks, null results (ffi-F12).
 6. Function values as C functions, with their C entries in prefix data (ffi-F11).
-7. `c.coda`'s `archive` and `system` rows (ffi-F4).
+7. `c.coda`'s `archive` and `system` rows, `--url-archives` and `--archives`
+   (ffi-F4).
 8. Release archives and dependencies' C, retained for inlining (ffi-F13, ffi-F15).
 9. `c_eval.ml`, its classes in stage 5, and the crossing between the two
    evaluators (ffi-F16–ffi-F19).

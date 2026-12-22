@@ -287,8 +287,8 @@ let archive_file ?archives dir (row : Settings.row) =
             Error
               (Cite.spec "ffi.md" [ "2.4" ]
               @@ Printf.sprintf
-                   "the SHA-256 of `%s`, the archive downloaded from `%s`, is `%s` and not the row's; the file does not \
-                    hold what the row names, so nothing links it"
+                   "security error: the SHA-256 of `%s`, the archive downloaded from `%s`, is `%s` and not the row's; the file \
+                    does not hold what the row names, so nothing links it"
                    path d.Settings.url found))
 
 (* The static library an `archive` row of [dir]'s names, read member by
