@@ -240,6 +240,49 @@ deep:
   check "one whose frame passes the bound is left"
     (not (peeled (Codegen__Leaf_peel.frame + 8)))
 
+(* A slot of constants made a constant global (Const_arrays) holds the bytes
+   the stores wrote. LLVM stores `true` as the byte 1, and a copy of the slot
+   reads that byte whole, as a list of variants whose cases hold a `Bool`
+   does. A vector of `i1`s packs them into bits, so its slot is left. *)
+let constant_bytes () =
+  let made ty value =
+    let ctx = Llvm.create_context () in
+    let ir =
+      Printf.sprintf
+        {|
+target datalayout = "e-m:e-i64:64-n8:16:32:64-S128"
+define i8 @read(i64 %%at) {
+  %%slot = alloca [16 x i8], align 8
+  store %s %s, ptr %%slot, align 1
+  %%byte = getelementptr i8, ptr %%slot, i64 %%at
+  %%value = load i8, ptr %%byte, align 1
+  ret i8 %%value
+}
+|}
+        ty value
+    in
+    let m = Llvm_irreader.parse_ir ctx (Llvm.MemoryBuffer.of_string ir) in
+    Codegen__Const_arrays.run m;
+    let bytes =
+      Option.map
+        (fun g ->
+          (* LLVM keeps a constant of zeros as `zeroinitializer`, not a string. *)
+          let bytes = Option.get (Llvm.global_initializer g) in
+          if Llvm.is_null bytes then String.make 16 '\000' else Option.get (Llvm.string_of_const bytes))
+        (Llvm.lookup_global "zane.const.array" m)
+    in
+    Llvm.dispose_module m;
+    Codegen__Contexts.dispose ctx;
+    bytes
+  in
+  let holds bytes = Some (bytes ^ String.make (16 - String.length bytes) '\000') in
+  check "a constant slot holds a stored `true` as the byte 1" (made "i1" "true" = holds "\001");
+  check "it holds a `false` as the byte 0" (made "i1" "false" = holds "\000");
+  check "it holds each `true` of an array as a byte of its own"
+    (made "[2 x i1]" "[i1 true, i1 true]" = holds "\001\001");
+  check "it holds a negative integer's bytes" (made "i16" "-2" = holds "\254\255");
+  check "a slot that holds packed bits is left" (made "<8 x i1>" "splat (i1 true)" = None)
+
 (* Which loops strip mining cuts into runs (Strip.fits): one whose body
    indexes a small array through `bitAnd` and ends with its counter's step
    by one, however lowering wrapped the step. *)
