@@ -216,7 +216,7 @@ copies it.
 
 ### Plain loads where nothing is written back
 
-- **Builds:** every program's build, and a library's built for one program
+- **Builds:** every program's and plugin's build, and a library's built for one of them
   (`--program-write-backs`), as `zane` builds a dependency from source
 - **Where:** `lib/cgt/program.ml` (`written_back`, `write_backs`),
   `lib/cgt/type_layout.ml` (`owned_place`, `snapshots`, `program_overlaps`),

@@ -31,7 +31,8 @@ plugin package and the libraries it reaches, built by `--library` into a
 dynamic library unoptimized and optimized (docs/design/ffi.md ffi-F21): the
 host loads both and calls their exports, run with drains checked and
 unchecked. For such a fixture, `golden/NAME.released.out` holds what the host prints
-given the plugin linked against a release of its other packages. A fixture's `flags` file
+given the plugin linked against objects of its other packages, which `released`
+builds with `--for-library`, as `zane` compiles a plugin's dependencies. A fixture's `flags` file
 lists the extra flags it is built with, one per line. A directory `NAME.archive` anywhere in a fixture
 holds the C sources of the static library `NAME.a` beside it, which an
 `archive` row names: the rules build it for the host with `archive`,

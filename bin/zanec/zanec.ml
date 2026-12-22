@@ -182,7 +182,8 @@ let generate ?(alone = false) ~plugin packages c_code build program =
 
 (* A library's object file for each package of its project, the first at the
    path `--object` gives and each other beside it. A program's build then
-   links only those of the packages it reaches (sep-C7). *)
+   links only those of the packages it reaches (sep-C7), and a plugin's build
+   those written with `--for-library` (sep-C3). *)
 let generate_objects packages c_code build program output =
   let one (p : Tst.Assembly.package) output =
     let packages, c_code, program = Driver.led_by p packages c_code program in

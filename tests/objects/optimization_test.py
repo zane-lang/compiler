@@ -387,11 +387,12 @@ class OptimizationTests(unittest.TestCase):
     def test_only_a_library_s_object_is_laid_out_for_a_library(self):
         rows = ["--package", f"{STAMP}rows={FIXTURES / 'rows'}"]
         for flags in (["--root", "--object", self.out / "x.o"], ["--object", self.out / "x.o"], ["--no-root", "--check"],
-                      ["--library", self.out / "x.dll"], ["--no-root", "--ll", "--for-library"]):
+                      ["--library", self.out / "x.dll"]):
             with self.subTest(flags=flags):
                 result = subprocess.run([str(a) for a in (ZANEC, *flags, "--for-library", *rows)], capture_output=True, text=True,
                                         timeout=BUILD_TIMEOUT)
                 self.assertEqual(result.returncode, 2, result.stderr)
+        run(ZANEC, "--no-root", "--ll", "--for-library", *rows)
 
     def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
         # `weigher`'s object holds the glue of the instance it makes, and its

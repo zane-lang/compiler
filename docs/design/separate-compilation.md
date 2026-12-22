@@ -14,6 +14,8 @@ the objects its release archive carries, with every symbol it defines spelled
 with the `!` placeholder that fetching rewrites (`dependencies.md` §6.1). The
 compiler reads the first and links the second: it type-checks a package
 against its dependencies' source, and generates code for that package alone.
+A release's objects are laid out for programs, so a plugin links objects
+compiled from the source instead (sep-C3).
 
 ---
 
@@ -65,7 +67,8 @@ Each object is lowered and optimized on its own (`Driver.led_by`), with the
 project's other packages treated as dependencies are: their functions are
 `Imported`, and their bodies and their C are there to inline (sep-C12,
 [`ffi.md`](ffi.md) ffi-F13). Each defines a constant whose name is the package's
-identity followed by `$%object`, which names the package the object holds to
+identity followed by `$%object`, or by `$%library` for an object laid out for
+a dynamic library, which names the package the object holds to
 `Driver.reached_objects`.
 
 A program and a dynamic library lay out memory differently: a program stores
@@ -73,8 +76,7 @@ a reference as a 32-bit distance from its image and a list's handle in 16
 bytes, and a dynamic library takes neither (`Cgt.Ref32.library`,
 [`optimizations.md`](../optimizations.md)). An object is laid out for a
 program unless `--for-library` is given, and only `--no-root` takes that
-flag. An object laid out for a dynamic library defines the constant
-`$%library` in place of `$%object`, and `Driver.reached_objects` refuses an
+flag. `Driver.reached_objects` reads the layout from the constant, and refuses an
 object laid out for the other kind of build, with a diagnostic naming the
 file. A release holds objects for programs, so `zane` compiles a plugin's
 dependencies from source.

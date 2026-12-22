@@ -12,8 +12,9 @@
 # imports the others, which import none of each other.
 #
 # With `--host HOST` first, the root is a plugin, built into a dynamic
-# library, its other packages laid out for one (sep-C3), and it prints what the C host HOST does given the unoptimized
-# library and then the optimized one.
+# library, and its other packages are built with `--for-library`, as `zane`
+# compiles a plugin's dependencies from source (sep-C3). It prints what the C
+# host HOST does given the unoptimized library and then the optimized one.
 #
 # With `--calls` first, it prints instead what of the other packages the
 # optimized build's module still calls, their thunks and their C
