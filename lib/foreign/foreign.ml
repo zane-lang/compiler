@@ -41,12 +41,13 @@ type package = {
   assembled : assembled list;
   archives : archive list;
   (* What each interface header declares, in the order they are read, and
-     what compiling the package's glue needs: the flags its sources were
+     what compiling the package's glue needs: the build's target, the flags its sources were
      compiled with, the directories they map, and the cache. *)
   tables : (string * C_interface.t) list;
   (* The warnings compiling the interface headers alone gave, which a
      header no source includes gives nowhere else. *)
   header_warnings : Clang.problem list;
+  triple : string;
   flags : string list;
   maps : (string * string) list;
   cache : string option;
@@ -124,9 +125,10 @@ let with_sources (dir, rows) =
    of a package would share it, and the compiler rejects a module that
    places a global in one (docs/design/ffi.md ffi-F9). [file] is what the diagnostic
    names: the source, or the interface header a glue file includes. *)
-let linker_sets ~file (source : Compile.source) =
+let linker_sets ~triple ~file (source : Compile.source) =
+  let coff = Clang.is_coff triple in
   match
-    List.filter (fun (_, section) -> Settings.is_linker_set section) (Clang.sections source.Compile.bitcode)
+    List.filter (fun (_, section) -> Settings.is_linker_set ~coff section) (Clang.sections source.Compile.bitcode)
   with
   | [] -> Ok source
   | placed ->
@@ -166,8 +168,9 @@ let assembly ~header (source : Compile.source) =
 (* The sections of an object whose names are linker sets, each rejected as
    a module's are ([linker_sets]): [what] names the construct that places
    a section in the object, and [file] is the file the diagnostic names. *)
-let object_linker_sets ~file ~what (contents : Objects.contents) =
-  match List.sort_uniq compare (List.filter Settings.is_linker_set contents.Objects.sections) with
+let object_linker_sets ~triple ~file ~what (contents : Objects.contents) =
+  let coff = Clang.is_coff triple in
+  match List.sort_uniq compare (List.filter (Settings.is_linker_set ~coff) contents.Objects.sections) with
   | [] -> Ok contents
   | placed ->
       Error
@@ -255,7 +258,7 @@ let assemble ?cache ~triple ~cpu (source : Compile.source) =
         Diagnostic.bug (Printf.sprintf "the object %s was assembled into does not read back: %s" file why)
   in
   let what = "the object this C is assembled into" in
-  let* contents = object_linker_sets ~file ~what contents in
+  let* contents = object_linker_sets ~triple ~file ~what contents in
   let* contents = unreachable_symbols ~file ~what contents in
   Ok { source; object_; contents }
 
@@ -315,7 +318,7 @@ let archive ?archives ~triple dir (row : Settings.row) =
              target)
     | Ok contents ->
         let what = Printf.sprintf "the member `%s`" name in
-        Result.bind (object_linker_sets ~file:path ~what contents) (unreachable_symbols ~file:path ~what)
+        Result.bind (object_linker_sets ~triple ~file:path ~what contents) (unreachable_symbols ~file:path ~what)
   in
   let* held = combine (List.map member members) in
   let union f = List.concat_map f held in
@@ -392,7 +395,7 @@ let compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu (dir, rows, so
     let path = Source.Files.in_directory dir s in
     let ( let* ) = Result.bind in
     let* source = Compile.compile_source ?cache ~maps flags path in
-    let* source = linker_sets ~file:path source in
+    let* source = linker_sets ~triple ~file:path source in
     if Clang.has_assembly source.Compile.bitcode then
       Result.map Either.right (assemble ?cache ~triple ~cpu source)
     else Ok (Either.Left source)
@@ -428,6 +431,7 @@ let compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu (dir, rows, so
            archives;
            tables;
            header_warnings;
+           triple;
            flags;
            maps;
            cache;
@@ -478,7 +482,7 @@ let compile_all ?cache ?archives ~work ~cc ~cpu ~triple ~target packages =
       let fixed = Compile.fixed_flags ~triple ~cpu ~headers ~include_dirs in
       combine (List.map (compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu) packages)
 
-let no_c (dir, rows, _) =
+let no_c ~triple (dir, rows, _) =
   {
     dir;
     rows;
@@ -489,6 +493,7 @@ let no_c (dir, rows, _) =
     archives = [];
     tables = [];
     header_warnings = [];
+    triple;
     flags = [];
     maps = [];
     cache = None;
@@ -511,7 +516,7 @@ let compile_packages ?(cache = Cache.dir ()) ?archives ~cc ~cpu ~target dirs =
   let* packages = combine (List.map with_sources packages) in
   if List.exists has_c packages then
     compile_all ?cache ?archives ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
-  else Ok (List.map no_c packages)
+  else Ok (List.map (no_c ~triple) packages)
 
 (* The downloads that the [packages]' `archive` rows name for a build for
    [target], for `zane` to fetch (docs/design/ffi.md ffi-F4): a line
@@ -606,7 +611,7 @@ let glue_file p ~dir ~work ~maps ~flags (header, text) =
         | None -> header
       in
       let* source = Compile.compile_source ?cache:p.cache ~maps flags path in
-      let* source = linker_sets ~file:shown source in
+      let* source = linker_sets ~triple:p.triple ~file:shown source in
       Result.map (fun source -> (Compile.real header, source)) (assembly ~header:shown source)
 
 (* [files] written into a directory of their own and compiled. *)

@@ -754,17 +754,20 @@ let glue_refusals () =
 (* Which sections are linker sets, in each object format's form (spec
    ffi.md §2.5). *)
 let linker_sets () =
-  let set = Settings.is_linker_set in
+  let set = Settings.is_linker_set ~coff:false and grouped = Settings.is_linker_set ~coff:true in
   check "an ELF section named as a C identifier is a linker set" (set "plugins");
   check "an ELF section not named as one is not" (not (set ".text.hot"));
+  check "an ELF section named after a mangled Rust function is not"
+    (not (set ".gcc_except_table._ZN4core3ptr47drop_in_place$LT$naga..Module$GT$17h89b9736c4a89bed5E"));
   check "a Mach-O section named without Apple's __ is a linker set" (set "__DATA,plugins");
   check "a Mach-O segment named without it is one too" (set "PLUG,__entries");
   check "a Mach-O section of Apple's own is not" (not (set "__DATA,__const"));
   check "a Mach-O section's type is not its name" (not (set "__DATA,__mod_init_func,mod_init_funcs"));
-  check "a COFF grouped section is a linker set" (set "plugins$b");
-  check "a COFF function's own section is not" (not (set ".text$fenced"));
-  check "a COFF constructor's is not" (not (set ".CRT$XCU"));
-  check "an import library's is not" (not (set ".idata$5"))
+  check "a COFF grouped section is a linker set" (grouped "plugins$b");
+  check "a COFF section without a suffix is not" (not (grouped "plugins"));
+  check "a COFF function's own section is not" (not (grouped ".text$fenced"));
+  check "a COFF constructor's is not" (not (grouped ".CRT$XCU"));
+  check "an import library's is not" (not (grouped ".idata$5"))
 
 (* A package whose directory's name holds a byte past ASCII still compiles
    its glue: the glue includes the header by its path as it is spelled,
@@ -1045,6 +1048,7 @@ let own_hashes () =
         archives = [];
         tables = [];
         header_warnings = [];
+        triple = "";
         flags = [];
         maps = [];
         cache = None;
