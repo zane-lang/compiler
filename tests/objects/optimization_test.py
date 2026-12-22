@@ -292,8 +292,7 @@ class OptimizationTests(unittest.TestCase):
         # `weigher`'s object holds the glue of the instance it makes, and its
         # `comptime` call runs C of `weighed`, which stays in that package's
         # object, so a program links both.
-        stamp = "v1.0%0123456789abcdef%"
-        weigher, weighed = f"{stamp}weigher", f"{stamp}weighed"
+        weigher, weighed = f"{STAMP}weigher", f"{STAMP}weighed"
         library = ["--package", f"{weigher}={FIXTURES / 'weigher'}", "--package", f"{weighed}={FIXTURES / 'weighed'}",
                    "--import", f"{weigher}:weighed={weighed}"]
         for optimize in ([], ["--optimize"]):
