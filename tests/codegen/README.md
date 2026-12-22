@@ -57,6 +57,11 @@ then run it again, read the golden diff and promote that.
   borrow passed on to another borrow, and a spawned call. Every build runs
   with the `arguments` file's lines, and every check prints `yes` when it
   holds.
+- `wrapperForms` is wrapper parameters of `main` (effects.md §6.1) whose one
+  capability constructor is positional or takes fields, and one that takes
+  two capabilities, each beside other constructors of its type. One of
+  those would make a written call of the capability constructor ambiguous,
+  so the program shows that the start of `main` selects it by the rule.
 - `monotonicClock` is the monotonic clock, `@capabilities$monotonicNanoseconds`,
   read in `main` and through a clock passed to a verb: a later reading is
   never smaller than an earlier one. `monotonicClock.optimized.cgt` shows

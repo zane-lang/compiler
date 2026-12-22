@@ -190,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (173)
+### With a default arm (172)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -309,10 +309,9 @@ file against the code.
 - `zip` in `lib/tst/model/ty.ml`
 - `distinct_step` in `lib/tst/model/types.ml`
 - `unroamed` in `lib/tst/model/types.ml`
-- `constructors` in `lib/tst/passes/entry_points.ml`
-- `from_capability` in `lib/tst/passes/entry_points.ml`
 - `instance` in `lib/tst/passes/entry_points.ml`
 - `resolve` in `lib/tst/passes/entry_points.ml`
+- `taken` in `lib/tst/passes/entry_points.ml`
 - `c_held` in `lib/tst/passes/foreign_decls.ml`
 - `check_form` in `lib/tst/passes/foreign_decls.ml`
 - `check_parameters` in `lib/tst/passes/foreign_decls.ml`

@@ -1,0 +1,8 @@
+File "fixtures/reject/capabilityConflict/main.zn", line 32, characters 5-8:
+32 |     log!put();
+   |     ^^^
+Error: this `!` call may write what `log` reaches through a reference it holds, which may be part of an owner lent through `meter` to a spawned call that may read it until its block drains
+File "fixtures/reject/capabilityConflict/main.zn", line 33, characters 5-11:
+33 |     second!put();
+   |     ^^^^^^
+Error: this `!` call may write what `second` reaches through a reference it holds, which may be part of an owner lent through `meter` to a spawned call that may read it until its block drains

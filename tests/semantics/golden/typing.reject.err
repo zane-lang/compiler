@@ -1621,7 +1621,7 @@ Error: an enum map ranges over an enum, and `bad$Engine` is not one
 File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 11-23:
 44 | Unit main(argument Int) => Unit();
    |           ^^^^^^^^^^^^
-Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
+Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
 File "fixtures/typing/reject/bad/overloads.zn", line 48, characters 1-18:
 48 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^

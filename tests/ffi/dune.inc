@@ -1299,6 +1299,128 @@
   (diff golden/calls.out calls.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/capabilityWrappers))
+ (targets capabilityWrappers.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build capabilityWrappers.exe --package fixtures/capabilityWrappers/app --package fixtures/capabilityWrappers/meters --package fixtures/capabilityWrappers/wraps)))
+
+(rule
+ (deps (source_tree fixtures/capabilityWrappers))
+ (targets capabilityWrappers.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build capabilityWrappers.optimized.exe --optimize --package fixtures/capabilityWrappers/app --package fixtures/capabilityWrappers/meters --package fixtures/capabilityWrappers/wraps)))
+
+(rule
+ (deps (source_tree fixtures/capabilityWrappers))
+ (targets capabilityWrappers.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build capabilityWrappers.tiered.exe --tiered --package fixtures/capabilityWrappers/app --package fixtures/capabilityWrappers/meters --package fixtures/capabilityWrappers/wraps)))
+
+(rule
+ (deps (source_tree fixtures/capabilityWrappers))
+ (targets capabilityWrappers.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up capabilityWrappers.tier1 --package fixtures/capabilityWrappers/app --package fixtures/capabilityWrappers/meters --package fixtures/capabilityWrappers/wraps)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    capabilityWrappers.checked.out.actual
+    (run ./capabilityWrappers.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    capabilityWrappers.unchecked.out.actual
+    (run ./capabilityWrappers.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    capabilityWrappers.optimized.checked.out.actual
+    (run ./capabilityWrappers.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    capabilityWrappers.optimized.unchecked.out.actual
+    (run ./capabilityWrappers.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.optimized.unchecked.out.actual)))
+
+(rule
+ (deps capabilityWrappers.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./capabilityWrappers.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    capabilityWrappers.tiered.checked.out.actual
+    (run ./capabilityWrappers.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.tiered.checked.out.actual)))
+
+(rule
+ (deps capabilityWrappers.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./capabilityWrappers.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    capabilityWrappers.tiered.unchecked.out.actual
+    (run ./capabilityWrappers.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/capabilityWrappers.out capabilityWrappers.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/comptimeC))
  (action
   (with-stdout-to
@@ -4623,6 +4745,20 @@
  (alias runtest)
  (action
   (diff golden/reject.callbacks.err reject.callbacks.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/capabilityConflict))
+ (action
+  (with-stderr-to
+   reject.capabilityConflict.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/capabilityConflict)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.capabilityConflict.err reject.capabilityConflict.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/comptimeWrites))

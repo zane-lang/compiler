@@ -28,3 +28,6 @@ type Bare = #extern{ cType = "io_t"; global = "io_d"; init = "io_start_bare"; }
 type Aliased = #extern{ cType = "io_t"; global = "io_alias"; }
 type TwinA = #extern{ cType = "io_t"; global = "io_twin_a"; }
 type TwinB = #extern{ cType = "io_t"; global = "io_twin_b"; }
+
+type Plain = #struct { n @primitives$I64; }
+Plain(n @primitives$I64) => init{ n; }

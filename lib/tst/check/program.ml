@@ -62,7 +62,7 @@ let startups env (exports : T.Export.t list) =
         if (package env d.package).is_root then
           match d.kind with
           | Verb { N.Verb_decl.node = N.Verb_decl.Func { name; _ }; _ } when name.N.Name.text = "main" ->
-              List.filter_map
+              List.concat_map
                 (fun (_, r) -> Entry_points.resolves_to r)
                 (Option.value ~default:[] (main_capabilities env d))
           | _ -> []

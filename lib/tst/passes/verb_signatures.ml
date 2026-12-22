@@ -1270,7 +1270,7 @@ let run (env : reads Env.t) (tables : verbs) =
                     | Entry_points.Not_capability when not (Ty.unknown t) ->
                         error env (span_of name)
                           (Cite.specs [ ("packages.md", [ "6.2" ]); ("effects.md", [ "6.1" ]) ] @@ Printf.sprintf
-                             "every parameter of `main` is a capability parameter, and %s is of type %s, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type"
+                             "every parameter of `main` is a capability parameter, and %s is of type %s, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types"
                              (quote name) (quote (Ty.to_string t)))
                     | _ -> ())
                   classified;
