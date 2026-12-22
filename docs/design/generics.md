@@ -18,6 +18,13 @@ instance is named there, whichever package used it. So:
 - every variant of a generic is named in one predictable place, next to the
   generic itself, instead of being spread across its callers.
 
+The body's calls lead out of that package. A call to a constructor, an
+associated function or an operator that a kind requires runs the match, which
+any home package the call searches may declare
+([generics.md §3.12](https://github.com/zane-lang/spec/blob/6062dcd/spec/generics.md)), so the instance
+calls into that package by its symbol whether or not the generic's package
+imports it.
+
 Once packages compile separately, the object that needs an instance emits it
 under its home package's name, and the linker keeps one copy
 ([`separate-compilation.md`](separate-compilation.md) sep-C4).

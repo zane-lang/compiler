@@ -1,0 +1,15 @@
+/// Hands out values of types whose packages its importers do not import.
+package feed;
+
+import grid$Cell;
+import json$Json;
+import json$Wrapped;
+import json$FromJson;
+
+alias I64 = @primitives$I64;
+
+Json sample() => Json(I64(41));
+Json small() => Json(I64(1));
+Wrapped[I64] wrapped() => Wrapped(I64(5));
+Cell cell() => Cell(I64(8), I64(9));
+T decoded(T FromJson) => sample():decode(T);

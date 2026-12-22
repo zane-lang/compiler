@@ -1,0 +1,117 @@
+/// Where a constructor, an associated function and a match for one may live,
+/// and what a call to one searches (types.md §3.11, generics.md §3.12): each
+/// declaration and call here breaks one rule, or is marked legal.
+package bad;
+
+import lib$Frame;
+import lib$Shade;
+import lib$Note;
+import lib$Holder;
+
+alias Unit = @primitives$Unit;
+alias Int = @primitives$I64;
+
+type Spot = struct { at Int; }
+Spot(at Int) => init{ at; }
+type Cask[T Type] = struct { held T; }
+Cask[T](held T Type) => init{ held; }
+
+// A constructor or associated function of `Frame` is declared in the home
+// package of `Frame` or in that of one of its parameters' types (types.md
+// §3.11): a type argument, a type parameter, a concept type, a function type
+// and a type passed as an argument give none.
+Frame.empty() => Frame(Int(1));
+Frame{ narrow Int; } => Frame(narrow);
+Int Frame.tallied(count Int) => count;
+Frame.held(spot Holder[Spot]) => Frame(spot.held.at);
+Frame.any(value T Type) => Frame(Int(1));
+Frame.counted(count @concepts$Int) => Frame(Int(count));
+Frame.made(make [Spot|]) => Frame(make().at);
+Frame.typed(T Type) => Frame(Int(1));
+implicit Frame(wide @primitives$U8) => Frame(Int(1));
+
+type Bulb = #struct { at Int; }
+
+// Legal, each through `Spot` or `Bulb`, a mark on it changing nothing.
+Frame.spotted(spot Spot) => Frame(spot.at);
+Frame.sent(bulb ^Bulb) => Frame(bulb.at);
+Frame.lent(bulb &Bulb) => Frame(bulb.at);
+Int Frame.measured(spot Spot, count Int) => spot.at;
+Frame{ narrow Int; spot Spot = Spot(Int(2)); } => Frame(narrow);
+
+// `init{ }` is for the home package of the type, public fields or not.
+Frame.assigned(spot Spot) => init{ wide = spot.at; }
+
+// A call searches the packages of the type and of its arguments, never the
+// package it is written in, and an entry left out is no argument.
+Unit searches() {
+    empty Frame.spotted();
+    plain Frame.spotted(Int(1));
+    omitted Frame{ narrow = Int(1); }
+    count Int = Frame.measured(Int(1), Int(2));
+    written Frame{ narrow = Int(1); spot = Spot(Int(1)); }
+    found Frame.spotted(Spot(Int(1)));
+    return Unit();
+}
+
+// A `_` named constructor is private to its package (packages.md §4.1).
+Unit privates() {
+    hidden Frame._bare(Int(1));
+    return Unit();
+}
+
+// Two candidates of one phase in two packages.
+Frame.paired(left Cask[T Type], right Int) => Frame(right);
+
+Unit pairs() {
+    clear Frame.paired(Spot(Int(1)), Int(1));
+    unclear Frame.paired(Cask(Int(1)), Int(1));
+    return Unit();
+}
+
+// A function named like an accessible constant, a case or a member of the type. A
+// private constant is no clash.
+Frame.limit(spot Spot) => Frame(spot.at);
+Int Frame.limit(spot Spot, count Int) => count;
+Frame._spare(spot Spot) => Frame(spot.at);
+Shade.pale(spot Spot) => Shade.dark;
+Int Shade.dark(spot Spot) => spot.at;
+Note.count(spot Spot) => Note.count(spot.at);
+Int Note.blank(spot Spot) => spot.at;
+
+// A constructor that is not `implicit` converts nothing.
+Frame(spot Spot) => Frame(spot.at);
+Int widthOf(frame Frame) => frame.wide;
+Int converted() => widthOf(Spot(Int(1)));
+
+// Matches of a requirement on `Frame` (generics.md §3.12). `Frame.label` has
+// one in each package for a `Cask`, and `Frame.stamped` has none.
+kind Labelled = Type;
+Frame.label(value Labelled);
+Frame.label(value Cask[T Type]) => Frame(Int(2));
+Frame labelled(x T Labelled) => Frame.label(x);
+
+kind Stamped = Type;
+Frame.stamped(value Stamped);
+Frame stamped(x T Stamped) => Frame.stamped(x);
+
+// A method matches only in the home package of its subject's type.
+kind Rated = Type;
+Int rate(this Rated);
+Int rate(this Frame) => this.wide;
+Int rated(x T Rated) => x:rate();
+
+Unit kindsOf() {
+    clear Frame = labelled(Spot(Int(1)));
+    unclear Frame = labelled(Cask(Int(1)));
+    none Frame = stamped(Spot(Int(1)));
+    provided Frame = labelled(Int(1));
+    elsewhere Int = rated(Frame(Int(1)));
+    return Unit();
+}
+
+// A generic body calls only what `Type` or `Labelled` requires, or what the home package
+// of `Frame` declares.
+Frame reaching(x T Type) => Frame.stamped(x);
+Frame reached(x T Type) => Frame.label(x);
+Frame spotting(x T Labelled) => Frame.spotted(x);

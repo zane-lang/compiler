@@ -740,6 +740,15 @@
  (action
   (run python3 %{dep:pools_test.py} %{exe:../../bin/zanec/zanec.exe})))
 
+; Constructors, associated functions and matches a call finds in the packages
+; of its arguments' types (types.md §3.11), linked from objects built each
+; against only what its package reaches.
+(rule
+ (alias runtest)
+ (deps homes_test.py (source_tree ../ffi/fixtures/argumentHomes) ../ffi/golden/argumentHomes.out)
+ (action
+  (run python3 %{dep:homes_test.py} %{exe:../../bin/zanec/zanec.exe})))
+
 ; What zanec accepts for the options that name and stamp packages: Unicode
 ; package names, as source spells them, and only a well-formed stamp.
 (rule

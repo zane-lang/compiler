@@ -233,6 +233,44 @@ To reconcile the two, the compiler lends such an array as it lends a list
 of structs: in place when C lays the elements out as Zane does, and
 otherwise converted by a plan into a block of C's layout.
 
+## 28. Concurrent accesses to one capability are not all serialized
+
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+§4.5: of two concurrent accesses to the same capability-backed state,
+"read/write: serialized" and "write/write: serialized", and "The compiler
+enforces this from effect signatures; the programmer does not add locks."
+
+**Compiler** — a write through a wrapper beside a spawned read through a
+wrapper is a compile-time error, since the spawn check goes by the type
+each reaches (`lib/tst/analyses/spawns.ml`,
+`tests/ffi/fixtures/reject/capabilityConflict`). Nothing checks or
+serializes these accesses to a foreign capability, which overlap at run
+time:
+
+- a write beside a spawned read, when the write, the read or both go
+  through a parameter of the capability type itself rather than a wrapper;
+- two spawned calls of exported lambdas, each of which receives the
+  capability from the start-up code and writes it;
+- a worker pool's funnel that writes a capability the pool's state reaches,
+  beside the body that started the pool.
+
+Each happens with one capability parameter in each entry point, and so does not depend on
+two parameters that reach one capability.
+
+The compiler's own capabilities are affected in part. Each `print` of the
+console holds the output's mutex, and each resize of the thread pool holds
+the pool's, so a single call is whole, though the calls of two writers may
+interleave. The arguments and the clock are only read. The
+filesystem's calls take no lock (`runtime/files.c`), so a read of a file beside a
+write of it may see part of what is written.
+
+To reconcile the two, a foreign call on a capability would hold a
+reader/writer lock of that capability, as the readers and the writer of a
+C-held object with a foreign handle do (`runtime/held.c`). One question is
+open: a C function may call back into Zane, through a function value, while
+its call holds the lock, and Zane code that then reaches the same
+capability would wait for itself.
+
 ---
 
 ## Closed

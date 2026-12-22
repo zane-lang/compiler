@@ -1,0 +1,19 @@
+/// A wrapper of both meters. Its constructor from a number, and `app`'s from
+/// a type of its own, make it no less one.
+package wraps;
+
+import meters$Water;
+import meters$Power;
+
+alias I64 = @primitives$I64;
+
+type House = #struct {
+	water &Water;
+	power &Power;
+	step I64;
+}
+
+House{ water &Water; power &Power; } => init{ water; power; step = I64(1); }
+House{ water &Water; power &Power; step I64; } => init{ water; power; step; }
+
+I64 use(this House) mut => @operators$add(this.water!add(this.step), this.power!add(this.step));

@@ -1,23 +1,35 @@
-File "fixtures/reject/variables/app/main.zn", line 38, characters 22-34:
-38 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
-   |                      ^^^^^^^^^^^^
-Error: the parameters `io` and `again` of `main` both resolve to the capability type `lib$Io`, which has one instance (effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 38, characters 45-74:
-38 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
-   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameters `out` and `console` of `main` both resolve to the capability type `@capabilities$Console`, which has one instance (effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 38, characters 76-83:
-38 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 76, characters 52-61:
+76 | lacksOne I64(arguments @capabilities$Arguments) => needsBoth() export "app_lacks_one";
+   |                                                    ^^^^^^^^^
+Error: `needsBoth` fills a capability parameter of type `@capabilities$Clock`, and this entry point has no capability parameter that resolves to it, so the call would give it a capability it lacks (packages.md §8.4)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 76-83:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
    |                                                                            ^^^^^^^
-Error: the parameter `two` of `main` has a type with constructors from `&`s to two capability types, `@capabilities$Arguments` and `@capabilities$Console`, so it resolves to neither (effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 38, characters 85-94:
-38 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
+Error: the parameter `two` of `main` has a type with several constructors that take only `&`s to capability types, `Two(&@capabilities$Arguments)` and `Two(&@capabilities$Console)`, so nothing selects one (effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 85-94:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
    |                                                                                     ^^^^^^^^^
-Error: every parameter of `main` is a capability parameter, and `data` is of type `app$Data`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 38, characters 96-101:
-38 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
-   |                                                                                                ^^^^^
-Error: every parameter of `main` is a capability parameter, and `n` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
+Error: the parameter `more` of `main` has a type with several constructors that take only `&`s to capability types, `More(&@capabilities$Clock)` and `More{clock &@capabilities$Clock; threads &@capabilities$Threads}`, so nothing selects one (effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 96-107:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
+   |                                                                                                ^^^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `named` is of type `app$Named`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 109-120:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
+   |                                                                                                             ^^^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `mixed` is of type `app$Mixed`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 122-137:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
+   |                                                                                                                          ^^^^^^^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `plain` is of type `lib$Plain`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 139-148:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
+   |                                                                                                                                           ^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `data` is of type `app$Data`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 82, characters 150-155:
+82 | Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
+   |                                                                                                                                                      ^^^^^
+Error: every parameter of `main` is a capability parameter, and `n` is of type `@primitives$I64`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
 File "fixtures/reject/variables/lib/lib.zn", line 18, characters 1-62:
 18 | type Missing = #extern{ cType = "io_t"; global = "nowhere"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,14 @@
+/// Declares one associated function on two types of one name, each of another
+/// package, so each keeps a symbol of its own.
+package grid;
+
+import maps;
+import shapes;
+
+alias I64 = @primitives$I64;
+
+type Cell = struct { column I64; row I64; }
+Cell(column I64, row I64) => init{ column; row; }
+
+shapes$Point.at(cell Cell) => shapes$Point(cell.column);
+maps$Point.at(cell Cell) => maps$Point(cell.row);

@@ -1,0 +1,35 @@
+/// Two wrapper parameters that reach one capability (effects.md §6.1): a
+/// write through one conflicts with a spawned read through the other, as
+/// it does through one wrapper (concurrency.md §4.3, §4.5). The checker goes
+/// by the type a wrapper reaches, so it reports wrappers of two different
+/// types alike.
+package capabilityConflict;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+type Counter = #extern{ cType = "counter_t"; global = "zane_counter"; }
+I64 add(this Counter) mut foreign "counter_add";
+I64 read(this Counter) foreign "counter_read";
+
+type Log = #struct { counter &Counter; }
+Log(counter &Counter) => init{ counter; }
+I64 put(this Log) mut => this.counter!add();
+
+type Meter = #struct { counter &Counter; clock &@capabilities$Clock; }
+Meter(counter &Counter, clock &@capabilities$Clock) => init{ counter; clock; }
+
+I64 look(meter Meter) => meter.counter:read();
+
+/// Legal: two reads do not conflict.
+reads I64(meter Meter, other Meter) {
+	seen I64 = spawn look(meter);
+	return @operators$add(look(other), seen);
+} export "conflict_reads";
+
+Unit main(log Log, second Log, meter Meter) {
+	seen I64 = spawn look(meter);
+	log!put();
+	second!put();
+	return Unit();
+}

@@ -52,7 +52,8 @@ type reads =
   | `Verbs ]
 
 (* What an identifier an entry point's body binds to a capability type's
-   one instance reads as: [value], the instance, and [parameter], the
+   one instance reads as: [value], the instance, or the call that makes a
+   wrapper of it, and [parameter], the
    parameter as the language server shows it, which no checked code reads.
    A wrapper's hidden identifier, which no program writes, has none. *)
 type instance = { value : Nodes.Expr.t; parameter : Nodes.Local.t option }
@@ -61,8 +62,9 @@ type ctx = {
   file : Env.file;
   package : string;
   (* The names this body binds to a capability type's one instance: an
-     entry point's capability parameters (effects.md §6.1), and the hidden
-     name a wrapper parameter's constructor is called with. *)
+     entry point's capability parameters (effects.md §6.1), and a wrapper
+     parameter's hidden names, for each instance its constructor takes and
+     for the object that constructor makes. *)
   instances : (string * instance) list;
   (* Whether this body may write the capabilities [instances] names: an
      entry point's own body may (effects.md §3), and a lambda written in it,
@@ -180,6 +182,13 @@ let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   go Types.distinct_start t
 
 let accessible_sig ctx (s : S.t) =
+  let hidden =
+    match s.kind with
+    (* `Point._hidden` is private by its member's name, `_Point` by its type's. *)
+    | S.Constructor { member = Some m; _ } -> is_private m || is_private s.name
+    (* Default: any other verb is private by its own name. *)
+    | _ -> is_private s.name
+  in
   match s.home with
-  | S.Package p -> String.equal p ctx.package || not (is_private s.name)
+  | S.Package p -> String.equal p ctx.package || not hidden
   | S.Namespace _ -> true

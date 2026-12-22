@@ -1225,11 +1225,11 @@ Error: `n` introduces a parameter, which takes a kind or `@concepts$Int` (generi
 File "fixtures/typing/reject/bad/literals.zn", line 29, characters 17-25:
 29 |     whole Int = Int(2.5);
    |                 ^^^^^^^^
-Error: no `@primitives$I64` accepts (@concepts$Float); the candidates are `@primitives$I64(@concepts$Int)`; `@primitives$I64(@primitives$I32)`; `@primitives$I64(@primitives$U8)`; `implicit @primitives$I64(bad$Engine)`
+Error: no `@primitives$I64` accepts (@concepts$Float); the candidates are `@primitives$I64(@concepts$Int)`; `@primitives$I64(@primitives$I32)`; `@primitives$I64(@primitives$U8)`
 File "fixtures/typing/reject/bad/literals.zn", line 30, characters 22-30:
 30 |     fraction Float = Float(2);
    |                      ^^^^^^^^
-Error: no `@primitives$F64` accepts (@concepts$Int); the candidates are `@primitives$F64(@concepts$Float)`; `@primitives$F64(@primitives$F32)`; `@primitives$F64(@primitives$I32)`; `implicit @primitives$F64(@primitives$Bool)`
+Error: no `@primitives$F64` accepts (@concepts$Int); the candidates are `@primitives$F64(@concepts$Float)`; `@primitives$F64(@primitives$F32)`; `@primitives$F64(@primitives$I32)`
 File "fixtures/typing/reject/bad/literals.zn", line 31, characters 15-42:
 31 |     sum Int = @operators$add(Int(1), 2.5);
    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1601,7 +1601,7 @@ Error: the source of an implicit constructor must be a value type or a concept t
 File "fixtures/typing/reject/bad/overloads.zn", line 30, characters 1-41:
 30 | implicit Float(value Bool) => Float(0.0);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: an implicit constructor from `@primitives$Bool` to `@primitives$F64` may be declared only in the home package of one of them, and `bad` is neither
+Error: the constructor `@primitives$F64` may be declared only in the home package of `@primitives$F64` or of one of its parameters' types; it takes `@primitives$Bool`, and `bad` is the home of none of them (types.md §3.11)
 File "fixtures/typing/reject/bad/overloads.zn", line 34, characters 1-19:
 34 | Level.weight Int {
    | ^^^^^^^^^^^^^^^^^^
@@ -1621,7 +1621,7 @@ Error: an enum map ranges over an enum, and `bad$Engine` is not one
 File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 11-23:
 44 | Unit main(argument Int) => Unit();
    |           ^^^^^^^^^^^^
-Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
+Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types (packages.md §6.2, effects.md §6.1)
 File "fixtures/typing/reject/bad/overloads.zn", line 48, characters 1-18:
 48 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
@@ -1770,10 +1770,14 @@ File "fixtures/typing/reject/bad/privacy.zn", line 10, characters 37-44:
 10 | Int peekSubject(this Thing) => this._hidden;
    |                                     ^^^^^^^
 Error: `_hidden` is private to the package `lib` (types.md §2.3)
-File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 41-48:
+File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 1-59:
 12 | Thing.forged(value Int) => init{ value; _hidden = value; }
-   |                                         ^^^^^^^
-Error: `_hidden` is private to the package `lib` (types.md §2.3)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Thing.forged` may be declared only in the home package of `Thing` or of one of its parameters' types; it takes `@primitives$I64`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 28-59:
+12 | Thing.forged(value Int) => init{ value; _hidden = value; }
+   |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `init{ }` is valid only in a constructor declared in the home package of the type it builds, and `bad` is not the home of `lib$Thing`; a constructor here returns a value that another constructor of the type builds (types.md §3.7, §3.11)
 File "fixtures/typing/reject/bad/provenance.zn", line 8, characters 40-44:
 8 | Hold[T](item T @kinds$Either) => init{ item; }
   |                                        ^^^^
