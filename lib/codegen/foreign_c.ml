@@ -131,22 +131,26 @@ let archive_kind triple =
    and the linker finds it by that spelling alone, so it follows `S`: an
    archive may define both, as Rust's do for the system functions they
    call. *)
-let rec renamed_symbol ~triple ~global_prefix ~prefix names symbol =
+let renamed_symbol ~triple ~global_prefix ~prefix names =
+  let windows = archive_kind triple = 2 in
+  let import = "__imp_" in
   let after start s =
     if String.starts_with ~prefix:start s then
       Some (String.sub s (String.length start) (String.length s - String.length start))
     else None
   in
-  let import = "__imp_" in
-  let imported =
-    match after import symbol with
-    | Some s when archive_kind triple = 2 -> renamed_symbol ~triple ~global_prefix ~prefix names s
-    | _ -> None
+  let rec renamed symbol =
+    let imported =
+      match after import symbol with
+      | Some s when windows -> renamed s
+      | _ -> None
+    in
+    match (imported, after global_prefix symbol) with
+    | Some target, _ -> Some (import ^ target)
+    | None, Some label when names label -> Some (global_prefix ^ prefix ^ label)
+    | None, _ -> None
   in
-  match (imported, after global_prefix symbol) with
-  | Some renamed, _ -> Some (import ^ renamed)
-  | None, Some label when names label -> Some (global_prefix ^ prefix ^ label)
-  | None, _ -> None
+  renamed
 
 (* [p]'s objects and archives renamed, each symbol whose C name is in
    [names] taking [p]'s prefix after [global_prefix], as the module's
