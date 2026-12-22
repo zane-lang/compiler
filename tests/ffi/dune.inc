@@ -1323,6 +1323,140 @@
   (diff golden/comptimeLibrary.cgt comptimeLibrary.cgt.actual)))
 
 (rule
+ (deps (source_tree fixtures/contextCapability))
+ (action
+  (with-stdout-to
+   contextCapability.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/contextCapability))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.cgt contextCapability.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/contextCapability))
+ (targets contextCapability.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contextCapability.exe --package fixtures/contextCapability)))
+
+(rule
+ (deps (source_tree fixtures/contextCapability))
+ (targets contextCapability.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contextCapability.optimized.exe --optimize --package fixtures/contextCapability)))
+
+(rule
+ (deps (source_tree fixtures/contextCapability))
+ (targets contextCapability.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contextCapability.tiered.exe --tiered --package fixtures/contextCapability)))
+
+(rule
+ (deps (source_tree fixtures/contextCapability))
+ (targets contextCapability.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up contextCapability.tier1 --package fixtures/contextCapability)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contextCapability.checked.out.actual
+    (run ./contextCapability.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contextCapability.unchecked.out.actual
+    (run ./contextCapability.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contextCapability.optimized.checked.out.actual
+    (run ./contextCapability.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contextCapability.optimized.unchecked.out.actual
+    (run ./contextCapability.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.optimized.unchecked.out.actual)))
+
+(rule
+ (deps contextCapability.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./contextCapability.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contextCapability.tiered.checked.out.actual
+    (run ./contextCapability.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.tiered.checked.out.actual)))
+
+(rule
+ (deps contextCapability.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./contextCapability.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contextCapability.tiered.unchecked.out.actual
+    (run ./contextCapability.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contextCapability.out contextCapability.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/contexts))
  (targets contexts.exe)
  (action
@@ -4259,6 +4393,20 @@
  (alias runtest)
  (action
   (diff golden/reject.comptimeWrites.err reject.comptimeWrites.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/contextMaker))
+ (action
+  (with-stderr-to
+   reject.contextMaker.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/contextMaker)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.contextMaker.err reject.contextMaker.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/contexts))

@@ -844,9 +844,10 @@ end
    whose C code it calls, the C function, how each argument and the
    result are passed, as [Foreign_call] lays them out, and whether a call of
    it reads or writes capability-backed state, as a method on a foreign
-   capability and an outside handle's free or set thunk do: stage 5 never
+   capability, on an outside handle or on a context that holds either, and
+   an outside handle's free or set thunk do: stage 5 never
    folds such a call (ffi-F17). [writes] is whether it writes that state, as a
-   `mut` method on a capability and an outside handle's thunks do: a call
+   `mut` one of those methods and an outside handle's thunks do: a call
    marked `comptime` may make a call that only reads it
    (docs/design/comptime.md). *)
 (* How a value whose lists C reads as views moves between the layout Zane
