@@ -279,6 +279,27 @@ let root_kind (program : Tst.Nodes.Program.t) =
           ]
   | [] -> Ok Program
 
+(* Whether the root package among [packages] declares `main`, read from its
+   files before semantics checks them. For every root that [root_kind]
+   accepts, the answer is the one [root_kind] gives. *)
+let declares_main (root : Assembly.package) =
+  let module D = Sst.Nodes.Decl in
+  let module V = Sst.Nodes.Verb_decl in
+  let is_main (d : D.t) =
+    match d.D.node with
+    | D.Verb { V.node = V.Func { name; _ } | V.Meth { name; _ }; _ } -> name.Sst.Nodes.Name.text = "main"
+    (* Default: only a function or a method is named by an identifier that can be `main`. *)
+    | _ -> false
+  in
+  List.exists (fun (f : Assembly.file) -> List.exists is_main f.Assembly.sst.Sst.Nodes.Package.decls) root.Assembly.files
+
+(* Writes to [output] whether the build's root, the first of [packages], is
+   a program or a plugin; [Build_flags] refuses a build without a root. A
+   root with neither `main` nor an export is written as a plugin, and the
+   build that follows reports it. *)
+let write_root_kind packages output =
+  write_list ~what:"the root's kind" ~output (if declares_main (List.hd packages) then "program\n" else "plugin\n")
+
 (* A program's root builds into an executable or an object, and a plugin's
    into a dynamic library (packages.md §8.1). *)
 let built_as kind view =

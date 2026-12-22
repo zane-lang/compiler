@@ -44,6 +44,11 @@ val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> 
     import path or an export line that names none of them is an error. *)
 val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) result
 
+(** Writes `program` to the given file when the root package declares
+    `main`, or else `plugin` (packages.md §2.1). The first package is the
+    root. *)
+val write_root_kind : Tst.Assembly.package list -> string -> (unit, failure) result
+
 (** Writes the archives that the packages' `c.coda` files have downloaded
     for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
     and reads no other file of the packages (docs/design/ffi.md ffi-F4). *)

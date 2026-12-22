@@ -52,7 +52,8 @@ geometry$Point(%primitives$Int, %primitives$Int)
   with its name, as it is declared:
   `geometry$Point{x %primitives$Int; y %primitives$Int}`. A positional
   constructor of the same types is a different verb, and keeps its
-  parentheses.
+  parentheses. A constructor of an intrinsic type is named by that type, with
+  `%` for its `@`: `geometry$%primitives$I64(geometry$Point)`.
 - A generic verb's instance writes its arguments after its name, as a type
   does, and its parameter types with those arguments in place:
   `pkg$first[%primitives$Int](this pkg$List[%primitives$Int])`. An explicit

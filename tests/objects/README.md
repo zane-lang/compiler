@@ -84,6 +84,11 @@ program linked from several objects wrote.
   as an argument to the parameterized package `cell`, and the plugin
   `plugin` reaches `plain` through an export line, so `--reached` lists
   `plain` for both.
+- `levels` is a library with an implicit constructor of an intrinsic type,
+  and `leveler` a plugin that calls it, linked with the object `levels` was
+  built into on its own. `optimization_test.py` loads the plugin's dynamic
+  library and calls its export, which a linker makes only when no symbol
+  holds an `@`.
 - `versions` holds two versions of `geometry` whose `Point`s differ in
   layout, `atlas`, which uses the first, and `app`, a program that uses the
   second under the key `geo` and uses atlas. Each library is built into an
