@@ -738,12 +738,12 @@ let library_define = "-DZANE_LIBRARY"
 
 (* What a dynamic library's runtime is compiled with besides a program's
    (packages.md §8.1): hidden, so that two Zane libraries in one host each
-   call their own runtime, and, on ELF, position-independent, with its
-   thread's variables in the initial-exec model, which a library loaded by
-   `dlopen` may use where a program's local-exec model may not. *)
+   call their own runtime, and, on ELF, position-independent. Its thread's
+   variables take the model the C compiler gives a shared library
+   ([Walks.runtime_thread_variable]). *)
 let library_flags ~triple =
   let coff = List.mem "windows" (String.split_on_char '-' triple) in
-  [ library_define; "-fvisibility=hidden" ] @ if macho triple || coff then [] else [ "-fPIC"; "-ftls-model=initial-exec" ]
+  [ library_define; "-fvisibility=hidden" ] @ if macho triple || coff then [] else [ "-fPIC" ]
 
 (* What the runtime is compiled with besides [flags], whatever the C
    compiler would add by itself: no clearing of the registers a function
@@ -755,7 +755,7 @@ let tuning ~triple flags =
   let coff = List.mem "windows" (String.split_on_char '-' triple) in
   [ "-fzero-call-used-regs=skip"; "-fno-stack-protector"; "-fno-stack-clash-protection"; "-fno-wrapv" ]
   @ (if macho triple then [] else [ "-fomit-frame-pointer" ])
-  (* A dynamic library's runtime takes the model [library_flags] gives. *)
+  (* A dynamic library's runtime takes the C compiler's own model. *)
   @ if macho triple || coff || List.mem library_define flags then [] else [ "-ftls-model=local-exec" ]
 
 (* The runtime's sources in [dir] compiled by *cc* with [flags] and the

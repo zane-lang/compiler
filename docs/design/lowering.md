@@ -715,7 +715,7 @@ a program's runtime also takes `-ftls-model=local-exec`: it is linked into
 an executable, so a thread's variable is read at a fixed offset from the
 thread's pointer, rather than through the descriptor a position-independent
 compile requires. The runtime a plugin's dynamic library links takes the
-initial-exec model instead, which a library `dlopen` loads may use
+C compiler's own model for a shared library instead
 ([`ffi.md`](ffi.md) ffi-F21). Some toolchains add the rest by default, hardened
 distribution clangs among them, and they cost the runtime's small, hot functions more than
 anything else in them; `-fwrapv`, signed arithmetic that wraps, keeps LLVM
@@ -752,7 +752,7 @@ back (§9, "What LLVM is told"). LLVM inlines them
 where it judges a call worth it, and every call it leaves still goes to the
 runtime the program links, so nothing the runtime keeps is copied: each of
 its variables comes in as a declaration of the runtime's own, a thread's
-read at a fixed offset from the thread's pointer as the program's own are.
+read as the program's own code reads them.
 The bitcode is compiled position-independent, so no definition in it is
 taken for the program's. A body is left out, and its function stays a call,
 when a copy would behave differently: it reads a variable of the

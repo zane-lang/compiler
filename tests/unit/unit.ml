@@ -1121,9 +1121,11 @@ let runtime_tuning () =
   check "a Linux runtime keeps no frame pointers, is not hardened, and reads its threads' variables directly"
     (Codegen__Build.tuning ~triple:"x86_64-unknown-linux-gnu" []
     = unhardened @ [ "-fomit-frame-pointer"; "-ftls-model=local-exec" ]);
-  check "a Linux dynamic library's runtime keeps the initial-exec model its library flags give"
-    (Codegen__Build.tuning ~triple:"x86_64-unknown-linux-gnu" (Codegen__Build.library_flags ~triple:"x86_64-unknown-linux-gnu")
-    = unhardened @ [ "-fomit-frame-pointer" ]);
+  let library = Codegen__Build.library_flags ~triple:"x86_64-unknown-linux-gnu" in
+  check "a Linux dynamic library's runtime takes the C compiler's own model for its threads' variables"
+    (List.mem "-fPIC" library
+    && Codegen__Build.tuning ~triple:"x86_64-unknown-linux-gnu" library = unhardened @ [ "-fomit-frame-pointer" ]
+    && not (List.exists (String.starts_with ~prefix:"-ftls-model") library));
   check "an Apple runtime keeps its frame pointers"
     (Codegen__Build.tuning ~triple:"arm64-apple-macosx14.0.0" [] = unhardened);
   check "a Windows one keeps its threads' variables as COFF has them"
