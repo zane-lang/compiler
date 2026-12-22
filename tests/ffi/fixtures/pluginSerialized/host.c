@@ -4,6 +4,8 @@
    back in to read an object, while the other's call has that object and
    waits for the capability: both end. A library named without a directory
    is the file of that name beside the host. */
+#define _POSIX_C_SOURCE 200809L
+
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>

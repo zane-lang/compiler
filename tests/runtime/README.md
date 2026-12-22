@@ -168,6 +168,21 @@ a read that waited would hold the writer to its two-second timeout. With
 the funnel writing the published state in place instead of a copy, both
 state races and the read during the funnel fail.
 
+`accesses.c` runs many spawned accesses to a few states of plain memory
+(docs/design/ffi.md ffi-F23), each to one or two states in either order: no
+write overlaps another access, also when accesses are made inside others or
+by calls spawned there. Then they nest in any order, so that they wait on
+each other in cycles, and all end. With conflicts ignored, the first two
+counts fail in every run.
+
+`filesystem.c` holds the filesystem's calls to taking turns
+(concurrency.md §4.5, docs/design/ffi.md ffi-F23). A read of a named pipe
+stays in its call until the test closes the other end. Meanwhile another
+read returns, and a write and a rename do not; and beside a write of the
+pipe neither a read nor another write returns. Without the turns, each of
+the four returned early in every run. Windows has no named pipe among its
+files, so there these checks print `yes` without running.
+
 `waits.c` checks that a waiting call holds back only its caller
 (concurrency.md §3.4). A `register`'s timer (`zane_tick`) waits until its
 deadline and merges missed ticks. With a pool of one thread, a call spawned

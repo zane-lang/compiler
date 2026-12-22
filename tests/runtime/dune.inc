@@ -1,6 +1,24 @@
 ; Written by tests/gen/gen_rules.ml. Promote a change with `dune promote`.
 
 (rule
+ (deps accesses.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
+ (targets accesses.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -pthread -I ../../runtime -o accesses.exe accesses.c
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)))
+
+(rule
+ (action
+  (with-stdout-to
+   accesses.out.actual
+   (run ./accesses.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/accesses.out accesses.out.actual)))
+
+(rule
  (deps arenas.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
  (targets arenas.exe)
  (action

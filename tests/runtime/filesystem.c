@@ -68,13 +68,13 @@ static void spawn(zane_mark *scope, call *a) {
 	while (!__atomic_load_n(&a->begun, __ATOMIC_ACQUIRE)) zane_sleep(MS / 10);
 }
 
+#ifndef _WIN32
 /* Whether the access returns within `ms`. */
 static int returns(call *a, int64_t ms) {
 	for (int64_t i = 0; i < ms && !__atomic_load_n(&a->done, __ATOMIC_ACQUIRE); i++) zane_sleep(MS);
 	return __atomic_load_n(&a->done, __ATOMIC_ACQUIRE) != 0;
 }
 
-#ifndef _WIN32
 /* Beside a read of the pipe, which lasts until this test closes its end: a
    write waits for it, and another read does not. */
 static void beside_read(int writer) {
@@ -101,7 +101,7 @@ static void beside_write(int kind) {
 	spawn(scope, &slow);
 	int fd = open(PIPE, O_RDONLY);
 	spawn(scope, &other);
-	check(!returns(&other, 200) && !slow.done);
+	check(!returns(&other, 200) && !__atomic_load_n(&slow.done, __ATOMIC_ACQUIRE));
 	static char into[sizeof large];
 	ssize_t got;
 	while ((got = read(fd, into, sizeof into)) > 0 || (got < 0 && errno == EINTR)) {

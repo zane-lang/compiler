@@ -301,7 +301,10 @@ let states st span ~lower (params : T.Local.t list) =
   let reached slot (t : Tty.t) =
     match handle_kind st (Tty.strip_mode t) with
     | Some T.Decl.Capability -> (
-        match Tty.strip_mode t with Tty.Named (tid, _) -> Some (capability_state st tid) | _ -> None)
+        match Tty.strip_mode t with
+        | Tty.Named (tid, _) -> Some (capability_state st tid)
+        (* Default: only a named type is declared a handle, as [handle_kind] reads it. *)
+        | _ -> Diagnostic.bug "lowering: a foreign capability is no named type")
     | Some (T.Decl.Outside _) -> Some (Foreign.Of_handle slot)
     | Some T.Decl.Data | None -> None
   in
