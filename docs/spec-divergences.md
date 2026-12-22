@@ -260,6 +260,28 @@ hold back every access. The spec does not say which of the two it means.
 
 ---
 
+## 29. An access from a thread C made may overlap a call that is not suspended
+
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+§4.5: of two concurrent accesses to the same capability-backed state,
+"read/write: serialized" and "write/write: serialized".
+
+**Compiler** — an access made in a callback does not wait for the foreign call
+that runs the callback, whose C is suspended meanwhile
+(`docs/design/ffi.md` ffi-F23). When C runs the callback on a thread it made
+itself, nothing tells the runtime which call that is, so the access waits for
+no running call that passed C a function value (`adrift`, `zane_within`,
+`runtime/access.c`). While two such calls run at once, the access may
+therefore overlap the one it does not belong to, whose C may be reading or
+writing the same state.
+
+To reconcile the two, each function value given to C would have to carry the
+call it was given to. A C function pointer has no room for that, so each call
+would need C functions of its own, made while the program runs. Making the
+access wait instead is no way out: it might wait for its own call, and hang.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on

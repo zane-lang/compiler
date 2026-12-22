@@ -1241,7 +1241,7 @@ alternative is a program that hangs (`docs/spec-divergences.md`).
 For an access on a thread that C made, the runtime cannot tell which call it
 belongs to, so every running call that passed C a function value counts as
 suspended in it. When two such calls run, one that is not may be
-overlapped.
+overlapped (`docs/spec-divergences.md` §29).
 
 *When no access can run beside another*, a thunk that passes C no function
 value tests one variable, `zane_concurrent`, and takes nothing. The
