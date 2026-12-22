@@ -56,10 +56,10 @@ type package = {
   libraries : library list;
   labels : string option;
   keeps_names : bool;
-  (* Whether the glue's thunks are an instance's, which every build making
+  (* Those of [thunks] that belong to an instance, which every build using
      the instance writes again (docs/design/semantics.md sem-D15): each
-     copy is then shared, and the linker keeps one. *)
-  shares_thunks : bool;
+     copy is shared, and the linker keeps one. *)
+  shared_thunks : string list;
 }
 
 (* What reaches the link beside the C module: the objects and archives of
@@ -270,7 +270,7 @@ let package_module ctx ~triple ~data_layout p =
         localize_shared m;
         let names = rename m p.prefix global_prefix p.thunks p.defined in
         if p.keeps_names then offer_c_names m p.prefix names (List.mem "windows" (String.split_on_char '-' triple));
-        if p.shares_thunks then share_thunks ~triple m p.thunks;
+        if p.shared_thunks <> [] then share_thunks ~triple m p.shared_thunks;
         names
     | None -> []
   in
@@ -331,10 +331,10 @@ let key ?(library = false) ~triple ~compiler packages =
                (fun p ->
                  (p.prefix
                   :: (if p.keeps_names then "keeps names" else "renames")
-                  :: (if p.shares_thunks then "shares thunks" else "owns thunks")
                   :: List.map (fun c -> c.key) (p.sources @ p.glue))
                  @ List.map (fun (c, _) -> c.key) p.objects
                  @ List.map (fun (a : archive) -> a.digest) p.archives
                  @ ("" :: List.sort_uniq compare p.defined)
+                 @ ("" :: List.sort_uniq compare p.shared_thunks)
                  @ [ "" ])
                packages)))

@@ -824,7 +824,7 @@ let instance_glue (p : package) compiled =
         Some
           (Diagnostic.in_file file
              (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
-                "this interface header defines private state, a private constant or function whose address the program can see, or a constructor or destructor of its own, that `%s` holds too, since it includes it, and that source was built into its package's object before this build made an instance of the package, so the instance's glue, which calls the header's functions, cannot share it"
+                "this interface header defines private state, a private constant or function whose address the program can see, or a constructor or destructor of its own, that `%s` holds too, since it includes it, and that source was built into its package's object before this build made an instance of the package or of its generic foreign verb, so the instance's glue, which calls the header's functions, cannot share it"
                 s.path))
   in
   match List.filter_map refused compiled with

@@ -33,7 +33,8 @@ type c_library = { name : string; framework : bool; row : string }
     glue labels named it, it also has the sources' and glue modules an
     optimized build retains (ffi-F13). A package that [keeps_names] has its C
     globals renamed as any package's are and also offered under their C
-    names (ffi-F9). *)
+    names (ffi-F9). The [shared_thunks] are the thunks of an instance,
+    which every object using the instance defines. *)
 type c_package = {
   prefix : string;
   sources : c_module list;
@@ -45,7 +46,7 @@ type c_package = {
   libraries : c_library list;
   labels : string option;
   keeps_names : bool;
-  shares_thunks : bool;
+  shared_thunks : string list;
 }
 
 (** [f] run on the program's module for [target], the host when it is

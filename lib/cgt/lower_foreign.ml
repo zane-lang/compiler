@@ -345,6 +345,7 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
       result;
       capability = f.T.Foreign.access <> T.Foreign.Pure;
       writes = f.T.Foreign.access = T.Foreign.Writes;
+      instance = v.instance <> [];
     }
   in
   if not (List.mem entry st.thunks) then st.thunks <- entry :: st.thunks;

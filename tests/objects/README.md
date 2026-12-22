@@ -59,6 +59,11 @@ program linked from several objects wrote.
   `scaled[2]` too, and `scaledboth` a program that links it and makes the
   same instance: each object holds the instance's glue, shared, so the
   linker keeps one copy.
+  `looped` is a library whose foreign method is generic over its context,
+  and which calls that method with one type. `looper` is a program that
+  calls it with that type and with another. The program's build writes the
+  glue of both, and the linker keeps one copy of the glue that `looped`'s
+  object holds too.
   `counted` and `counteduser` are the same, except that `counted`'s
   interface header defines a counter its source and an inline reader share.
   That counter is in the library's object, so the program's build refuses

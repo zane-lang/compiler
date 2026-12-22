@@ -917,6 +917,9 @@ module Foreign = struct
     result : crossing;
     capability : bool;
     writes : bool;
+    (* Whether the thunk is a generic verb's instance, which every build
+       that uses the instance makes. *)
+    instance : bool;
   }
 end
 

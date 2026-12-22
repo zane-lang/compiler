@@ -251,7 +251,7 @@ type c_package = Foreign_c.package = {
   libraries : c_library list;
   labels : string option;
   keeps_names : bool;
-  shares_thunks : bool;
+  shared_thunks : string list;
 }
 
 let global_prefix ?target () =

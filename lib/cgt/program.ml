@@ -255,10 +255,10 @@ let library_roots st (root : T.Package.t) =
 
 (* The thunks a stamped dependency's glue holds, which a consumer writes again
    to compare with the glue the dependency's release was built from
-   (docs/design/ffi.md ffi-F13): a thunk for every foreign verb of [pkg] and
-   the free and set thunks of each of its foreign handle types, as its own
-   library build lowers them ([library_roots]), whichever of them the
-   program's calls reach. *)
+   (docs/design/ffi.md ffi-F13): a thunk for every foreign verb of [pkg] that is
+   not generic and the free and set thunks of each of its foreign handle
+   types, as its own library build lowers them ([library_roots]), whichever
+   of them the program's calls reach. *)
 let roots_of_glue st (pkg : T.Package.t) =
   List.iter
     (fun (d : T.Decl.t) ->

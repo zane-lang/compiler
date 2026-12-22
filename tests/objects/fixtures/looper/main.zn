@@ -1,0 +1,36 @@
+/// A program that calls `looped`'s generic foreign method with
+/// `Running[I64]`, as `looped` does, and with `Running[String]`, which
+/// `looped`'s object has no glue for.
+package looper;
+
+import looped;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(out Out) {
+	title looped$Running[String] = looped$Running(String("x"));
+	title!looped$runLoop(I64(this looped$Running[String], n I64) mut {
+		this.app = @operators$concat(this.app, String("y"));
+		return n;
+	}, I32(2));
+	out!show(title.app);
+	count looped$Running[I64] = looped$Running(I64(5));
+	out!show(String(count!looped$runLoop(I64(this looped$Running[I64], n I64) mut {
+		this.app = @operators$multiply(this.app, n);
+		return this.app;
+	}, I32(3))));
+	out!show(String(looped$total(I64(10))));
+	return Unit();
+}

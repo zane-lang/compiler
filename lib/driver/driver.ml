@@ -364,11 +364,23 @@ let read_hashes paths =
   | Ok rows -> Ok (List.concat rows)
   | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
 
+(* A package's stamp: its id up to and including the last `%`. *)
+let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+
+(* The stamp of the first of [packages], which the packages of one project
+   share. *)
+let project_stamp packages = match packages with (r : Assembly.package) :: _ -> stamp r.Assembly.id | [] -> ""
+
+(* Whether [p] is a dependency with an object of its own, in a build whose
+   first package has the stamp [project]. *)
+let is_elsewhere ~project (p : Assembly.package) = stamp p.Assembly.id <> "" && stamp p.Assembly.id <> project
+
 (* The rows of the [Foreign.Hashes] file for the packages this object holds,
    whose C [c_modules] made as [cs]. There is a row for the hash of each C
    source, taken from [c], and for the hash of each glue module. Each row
    names the package and its labels as the package's symbols spell them, and
-   the file relative to the package's directory. *)
+   the file relative to the package's directory. A dependency's glue that
+   this build wrote for an instance gets none. *)
 let hashes_of packages (c : Foreign.package list) (cs : Codegen.c_package list) =
   let module H = Foreign.Hashes in
   let relative dir file =
@@ -400,7 +412,8 @@ let hashes_of packages (c : Foreign.package list) (cs : Codegen.c_package list) 
         let sources = if k.Codegen.sources = [] then [] else f.Foreign.sources in
         List.map (fun (s : Foreign.Compile.source) -> row H.Source s.path s.key) sources @ glue
   in
-  if c = [] then [] else List.concat (List.map2 rows packages c)
+  let project = project_stamp packages in
+  if c = [] then [] else List.concat (List.map2 (fun p f -> if is_elsewhere ~project p then [] else rows p f) packages c)
 
 (* Writes [rows] beside the object [output], as `STEM.c.hashes`, after
    removing any such file an earlier build wrote there. No file is written
@@ -462,13 +475,11 @@ let keeps_c_names ~plugin (p : Assembly.package) = p.Assembly.is_root && (plugin
 
 let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packages (c : Foreign.package list) (cgt : Cgt.Nodes.Program.t) =
   let module F = Cgt.Nodes.Foreign in
-  (* A package's stamp: its id up to and including the last `%`. The
-     packages with the first package's stamp are the project this object
+  (* The packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
      with them. Only a library's own unstamped packages are named with the
      `!` placeholder (separate-compilation.md sep-C1, sep-C6), as Cgt names them. *)
-  let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> "" in
-  let project = match packages with (r : Assembly.package) :: _ -> stamp r.Assembly.id | [] -> "" in
+  let project = project_stamp packages in
   let prefix id = (if (not root) && project = "" && stamp id = "" then "!" else "") ^ id ^ "$%c$" in
   (* Each of [names] that starts with [own], without it. *)
   let after own names =
@@ -563,9 +574,12 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         let entries =
           List.filter (fun (t : F.t) -> Assembly.home_of t.F.package = p.Assembly.id) cgt.Cgt.Nodes.Program.foreign
         in
+        (* The thunks of a generic verb's instances and of an instance of the
+           package itself. *)
+        let instances = List.filter (fun (t : F.t) -> t.F.instance || t.F.package <> p.Assembly.id) in
         let objects, archives, libraries = apart f in
         let package ?(sources = []) ?(glue = []) ?(thunks = []) ?(objects = []) ?(archives = []) ?(defined = []) ?labels
-            ?(shares_thunks = false) () =
+            ?(shared = []) () =
           {
             Codegen.prefix = prefix p.Assembly.id;
             sources;
@@ -577,7 +591,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             libraries;
             labels;
             keeps_names = keeps_c_names ~plugin p;
-            shares_thunks;
+            shared_thunks = List.map (fun (t : F.t) -> t.F.thunk) shared;
           }
         in
         (* A stamped dependency's C is in its objects, which link with its
@@ -585,7 +599,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
            after the C names that those objects define with the package's
            prefix, which are the names the dependency's own build renamed
            (docs/design/ffi.md ffi-F15). *)
-        let elsewhere = stamp p.Assembly.id <> "" && stamp p.Assembly.id <> project in
+        let elsewhere = is_elsewhere ~project p in
         let ( let* ) = Result.bind in
         if elsewhere then
           let* defined =
@@ -596,11 +610,11 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                   Error { Foreign.Compile.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
               | Ok names -> Ok (Foreign.object_defined f @ after (prefix p.Assembly.id) (List.concat names))
           in
-          (* The thunks of instances this build makes have no glue in the
-             dependency's objects, which were built before any of them:
-             their glue is written here, against the C names those objects
-             define under the package's prefix. *)
-          let fresh = List.filter (fun (t : F.t) -> t.F.package <> p.Assembly.id) entries in
+          (* The dependency's objects may lack the glue of an instance this
+             build uses, since they were built before it: its glue is
+             written here, against the C names those objects define under
+             the package's prefix. *)
+          let fresh = instances entries in
           let* fresh_glue =
             if fresh = [] then Ok []
             else
@@ -628,7 +642,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                       ~labels ()))
           | None when fresh <> [] ->
               let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
-              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shares_thunks:true ()))
+              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shared:fresh ()))
           | None when archives <> [] -> Ok (Some (package ~archives ~defined ()))
           | None -> Ok (if libraries = [] then None else Some (package ()))
         else if f.Foreign.sources = [] && objects = [] && archives = [] && entries = [] then
@@ -642,6 +656,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                    ~sources:(List.map (fun (s : Foreign.Compile.source) -> c_module s.includes s) f.Foreign.sources)
                    ~glue:(List.map (fun (header, s) -> c_module [ header ] s) glue)
                    ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries)
+                   ~shared:(if root then [] else instances entries)
                    ~objects ~archives ~defined:(Foreign.object_defined f) ()))
             (Foreign.glue f (List.map entry entries))
       in
@@ -721,7 +736,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                   libraries = [];
                   labels = None;
                   keeps_names = false;
-                  shares_thunks = false;
+                  shared_thunks = [];
                 })
             (Result.bind
                (Result.map_error
