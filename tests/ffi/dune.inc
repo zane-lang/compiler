@@ -3115,6 +3115,128 @@
   (diff golden/packageInstances.out packageInstances.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/packedArrays))
+ (targets packedArrays.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packedArrays.exe --package fixtures/packedArrays)))
+
+(rule
+ (deps (source_tree fixtures/packedArrays))
+ (targets packedArrays.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packedArrays.optimized.exe --optimize --package fixtures/packedArrays)))
+
+(rule
+ (deps (source_tree fixtures/packedArrays))
+ (targets packedArrays.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packedArrays.tiered.exe --tiered --package fixtures/packedArrays)))
+
+(rule
+ (deps (source_tree fixtures/packedArrays))
+ (targets packedArrays.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up packedArrays.tier1 --package fixtures/packedArrays)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packedArrays.checked.out.actual
+    (run ./packedArrays.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packedArrays.unchecked.out.actual
+    (run ./packedArrays.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packedArrays.optimized.checked.out.actual
+    (run ./packedArrays.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packedArrays.optimized.unchecked.out.actual
+    (run ./packedArrays.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.optimized.unchecked.out.actual)))
+
+(rule
+ (deps packedArrays.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packedArrays.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packedArrays.tiered.checked.out.actual
+    (run ./packedArrays.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.tiered.checked.out.actual)))
+
+(rule
+ (deps packedArrays.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packedArrays.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packedArrays.tiered.unchecked.out.actual
+    (run ./packedArrays.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packedArrays.out packedArrays.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/retained))
  (targets retained.exe)
  (action

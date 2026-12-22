@@ -893,8 +893,14 @@ module Foreign = struct
     (* A string's handle, which C takes as a `const char *` to a copy of
        its bytes followed by a NUL, which the thunk makes. *)
     | Terminated
-    (* An array's address. *)
+    (* The address of a place, passed as it is: a context's, a foreign
+       capability's, or an array's whose elements may lie at any byte. *)
     | Address
+    (* The address of an array of [size] bytes whose elements C reads at
+       multiples of [align]. The array may lie at any byte (a packed
+       struct's member, [Ty.tight]), and the thunk then gives C the address
+       of an aligned copy, which it frees once the call returns. *)
+    | Elements of { size : int; align : int }
     (* A C-compatible value type, in C's layout. *)
     | Value
     (* A foreign handle's pointer, the first word of its value. *)

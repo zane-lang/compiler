@@ -64,7 +64,7 @@
     │   ├── package: functions
     │   ├── calls: sorted
     │   ├── params[0]: function
-    │   ├── params[1]: address
+    │   ├── params[1]: elements @8 (32 bytes)
     │   └── result: i64
     ├── thunks[7] > thunk:
     │   ├── symbol: functions$scaleRatio([functions$Ratio|functions$Ratio], functions$Ratio).ffi

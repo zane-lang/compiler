@@ -763,7 +763,8 @@ exported in its place.
 Lowering gives each foreign verb a Zane function whose body is one
 `Foreign_call { thunk; args }`, and the program's list of thunks records
 how each argument and the result cross: as a scalar, a `Bool`, a view, a
-terminated string, an address, a value, or a value converted by a plan. Which a string is follows from
+terminated string, an address, an array's elements, a value, or a value
+converted by a plan. Which a string is follows from
 its C parameter's type in the interface header. A call of the verb is a call of that function, which
 an optimized build inlines. Codegen lowers each argument to a slot holding
 its C layout, and the node passes the slots' addresses:
@@ -773,14 +774,15 @@ its C layout, and the node passes the slots' addresses:
 | scalar primitive | the scalar |
 | `@primitives$Bool` | an `i8`, 0 or 1 |
 | `@primitives$String` | a `zane_bytes`: the string's byte address and length, from its handle; for a `const char *` parameter the same, which the thunk terminates (ffi-F8) |
-| `@primitives$Array[T, n]` | the address of the array, which already lays out as `T[n]` |
+| `@primitives$Array[T, n]` | the address of the array, which already lays out as `T[n]`, and which the thunk replaces with an aligned copy's when it is no multiple of `T`'s alignment (below) |
 | `@primitives$List[T]` | a `zane_span`: the list's block address and count, which the thunk converts when C lays out `T` otherwise than Zane (below) |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
 | C-compatible value type that holds a list | the value in Zane's layout, which the thunk converts (below) |
 | a handle | its pointer |
 | a foreign method's subject of a reference type that is no handle, a context (`ffi.md` §3.8) | the address of the subject's place |
 
-A string, array or list is passed where it is, never copied going in:
+A string, array or list is passed where it is, never copied going in,
+except an array that lies where C could not read it (below):
 `ffi.md` §3.4 and `memory.md` §2.9.1 together guarantee that nothing writes it during
 the call. So is one a conversion such as `core`'s `implicit
 @primitives$String(v String) => v._value` gives, when nothing else in the
@@ -796,6 +798,17 @@ list's view, ffi-F22), and holds every function's body,
 counts on this: a loop that calls into C still reads the lists it indexes
 once before it ([`../optimizations.md`](../optimizations.md), "List
 handles read once before a loop").
+
+An array inside a packed value can start at any byte
+([`lowering.md`](lowering.md) low-L5), while C may count on an `E *` being
+aligned for `E` (`ffi.md` §3.4). Lowering cannot tell the two cases apart in
+the foreign verb's function, whose parameter is the address of the caller's
+place, so the thunk tests the address (`Foreign.Elements`, `keeps` in
+`lib/foreign/glue.ml`). It gives C an aligned array's own address, and
+otherwise the address of a copy in a block it frees once the C function
+returns, as it frees a conversion's blocks. An array of bytes or of no
+elements is passed with no test. A list's block is aligned to a word, so its
+elements need none.
 
 A C-compatible value type crosses as a copy, and its two layouts differ:
 Zane places a struct's fields by alignment
@@ -1268,7 +1281,9 @@ calls nested more than 2,000 deep.
   `trunc`, stops the fold, since the bits it drops are the running
   address's and the evaluator has none to drop. An
   `inttoptr` of one gives the pointer back, and two derived from one
-  allocation compare and subtract as their offsets do. Anything else that
+  allocation compare and subtract as their offsets do. An `and` with a
+  mask below the allocation's alignment, as a test of alignment is, gives
+  the offset's bits, which are the running address's too. Anything else that
   would let the address's number matter stops the fold: returning one,
   storing it where the Zane side reads it, comparing ones from two
   allocations, or branching, hashing or dividing on one. Where a program's
