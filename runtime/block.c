@@ -171,7 +171,8 @@ static int zane_write_fixed(char *out, const char *digits, int count, int expone
 	*at++ = '.';
 	for (int i = exponent + 1; i < 0; i++) *at++ = '0';
 	memcpy(at, digits + whole, (size_t)(count - whole));
-	return (int)(at - out) + count - whole;
+	at += count - whole;
+	return (int)(at - out);
 }
 
 /* The text types.md §2.10 defines for a finite float's magnitude, whose
