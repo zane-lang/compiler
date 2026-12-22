@@ -69,6 +69,19 @@ let unrequired_constructor env span (p : Ty.param) member =
         the parameter requires, never one the type that fills it declares"
        (quote (written ^ "(...)")) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
 
+(* `String(x)` or `String.quoted(x)` with a veiled argument, where neither the
+   home package of the type built nor the kind of the argument's type gives
+   such a constructor. *)
+let unreached_constructor env span (p : Ty.param) called =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this calls the constructor %s with a veiled value, whose type is the type parameter %s, and neither \
+        the home package of the type it belongs to declares one nor the kind %s requires one; a generic body \
+        never calls one that the package of the type that fills %s declares"
+       called (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote p.Ty.name))
+
 (* `x:level()` or `x + y` on a veiled value, where the kind of its type
    requires no such verb, and no verb generic over a type parameter takes
    it. *)

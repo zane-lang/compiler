@@ -1,0 +1,62 @@
+/// Wrappers of several capabilities (effects.md §6.1), in `main` and in the
+/// exported lambdas it calls. Each foreign capability's start-up function
+/// runs once, however many entry points reach it, and `Power`'s runs though
+/// only a wrapper takes it (ffi.md §5.1). `main` holds each capability its
+/// wrapper takes, so it calls a lambda that needs one of them (packages.md
+/// §8.4). Parameters of one entry point may reach one capability.
+package app;
+
+import meters$Water;
+import meters$Power;
+import wraps$House;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Local = #extern{ cType = "local_t"; global = "app_local"; }
+I64 step(this Local) foreign "local_step";
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+/// Another package's constructor that takes only capabilities: it is
+/// outside the home package of `House`, which stays a wrapper.
+House(local &Local, water &Water, power &Power) => House{ water; power; step = local:step(); }
+
+both I64(house House) => house!use() export "app_both";
+one I64(water Water) => water!add(I64(10)) export "app_one";
+
+/// Two parameters of one capability type, and a wrapper of it.
+three I64(water Water, again Water, house House) {
+	water!add(I64(1));
+	again!add(I64(1));
+	house!use();
+	return again!add(I64(0));
+} export "app_three";
+
+/// `out` and `console` reach the one console, and `house`, `twin` and
+/// `water` the one `Water`: what one writes the others read.
+Unit main(out Out, console @capabilities$Console, house House, twin House, water Water, local Local) {
+	console!print(String(house!use()));
+	console!print(String.escaped(" "));
+	console!print(String(both()));
+	console!print(String.escaped(" "));
+	console!print(String(one()));
+	console!print(String.escaped(" "));
+	console!print(String(house.water:starts()));
+	console!print(String(house.power:starts()));
+	console!print(String.escaped(" "));
+	other House(local, house.water, house.power);
+	console!print(String(other!use()));
+	out.console!print(String.escaped("\n"));
+	console!print(String(twin!use()));
+	out.console!print(String.escaped(" "));
+	console!print(String(water!add(I64(0))));
+	out.console!print(String.escaped(" "));
+	console!print(String(three()));
+	console!print(String.escaped(" "));
+	console!print(String(house.water:starts()));
+	console!print(String.escaped("\n"));
+	return Unit();
+}

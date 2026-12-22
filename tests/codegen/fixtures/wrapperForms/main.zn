@@ -1,28 +1,49 @@
-/// Wrapper parameters of `main` (effects.md §6.1) whose one constructor is
-/// written in another form than a positional one: one that takes fields,
-/// and a named one. The start of `main`'s body calls each in the form it is
-/// declared in.
+/// Wrapper parameters of `main` (effects.md §6.1): types with exactly one
+/// capability constructor, an anonymous one of the type's own package whose
+/// every parameter is an `&` to a capability type. One is positional and one
+/// takes fields; one takes two capabilities, and `main` receives both. Each
+/// type's other constructors make it no less a wrapper: a named one, one that
+/// also takes a number, and one whose further entry has a default.
 package wrapperForms;
 
 alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
 alias String = @primitives$String;
 
-/// A wrapper of the console, made from its field.
+/// A wrapper of the console, made from its field. A call written by hand
+/// that leaves `ending` out would fit both constructors.
 type Out = #struct {
 	console &@capabilities$Console;
+	ending String;
 }
 
-Out{ console &@capabilities$Console; } => init{ console; }
+Out{ console &@capabilities$Console; } => init{ console; ending = String.escaped("\n"); }
+Out{ console &@capabilities$Console; ending String = String("!"); } => init{ console; ending; }
+Out.quiet(console &@capabilities$Console) => init{ console; ending = String(""); }
 
-/// A wrapper of the arguments, made by a named constructor.
-type Args = #struct {
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(this.ending);
+	return Unit();
+}
+
+/// A wrapper of the arguments and the clock.
+type Host = #struct {
 	arguments &@capabilities$Arguments;
+	clock &@capabilities$Clock;
+	scale I64;
 }
 
-Args.from(arguments &@capabilities$Arguments) => init{ arguments; }
+Host(arguments &@capabilities$Arguments, clock &@capabilities$Clock) => init{ arguments; clock; scale = I64(10); }
+Host(arguments &@capabilities$Arguments, clock &@capabilities$Clock, scale I64) => init{ arguments; clock; scale; }
 
-Unit main(out Out, args Args) {
-	out.console!print(String(args.arguments:arguments():size()));
-	out.console!print(String.escaped("\n"));
+I64 scaled(this Host) => @operators$multiply(@operators$add(this.arguments:arguments():size(), I64(1)), this.scale);
+
+Unit main(out Out, host Host) {
+	out!show(String(host:scaled()));
+	before I64 = host.clock:monotonicNanoseconds();
+	@controlflow$branch(@operators$lessThan(host.clock:monotonicNanoseconds(), before), { out!show(String("backwards")); });
+	quiet Out.quiet(out.console);
+	quiet!show(String.escaped("done\n"));
 	return Unit();
 }

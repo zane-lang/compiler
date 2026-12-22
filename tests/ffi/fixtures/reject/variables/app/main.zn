@@ -1,6 +1,7 @@
-/// Capability parameters of `main` (effects.md §6.1, packages.md §6.2): two
-/// resolving to one capability type, a type with constructors from `&`s to
-/// two capability types, and a parameter that is no capability parameter.
+/// Capability parameters of `main` (effects.md §6.1, packages.md §6.2): types
+/// with several capability constructors, and parameters that are no
+/// capability parameters. `io` and `again`, and `out` and `console`, resolve
+/// to one capability type each, which is legal.
 package app;
 
 alias Unit = @primitives$Unit;
@@ -26,8 +27,8 @@ type Out = #struct {
 
 Out(console &@capabilities$Console) => init{ console; }
 
-/// A type made from either the console or the arguments, which resolves to
-/// neither.
+/// Two capability constructors, each from one capability, and nothing
+/// selects between them.
 type Two = #struct {
 	n I64;
 }
@@ -35,6 +36,49 @@ type Two = #struct {
 Two(console &@capabilities$Console) => init{ n = I64(1); }
 Two(arguments &@capabilities$Arguments) => init{ n = I64(2); }
 
-Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
+/// Two capability constructors, one of which takes two capabilities, the other
+/// only the first of them.
+type More = #struct {
+	n I64;
+}
+
+More(clock &@capabilities$Clock) => init{ n = I64(1); }
+More{ clock &@capabilities$Clock; threads &@capabilities$Threads; } => init{ n = I64(2); }
+
+/// No wrapper: its constructor from a capability is a named constructor.
+type Named = #struct {
+	n I64;
+}
+
+Named.from(clock &@capabilities$Clock) => init{ n = I64(1); }
+
+/// No wrapper: its constructor also takes a number.
+type Mixed = #struct {
+	n I64;
+}
+
+Mixed(clock &@capabilities$Clock, n I64) => init{ n; }
+
+/// `lib`'s `Plain` is no wrapper: the constructor that takes a capability is
+/// this package's.
+lib$Plain(io &AppIo) => lib$Plain(I64(1));
+
+/// A wrapper of two capabilities, so an entry point that calls `needsBoth`
+/// holds both.
+type Pair = #struct {
+	arguments &@capabilities$Arguments;
+	clock &@capabilities$Clock;
+}
+
+Pair(arguments &@capabilities$Arguments, clock &@capabilities$Clock) => init{ arguments; clock; }
+
+needsBoth I64(pair Pair) => pair.clock:monotonicNanoseconds() export "app_needs_both";
+lacksOne I64(arguments @capabilities$Arguments) => needsBoth() export "app_lacks_one";
+holdsBoth I64(pair Pair) => needsBoth() export "app_holds_both";
+
+/// Legal: `pair` and `clock` both resolve to the clock.
+overlaps I64(pair Pair, clock @capabilities$Clock) => clock:monotonicNanoseconds() export "app_overlaps";
+
+Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, more More, named Named, mixed Mixed, plain lib$Plain, data Data, n I64) {
 	return Unit();
 }

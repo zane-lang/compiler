@@ -1,0 +1,19 @@
+/// The types `bad` declares constructors and associated functions of.
+package lib;
+
+alias Unit = @primitives$Unit;
+alias Int = @primitives$I64;
+
+type Frame = struct { wide Int; }
+Frame(wide Int) => init{ wide; }
+Frame._bare(wide Int) => Frame(wide);
+Frame.limit Int(3);
+Frame._spare Int(4);
+Frame.paired(left T Type, right Int) => Frame(right);
+Frame.label(value T Type) => Frame(Int(1));
+
+type Shade = enum [ pale, dark ];
+type Note = variant { blank Unit; count Int; }
+
+type Holder[T Type] = struct { held T; }
+Holder[T](held T Type) => init{ held; }

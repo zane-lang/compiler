@@ -1,0 +1,6 @@
+package shapes;
+
+alias I64 = @primitives$I64;
+
+type Point = struct { x I64; }
+Point(x I64) => init{ x; }

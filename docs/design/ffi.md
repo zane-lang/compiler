@@ -1476,7 +1476,17 @@ release.
 
 An exported lambda has entry-point rights in every build (`packages.md`
 §8.4): pass 5 checks its body as it checks `main`'s, with its capability
-parameters writable (`Entry_points`, `Entry_bodies`). A name that resolves to an exported
+parameters writable (`Entry_points`, `Entry_bodies`). A wrapper parameter
+is a type with exactly one capability constructor
+([`effects.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/effects.md) §6.1). The body first declares
+it as a local, made by a call of that constructor with the instance of each
+capability type it takes. The call is built typed and is not resolved, since
+the type's other constructors, or another package's, could accept the same
+arguments. The parameter resolves to every capability type the constructor
+takes: the start-up function of each is called, once per build, and an
+exported lambda is called only by an entry point that holds them all
+(`Exports.check_name`). Several parameters may resolve to one capability
+type, and each reaches its one instance. A name that resolves to an exported
 lambda in a package that is not the root is an error where it is
 resolved (`Name_values.constant_ref`), so a library calls none, its own
 included, and passes none on as a function value.

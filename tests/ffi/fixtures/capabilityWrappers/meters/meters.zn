@@ -1,0 +1,12 @@
+/// Foreign capabilities, each with a start-up function that counts its calls.
+package meters;
+
+alias I64 = @primitives$I64;
+
+type Water = #extern{ cType = "meter_t"; global = "zane_water"; init = "meter_start"; }
+I64 add(this Water, by I64) mut foreign "meter_add";
+I64 starts(this Water) foreign "meter_starts";
+
+type Power = #extern{ cType = "meter_t"; global = "zane_power"; init = "meter_start"; }
+I64 add(this Power, by I64) mut foreign "meter_add";
+I64 starts(this Power) foreign "meter_starts";

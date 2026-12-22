@@ -390,6 +390,11 @@ type requests = {
   pending : pending Stack.t;
 }
 
+(* The verb a call in a generic body resolved to: a declared verb, by its owner, or a
+   requirement of the kind of one of the body's type parameters. *)
+type chosen_form = Construction | Operation | Flipped
+type chosen = Declared_verb of Signature.owner | Requirement of Signature.t
+
 (* Pass 5 ([Program] and [Check]): the instance requests, while instances may
    be requested -- a generic verb that nothing instantiates is checked where
    it is declared without requests, and requests no instances -- and the
@@ -405,10 +410,13 @@ type instances = {
     (string, Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t * Provenance.t) Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
   (* The spans of the `==` operators a generic body applies through
-     `@kinds$Equal`'s requirement, and the generic declarations whose body was
-     read for them ([Program.equal_operators]). *)
+     `@kinds$Equal`'s requirement, what each call to a constructor, an
+     associated function or an operator chose in a generic body, by the
+     body's package and the call's form and span ([Chosen]), and the generic
+     declarations whose body was read for them ([Program.read_ahead]). *)
   equal_operators : (Span.t, unit) Hashtbl.t;
-  equal_read : (int, unit) Hashtbl.t;
+  chosen : (string * chosen_form * Span.t, chosen) Hashtbl.t;
+  read_ahead : (int, unit) Hashtbl.t;
 }
 
 (* A block argument whose call has not resolved yet. A block fixes no type
@@ -628,7 +636,8 @@ let empty_instances () =
     subscript_instances = Hashtbl.create 16;
     defaults = ref [];
     equal_operators = Hashtbl.create 16;
-    equal_read = Hashtbl.create 16;
+    chosen = Hashtbl.create 16;
+    read_ahead = Hashtbl.create 16;
   }
 
 (* ---------------------------------------------------------------------- *)

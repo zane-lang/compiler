@@ -4,46 +4,67 @@
    signature and every requirement, and the kind checks that waited for it
    run then.
 
-   A requirement of `K` is matched by a verb in the home package of the
-   type that satisfies `K`: of the same form (function, method, operator,
-   or constructor) and name, and of the requirement's signature with `K`
-   replaced by the type, apart from parameter names. A generic verb
-   matches when it does so with its own parameters inferred from the
-   type, each satisfying the kind of that parameter. A requirement that
-   introduces a parameter is matched only by a verb that introduces one
-   in its place, of the same concept. *)
+   A requirement of `K` is matched by a verb of the same form (function,
+   method, operator, or constructor) and name, and of the requirement's
+   signature with `K` replaced by the type, apart from parameter names. The
+   match of a constructor, an associated function or an operator is declared
+   in a home package a call to it searches, and any other in the home
+   package of the type that satisfies `K` ([homes]). A generic verb matches
+   when it does so with its own parameters inferred from the type, each
+   satisfying the kind of that parameter. A requirement that introduces a
+   parameter is matched only by a verb that introduces one in its place, of
+   the same concept. When several verbs match, the match is the one overload
+   resolution selects ([select]). *)
 
 open Env
 module S = Signature
 
-(* The requirement's signature with [t] in place of [r.self]. *)
-let instantiated (r : requirement) (t : Ty.t) =
-  let subst = [ (r.self.Ty.id, Ty.Type t) ] in
-  let sig_ = r.signature in
-  {
-    sig_ with
-    S.params = List.map (fun (p : S.param) -> { p with S.ty = Ty.subst subst p.ty; pattern = Ty.subst subst p.pattern }) sig_.params;
-    ret = Ty.subst subst sig_.ret;
-    abort = Option.map (Ty.subst subst) sig_.abort;
-    kind =
-      (match sig_.kind with
-      | S.Constructor c -> S.Constructor { c with associated = Option.map (Ty.subst subst) c.associated }
-      | S.Associated_constant c -> S.Associated_constant { c with associated = Ty.subst subst c.associated }
-      | S.Associated_alias c -> S.Associated_alias { c with associated = Ty.subst subst c.associated }
-      (* Default: only an associated member names a type besides its parameters and result. *)
-      | k -> k);
-    name =
-      (match sig_.kind with
-      | S.Constructor { member; _ } -> Ty.to_string t ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
-      (* Default: every other verb keeps its own name. *)
-      | _ -> sig_.name);
-  }
+(* [s] with each type it writes replaced by [f] of it, and a constructor
+   named after the type it then belongs to. *)
+let map_types f (s : S.t) =
+  let mapped =
+    {
+      s with
+      S.params = List.map (fun (p : S.param) -> { p with S.ty = f p.S.ty; pattern = f p.S.pattern }) s.S.params;
+      ret = f s.S.ret;
+      abort = Option.map f s.S.abort;
+      kind =
+        (match s.S.kind with
+        | S.Constructor c -> S.Constructor { c with associated = Option.map f c.associated }
+        | S.Associated_constant c -> S.Associated_constant { c with associated = f c.associated }
+        | S.Associated_alias c -> S.Associated_alias { c with associated = f c.associated }
+        (* Default: only an associated member names a type besides its parameters and result. *)
+        | k -> k);
+    }
+  in
+  match mapped.S.kind with
+  | S.Constructor { member; _ } ->
+      { mapped with S.name = Ty.to_string (S.belongs_to mapped) ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member }
+  (* Default: every other verb keeps its own name. *)
+  | _ -> mapped
 
-(* Whether a verb of form [c] answers a requirement of form [r]. *)
+(* The requirement's signature with [t] in place of [r.self]. *)
+let instantiated (r : requirement) (t : Ty.t) = map_types (Ty.subst [ (r.self.Ty.id, Ty.Type t) ]) r.signature
+
+(* [s], a requirement read for the type parameters of a generic body
+   ([through]), at an instance of the body: each veiled type replaced by the
+   type [subst] fills its parameter with. *)
+let at_instance subst (s : S.t) =
+  let rec unveiled (t : Ty.t) =
+    match t with
+    | Ty.Veiled p -> Ty.Param p
+    (* Default: any other type, a new one included, holds veiled types only inside it. *)
+    | t -> Ty.map unveiled t
+  in
+  map_types (fun t -> Ty.subst subst (unveiled t)) s
+
+(* Whether a verb of form [c] answers a requirement of form [r]. An
+   `implicit` constructor answers as any other does: the modifier determines
+   only whether a coercion site inserts it (types.md §3.11). *)
 let same_form (r : S.kind) (c : S.kind) =
   match (r, c) with
   | S.Function, S.Function | S.Method, S.Method | S.Operator, S.Operator | S.Flip, S.Flip -> true
-  | S.Constructor a, S.Constructor b -> a.member = b.member && a.fields = b.fields && a.implicit = b.implicit
+  | S.Constructor a, S.Constructor b -> a.member = b.member && a.fields = b.fields
   | S.Associated_constant a, S.Associated_constant b -> a.member = b.member
   | S.Associated_alias a, S.Associated_alias b -> a.member = b.member
   (* Default: two different forms, a new one included, never match. *)
@@ -92,11 +113,11 @@ let introduces_alike ~verbs (wanted : S.t) (c : S.t) subst =
       | _ -> false)
     wanted.S.generics
 
-(* Whether [c] matches [wanted], the requirement with a type in place of [r.self]:
-   the same passing mode and type at each parameter, the same result and
-   abort type, with [c]'s own type parameters inferred, each satisfying the
-   kind of that parameter. [satisfies] judges those kinds. *)
-let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
+(* The bindings with which [c] matches [wanted], the requirement with a type
+   in place of [r.self]: the same passing mode and type at each parameter, the
+   same result and abort type, with [c]'s own type parameters inferred, each
+   satisfying the kind of that parameter. [satisfies] judges those kinds. *)
+let matching ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   let open_ = c.S.generics in
   let unify subst pattern actual = Option.bind subst (fun s -> Ty.unify ~open_ s pattern actual) in
   let pairs =
@@ -131,11 +152,7 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
         | Some _, _, _ -> None)
       (Some []) wanted.S.params c.S.params
   in
-  same_abort && modes_agree && wanted.S.is_mut = c.S.is_mut
-  &&
-  match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) explicit pairs with
-  | None -> false
-  | Some subst ->
+  let holds subst =
       (* A second pass over [pairs] holds each `T.Member` component that the
          first pass deferred, met before [T] was fixed, against the member
          of the type [T] is fixed to. *)
@@ -150,6 +167,14 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
       && List.for_all2
            (fun (w : S.param) (p : S.param) -> Ty.same (Ty.strip_mode (Ty.subst subst p.S.ty)) (Ty.strip_mode w.S.ty))
            wanted.S.params c.S.params
+  in
+  if same_abort && modes_agree && wanted.S.is_mut = c.S.is_mut then
+    match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) explicit pairs with
+    | Some subst when holds subst -> Some subst
+    | Some _ | None -> None
+  else None
+
+let matches ~verbs ~satisfies wanted c = Option.is_some (matching ~verbs ~satisfies wanted c)
 
 (* The home package of a concrete type: a declared type's package. A
    compiler-provided type has none, so it declares no match. *)
@@ -158,6 +183,58 @@ let home (t : Ty.t) =
   | Ty.Named (tid, _) -> Some (S.Package tid.Ty.package)
   (* Default: an intrinsic, a concept or a function type, a new one included, has no package. *)
   | _ -> None
+
+(* The home packages in which a match of [wanted], a requirement read for
+   [t], may be declared (generics.md §3.12): for a constructor, an associated
+   function or an operator, those a call to it searches, by the parameter
+   types the requirement writes (types.md §3.11, operators.md §2.2), and for
+   any other requirement that of [t]. *)
+let homes (wanted : S.t) (t : Ty.t) =
+  let once kept home = if List.mem home kept then kept else kept @ [ home ] in
+  let of_params =
+    List.filter_map
+      (fun (p : S.param) -> if Option.is_none p.S.binds then home (Ty.strip_mode p.S.ty) else None)
+      wanted.S.params
+  in
+  match wanted.S.kind with
+  | S.Constructor _ -> List.fold_left once [] (Option.to_list (home (Ty.strip_mode (S.belongs_to wanted))) @ of_params)
+  | S.Operator | S.Flip -> List.fold_left once [] of_params
+  | S.Function | S.Method | S.Subscript | S.Associated_constant _ | S.Associated_alias _ -> Option.to_list (home t)
+
+(* The verbs that may match a requirement: of [found], each with its
+   bindings, those overload resolution selects among for arguments of the
+   requirement's parameter types, so a direct one before a generic one
+   (functions.md §5). One is the match, and two are ambiguous. *)
+let select (found : (S.t * Ty.subst) list) =
+  match List.filter (fun ((c : S.t), _) -> c.S.generics = []) found with
+  | [] -> found
+  | direct -> direct
+
+(* The verbs declared in [homes wanted t] that match [wanted], as [select]
+   leaves them. *)
+let declared_matches ~verbs ~answers (wanted : S.t) (t : Ty.t) =
+  let homes = homes wanted t in
+  let add (c : S.t) found =
+    if
+      List.mem c.S.home homes && same_form wanted.S.kind c.S.kind && same_name wanted c
+      && List.length c.S.params = List.length wanted.S.params
+    then match answers wanted c with Some subst -> (c, subst) :: found | None -> found
+    else found
+  in
+  select (Verbs.fold_signatures (fun _ c found -> add c found) verbs [])
+
+(* The verb an instance runs for [wanted], a requirement read for a type
+   that satisfies it, with the bindings of the verb's own parameters
+   (generics.md §3.8). [None] for a requirement with no match, whose wrong
+   type argument was reported. *)
+let match_for env (wanted : S.t) =
+  let verbs = Env.verbs env in
+  let satisfies t k = Type_decls.satisfies env t k in
+  (* A constructor or an operator searches the types it writes, so the type
+     that fills the parameter adds nothing. *)
+  match declared_matches ~verbs ~answers:(matching ~verbs ~satisfies) wanted Ty.Error with
+  | [ one ] -> Some one
+  | [] | _ :: _ :: _ -> None
 
 (* What a match of [wanted] introduces, when the requirement introduces a
    parameter: one in its place, of the same concept (generics.md §3.12). *)
@@ -173,8 +250,8 @@ let introducing (wanted : S.t) =
       Printf.sprintf " that introduces %s in its place"
         (String.concat " and " (List.map (fun (g : Ty.param) -> quote (g.Ty.name ^ " " ^ concept g)) generics))
 
-(* The check [install] hands [Type_decls]: the first requirement of [tid]
-   that [t] declares no match for, as its signature reads for [t]. A type
+(* The check [install] hands [Type_decls]: why the first requirement of [tid]
+   that nothing answers for [t] has no match. A type
    is assumed to satisfy a kind while that very question is being asked,
    so a generic verb over the kind of the requirement matches itself. *)
 (* `Owner.item Box(Int(1));` writes the bare `Box`, whose arguments come from
@@ -228,14 +305,13 @@ let result_at (wanted : S.t) (c : S.t) =
     | Some subst -> Ty.subst subst c.S.ret
     | None -> c.S.ret
 
-(* Whether [c] answers [wanted], a requirement of [tid]: by [matches], or,
-   for `@kinds$Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
-let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c : S.t) =
+(* Whether [c] answers [wanted], the `==` that `@kinds$Equal` requires: by
+   [matches], or with a result that converts to `@primitives$Bool`. *)
+let answers_requirement ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   matches ~verbs ~satisfies wanted c
-  || tid = Ty.equal_id
-     &&
-     let result = result_at wanted c in
-     converts_to_bool ~verbs result && matches ~verbs ~satisfies { wanted with S.ret = result } c
+  ||
+  let result = result_at wanted c in
+  converts_to_bool ~verbs result && matches ~verbs ~satisfies { wanted with S.ret = result } c
 
 (* The `==` that an ordinary `a == b` over two values of [t] selects
    (operators.md §2.7, Overloads.resolve): among the operators the home
@@ -282,6 +358,24 @@ let equal_operator ~verbs ~satisfies (t : Ty.t) =
 (* Whether [s] is `@kinds$Equal`'s requirement, as a generic body applies it. *)
 let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
 
+(* Why nothing answers a requirement; the caller names what carries it. *)
+let unmatched (wanted : S.t) (t : Ty.t) found =
+  let wanted_text = quote (S.to_string wanted) ^ introducing wanted in
+  let package = function S.Package p -> p | S.Namespace n -> n in
+  match (found, homes wanted t) with
+  | _ :: _, _ ->
+      Printf.sprintf "%s are ambiguous for %s as matches for %s"
+        (String.concat " and "
+           (List.sort String.compare
+              (List.map (fun (c : S.t) -> Printf.sprintf "%s of %s" (quote (S.to_string c)) (quote (package c.S.home))) found)))
+        (quote (Ty.to_string t)) wanted_text
+  | [], [ one ] when Some one = home t ->
+      Printf.sprintf "the home package of %s declares no match for %s" (quote (Ty.to_string t)) wanted_text
+  | [], homes ->
+      Printf.sprintf "no home package a call to it searches, %s, declares a match for %s"
+        (String.concat " or " (List.map (fun h -> quote (package h)) homes))
+        wanted_text
+
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -300,7 +394,9 @@ let missing env =
     | None ->
         Hashtbl.replace asking key ();
         let provisional = ref false in
-        let found_in tid pkg (wanted : S.t) =
+        (* Why nothing answers [wanted], or [None] when a declaration does. *)
+        let unanswered (wanted : S.t) =
+          let judged answered = if answered then None else Some (unmatched wanted t []) in
           match (wanted.S.kind, t) with
           (* A constant is found by its type and name (generics.md §3.11). *)
           | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
@@ -309,43 +405,39 @@ let missing env =
                   let c, settled = settled_constant ~verbs c in
                   (* An answer given before the constant settles is not kept. *)
                   if not settled then provisional := true;
-                  matches ~verbs ~satisfies wanted c
-              | None -> false)
+                  judged (matches ~verbs ~satisfies wanted c)
+              | None -> judged false)
           (* An alias, by its type and name, naming a type that satisfies
              `Weapon` under `alias Shooter.Rifle = Weapon;`, or exactly `Int`
              under `alias Shooter.Ammo = Int;`. *)
           | S.Associated_alias { member; satisfying; _ }, Ty.Named (owner, _) -> (
               match Type_decls.associated_decl env owner member with
-              | None -> false
+              | None -> judged false
               | Some _ -> (
                   let target = Type_decls.member_type env t member in
                   match satisfying with
-                  | Some k -> satisfies target k
-                  | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
+                  | Some k -> judged (satisfies target k)
+                  | None -> judged (Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret)))
           (* `@kinds$Equal`'s `==` is answered by the operator a comparison of two
              values of [t] selects, and by no other. *)
           | S.Operator, _ when tid = Ty.equal_id -> (
               match equal_operator ~verbs ~satisfies t with
-              | Some (c, _) -> answers_requirement ~verbs ~satisfies tid wanted c
-              | None -> false)
-          (* Default: a verb, found among every signature of the package. *)
-          | _ ->
-          Verbs.fold_signatures
-            (fun _ (c : S.t) found ->
-              found
-              || c.S.home = pkg && same_form wanted.S.kind c.S.kind && same_name wanted c
-                 && List.length c.S.params = List.length wanted.S.params
-                 && answers_requirement ~verbs ~satisfies tid wanted c)
-            verbs false
+              | Some (c, _) -> judged (answers_requirement ~verbs ~satisfies wanted c)
+              | None -> judged false)
+          (* Default: a verb, found among every signature of the packages its match may live in. *)
+          | _ -> (
+              match declared_matches ~verbs ~answers:(matching ~verbs ~satisfies) wanted t with
+              | [ _ ] -> None
+              | found -> Some (unmatched wanted t (List.map fst found)))
         in
         let answer =
           List.find_map
             (fun (r : requirement) ->
               let wanted = instantiated r t in
               match home t with
-              | Some pkg when found_in tid pkg wanted -> None
-              (* Default: no match, or no home package to declare one. *)
-              | _ -> Some (quote (S.to_string wanted) ^ introducing wanted))
+              | Some _ -> unanswered wanted
+              (* A type with no home package satisfies no kind with requirements. *)
+              | None -> Some (unmatched wanted t []))
             (Verbs.requirements verbs tid)
         in
         Hashtbl.remove asking key;
@@ -452,6 +544,16 @@ let veiled_param (t : Ty.t) =
   | Ty.Veiled p -> Some p
   (* Default: any other type, a new one included, is not veiled. *)
   | _ -> None
+
+(* The type parameters the types [ts] are, each once: the requirements they
+   carry join a call over values of those types. *)
+let veiled_params ts =
+  List.fold_left
+    (fun kept t ->
+      match veiled_param t with
+      | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
+      | Some _ | None -> kept)
+    [] ts
 
 (* Pass 4's end: hands [Type_decls] the checks that need every requirement
    built. A type parameter of kind [inner] carries the declared kind [tid]

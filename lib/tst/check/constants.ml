@@ -106,7 +106,7 @@ let capabilities env (d : decl) =
   | Constant { export = Some _; _ } when (match Verbs.constant_type (Env.verbs env) d.id with Some t -> Ty.unknown t | None -> true) -> []
   | Constant { export = Some _; type_; _ } -> (
       match Type_decls.resolve env (Type_decls.scope d.file) type_ with
-      | Ty.Verb v -> List.filter_map (fun p -> Entry_points.resolves_to (Entry_points.resolve env p)) v.Ty.params
+      | Ty.Verb v -> List.concat_map (fun p -> Entry_points.resolves_to (Entry_points.resolve env p)) v.Ty.params
       (* Default: only a function type has capability parameters. *)
       | _ -> [])
   | _ -> []

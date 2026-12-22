@@ -295,6 +295,16 @@ let body_calls (v : N.Verb_decl.t) =
       Sst.Walk.calls_of_block body
   | N.Verb_decl.Subscript { value; _ } -> Sst.Walk.calls_of_expr value
 
+(* The calls a field constructor's defaults write. *)
+let default_calls (v : N.Verb_decl.t) =
+  match v.N.Verb_decl.node with
+  | N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields fs; _ }; _ } ->
+      List.concat_map
+        (fun (f : N.Constructor_field.t) -> Option.fold ~none:[] ~some:Sst.Walk.calls_of_expr f.N.Constructor_field.default)
+        fs
+  (* Default: no other verb has defaults. *)
+  | _ -> []
+
 let all_verbs env () =
   Names.fold_decls (fun _ (d : decl) acc -> match d.kind with Verb v -> (d, v) :: acc | _ -> acc) (Env.names env) []
 
@@ -497,11 +507,7 @@ let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
              and is found under the type it is declared on (types.md §3.4). *)
           | Some r ->
               let r, abort = ret env sc r in
-              let s = make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r in
-              (match (s, type_key built) with
-              | Some s, Some key when kinds = [] -> Hashtbl.add tables.constructors key s
-              | _ -> ());
-              s)
+              make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r)
       | Ty.Error -> None
       (* A requirement's constructor builds the type that satisfies the kind of the requirement
          (generics.md §3.11). *)
@@ -648,8 +654,43 @@ let check_operator_home env (d : decl) (s : S.t) =
           operand type, and %s is not one"
          (quote s.name) operands (quote d.package))
 
-let check_implicit_source env (d : decl) (s : S.t) source_ty =
-  (match source_ty with
+(* The home packages a call to the constructor or associated function [s]
+   searches (types.md §3.11): that of the type it belongs to, and those of
+   its parameters' types. An explicit `T Type` or `n @concepts$Int` slot takes
+   a type or a number, which has no home package. *)
+let constructor_homes (s : S.t) =
+  let valued = List.filter (fun (p : S.param) -> Option.is_none p.S.binds) s.S.params in
+  List.filter_map home (S.belongs_to s :: List.map (fun (p : S.param) -> p.S.ty) valued)
+
+(* types.md §3.11, §4.5: a constructor, positional or with fields, and an
+   associated function are declared in one of those home packages. A
+   parameter whose type did not resolve was reported, and may have been the
+   parameter that makes the declaration legal. *)
+let check_constructor_home env (d : decl) (s : S.t) =
+  let failed = List.exists (fun (p : S.param) -> Ty.contains_failure p.S.ty) s.S.params in
+  match s.S.kind with
+  | S.Constructor { associated; fields; _ } when (not failed) && not (List.mem (S.Package d.package) (constructor_homes s)) ->
+      let parameters =
+        match s.S.params with
+        | [] -> "takes no parameter"
+        | ps ->
+            Printf.sprintf "takes %s" (String.concat " and " (List.map (fun (p : S.param) -> quote (Ty.to_string p.S.ty)) ps))
+      in
+      error env d.span
+        (Cite.spec "types.md" [ "3.11" ] @@ Printf.sprintf
+           "%s %s may be declared only in the home package of %s or of one of its parameters' types; it %s, \
+            and %s is the home of none of them"
+           (if Option.is_some associated then "the associated function"
+            else if fields then "the field constructor"
+            else "the constructor")
+           (quote s.S.name)
+           (quote (type_name (S.belongs_to s)))
+           parameters (quote d.package))
+  (* Default: any other verb follows the rule of its own form. *)
+  | _ -> ()
+
+let check_implicit_source env (d : decl) source_ty =
+  match source_ty with
   | Ty.Reference _ ->
       error env d.span
         "the source of an implicit constructor cannot be an `&`; it must be a value type or a \
@@ -661,16 +702,7 @@ let check_implicit_source env (d : decl) (s : S.t) source_ty =
           (Printf.sprintf
              "the source of an implicit constructor must be a value type or a concept type, and %s \
               is a reference type"
-             (quote (Ty.to_string t))));
-  let homes = List.filter_map home [ source_ty; s.ret ] in
-  if not (List.mem (S.Package d.package) homes) then
-    error env d.span
-      (Printf.sprintf
-         "an implicit constructor from %s to %s may be declared only in the home package of one of \
-          them, and %s is neither"
-         (quote (Ty.to_string source_ty))
-         (quote (Ty.to_string s.ret))
-         (quote d.package))
+             (quote (Ty.to_string t)))
 
 (* types.md §4.1, §4.4, §4.5. *)
 let check_implicit env (d : decl) (s : S.t) =
@@ -685,7 +717,7 @@ let check_implicit env (d : decl) (s : S.t) =
         error env d.span "an implicit constructor takes one positional parameter, not a field list"
       else
         match s.params with
-        | [ source ] -> check_implicit_source env d s source.ty
+        | [ source ] -> check_implicit_source env d source.ty
         | params ->
             error env d.span
               (Printf.sprintf "an implicit constructor takes exactly one parameter, and %d are declared"
@@ -693,30 +725,32 @@ let check_implicit env (d : decl) (s : S.t) =
   | _ -> ()
 
 (* Every mould declares constructors (types.md §3.1), with two limits that
-   come from the mould. A named constructor shares the `Type.name` spelling
-   with an enum member and a variant case, so its name differs from each of
-   them (types.md §3.4). An enum or a variant has no fields, so its
-   constructors are positional, never the field-header form (types.md
-   §3.3). *)
+   come from the mould. A named constructor, and an associated function that
+   writes a return type, share the `Type.name` spelling with an enum member
+   and a variant case, so their names differ from each of them, in whichever
+   package they are declared (types.md §3.4, §3.11). An enum or a variant has
+   no fields, so its constructors are positional, never the field-header form
+   (types.md §3.3). *)
 let check_constructor_target env (d : decl) (s : S.t) =
-  match (s.kind, s.ret) with
-  | S.Constructor { member; fields; associated = None; _ }, Ty.Named (tid, _) -> (
+  match (s.kind, S.belongs_to s) with
+  | S.Constructor { member; fields; associated; _ }, Ty.Named (tid, _) -> (
       let definition =
         match Type_decls.type_info_of_id env tid with Some { definition; _ } -> definition | None -> None
       in
       let clash m what =
         error env d.span
           (Printf.sprintf
-             "%s is %s of %s, and naming it already builds one; a named constructor takes a \
+             "%s is %s of %s, and naming it already builds one; %s takes a \
               name that no member or case of its type has"
-             (quote m) what (quote tid.Ty.name))
+             (quote m) what (quote tid.Ty.name)
+             (if Option.is_some associated then "an associated function" else "a named constructor"))
       in
       (match (definition, member) with
       | Some (Variant cases), Some m when List.mem_assoc m cases -> clash m "a case"
       | Some (Enum members), Some m when List.mem m members -> clash m "a member"
       | _ -> ());
       match definition with
-      | Some ((Variant _ | Enum _) as mould) when fields ->
+      | Some ((Variant _ | Enum _) as mould) when fields && Option.is_none associated ->
           error env d.span
             (Printf.sprintf
                "%s is %s, which has no fields, so its constructors take positional parameters, \
@@ -821,10 +855,8 @@ let register (tables : verbs) v (s : S.t) =
       | _ -> ())
   | S.Flip -> tables.flips := !(tables.flips) @ [ s ]
   | S.Subscript -> tables.subscripts := !(tables.subscripts) @ [ s ]
-  (* An associated function is filed where [build] made it. *)
-  | S.Constructor { associated = Some _; _ } -> ()
   | S.Constructor _ -> (
-      match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
+      match type_key (S.belongs_to s) with Some key -> Hashtbl.add tables.constructors key s | None -> ())
   | S.Function | S.Associated_constant _ | S.Associated_alias _ -> ()
 
 (* ---------------------------------------------------------------------- *)
@@ -995,7 +1027,9 @@ let alias_requirements env (tables : verbs) ~required =
 
 (* Within one type, an associated constant's name differs from each set of
    associated functions and named constructors, each variant case and each
-   enum member (types.md §3.4). *)
+   enum member (types.md §3.4). A function declared outside the home package
+   of the type clashes only with a constant that package can name, and the
+   error is at the function, whose package reaches the type (§3.11). *)
 let check_constant_names env (tables : verbs) built =
   Hashtbl.iter
     (fun ((tid : Ty.type_id), member) (c : S.t) ->
@@ -1020,17 +1054,28 @@ let check_constant_names env (tables : verbs) built =
       | _ -> ());
       let names_member ((_ : decl), (s : S.t)) =
         match s.S.kind with
-        | S.Constructor { member = Some m; associated = Some (Ty.Named (t, _)); _ } -> m = member && t = tid
-        | S.Constructor { member = Some m; associated = None; _ } ->
+        | S.Constructor { member = Some m; _ } ->
             m = member
-            && (match s.S.ret with
+            && (match S.belongs_to s with
                | Ty.Named (r, _) -> r = tid
-               (* Default: a constructor of any other type builds no member of [tid]. *)
+               (* Default: a verb of any other type is no member of [tid]. *)
                | _ -> false)
         (* Default: a verb of another form names no member of the type. *)
         | _ -> false
       in
-      if List.exists names_member built then clash "a named constructor or associated function")
+      let at_home, elsewhere =
+        List.partition (fun ((d : decl), _) -> d.package = tid.Ty.package) (List.filter names_member built)
+      in
+      if at_home <> [] then clash "a named constructor or associated function";
+      if not (is_private member) then
+        List.iter
+          (fun ((d : decl), _) ->
+            error env (Option.value ~default:d.span (name_span d))
+              (Cite.spec "types.md" [ "3.11" ] @@ Printf.sprintf
+                 "%s is an associated constant of %s, and an associated function declared outside the home \
+                  package of a type takes a name that no accessible constant of the type has"
+                 (quote member) (quote tid.Ty.name)))
+          elsewhere)
     tables.associated_constants
 
 (* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):
@@ -1070,6 +1115,36 @@ let equal_requirement env (tables : verbs) =
   in
   Hashtbl.add tables.requirements Ty.equal_id { self; signature; span = Span.none }
 
+(* A package may declare one constructor, of the same parameter types, for
+   two types of one name, each of another package, or one of them its own. A
+   constructor is named after its type's bare name, and a verb's symbol is
+   its package, name and parameter types (docs/design/symbols.md), so such a
+   constructor of another package's type is named after the qualified type. *)
+let told_apart built =
+  let table = Hashtbl.create 64 in
+  let key ((d : decl), (s : S.t)) =
+    match s.S.kind with
+    | S.Constructor { fields; _ } ->
+        let entries = if fields then List.map (fun (p : S.param) -> p.S.name) s.S.params else [] in
+        Some (d.package, s.S.name, fields, entries, params_key Fun.id s)
+    (* Default: any other verb of one name and parameter types is one declaration twice. *)
+    | _ -> None
+  in
+  List.iter (fun ((_, s) as item) -> Option.iter (fun k -> Hashtbl.add table k (type_head (S.belongs_to s))) (key item)) built;
+  let shared item =
+    match key item with
+    | Some k -> List.length (List.sort_uniq String.compare (Hashtbl.find_all table k)) > 1
+    | None -> false
+  in
+  List.map
+    (fun (((d : decl), (s : S.t)) as item) ->
+      match S.belongs_to s with
+      | Ty.Named (tid, _) when tid.Ty.package <> d.package && shared item ->
+          (d, { s with S.name = tid.Ty.package ^ "$" ^ s.S.name })
+      (* Default: a type of the package itself, or one with a qualified name already, keeps it. *)
+      | _ -> item)
+    built
+
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
   equal_requirement env tables;
@@ -1085,17 +1160,22 @@ let run (env : reads Env.t) (tables : verbs) =
           | Verb v -> (
               match build env tables d v with
               | None -> ()
-              | Some s ->
-                  Hashtbl.replace tables.signatures d.id s;
-                  built := (d, s) :: !built;
-                  register tables v s)
+              | Some s -> built := (d, s) :: !built)
           | Enum_map _ -> enum_map env tables d
           | Constant { owner = Some owner; type_; _ } -> associated_constant env tables d owner type_
           | Constant_requirement { owner; name; type_ } -> constant_requirement env tables ~required d owner name type_
           | Constant { owner = None; _ } | Type_decl _ | Kind_decl _ | Alias_requirement _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env));
-  let built = List.rev !built in
+  let built = told_apart (List.rev !built) in
+  List.iter
+    (fun ((d : decl), s) ->
+      Hashtbl.replace tables.signatures d.id s;
+      match d.kind with
+      | Verb v -> register tables v s
+      (* Default: [build] makes a signature of a verb alone. *)
+      | _ -> ())
+    built;
   (* Overload identity, per package and per name. *)
   let key ((d : decl), (s : S.t)) =
     let kind =
@@ -1141,9 +1221,10 @@ let run (env : reads Env.t) (tables : verbs) =
          (* A field constructor and a positional one are called with
             different brackets, so no call could confuse the two: each form
             is its own overload set. *)
-         | S.Constructor { associated = None; member; fields; _ } ->
+         | S.Constructor { associated; member; fields; _ } ->
              ( d.package,
-               "constructor " ^ type_head s.S.ret
+               (if Option.is_some associated then "associated function " else "constructor ")
+               ^ type_head (S.belongs_to s)
                ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
                ^ if fields then "{}" else "()" )
          | _ -> key item)
@@ -1153,6 +1234,7 @@ let run (env : reads Env.t) (tables : verbs) =
       (match s.kind with
       | S.Operator | S.Flip -> check_operator_home env d s
       | _ -> ());
+      check_constructor_home env d s;
       check_implicit env d s;
       check_constructor_target env d s;
       check_modes env d s)
@@ -1188,7 +1270,7 @@ let run (env : reads Env.t) (tables : verbs) =
                     | Entry_points.Not_capability when not (Ty.unknown t) ->
                         error env (span_of name)
                           (Cite.specs [ ("packages.md", [ "6.2" ]); ("effects.md", [ "6.1" ]) ] @@ Printf.sprintf
-                             "every parameter of `main` is a capability parameter, and %s is of type %s, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type"
+                             "every parameter of `main` is a capability parameter, and %s is of type %s, which is neither a capability type nor a wrapper: a type whose home package declares exactly one anonymous constructor that takes only `&`s to capability types"
                              (quote name) (quote (Ty.to_string t)))
                     | _ -> ())
                   classified;

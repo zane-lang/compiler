@@ -45,6 +45,7 @@ val param : ?binds:Ty.param -> ?has_default:bool -> string -> Ty.t -> param
 val marks : param -> bool
 val home_to_string : home -> string
 val is_method : t -> bool
+val belongs_to : t -> Ty.t
 val is_implicit : t -> bool
 val explicit_text : param -> Ty.param -> string
 val to_string : t -> string

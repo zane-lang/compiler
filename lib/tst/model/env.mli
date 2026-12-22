@@ -221,6 +221,11 @@ type requests = {
   pending : pending Stack.t;
 }
 
+(* The verb a call in a generic body resolved to: a declared verb, by its owner, or a
+   requirement of the kind of one of the body's type parameters. *)
+type chosen_form = Construction | Operation | Flipped
+type chosen = Declared_verb of Signature.owner | Requirement of Signature.t
+
 type instances = {
   requests : requests option;
   checked : Nodes.Instance.t list ref;
@@ -231,10 +236,13 @@ type instances = {
     Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
   (* The spans of the `==` operators a generic body applies through
-     `@kinds$Equal`'s requirement, and the generic declarations whose body was
-     read for them ([Program.equal_operators]). *)
+     `@kinds$Equal`'s requirement, what each call to a constructor, an
+     associated function or an operator chose in a generic body, by the
+     body's package and the call's form and span ([Chosen]), and the generic
+     declarations whose body was read for them ([Program.read_ahead]). *)
   equal_operators : (Span.t, unit) Hashtbl.t;
-  equal_read : (int, unit) Hashtbl.t;
+  chosen : (string * chosen_form * Span.t, chosen) Hashtbl.t;
+  read_ahead : (int, unit) Hashtbl.t;
 }
 
 type deferred_block = {

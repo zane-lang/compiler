@@ -397,8 +397,17 @@ its own walk, rather than with a fork.
      map's type and a lambda's parameter, with one message, and the
      signature keeps the type it hands back;
    - the operator home-package rule ([`operators.md`](https://github.com/zane-lang/spec/blob/e0b4249/spec/operators.md) §2.2);
-   - implicit-constructor source and destination kinds, and the orphan rule
-     (`types.md` §4.4–§4.5);
+   - where a constructor or an associated function of `T` may be declared:
+     in the home package of `T` or of one of its parameters' types
+     ([`types.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/types.md) §3.11,
+     `Verb_signatures.check_constructor_home`). A type parameter, a concept
+     or function type and an explicit type parameter have no home, and a
+     type argument counts for nothing, so `List[Json]` is at home where
+     `List` is. A constant or an alias of `T` stays with `T`;
+   - an associated function declared outside the home of `T` and named like a
+     constant, a case or a member of `T`, reported at the function; a
+     `_` constant, which another package cannot name, clashes with nothing;
+   - implicit-constructor source and destination kinds (`types.md` §4.4);
    - enum-map exhaustiveness (`adt.md` §6);
    - the C interface's declarations, last, once every signature is known
      (`lib/tst/passes/foreign_decls.ml`, [`ffi.md`](ffi.md) ffi-F7): each
@@ -1220,9 +1229,20 @@ or `~` on a veiled operand, resolves here against
 the requirements of the kind of its type (`Requirements.through`) and the
 verbs generic over a parameter; one the kind of the parameter does not require is reported
 where the body writes it (`Veiled.unrequired`), even when every instance
-would find a verb of the type that fills it. In each instance it resolves
-again, against the type that fills the parameter, which declares a match
-for each requirement in its home package. A call
+would find a verb of the type that fills it. In each instance a method or a
+function resolves again, against the type that fills the parameter, which
+declares a match for each such requirement in its home package. A
+constructor, an associated function or an operator does not: an instance
+runs the verb resolved in the body (`Chosen`). The body is read ahead, quietly and
+veiled, before its first instance (`Program.read_ahead`), which files for
+each such call the declared verb or the requirement it resolved to, and an
+instance runs that verb, or the match of that requirement for its type
+arguments. Resolving again could reach another verb, since the home package
+of the type that fills `T` is then searched too (`types.md` §3.11), or miss
+the match, when the body converted the argument whose type leads to it. A
+match may name its entries otherwise than the requirement, and an entry the
+body leaves out takes the match's default; a match that declares none is
+reported at the instance. A call
 with a veiled argument, whether of a method, a function, a constructor of
 either form, a case form, an operator, a subscript or a worker intrinsic,
 resolves here as any call does, and one that no overload takes, or that
@@ -1509,13 +1529,25 @@ statements taken for each call go in the program's `comptime` table, keyed by th
 since a lambda names no local of the code around it.
 
 **Constructor and enum-map lookup.** A type's constructors are the
-constructors declared in its home package and in the current package, the order
-`functions.md` §6.1 gives methods; an enum map is found the same way. An
-import brings a type's constructors with it (`packages.md` §3.5) because they
-live in its home. An implicit constructor is found in the home package of
-either of its types, as at a coercion site, so a call that names one reaches
-it there too (`types.md` §4.1, §4.5): `@primitives$String(text)` reaches
-`core`'s conversion from its `String`.
+constructors and associated functions declared in its home package, and those
+declared in the home package of a parameter's type. A call `T(...)`,
+`T{ ... }` or `T.name(...)` collects its candidates from the home package of
+`T` and from those of its arguments' types
+([`types.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/types.md) §3.11,
+`Constructor_calls.constructors_reached`), so it types its arguments first.
+It needs no import of any of them, the current package adds nothing for
+being current, and an entry left to its default adds no package. What
+`implicit` marks changes only whether a coercion site may insert the
+constructor: `@primitives$String(text)` reaches `core`'s conversion from its
+`String` as it would without the mark. A coercion site calls the implicit
+constructor it selected and resolves nothing again, so another constructor
+of the same types' packages never takes its place (`types.md` §4.2). An enum
+map is found in the home package of its enum and in the current package, the
+order `functions.md` §6.1 gives methods.
+
+`init{ }` is legal only in a constructor of the type's home package
+(`types.md` §3.7, `Members`): one declared elsewhere returns what another
+constructor of the type builds, even when every field is public.
 
 **Every mould declares constructors.** An enum's or a variant's constructor is
 a verb named after the type, like a struct's (`types.md` §3.1, `adt.md` §2.2,
@@ -1687,13 +1719,14 @@ candidate of every `~` on one and recorded as a call to `@operators$not`
 `a ~= b`, `a <= b` and `a >= b` apply (§2.3) both find it, so `~(a == b)`
 over an `@kinds$Equal` parameter is legal as `a ~= b` is. No other operator over a
 storage primitive is provided: `==` over two `@primitives$Bool` finds
-none. A quiet veiled check of each generic body with a type parameter of a
-declared kind (`@kinds$Equal`, a kind naming it, or a kind with an associated
-alias that reaches it), before its first instance, marks which `==`
-calls the requirement gave (`Program.equal_operators`); a subscript's
+none. The quiet veiled check of a generic body before its first instance
+(`Program.read_ahead`, sem-D12) files which `==`
+calls the requirement gave; it reads each body with a type parameter of a
+declared kind, and each that calls a constructor or an associated function
+with an argument; a subscript's
 instance is typed where its call is, and the check runs there first
 (`Subscripts.subscript_result`). That check keeps none of the subscript
-results it types (`Subscripts.preread_equal`): typed without requests,
+results it types (`Subscripts.preread`): typed without requests,
 they hold no instance, so the call site that types one for the program
 types it again and records its body. `Type` is a reserved word
 (`lexical.md` §4.4), a keyword token, so a declaration named `Type` is a
@@ -1773,14 +1806,23 @@ branch that writes it is not carried
 (`Requirements.carried_requirements`). A type matches an alias
 requirement when its home package declares the alias and the target
 satisfies `Weapon` for `Rifle` or is `Int` for `Ammo`. A concrete type satisfies a
-declared kind when it satisfies a kind expression that names it and its home
-package declares a verb of the same form, name and signature, with the type
+declared kind when it satisfies a kind expression that names it and, for each
+requirement, a package the match may live in declares a verb of the same form, name and signature, with the type
 where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or
 `n @concepts$Int` slot pairs with the candidate's slot of the same concept
 whatever it is named; a
 generic verb matches with its own parameters inferred, each satisfying a
 kind as introduced
-(`Requirements.missing`). Where the requirement introduces a parameter, the
+(`Requirements.missing`). For a method or a function that package is the
+type's home. For a constructor, an associated function or an operator it is
+any home package a call to it would search, read off the requirement's own
+types ([`generics.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/generics.md) §3.12, `Requirements.homes`): for
+`String(value Printable);`, read with the type in place of `Printable`, that
+of `String` and that of the type. When
+several match, overload resolution for those types picks one, a direct one
+before a generic one (`Requirements.select`), and two matches of one phase
+are an error at the type argument, which names both and their
+packages. Where the requirement introduces a parameter, the
 match must introduce one in its place, of the same concept, so a concrete
 type or a wider kind there is no match (`Requirements.introduces_alike`).
 A declared kind with no requirements of its own is compared as its kind

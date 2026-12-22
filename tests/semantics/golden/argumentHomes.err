@@ -1,0 +1,116 @@
+File "fixtures/argumentHomes/bad/bad.zn", line 23, characters 1-31:
+23 | Frame.empty() => Frame(Int(1));
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.empty` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes no parameter, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 24, characters 1-38:
+24 | Frame{ narrow Int; } => Frame(narrow);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the field constructor `Frame` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `@primitives$I64`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 25, characters 1-38:
+25 | Int Frame.tallied(count Int) => count;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the associated function `Frame.tallied` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `@primitives$I64`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 26, characters 1-53:
+26 | Frame.held(spot Holder[Spot]) => Frame(spot.held.at);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.held` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `lib$Holder[bad$Spot]`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 27, characters 1-41:
+27 | Frame.any(value T Type) => Frame(Int(1));
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.any` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `T`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 28, characters 1-56:
+28 | Frame.counted(count @concepts$Int) => Frame(Int(count));
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.counted` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `@concepts$Int`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 29, characters 1-45:
+29 | Frame.made(make [Spot|]) => Frame(make().at);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.made` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `[bad$Spot|]`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 30, characters 1-37:
+30 | Frame.typed(T Type) => Frame(Int(1));
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame.typed` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `Type`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 31, characters 1-53:
+31 | implicit Frame(wide @primitives$U8) => Frame(Int(1));
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the constructor `Frame` may be declared only in the home package of `Frame` or of one of its parameters' types; it takes `@primitives$U8`, and `bad` is the home of none of them (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 43, characters 30-53:
+43 | Frame.assigned(spot Spot) => init{ wide = spot.at; }
+   |                              ^^^^^^^^^^^^^^^^^^^^^^^
+Error: `init{ }` is valid only in a constructor declared in the home package of the type it builds, and `bad` is not the home of `lib$Frame`; a constructor here returns a value that another constructor of the type builds (types.md §3.7, §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 48, characters 11-26:
+48 |     empty Frame.spotted();
+   |           ^^^^^^^^^^^^^^^
+Error: `lib$Frame` has no constructor named `spotted`
+File "fixtures/argumentHomes/bad/bad.zn", line 49, characters 11-32:
+49 |     plain Frame.spotted(Int(1));
+   |           ^^^^^^^^^^^^^^^^^^^^^
+Error: `lib$Frame` has no constructor named `spotted`
+File "fixtures/argumentHomes/bad/bad.zn", line 50, characters 13-38:
+50 |     omitted Frame{ narrow = Int(1); }
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `Frame` has no field constructor
+File "fixtures/argumentHomes/bad/bad.zn", line 51, characters 17-47:
+51 |     count Int = Frame.measured(Int(1), Int(2));
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `lib$Frame` has no constructor named `measured`
+File "fixtures/argumentHomes/bad/bad.zn", line 59, characters 12-31:
+59 |     hidden Frame._bare(Int(1));
+   |            ^^^^^^^^^^^^^^^^^^^
+Error: `lib$Frame` has no constructor named `_bare`
+File "fixtures/argumentHomes/bad/bad.zn", line 68, characters 13-47:
+68 |     unclear Frame.paired(Cask(Int(1)), Int(1));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the call to `Frame.paired` is ambiguous: `Frame.paired(bad$Cask[T], @primitives$I64)`; `Frame.paired(T, @primitives$I64)` both accept (bad$Cask[@primitives$I64], @primitives$I64)
+File "fixtures/argumentHomes/bad/bad.zn", line 74, characters 7-12:
+74 | Frame.limit(spot Spot) => Frame(spot.at);
+   |       ^^^^^
+Error: `limit` is an associated constant of `Frame`, and an associated function declared outside the home package of a type takes a name that no accessible constant of the type has (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 75, characters 11-16:
+75 | Int Frame.limit(spot Spot, count Int) => count;
+   |           ^^^^^
+Error: `limit` is an associated constant of `Frame`, and an associated function declared outside the home package of a type takes a name that no accessible constant of the type has (types.md §3.11)
+File "fixtures/argumentHomes/bad/bad.zn", line 77, characters 1-36:
+77 | Shade.pale(spot Spot) => Shade.dark;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `pale` is a member of `Shade`, and naming it already builds one; a named constructor takes a name that no member or case of its type has
+File "fixtures/argumentHomes/bad/bad.zn", line 78, characters 1-37:
+78 | Int Shade.dark(spot Spot) => spot.at;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `dark` is a member of `Shade`, and naming it already builds one; an associated function takes a name that no member or case of its type has
+File "fixtures/argumentHomes/bad/bad.zn", line 79, characters 1-45:
+79 | Note.count(spot Spot) => Note.count(spot.at);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `count` is a case of `Note`, and naming it already builds one; a named constructor takes a name that no member or case of its type has
+File "fixtures/argumentHomes/bad/bad.zn", line 80, characters 1-37:
+80 | Int Note.blank(spot Spot) => spot.at;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `blank` is a case of `Note`, and naming it already builds one; an associated function takes a name that no member or case of its type has
+File "fixtures/argumentHomes/bad/bad.zn", line 85, characters 20-41:
+85 | Int converted() => widthOf(Spot(Int(1)));
+   |                    ^^^^^^^^^^^^^^^^^^^^^
+Error: no `widthOf` accepts (bad$Spot); the candidate is `@primitives$I64 widthOf(lib$Frame)`
+File "fixtures/argumentHomes/bad/bad.zn", line 106, characters 21-43:
+106 |     unclear Frame = labelled(Cask(Int(1)));
+    |                     ^^^^^^^^^^^^^^^^^^^^^^
+Error: no `labelled` accepts (bad$Cask[@primitives$I64]); the candidate is `lib$Frame labelled(T)`; `bad$Cask[@primitives$I64]` would fill `T` of `labelled`, and does not satisfy its kind `Labelled`: `Frame.label(T)` of `lib` and `Frame.label(bad$Cask[T])` of `bad` are ambiguous for `bad$Cask[@primitives$I64]` as matches for `lib$Frame.label(bad$Cask[@primitives$I64])`, a requirement of the kind `Labelled` (functions.md §5)
+File "fixtures/argumentHomes/bad/bad.zn", line 107, characters 18-39:
+107 |     none Frame = stamped(Spot(Int(1)));
+    |                  ^^^^^^^^^^^^^^^^^^^^^
+Error: no `stamped` accepts (bad$Spot); the candidate is `lib$Frame stamped(T)`; `bad$Spot` would fill `T` of `stamped`, and does not satisfy its kind `Stamped`: no home package a call to it searches, `lib` or `bad`, declares a match for `lib$Frame.stamped(bad$Spot)`, a requirement of the kind `Stamped` (functions.md §5)
+File "fixtures/argumentHomes/bad/bad.zn", line 108, characters 22-38:
+108 |     provided Frame = labelled(Int(1));
+    |                      ^^^^^^^^^^^^^^^^
+Error: no `labelled` accepts (@primitives$I64); the candidate is `lib$Frame labelled(T)`; `@primitives$I64` would fill `T` of `labelled`, and does not satisfy its kind `Labelled`: `@primitives$I64` has no home package, so it satisfies no kind that carries a requirement, as `Labelled` does, and the compiler's own verbs on it are no matches; declare a type around it (functions.md §5)
+File "fixtures/argumentHomes/bad/bad.zn", line 109, characters 21-41:
+109 |     elsewhere Int = rated(Frame(Int(1)));
+    |                     ^^^^^^^^^^^^^^^^^^^^
+Error: no `rated` accepts (lib$Frame); the candidate is `@primitives$I64 rated(T)`; `lib$Frame` would fill `T` of `rated`, and does not satisfy its kind `Rated`: the home package of `lib$Frame` declares no match for `@primitives$I64 rate(this lib$Frame)`, a requirement of the kind `Rated` (functions.md §5)
+File "fixtures/argumentHomes/bad/bad.zn", line 115, characters 29-45:
+115 | Frame reaching(x T Type) => Frame.stamped(x);
+    |                             ^^^^^^^^^^^^^^^^
+Error: this calls the constructor `Frame.stamped` with a veiled value, whose type is the type parameter `T`, and neither the home package of the type it belongs to declares one nor the kind `Type` requires one; a generic body never calls one that the package of the type that fills `T` declares (generics.md §3.8, §3.11) (in `reaching`, which nothing instantiates)
+File "fixtures/argumentHomes/bad/bad.zn", line 117, characters 33-49:
+117 | Frame spotting(x T Labelled) => Frame.spotted(x);
+    |                                 ^^^^^^^^^^^^^^^^
+Error: this calls the constructor `Frame.spotted` with a veiled value, whose type is the type parameter `T`, and neither the home package of the type it belongs to declares one nor the kind `Labelled` requires one; a generic body never calls one that the package of the type that fills `T` declares (generics.md §3.8, §3.11) (in `spotting`, which nothing instantiates)

@@ -91,12 +91,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
       | S.Package pkg -> List.exists (fun (d : decl) -> d.package = pkg && decl_name d = s.S.name) fns
       | S.Namespace _ -> false
     in
-    List.fold_left
-      (fun kept (a : actual) ->
-        match Requirements.veiled_param a.aty with
-        | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
-        | Some _ | None -> kept)
-      [] actuals
+    Requirements.veiled_params (List.map (fun (a : actual) -> a.aty) actuals)
     |> List.concat_map (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Function && reached s))
   in
   let call_decls ~at ~name cands =
