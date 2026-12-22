@@ -29,9 +29,24 @@ type archive = {
   directed : (string * string list) list;
 }
 
+(* A `system` row's library: the row's number, the name it gives, and
+   whether that is one of the target's frameworks (spec ffi.md §2.4). *)
+type library = { number : int; name : string; framework : bool }
+
+(* The libraries the `system` rows of [rows] name, in the order they are
+   written, [frameworks] being the target's. *)
+let libraries ~frameworks rows =
+  List.filter_map
+    (fun (row : Settings.row) ->
+      if row.setting = Settings.System then
+        Some { number = row.number; name = row.value; framework = List.mem row.value frameworks }
+      else None)
+    rows
+
 (* What a package's C build is: the rows of its `c.coda` that apply to the
    build, its interface headers and what they declare, its C sources
-   compiled, those holding assembly apart, and its archives read. *)
+   compiled, those holding assembly apart, its archives read, and the system
+   libraries it links. *)
 type package = {
   dir : string;
   rows : Settings.row list;
@@ -40,6 +55,7 @@ type package = {
   sources : Compile.source list;
   assembled : assembled list;
   archives : archive list;
+  libraries : library list;
   (* What each interface header declares, in the order they are read, and
      what compiling the package's glue needs: the build's target, the flags its sources were
      compiled with, the directories they map, and the cache. *)
@@ -60,7 +76,9 @@ type failure = Compile.failure = { diagnostics : Diagnostic.t list; sources : So
    Build.host_triple): MinGW's on Windows, not clang's default MSVC one, and
    elsewhere clang's default as a build naming the target spells it, read
    as Build.spelled_as_target reads it: conda-forge's `conda` vendor as
-   `unknown`, and its `arm64-apple-darwin20.0.0` as `aarch64-macos`. *)
+   `unknown`, and its `arm64-apple-darwin20.0.0` as `aarch64-macos`. An
+   Apple system's vendor is `apple` even where the target leaves it out, as
+   `aarch64-macos` does, so a `c.coda` row for `*-apple-*` applies to it. *)
 let triple target =
   let host () =
     if Sys.win32 then "x86_64-windows-gnu"
@@ -72,7 +90,10 @@ let triple target =
           (if arch = "arm64" then "aarch64" else arch) ^ "-macos"
       | _ -> default
   in
-  Clang.normalize (match target with Some t -> t | None -> host ())
+  let normal = Clang.normalize (match target with Some t -> t | None -> host ()) in
+  match String.split_on_char '-' normal with
+  | arch :: "unknown" :: system when Clang.is_apple normal -> String.concat "-" (arch :: "apple" :: system)
+  | _ -> normal
 
 let rec remove path =
   if Sys.is_directory path then begin
@@ -377,7 +398,7 @@ let defined_objects (sources : (string * Clang.defined_variable list) list) obje
   in
   List.map (fun n -> (n, fst (Hashtbl.find kept n))) order
 
-let compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
+let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let maps = Compile.prefix_maps ~dir ~headers in
   (* `-Wall` before the package's own settings: [warnings] shows what it
      finds in the package's own files alone. *)
@@ -429,6 +450,7 @@ let compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu (dir, rows, so
            sources;
            assembled;
            archives;
+           libraries = libraries ~frameworks rows;
            tables;
            header_warnings;
            triple;
@@ -452,14 +474,6 @@ let warnings p =
   let diagnostics, sources = Compile.diagnostics kept in
   (List.map Diagnostic.as_warning diagnostics, sources)
 
-(* The `system` rows of [p]'s `c.coda` that apply to the build, in the
-   order they are written: each row's number and the library it names. *)
-let libraries p =
-  List.filter_map
-    (fun (row : Settings.row) ->
-      if row.setting = Settings.System then Some (row.number, row.value) else None)
-    p.rows
-
 (* The C names every object of [p]'s defines: its assembled sources' and
    its archives' members'. *)
 let object_defined p =
@@ -480,7 +494,8 @@ let compile_all ?cache ?archives ~work ~cc ~cpu ~triple ~target packages =
   | Error message -> Error { diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
   | Ok include_dirs ->
       let fixed = Compile.fixed_flags ~triple ~cpu ~headers ~include_dirs in
-      combine (List.map (compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu) packages)
+      let frameworks = if Clang.is_apple triple then Probe.frameworks include_dirs else [] in
+      combine (List.map (compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu) packages)
 
 let no_c ~triple (dir, rows, _) =
   {
@@ -491,6 +506,7 @@ let no_c ~triple (dir, rows, _) =
     sources = [];
     assembled = [];
     archives = [];
+    libraries = libraries ~frameworks:[] rows;
     tables = [];
     header_warnings = [];
     triple;
@@ -503,18 +519,23 @@ let has_c (dir, rows, sources) =
   sources <> [] || Settings.interface_headers dir <> []
   || List.exists (fun (row : Settings.row) -> row.setting = Settings.Archive) rows
 
+(* Whether a package may name a framework, which only the search list of
+   the C compiler for the target shows. *)
+let has_framework ~triple (_, rows, _) =
+  Clang.is_apple triple && List.exists (fun (row : Settings.row) -> row.setting = Settings.System) rows
+
 (* Each of [dirs]' C build, for a build for [target], its C compiled by the
    linked clang with the include directories [cc] searches for that
    target, and a source holding assembly emitted for [cpu], the processor
-   the build tunes for. A package with no C needs nothing of [cc], so a
-   build with no C anywhere never runs it. [archives] is the directory of
+   the build tunes for. A package with no C needs nothing of [cc], but
+   for an Apple target's frameworks, so a build with neither never runs it. [archives] is the directory of
    the downloaded archives. *)
 let compile_packages ?(cache = Cache.dir ()) ?archives ~cc ~cpu ~target dirs =
   let triple = triple target in
   let ( let* ) = Result.bind in
   let* packages = combine (List.map (read_settings ~triple) dirs) in
   let* packages = combine (List.map with_sources packages) in
-  if List.exists has_c packages then
+  if List.exists (fun p -> has_c p || has_framework ~triple p) packages then
     compile_all ?cache ?archives ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
   else Ok (List.map (no_c ~triple) packages)
 

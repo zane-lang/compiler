@@ -1390,7 +1390,7 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
       let cc = cc () in
       let level = level ~optimize and system = system_libraries target in
       let flags = target_flag target @ level in
-      let rows = List.map (fun (l : Foreign_c.library) -> "-l" ^ l.name) libraries in
+      let rows = List.concat_map Foreign_c.link_library libraries in
       let deps (c : c_files) = c.objects @ link @ c.archives @ rows in
       let args c obj runtime = flags @ [ "-o"; output; obj ] @ deps c @ [ runtime ] @ system in
       let bundled_link =
@@ -1457,7 +1457,7 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
       let cc = cc () in
       let level = library_level ~optimize and system = library_system_libraries target in
       let flags = target_flag target @ level @ library_link triple in
-      let rows = List.map (fun (l : Foreign_c.library) -> "-l" ^ l.name) libraries in
+      let rows = List.concat_map Foreign_c.link_library libraries in
       let deps (c : c_files) = c.objects @ link @ c.archives @ rows in
       let args c obj runtime = flags @ [ "-o"; output; obj ] @ deps c @ [ runtime ] @ system in
       let bundled_link =

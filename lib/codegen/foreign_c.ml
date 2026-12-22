@@ -12,9 +12,13 @@
    each its name and its bytes. *)
 type archive = { digest : string; members : (string * string) list }
 
-(* A `system` row's library, by its name, and the row, as an error about it
-   names the row. *)
-type library = { name : string; row : string }
+(* A `system` row's library, by its name, whether it is an Apple target's
+   framework (spec ffi.md §2.4), and the row, as an error about it names the
+   row. *)
+type library = { name : string; framework : bool; row : string }
+
+(* The arguments that link [l]. *)
+let link_library l = if l.framework then [ "-framework"; l.name ] else [ "-l" ^ l.name ]
 
 (* One C module: its bitcode, the hash the cache keys it by, and the
    files its code came from, by their real paths: a source's own and the

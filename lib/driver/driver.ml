@@ -533,9 +533,9 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             (fun (a : Foreign.archive) -> { Codegen.digest = a.digest; members = a.members })
             f.Foreign.archives,
           List.map
-            (fun (number, name) ->
-              { Codegen.name; row = Printf.sprintf "row %d of `%s`" number coda })
-            (Foreign.libraries f) )
+            (fun (l : Foreign.library) ->
+              { Codegen.name = l.name; framework = l.framework; row = Printf.sprintf "row %d of `%s`" l.number coda })
+            f.Foreign.libraries )
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),
          read the first time a stamped dependency's archives need them. *)

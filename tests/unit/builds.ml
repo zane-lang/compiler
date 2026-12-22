@@ -211,10 +211,23 @@ let linked_in_process () =
     let unfound _ = Error "ld.lld: error: unable to find library -lzane_gone\n" in
     let libraries =
       [
-        { Codegen__Foreign_c.name = "zane"; row = "row 1 of `c.coda`" };
-        { name = "zane_gone"; row = "row 2 of `c.coda`" };
+        { Codegen__Foreign_c.name = "zane"; framework = false; row = "row 1 of `c.coda`" };
+        { name = "zane_gone"; framework = false; row = "row 2 of `c.coda`" };
       ]
     in
+    check "each linker's wording for a framework it cannot find is read"
+      (List.for_all
+         (fun text -> Build.unfound_library ~framework:true text "Cocoa")
+         [
+           "error: unable to find framework 'Cocoa'. searched paths:";
+           "ld: framework 'Cocoa' not found";
+           "ld: framework not found Cocoa";
+           "ld64.lld: error: framework not found for -framework Cocoa";
+         ]
+      && not (Build.unfound_library ~framework:true "ld: framework not found CocoaTouch" "Cocoa"));
+    check "a framework links by its name, and a library after `-l`"
+      (List.concat_map Codegen__Foreign_c.link_library [ { Codegen__Foreign_c.name = "Cocoa"; framework = true; row = "" }; List.hd libraries ]
+      = [ "-framework"; "Cocoa"; "-lzane" ]);
     let obj = "/w/program.o" and runtime = "/r/runtime.o" and output = "six" in
     let unfinding = Filename.concat directory "unfinding-cc" in
     write_all unfinding
@@ -236,7 +249,7 @@ let linked_in_process () =
       | Ok () -> false);
     check "and each linker's way of saying so is read"
       (List.for_all
-         (fun text -> Build.unfound_library text "m")
+         (fun text -> Build.unfound_library ~framework:false text "m")
          [
            "unable to find library -lm";
            "ld: library not found for -lm";
@@ -244,8 +257,8 @@ let linked_in_process () =
            "error: unable to find dynamic system library 'm' using strategy 'paths_first'";
            "error: unable to find dynamic system library \"m\" using strategy paths_first";
          ]
-      && not (Build.unfound_library "cannot find -lmx" "m")
-      && not (Build.unfound_library "unable to find dynamic system library \"mx\"" "m"));
+      && not (Build.unfound_library ~framework:false "cannot find -lmx" "m")
+      && not (Build.unfound_library ~framework:false "unable to find dynamic system library \"mx\"" "m"));
     let quiet = Switches.with_values [ Switches.set Switches.verbose (Some "1") ] (fun () -> linked gnu ~output:"x") in
     check "ZANE_VERBOSE says why the C compiler links"
       (Result.is_ok quiet && Buffer.contents said = Printf.sprintf "zanec: `%s` links: its linker is not LLD\n" gnu);

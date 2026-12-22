@@ -239,10 +239,20 @@ program built against its release this way too: they are read from its
 source checkout and renamed with its stamped prefix (ffi-F15), so the members
 match the C names its rewritten object defines and uses. A `system` row becomes a `-l` on the link command, in the
 order the rows are written, after the program's objects and archives and
-before the runtime and its libraries. A system library the target's C compiler cannot find is
+before the runtime and its libraries. For an Apple target the row becomes
+`-framework X` instead when the target's system libraries include a
+framework of that name (`ffi.md` §2.4). `zanec` reads which frameworks those
+are from the directories that the C compiler marks `(framework directory)` in
+its search list for the target (ffi-F1), so a package that names a `system`
+library runs the C compiler for an Apple target even when it holds no C. The
+name must match in its own case, since macOS holds an `LDAP` framework beside
+a plain `ldap`. `zig cc` marks no directory of its own, so a program that
+links a framework needs a `ZANE_CC` that finds the target's SDK, such as
+Apple's `clang`. A system library the target's C compiler cannot find is
 an error naming the package and the row: the linker's own words for it,
 `unable to find library -lX` from LLD, `library not found for -lX` from
-`ld64` and `cannot find -lX` from GNU `ld`, are read from what the link
+`ld64` and `cannot find -lX` from GNU `ld`, or `framework not found X`,
+are read from what the link
 writes, and the error names the row of the `c.coda` that names the
 library in their place. A C function a foreign verb names that nothing
 linked defines, declared by an interface header and given by no source,
