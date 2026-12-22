@@ -462,6 +462,17 @@ zane_stack *zane_find_stack(zane_mark *m, int64_t size, int64_t align);
 zane_stack *zane_stack_of(zane_mark *m, int64_t size, int64_t align);
 int64_t zane_blocks(void);
 
+/* ryu.c */
+
+/* The number digits * 10^exponent. */
+typedef struct {
+	uint64_t digits;
+	int32_t exponent;
+} zane_decimal;
+
+zane_decimal zane_shortest_f64(double value);
+zane_decimal zane_shortest_f32(float value);
+
 /* block.c */
 
 /* The work still left on a value's blocks, kept off the machine stack

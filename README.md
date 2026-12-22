@@ -118,4 +118,6 @@ The compiler is free software under the GNU General Public License, version
 the Zane Compiler Runtime Library Exception: the runtime does not make those
 programs GPL, so their authors choose their terms, within what the licenses
 of the program's other code allow. [`LICENSE`](LICENSE) holds both, with the
-exception's exact conditions.
+exception's exact conditions. The runtime's `ryu.c` is adapted from
+[Ryū](https://github.com/ulfjack/ryu), under the Boost Software License; a
+compiled program needs no notice under that license.

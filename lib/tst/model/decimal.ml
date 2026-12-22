@@ -6,11 +6,10 @@
    of that midpoint, and the second rounding then breaks a tie the decimal
    never had. The exact comparison below settles that case; every other
    double rounds to the same single as the decimal.
-   The text is either a literal's digits with its `.`, or a candidate text of
-   the runtime's `zane_text_f32` (runtime/block.c): an optional `-`, digits
+   The text is either a literal's digits with its `.`, or a candidate for a
+   float's text (types.md §2.10): an optional `-`, digits
    with an optional `.`, and an optional `e` exponent with an optional sign.
-   The compile-time evaluator reads its F32 candidates through [to_single],
-   so its round-trip check matches the runtime's. *)
+   The compile-time evaluator reads its F32 candidates through [to_single]. *)
 
 (* A double rounded to the nearest single, ties to even. *)
 let single f = Int32.float_of_bits (Int32.bits_of_float f)

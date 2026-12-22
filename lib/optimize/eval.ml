@@ -600,7 +600,8 @@ let offset (p : ptr) within path =
 (* A float as its type holds it (Cgt.Machine.round). *)
 let float = Machine.round
 
-(* Canonical scientific notation, as runtime/block.c's [zane_decimal_text]. *)
+(* Canonical scientific notation (types.md §2.10): no trailing zeros in the
+   digits, and no plus sign or leading zeros in the exponent. *)
 let decimal_text text =
   match String.index_opt text 'e' with
   | None -> text
@@ -619,14 +620,15 @@ let decimal_text text =
 
 (* Compare all round-tripping candidates, including scientific notation
    where %g picks a longer fixed spelling. Ties retain the first (least
-   precise) candidate. The runtime makes the same search in the C locale. *)
+   precise) candidate. This is types.md §2.10's own definition; the runtime
+   computes the same text with Ryu (runtime/ryu.c), and tests/differential/
+   compares the two. *)
 let float_text (t : Ty.t) f =
   if Float.is_nan f then "nan"
   else if f = Float.infinity then "inf"
   else if f = Float.neg_infinity then "-inf"
   else
-    (* The runtime reads an F32 candidate with `strtof`, which rounds the
-       decimal straight to a single (Tst.Decimal). *)
+    (* An F32 candidate is rounded straight to a single (Tst.Decimal). *)
     let same text =
       match t with
       | Ty.F32 -> Int32.bits_of_float f = Int32.bits_of_float (Tst.Decimal.to_single text)
