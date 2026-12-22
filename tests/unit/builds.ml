@@ -225,6 +225,10 @@ let linked_in_process () =
            "ld64.lld: error: framework not found for -framework Cocoa";
          ]
       && not (Build.unfound_library ~framework:true "ld: framework not found CocoaTouch" "Cocoa"));
+    check "a name does not end at an `@`, which a `system` row may hold"
+      (not (Build.unfound_library ~framework:true "ld: framework not found Foo@2" "Foo")
+      && not (Build.unfound_library ~framework:false "ld: cannot find -lfoo@2" "foo")
+      && Build.unfound_library ~framework:false "ld: cannot find -lfoo@2" "foo@2");
     check "a framework links by its name, and a library after `-l`"
       (List.concat_map Codegen__Foreign_c.link_library [ { Codegen__Foreign_c.name = "Cocoa"; framework = true; row = "" }; List.hd libraries ]
       = [ "-framework"; "Cocoa"; "-lzane" ]);
