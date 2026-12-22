@@ -52,7 +52,8 @@ type regions = { fixed : int option; spawned : int option }
    write back into, and `--program-write-backs FILE` gives a library's build
    the file that a program's `--write-backs` wrote, so the library's object
    is lowered for that program alone (docs/design/lowering.md §9,
-   "Snapshots"). *)
+   "Snapshots"). `--for-library` lays a library's object out for a dynamic
+   library to link (docs/design/separate-compilation.md sep-C3). *)
 type view =
   | Assembled
   | Check
@@ -108,6 +109,9 @@ type t = {
   (* The places that the program, for which a library's object is built,
      writes back into, as `--write-backs` wrote them. *)
   program_write_backs : string option;
+  (* Whether a library's object is one that `--library` links, whose memory
+     layout is not a program's (Cgt.Ref32.library). *)
+  for_library : bool;
   (* What `arguments` gives inside a call marked `comptime`:
      the arguments the build was started with, which `zane` passes on with
      `--build-argument`, in order (docs/design/comptime.md). *)
@@ -223,6 +227,8 @@ let parse arguments =
         else if build.program_write_backs <> None
                 && (build.root <> Some false || match view with Cgt | Ir | Object _ -> false | _ -> true)
         then usage ()
+        else if build.for_library && (build.root <> Some false || match view with Cgt | Ir | Object _ -> false | _ -> true) then
+          usage ()
         else
           {
             build with
@@ -268,6 +274,7 @@ let parse arguments =
         packages (Some (Write_backs output)) build rest
     | "--program-write-backs" :: file :: rest when build.program_write_backs = None && is_value file ->
         packages view { build with program_write_backs = Some file } rest
+    | "--for-library" :: rest when not build.for_library -> packages view { build with for_library = true } rest
     | "--stamp" :: stamp :: rest when is_value stamp -> (
         match String.index_opt stamp '=' with
         | Some i when i + 1 < String.length stamp ->
@@ -323,6 +330,7 @@ let parse arguments =
       comptime_readings = None;
       tiered = false;
       program_write_backs = None;
+      for_library = false;
       archives = None;
     }
   in
@@ -332,7 +340,7 @@ let parse arguments =
 let starts = function
   | ( "--package" | "--root" | "--no-root" | "--target" | "--optimize" | "--build" | "--library" | "--object" | "--stamp"
     | "--link" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
-    | "--compile-commands" | "--url-archives" | "--reached" | "--root-kind" | "--archives" | "--write-backs" | "--program-write-backs"
+    | "--compile-commands" | "--url-archives" | "--reached" | "--root-kind" | "--archives" | "--write-backs" | "--program-write-backs" | "--for-library"
     | "--tiered" | "--tier-up" | "--comptime-readings"
     | "--decls" | "--tst" | "--cgt" | "--ll" ) -> true
   | _ -> false

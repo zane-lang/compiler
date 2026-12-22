@@ -12,7 +12,7 @@
 # imports the others, which import none of each other.
 #
 # With `--host HOST` first, the root is a plugin, built into a dynamic
-# library, and it prints what the C host HOST does given the unoptimized
+# library, its other packages laid out for one (sep-C3), and it prints what the C host HOST does given the unoptimized
 # library and then the optimized one.
 #
 # With `--calls` first, it prints instead what of the other packages the
@@ -45,7 +45,7 @@ for package in "$dir"/*/; do
 		root=$name
 		continue
 	fi
-	"$zanec" --no-root --object "$work/$name.o" --package "$name=$package"
+	"$zanec" --no-root --object "$work/$name.o" ${host:+--for-library} --package "$name=$package"
 	set -- "$@" --package "$stamp$name=$package" --import "$root:$name=$stamp$name"
 done
 for hashes in "$work"/*.c.hashes; do

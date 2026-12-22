@@ -68,6 +68,17 @@ project's other packages treated as dependencies are: their functions are
 identity followed by `$%object`, which names the package the object holds to
 `Driver.reached_objects`.
 
+A program and a dynamic library lay out memory differently: a program stores
+a reference as a 32-bit distance from its image and a list's handle in 16
+bytes, and a dynamic library takes neither (`Cgt.Ref32.library`,
+[`optimizations.md`](../optimizations.md)). An object is laid out for a
+program unless `--for-library` is given, and only `--no-root` takes that
+flag. An object laid out for a dynamic library defines the constant
+`$%library` in place of `$%object`, and `Driver.reached_objects` refuses an
+object laid out for the other kind of build, with a diagnostic naming the
+file. A release holds objects for programs, so `zane` compiles a plugin's
+dependencies from source.
+
 `--object` is the library's counterpart to `--build`: no runtime and no
 link, only the objects, and beside each the objects of its package's C
 sources holding assembly, which cannot be renamed inside it, and the file of

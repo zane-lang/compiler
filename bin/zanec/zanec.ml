@@ -52,7 +52,7 @@ let print_usage () =
   prerr_endline
     "       zanec [--check|--decls|--tst|--cgt|--ll|--build OUT [--tiered]|--library OUT|--object OUT|--tier-up OUT";
   prerr_endline "              |--compile-commands OUT|--url-archives OUT|--reached OUT|--root-kind OUT|--write-backs OUT]";
-  prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--comptime-readings FILE]";
+  prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--for-library] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
   prerr_endline "             [--fixed-region BYTES] [--spawned-fixed-region BYTES] [--pack-aggregates] [--no-memoize]";
@@ -215,7 +215,7 @@ let run_packages build =
   (* The memory layout depends on the target (Cgt.Ref32), which is known
      before anything is lowered. *)
   Cgt.Ref32.target := build.target;
-  Cgt.Ref32.library := (match build.view with Library _ -> true | _ -> false);
+  Cgt.Ref32.library := (match build.view with Library _ -> true | _ -> build.for_library);
   let* () = match build.view with Build _ | Library _ | Tier_up _ -> Driver.buildable build.root | _ -> Ok () in
   let root = Option.value build.root ~default:true in
   let assembled ?(reached = true) () = Driver.assemble ~root ~imports:build.imports ~reached ~stamps:build.stamps build.packages in

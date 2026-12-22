@@ -84,6 +84,10 @@ program linked from several objects wrote.
   as an argument to the parameterized package `cell`, and the plugin
   `plugin`, whose `main` is a method and so no entry point, reaches `plain` through an export line, so `--reached` lists
   `plain` for both.
+- `rows` is a library whose code makes and grows a list, and `rower` a
+  plugin and `rowreader` a program that read it from the object `rows` was
+  built into. The plugin links only the object built with `--for-library`,
+  and the program only the object built without the flag.
 - `levels` is a library with an implicit constructor of an intrinsic type,
   and `leveler` a plugin that calls it, linked with the object `levels` was
   built into on its own. `optimization_test.py` loads the plugin's dynamic
