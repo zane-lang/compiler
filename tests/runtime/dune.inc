@@ -199,6 +199,24 @@
   (diff golden/texts.out texts.out.actual)))
 
 (rule
+ (deps unaligned.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)
+ (targets unaligned.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=alignment -fsanitize-trap=alignment -pthread -I ../../runtime -o unaligned.exe unaligned.c
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)))
+
+(rule
+ (action
+  (with-stdout-to
+   unaligned.out.actual
+   (run ./unaligned.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/unaligned.out unaligned.out.actual)))
+
+(rule
  (deps waits.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)
  (targets waits.exe)
  (action
