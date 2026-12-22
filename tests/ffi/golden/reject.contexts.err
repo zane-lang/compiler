@@ -1,36 +1,44 @@
-File "fixtures/reject/contexts/main.zn", line 31, characters 16-20:
-31 | Unit bump(this Pair) mut foreign "pair_bump";
+File "fixtures/reject/contexts/main.zn", line 43, characters 16-20:
+43 | Unit bump(this Pair) mut foreign "pair_bump";
    |                ^^^^
 Error: a foreign method's subject is a reference type: a handle, a foreign capability, or a context; `contexts$Pair` is a value type, which goes to C only as an ordinary parameter, a copy (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 32, characters 15-21:
-32 | I64 size(this Titled) foreign "title_size";
+File "fixtures/reject/contexts/main.zn", line 44, characters 15-21:
+44 | I64 size(this Titled) foreign "title_size";
    |               ^^^^^^
 Error: a foreign method's subject is a reference type: a handle, a foreign capability, or a context; `contexts$Titled` is a value type, which goes to C only as an ordinary parameter, a copy (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 33, characters 13-32:
-33 | I64 loose(f [I64|this App, I64]) foreign "loose";
+File "fixtures/reject/contexts/main.zn", line 45, characters 13-32:
+45 | I64 loose(f [I64|this App, I64]) foreign "loose";
    |             ^^^^^^^^^^^^^^^^^^^
 Error: a function value C calls declares a subject only when it is passed to a foreign method whose subject is a context, a reference type that is no handle, which C hands back to it (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 34, characters 23-26:
-34 | I64 typedContext(this App) foreign "typed_context";
+File "fixtures/reject/contexts/main.zn", line 46, characters 23-26:
+46 | I64 typedContext(this App) foreign "typed_context";
    |                       ^^^
 Error: C declares `int64_t *` here, and the subject `contexts$App`, a reference type that is no handle, crosses as a context, a `void *` or `const void *` C hands back to the call's function values (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 35, characters 30-51:
-35 | I64 otherSubject(this App, f [I64|this Other, I64]) foreign "other_subject";
+File "fixtures/reject/contexts/main.zn", line 47, characters 30-51:
+47 | I64 otherSubject(this App, f [I64|this Other, I64]) foreign "other_subject";
    |                              ^^^^^^^^^^^^^^^^^^^^^
 Error: a function value's subject has the type of the context it is handed back, `contexts$App`, and this one's is `contexts$Other` (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 36, characters 26-49:
-36 | I64 readOnly(this App, f [I64|this App, I64] mut) foreign "read_only";
+File "fixtures/reject/contexts/main.zn", line 48, characters 26-49:
+48 | I64 readOnly(this App, f [I64|this App, I64] mut) foreign "read_only";
    |                          ^^^^^^^^^^^^^^^^^^^^^^^
 Error: a function value's subject is `this T mut` only when the foreign method it is passed to is `mut`: a method that is not `mut` passes a context its function values only read (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 37, characters 25-44:
-37 | I64 notVoid(this App, f [I64|this App, I64]) foreign "not_void";
+File "fixtures/reject/contexts/main.zn", line 49, characters 25-44:
+49 | I64 notVoid(this App, f [I64|this App, I64]) foreign "not_void";
    |                         ^^^^^^^^^^^^^^^^^^^
 Error: a function value's context subject is its C function's first parameter, a `void *` or `const void *`, and C declares `int64_t *` (ffi.md §3.6, §3.8)
-File "fixtures/reject/contexts/main.zn", line 38, characters 17-21:
-38 | I64 onPair(this Pair, f [I64|this Pair, I64]) foreign "on_pair";
+File "fixtures/reject/contexts/main.zn", line 50, characters 17-21:
+50 | I64 onPair(this Pair, f [I64|this Pair, I64]) foreign "on_pair";
    |                 ^^^^
 Error: a foreign method's subject is a reference type: a handle, a foreign capability, or a context; `contexts$Pair` is a value type, which goes to C only as an ordinary parameter, a copy (ffi.md §3.8)
-File "fixtures/reject/contexts/main.zn", line 38, characters 25-45:
-38 | I64 onPair(this Pair, f [I64|this Pair, I64]) foreign "on_pair";
+File "fixtures/reject/contexts/main.zn", line 50, characters 25-45:
+50 | I64 onPair(this Pair, f [I64|this Pair, I64]) foreign "on_pair";
    |                         ^^^^^^^^^^^^^^^^^^^^
 Error: a function value C calls declares a subject only when it is passed to a foreign method whose subject is a context, a reference type that is no handle, which C hands back to it (ffi.md §3.8)
+File "fixtures/reject/contexts/main.zn", line 51, characters 1-7:
+51 | ^Token token(this Guarded) mut foreign "make_token";
+   | ^^^^^^
+Error: a foreign method on a context whose type holds a foreign capability or an outside handle in a field returns no handle, and `Token` is one: a `mut` method on the capability makes an outside handle, and a verb that reaches no outside state makes a data handle (ffi.md §5.2)
+File "fixtures/reject/contexts/main.zn", line 52, characters 1-7:
+52 | ^Token watchedToken(this Watched) mut foreign "make_token";
+   | ^^^^^^
+Error: a foreign method on a context whose type holds a foreign capability or an outside handle in a field returns no handle, and `Token` is one: a `mut` method on the capability makes an outside handle, and a verb that reaches no outside state makes a data handle (ffi.md §5.2)

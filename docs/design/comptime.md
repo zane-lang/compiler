@@ -170,7 +170,7 @@ whose class is input stops the run:
 |---|---|
 | `arguments` | The arguments the build was started with: each `--build-argument ARGUMENT` given to `zanec`, in order, which `zane` passes on (zane's [`docs/design/cli.md`](https://github.com/zane-lang/zane/blob/main/docs/design/cli.md)). When a marked call reads them, `--object OUT` writes an empty `STEM.arguments` beside the object (below) |
 | The runtime's `monotonicNanoseconds` | The build machine's monotonic clock, which `lib/optimize/clock_stubs.c` reads as `zane_monotonic_ns` reads the program's; tier 1 of a tiered build replays tier 0's readings instead ([`tiers.md`](tiers.md) tier-T12) |
-| A method without `mut` on a foreign capability | Its C, run by the C evaluator against the build's own C memory, where the capability's C global holds its first value, as each run's C memory starts (ffi-F16) |
+| A method without `mut` on a foreign capability, on an outside handle, or on a context that holds either in a field | Its C, run by the C evaluator against the build's own C memory, where the capability's C global holds its first value, as each run's C memory starts (ffi-F16) |
 | An approximate `@math$` function | The build machine's C math library, through OCaml's, in double precision and rounded once for an `F32` |
 | The program's filesystem: `readFile`, `fileKind`, `listDirectory` | The build machine's files, from the directory `zanec` was started in, through OCaml's `Unix` library (`Eval.file_read`, `file_kind`, `dir_list`), which makes the system calls `runtime/files.c` makes and maps each failure to the same code; `listDirectory` sorts bytewise, as the program does |
 
@@ -211,7 +211,8 @@ capability-backed state, judged from the bodies of the verbs it can reach
 functions the lifted function can reach (ct-K3), before `Comptime.run`
 evaluates it, for a print, a change to the runtime's threads, a write of
 the program's files (each the `writes` field of the runtime function's row
-of `Cgt.Runtime.facts`), or a call of a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
+of `Cgt.Runtime.facts`), or a call of a `mut` method that writes a foreign capability's or an outside
+handle's state (`Cgt.Nodes.Foreign.writes`). A
 function is reached when reachable code calls it, spawns it, or takes its
 value, since a call through a function value calls a function whose value
 reachable code took. A package constant's maker is reached by the call that
@@ -225,7 +226,7 @@ the build's arguments.
 
 Ending or overwriting an outside handle also writes (spec `ffi.md` §5.2),
 through its free or set thunk, which no call in the tree shows. Only a `mut`
-method on a foreign capability makes an outside handle (§5.3), so a marked
+method on a foreign capability or on an outside handle makes one (§5.3), so a marked
 expression that can end one already reaches such a call.
 
 `Comptime_writes` reads the lowered tree, where each generic verb's

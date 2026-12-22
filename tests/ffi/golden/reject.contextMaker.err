@@ -1,0 +1,4 @@
+File "fixtures/reject/contextMaker/main.zn", line 33, characters 5-16:
+33 |     held:note();
+   |     ^^^^^^^^^^^
+Error: a foreign method on a context whose type holds a foreign capability or an outside handle in a field returns no handle, and `Note` is one: a `mut` method on the capability makes an outside handle, and a verb that reaches no outside state makes a data handle (ffi.md §5.2) (in `note` with A = contextMaker$Tap, at fixtures/reject/contextMaker/main.zn:27)

@@ -291,10 +291,16 @@ let check_instance env (p : pending) =
             :: !((Env.instances env).defaults));
       (* A generic foreign verb has no body to check: its instance is its
          parameters at the arguments, and its function calls the one C
-         function its symbol names (ffi.md §3.1). *)
+         function its symbol names (ffi.md §3.1). Its context at the
+         arguments may hold outside state, so the rule on what it returns
+         is tested again (ffi.md §5.2). *)
       let checked =
         if Option.is_some (Verbs.foreign_verb (Env.verbs env) p.p_decl.id) then
           let _, params = verb_context env p.p_decl p.p_sig p.p_subst in
+          (match params with
+          | { T.Parameter.subject = true; local; _ } :: _ ->
+              Foreign_decls.check_instance_maker env p.p_decl.span ~subject:local.T.Local.ty ~ret:p.p_sig.S.ret
+          | _ -> ());
           Some (params, { T.Block.binder = None; stats = []; span = p.p_decl.span })
         else check_body env p.p_decl p.p_sig p.p_subst
       in

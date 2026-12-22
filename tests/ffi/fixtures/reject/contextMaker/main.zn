@@ -1,0 +1,35 @@
+/// A foreign method generic over its context that returns a data handle
+/// (ffi.md §5.2): `Held[Plain]` holds no outside state, so its instance is
+/// accepted, and the instance for `Held[Tap]`, whose type argument is an
+/// outside handle, is refused where a call makes it.
+package contextMaker;
+
+alias Unit = @primitives$Unit;
+
+type Queue = #extern{ cType = "queue_t"; global = "queue"; }
+type Tap = #handle{ cType = "tap_t"; free = "tap_free"; }
+type Note = #handle{ cType = "note_t"; free = "note_free"; }
+
+^Tap tap(this Queue) mut foreign "queue_tap";
+
+type Plain = #struct {
+	n @primitives$I64;
+}
+
+Plain() => init{ n = @primitives$I64(0); }
+
+type Held[A @kinds$Either] = #struct {
+	value A;
+}
+
+Held[A](value ^A #Type) => init{ value; }
+
+^Note note(this Held[A @kinds$Either]) foreign "note_of";
+
+Unit main(queue Queue) {
+	plain Held[Plain] = Held(Plain());
+	plain:note();
+	held Held[Tap] = Held(queue!tap());
+	held:note();
+	return Unit();
+}
