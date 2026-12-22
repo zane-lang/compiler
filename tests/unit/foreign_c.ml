@@ -764,6 +764,7 @@ let linker_sets () =
   check "a Mach-O section of Apple's own is not" (not (set "__DATA,__const"));
   check "a Mach-O section's type is not its name" (not (set "__DATA,__mod_init_func,mod_init_funcs"));
   check "a COFF grouped section is a linker set" (grouped "plugins$b");
+  check "a COFF section without a suffix is not" (not (grouped "plugins"));
   check "a COFF function's own section is not" (not (grouped ".text$fenced"));
   check "a COFF constructor's is not" (not (grouped ".CRT$XCU"));
   check "an import library's is not" (not (grouped ".idata$5"))
