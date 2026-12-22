@@ -921,6 +921,22 @@ let directives () =
   check "an include and an alternate name are read" (names "/include:a -ALTERNATENAME:b=c" = [ "a"; "b"; "c" ]);
   check "a directive naming no symbol is skipped" (names "/DEFAULTLIB:msvcrt -merge:.a=.b" = [])
 
+(* The names a package's objects and archives take. A Windows archive may
+   define a function a DLL gives and the pointer to it, `__imp_` before its
+   name, which the linker looks for in that form after the rename too. *)
+let renamed_symbols () =
+  let renamed ?(global_prefix = "") triple =
+    Codegen__Foreign_c.renamed_symbol ~triple ~global_prefix ~prefix:"p$" (fun n -> n = "ShowWindow" || n = "__imp_only")
+  in
+  let windows = renamed "x86_64-unknown-windows-gnu" and linux = renamed "x86_64-unknown-linux-gnu" in
+  check "a symbol the package defines takes its prefix" (windows "ShowWindow" = Some "p$ShowWindow");
+  check "an import's pointer follows its function" (windows "__imp_ShowWindow" = Some "__imp_p$ShowWindow");
+  check "one whose function the package does not define keeps its name" (windows "__imp_Sleep" = None);
+  check "one the package defines alone takes its prefix as any symbol" (windows "__imp_only" = Some "p$__imp_only");
+  check "the name means nothing on another system" (linux "__imp_ShowWindow" = None);
+  check "the target's global prefix comes first"
+    (renamed ~global_prefix:"_" "aarch64-apple-macosx" "_ShowWindow" = Some "_p$ShowWindow")
+
 (* A Mach-O indirect symbol, the alias `_alias = _foo` defines, renamed
    with its target: the target is named by a string-table offset in the
    symbol's value, which the rewriter renames as it does a symbol's name. *)
@@ -1161,6 +1177,7 @@ let run () =
   asm_labels ();
   apart_constructors ();
   directives ();
+  renamed_symbols ();
   indirect_alias ();
   retained ();
   hashes ();

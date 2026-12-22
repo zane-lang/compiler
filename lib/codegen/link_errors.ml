@@ -11,7 +11,7 @@ module Cite = Diagnostic.Cite
    library itself before it links). The name must end where the linker's word does, so `-lz` is
    not found in `-lzstd`. *)
 let unfound_library ~framework text name =
-  let in_word = function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '.' | '+' | '-' -> true | _ -> false in
+  let in_word = function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '.' | '+' | '-' | '@' -> true | _ -> false in
   let ends i = i >= String.length text || not (in_word text.[i]) in
   List.exists
     (fun before ->

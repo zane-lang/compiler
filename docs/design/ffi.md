@@ -693,6 +693,11 @@ rewriter renames each object's symbols in place
 objects keep the sections, relocations and code the archive or the
 assembler made.
 
+On Windows, an object's symbol `__imp_S` follows `S` although the map holds
+only `S` (`Foreign_c.renamed_symbol`). It holds the address of a function a
+DLL gives, and the linker looks for that address under that spelling alone.
+A Rust archive defines both symbols for each system function it calls.
+
 Section names are not renamed, so a linker set is refused (`ffi.md` §2.5).
 Two versions that both place entries in a section named `plugins` would
 share one `__start_plugins`/`__stop_plugins` range, and the boundary
