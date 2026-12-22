@@ -463,6 +463,15 @@ let import_paths (p : package) =
   in
   List.concat_map (fun f -> List.filter_map of_decl f.sst.Sst.Nodes.Package.decls) p.files
 
+(* The import paths of [p] that name none of [packages], the packages of the
+   build. *)
+let unresolved_paths packages (p : package) =
+  let resolves path =
+    if p.keyed then List.mem_assoc path p.imports
+    else List.exists (fun (other : package) -> String.equal other.name path) packages
+  in
+  List.sort_uniq String.compare (List.filter (fun path -> not (resolves path)) (import_paths p))
+
 (* The packages of [requests] that the build reaches, each loaded once by
    [load]: the first package, or in a build without a root every package of
    its project, and every package that a reached one's imports name. An

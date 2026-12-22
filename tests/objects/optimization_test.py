@@ -248,7 +248,7 @@ class OptimizationTests(unittest.TestCase):
                 run(ZANEC, "--build", exe, *optimize, *links, *build)
                 self.assertEqual(run_program(exe), "7\n")
         refused = subprocess.run([str(a) for a in [ZANEC, "--build", self.out / "heavy", *links, "--archives", archives, *heavy]],
-                                 capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+                                 capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn("defined_nowhere", refused.stderr)
 
@@ -266,7 +266,7 @@ class OptimizationTests(unittest.TestCase):
                 command += ["--package", f"{name}={dirs.get(name, fixtures / name)}"]
             for source, key, target in keys:
                 command += ["--import", f"{source}:{key}={target}"]
-            return subprocess.run([str(a) for a in command], capture_output=True, text=True)
+            return subprocess.run([str(a) for a in command], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
 
         keys = [("native", "plain", "plain")] + [
             (root, f"parts.{name}", name) for root in ("argued", "plugin", "light") for name in ("plain", "native", "cell")]
@@ -274,8 +274,14 @@ class OptimizationTests(unittest.TestCase):
             result = reached(root, [k for k in keys if k[0] in (root, "native")])
             self.assertEqual((result.returncode, result.stderr), (0, ""))
             self.assertEqual(listed.read_text().splitlines(), expected)
-        # The file is not written when a reached package cannot be read.
+        # The file is not written when an import or an export line names no
+        # package, or when a reached package cannot be read.
         listed.unlink()
+        for root, key in [("light", "parts.plain"), ("plugin", "parts.plain"), ("argued", "parts.cell")]:
+            result = reached(root, [k for k in keys if k[0] == root and k[1] != key] + keys[:1])
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"the package `{root}` imports `{key}`, which names no package of the build", result.stderr)
+            self.assertFalse(listed.exists())
         result = reached("light", [("light", "parts.plain", "broken")])
         self.assertEqual(result.returncode, 1)
         self.assertIn("broken.zn", result.stderr)

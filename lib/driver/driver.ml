@@ -174,10 +174,22 @@ let write_list ~what ~output text =
   | Ok () -> Ok ()
   | Error message -> fail [ Diagnostic.about_invocation (Printf.sprintf "%s could not be written: %s" what message) ]
 
-(* Writes to [output] the identity of each of [packages], a line each. *)
+(* Writes to [output] the identity of each of [packages], a line each. An
+   import path that names no package is an error, since a list without that
+   package would hide the mistake from the build `zane` runs with the list. *)
 let reached_packages packages output =
-  write_list ~what:"the list of reached packages" ~output
-    (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))
+  let unresolved (p : Assembly.package) =
+    List.map
+      (fun path ->
+        Diagnostic.about_invocation
+          (Printf.sprintf "the package `%s` imports `%s`, which names no package of the build" p.Assembly.id path))
+      (Assembly.unresolved_paths packages p)
+  in
+  match List.concat_map unresolved packages with
+  | [] ->
+      write_list ~what:"the list of reached packages" ~output
+        (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))
+  | problems -> fail problems
 
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each

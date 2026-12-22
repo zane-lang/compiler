@@ -40,7 +40,8 @@ val c_code : ?target:string -> ?archives:string -> Tst.Assembly.package list -> 
     file (docs/design/ffi.md ffi-F2). *)
 val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> (unit, failure) result
 
-(** Writes the identity of each package to the given file, a line each. *)
+(** Writes the identity of each package to the given file, a line each. An
+    import path or an export line that names none of them is an error. *)
 val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) result
 
 (** Writes the archives that the packages' `c.coda` files have downloaded

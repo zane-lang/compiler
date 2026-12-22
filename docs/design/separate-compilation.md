@@ -150,7 +150,9 @@ package it is given, since an editor opens the files of each.
 
 `--reached OUT` writes the identities of the packages that a build with the
 same `--root`, `--package` and `--import` flags reaches, a line each, in the
-order of the `--package` flags. It reads their Zane files alone, so `zane`
+order of the `--package` flags. It fails when a reached package's import or
+export line names no package it is given, and `zane` then runs the build with
+every package, whose diagnostic names the packages the library has. It reads their Zane files alone, so `zane`
 runs it before any archive is there. `zane` then gives the build only those
 packages, compiles for each dependency only those of its packages, and
 downloads only their archives ([`ffi.md`](ffi.md) ffi-F4).
