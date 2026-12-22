@@ -44,7 +44,9 @@ Apple Silicon and Intel macOS run, with the programs built for each, on
 skips its Linux and Windows jobs when a green run on the pull request's
 current head commit already tested the tree the queue would test, which is
 the case while `main` has not moved since that run
-(`.github/scripts/tested-tree`). Two suites run on Linux alone: the
+(`.github/scripts/tested-tree`). When jobs on `main` never get a runner, as
+happens when GitHub is short of macOS ones, and nothing else failed, CI
+re-runs them (`.github/scripts/retry-unstarted`). Two suites run on Linux alone: the
 highlighting consumers, whose Neovim and Typst read the same generated
 files on every system, and `just test-perf`, whose Callgrind counts exist
 on Linux only.

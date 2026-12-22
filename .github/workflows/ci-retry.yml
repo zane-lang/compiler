@@ -1,0 +1,44 @@
+name: Retry CI
+
+# Re-run main's CI when its only failures are jobs that never got a runner,
+# as happens when GitHub is short of macOS ones. A job that ran and failed is
+# never retried (.github/scripts/retry-unstarted), so a real failure stays red.
+# Each retry completes the CI run again, which starts this workflow again,
+# until the script's limit on attempts.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    # `branches` matches the head branch's name, which a fork's pull request
+    # can also call main, so the event is checked too.
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Re-runs the jobs.
+      actions: write
+      # Reads why a job was cancelled.
+      checks: read
+    steps:
+      # A workflow_run event checks out main, never the commit of the run.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Retry the jobs that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: .github/scripts/retry-unstarted

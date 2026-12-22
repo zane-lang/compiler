@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The CI scripts that choose what the merge queue runs, against real Git
-# repositories and offline GitHub responses: `ci-suites` reading a queued
-# commit's diff, and `tested-tree` reusing a pull request run.
+# The CI scripts that choose what runs, against real Git repositories and
+# offline GitHub responses: `ci-suites` reading a queued commit's diff,
+# `tested-tree` reusing a pull request run, and `retry-unstarted` re-running
+# jobs that never got a runner.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 scratch=$(mktemp -d)
@@ -10,10 +11,12 @@ mkdir -p "$scratch/bin" "$scratch/api"
 
 # `gh api PATH [--jq FILTER]` answers from $scratch/api, where each response
 # file is named after its path with every `/`, `?`, `&` and `=` made `_`.
+# `gh api PATH --method POST` only notes PATH in $scratch/api/posted.
 cat >"$scratch/bin/gh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$1" == api ]] || { echo "unexpected gh arguments: $*" >&2; exit 1; }
+if [[ "${3:-}" == --method ]]; then echo "$4 $2" >>"$ZANE_TEST_API/posted"; exit 0; fi
 file="$ZANE_TEST_API/$(tr '/?&=' '____' <<<"$2")"
 [[ -f "$file" ]] || { echo "no offline response for $2" >&2; exit 1; }
 if [[ "${3:-}" == --jq ]]; then jq -r "$4" "$file"; else cat "$file"; fi
@@ -161,5 +164,55 @@ rm "$scratch/api/$(tr '/?&=' '____' <<<"repos/zane-lang/compiler/actions/artifac
 [[ "$(tested_tree check ci true-false-true 2>/dev/null)" == tested=false ]] || fail "after a failed artifact lookup, tested-tree reuses no run"
 rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
 [[ "$(tested_tree check ci true-false-true 2>/dev/null)" == tested=false ]] || fail "after a failed pull request lookup, tested-tree reuses no run"
+
+# --- retry-unstarted ----------------------------------------------------------
+
+# Whether the script re-runs run 300, on $head, at the given attempt.
+expect_retry() {
+	: >"$scratch/api/posted"
+	RUN_ATTEMPT="$2" REPOSITORY=zane-lang/compiler RUN_ID=300 HEAD_SHA="$head" \
+		"$root/.github/scripts/retry-unstarted" >/dev/null || fail "retry-unstarted failed: $3"
+	expected=
+	[[ "$1" == no ]] || expected="POST repos/zane-lang/compiler/actions/runs/300/rerun-failed-jobs"
+	[[ "$(cat "$scratch/api/posted")" == "$expected" ]] || fail "$3"
+}
+jobs() {
+	respond "repos/zane-lang/compiler/actions/runs/300/jobs?per_page=100" "{\"jobs\": [$1]}"
+}
+job() {
+	echo "{\"id\": $1, \"name\": \"$2\", \"conclusion\": \"$3\", \"steps\": $4}"
+}
+main_at() {
+	respond repos/zane-lang/compiler/commits/main "{\"sha\": \"$1\"}"
+}
+annotated() {
+	respond repos/zane-lang/compiler/check-runs/1/annotations "[{\"message\": \"$1\"}]"
+}
+unacquired="The job was not acquired by Runner of type hosted even after multiple attempts"
+passed=$(job 2 linux-native success '[{}]')
+unstarted=$(job 1 macos-native cancelled '[]')
+gate=$(job 3 macos-checks failure '[{}]')
+
+main_at "$head"
+annotated "$unacquired"
+jobs "$passed, $unstarted, $gate"
+expect_retry yes 1 "a run whose only failure never got a runner is retried"
+expect_retry yes 4 "a run is retried up to its last attempt"
+expect_retry no 5 "a run is not retried past its last attempt"
+
+main_at "$other"
+expect_retry no 1 "a run on a commit main has moved past is not retried"
+main_at "$head"
+
+jobs "$(job 2 linux-native failure '[{}]'), $unstarted, $gate"
+expect_retry no 1 "a run with a job that ran and failed is not retried"
+jobs "$(job 2 linux-native cancelled '[{}]'), $unstarted, $gate"
+expect_retry no 1 "a run with a job cancelled while running is not retried"
+jobs "$passed, $gate"
+expect_retry no 1 "a run whose jobs all got a runner is not retried"
+
+jobs "$passed, $unstarted, $gate"
+annotated "The run was canceled by @someone."
+expect_retry no 1 "a run cancelled by hand is not retried"
 
 echo "CI script tests passed"

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Re-run a CI run on main whose only failures are jobs GitHub never found a
+# runner for. Such a job is cancelled before its first step, so it says
+# nothing about the commit.
+#
+# A run is retried when all of these hold:
+#   - it is below MAX_ATTEMPTS attempts;
+#   - its commit is still main's newest. A newer push tests its own commit,
+#     and a retry would take that push's place in CI's concurrency group;
+#   - some job never started: `cancelled`, no steps, and GitHub's annotation
+#     that no runner acquired it. A job cancelled by hand has no such
+#     annotation;
+#   - every other job passed or was skipped, except the gates, named
+#     `*-checks`, which only repeat the results of the jobs they gather.
+# So a run with a real failure is left as it is, and stays red.
+#
+# Needs REPOSITORY (owner/name), RUN_ID, RUN_ATTEMPT and HEAD_SHA of the
+# completed run, and a token that may write actions. A failed lookup fails the
+# script, and nothing is retried.
+set -euo pipefail
+
+: "${REPOSITORY:?must be set}" "${RUN_ID:?must be set}"
+: "${RUN_ATTEMPT:?must be set}" "${HEAD_SHA:?must be set}"
+max_attempts=${MAX_ATTEMPTS:-5}
+
+leave() {
+	echo "not retrying run $RUN_ID: $*"
+	exit 0
+}
+
+((RUN_ATTEMPT < max_attempts)) || leave "attempt $RUN_ATTEMPT of $max_attempts was the last"
+
+tip=$(gh api "repos/$REPOSITORY/commits/main" --jq .sha)
+[[ "$tip" == "$HEAD_SHA" ]] || leave "main has moved on to $tip"
+
+jobs=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100")
+
+failed=$(jq -r '.jobs[]
+	| select(.conclusion != "success" and .conclusion != "skipped")
+	| select((.conclusion == "cancelled" and (.steps | length) == 0) | not)
+	| select((.conclusion == "failure" and (.name | endswith("-checks"))) | not)
+	| .name' <<<"$jobs")
+[[ -z "$failed" ]] || leave "these jobs ran and did not pass: ${failed//$'\n'/, }"
+
+unstarted=$(jq -r '.jobs[]
+	| select(.conclusion == "cancelled" and (.steps | length) == 0) | .id' <<<"$jobs")
+[[ -n "$unstarted" ]] || leave "every job got a runner"
+
+for job in $unstarted; do
+	acquired=$(gh api "repos/$REPOSITORY/check-runs/$job/annotations" \
+		--jq 'all(.[]; .message | contains("was not acquired by Runner") | not)')
+	[[ "$acquired" == false ]] || leave "job $job was cancelled for another reason"
+done
+
+echo "retrying run $RUN_ID after attempt $RUN_ATTEMPT: no runner acquired jobs ${unstarted//$'\n'/, }"
+gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" --method POST
