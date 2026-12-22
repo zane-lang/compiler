@@ -4353,6 +4353,20 @@
   (diff golden/reject.comptimeWrites.err reject.comptimeWrites.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/contextMaker))
+ (action
+  (with-stderr-to
+   reject.contextMaker.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/contextMaker)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.contextMaker.err reject.contextMaker.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/contexts))
  (action
   (with-stderr-to

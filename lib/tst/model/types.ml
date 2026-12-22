@@ -222,8 +222,10 @@ let is_capability t (ty : Ty.t) =
    handle in a field, so that a foreign method on it reaches the state
    outside the program that the field refers to (ffi.md §5.2). [outside]
    tells which handle types are either, so a primitive capability, such as
-   the console, never counts: no C function reaches one. Only the type's own fields count:
-   what a field's type holds in turn does not. *)
+   the console, never counts: no C function reaches one. The fields are
+   those of the type [ty] stands for, through each distinct type and each `&`
+   in turn. Only the type's own fields count: what a field's type holds in
+   turn does not. *)
 let holds_outside t ~outside (ty : Ty.t) =
   let refers (_, field) =
     match Ty.strip_mode field with
@@ -231,7 +233,11 @@ let holds_outside t ~outside (ty : Ty.t) =
     | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
         false
   in
-  match definition t (underlying t (Ty.strip_mode ty)) with
+  let rec stands_for chain ty =
+    let ty = Ty.strip_mode ty in
+    match distinct_step t chain ty with Some (chain, u) -> stands_for chain u | None -> ty
+  in
+  match definition t (stands_for distinct_start ty) with
   | Some (Struct fields) -> List.exists refers fields
   | Some (Variant _ | Distinct _ | Enum _ | Handle _) | None -> false
 

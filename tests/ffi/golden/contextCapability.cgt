@@ -16,6 +16,15 @@
     │   ├── type: contextCapability$Held[contextCapability$Tap]
     │   └── positions[0]: handle @0 freed by contextCapability$Tap.free
     ├── layouts[5] > layout:
+    │   ├── type: contextCapability$Line
+    │   └── positions:
+    ├── layouts[6] > layout:
+    │   ├── type: contextCapability$Pad
+    │   └── positions:
+    ├── layouts[7] > layout:
+    │   ├── type: contextCapability$Note
+    │   └── positions[0]: handle @0 freed by contextCapability$Note.free
+    ├── layouts[8] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── globals[0]: zane.value.@instance$console : i64
@@ -29,13 +38,19 @@
     │   ├── result: void
     │   └── reaches: a capability
     ├── thunks[1] > thunk:
+    │   ├── symbol: contextCapability$Note.free
+    │   ├── package: contextCapability
+    │   ├── calls: note_free
+    │   ├── params[0]: handle
+    │   └── result: void
+    ├── thunks[2] > thunk:
     │   ├── symbol: contextCapability$taken(this contextCapability$Running).ffi
     │   ├── package: contextCapability
     │   ├── calls: queue_taken
     │   ├── params[0]: address
     │   ├── result: i64
     │   └── reaches: a capability
-    ├── thunks[2] > thunk:
+    ├── thunks[3] > thunk:
     │   ├── symbol: contextCapability$run(this contextCapability$Running, [%primitives$Unit|this contextCapability$Running, %primitives$I64] mut, %primitives$I32).ffi
     │   ├── package: contextCapability
     │   ├── calls: queue_run
@@ -44,7 +59,7 @@
     │   ├── params[2]: i32
     │   ├── result: i64
     │   └── reaches: a capability
-    ├── thunks[3] > thunk:
+    ├── thunks[4] > thunk:
     │   ├── symbol: contextCapability$tap(this contextCapability$Queue, %primitives$I64).ffi
     │   ├── package: contextCapability
     │   ├── calls: queue_tap
@@ -52,13 +67,32 @@
     │   ├── params[1]: i64
     │   ├── result: handle
     │   └── reaches: a capability
-    ├── thunks[4] > thunk:
+    ├── thunks[5] > thunk:
     │   ├── symbol: contextCapability$next[contextCapability$Tap](this contextCapability$Held[contextCapability$Tap]).ffi
     │   ├── package: contextCapability
     │   ├── calls: tap_next
     │   ├── params[0]: address
     │   ├── result: i64
     │   └── reaches: a capability
+    ├── thunks[6] > thunk:
+    │   ├── symbol: contextCapability$handed(this contextCapability$Line).ffi
+    │   ├── package: contextCapability
+    │   ├── calls: queue_taken
+    │   ├── params[0]: address
+    │   ├── result: i64
+    │   └── reaches: a capability
+    ├── thunks[7] > thunk:
+    │   ├── symbol: contextCapability$note(this contextCapability$Pad).ffi
+    │   ├── package: contextCapability
+    │   ├── calls: note_of
+    │   ├── params[0]: address
+    │   └── result: handle
+    ├── thunks[8] > thunk:
+    │   ├── symbol: contextCapability$value(this contextCapability$Note).ffi
+    │   ├── package: contextCapability
+    │   ├── calls: note_value
+    │   ├── params[0]: handle
+    │   └── result: i64
     ├── callbacks[0] > callback:
     │   ├── symbol: contextCapability$main()$lambda1
     │   ├── entry: contextCapability$entry contextCapability$main()$lambda1
@@ -68,6 +102,12 @@
     ├── callbacks[1] > callback:
     │   ├── symbol: contextCapability$main()$lambda2
     │   ├── entry: contextCapability$entry contextCapability$main()$lambda2
+    │   ├── takes[0]: context
+    │   ├── takes[1]: i64
+    │   └── gives: void
+    ├── callbacks[2] > callback:
+    │   ├── symbol: contextCapability$main()$lambda3
+    │   ├── entry: contextCapability$entry contextCapability$main()$lambda3
     │   ├── takes[0]: context
     │   ├── takes[1]: i64
     │   └── gives: void
@@ -386,7 +426,121 @@
     │       │       ├── type: i64
     │       │       ├── fn: contextCapability$next[contextCapability$Tap](this contextCapability$Held[contextCapability$Tap])
     │       │       └── args[0]: address of #38 : ptr
-    │       └── body[17] > return: unit : void
+    │       ├── body[17] > hold:
+    │       │   ├── local: #42
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: packed {i64, ref}
+    │       │   │   ├── label: @40
+    │       │   │   ├── result: #41
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #39
+    │       │   │   │   └── value: global contextCapability$%c$zane_queue
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #41
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @40
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: packed {i64, ref}
+    │       │   │   │       │   ├── members[0] > member 0: 0 : i64
+    │       │   │   │       │   └── members[1] > member 1 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #39 : ptr
+    │       │   │   │       └── layout: contextCapability$Line
+    │       │   │   └── body[2]: leave @40
+    │       │   └── layout: contextCapability$Line
+    │       ├── body[18] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: contextCapability$show(this contextCapability$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: contextCapability$handed(this contextCapability$Line)
+    │       │       └── args[0]: address of #42 : ptr
+    │       ├── body[19] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: contextCapability$show(this contextCapability$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: contextCapability$run(this contextCapability$Running, [%primitives$Unit|this contextCapability$Running, %primitives$I64] mut, %primitives$I32)
+    │       │       ├── args[0] > expand:
+    │       │       │   ├── type: ptr
+    │       │       │   ├── label: @47
+    │       │       │   ├── result: #48
+    │       │       │   ├── body[0] > hold:
+    │       │       │   │   ├── local: #46
+    │       │       │   │   ├── scope: %5
+    │       │       │   │   ├── value > expand:
+    │       │       │   │   │   ├── type: packed {i64, ref}
+    │       │       │   │   │   ├── label: @44
+    │       │       │   │   │   ├── result: #45
+    │       │       │   │   │   ├── body[0] > let:
+    │       │       │   │   │   │   ├── local: #43
+    │       │       │   │   │   │   └── value: global contextCapability$%c$zane_queue
+    │       │       │   │   │   ├── body[1] > assign:
+    │       │       │   │   │   │   ├── place: #45
+    │       │       │   │   │   │   └── value > escape:
+    │       │       │   │   │   │       ├── exit: @44
+    │       │       │   │   │   │       ├── value > record:
+    │       │       │   │   │   │       │   ├── type: packed {i64, ref}
+    │       │       │   │   │   │       │   ├── members[0] > member 0: 0 : i64
+    │       │       │   │   │   │       │   └── members[1] > member 1 > convert:
+    │       │       │   │   │   │       │       ├── type: ref
+    │       │       │   │   │   │       │       └── value: local #43 : ptr
+    │       │       │   │   │   │       └── layout: contextCapability$Running
+    │       │       │   │   │   └── body[2]: leave @44
+    │       │       │   │   └── layout: contextCapability$Running
+    │       │       │   └── body[1] > assign:
+    │       │       │       ├── place: #48
+    │       │       │       └── value: address of #46 : ptr
+    │       │       ├── args[1]: function contextCapability$main()$lambda3
+    │       │       └── args[2]: 1 : i32
+    │       ├── body[20] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: contextCapability$show(this contextCapability$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: contextCapability$handed(this contextCapability$Line)
+    │       │       └── args[0]: address of #42 : ptr
+    │       ├── body[21] > hold:
+    │       │   ├── local: #52
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {i64}
+    │       │   │   ├── label: @50
+    │       │   │   ├── result: #51
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #49
+    │       │   │   │   └── value: 1 : i64
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #51
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @50
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {i64}
+    │       │   │   │       │   └── members[0] > member 0: local #49 : i64
+    │       │   │   │       └── layout: contextCapability$Pad
+    │       │   │   └── body[2]: leave @50
+    │       │   └── layout: contextCapability$Pad
+    │       ├── body[22] > hold:
+    │       │   ├── local: #53
+    │       │   ├── scope: %5
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: contextCapability$note(this contextCapability$Pad)
+    │       │   │   └── args[0]: address of #52 : ptr
+    │       │   └── layout: contextCapability$Note
+    │       ├── body[23] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: contextCapability$show(this contextCapability$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: contextCapability$value(this contextCapability$Note)
+    │       │       └── args[0]: address of #53 : ptr
+    │       └── body[24] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: contextCapability$main()$lambda1
     │   ├── params[0]: local #1 : ptr
@@ -499,6 +653,60 @@
     │       ├── fn: contextCapability$next[contextCapability$Tap](this contextCapability$Held[contextCapability$Tap]).ffi
     │       └── args[0]: local #1 : ptr
     ├── funcs[9] > func:
+    │   ├── symbol: contextCapability$handed(this contextCapability$Line)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: contextCapability$handed(this contextCapability$Line).ffi
+    │       └── args[0]: local #1 : ptr
+    ├── funcs[10] > func:
+    │   ├── symbol: contextCapability$main()$lambda3
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
+    │   ├── ret: void
+    │   └── body[0] > return: unit : void
+    ├── funcs[11] > func:
+    │   ├── symbol: contextCapability$note(this contextCapability$Pad)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── ret: {ptr, i64}
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > foreign call:
+    │   │       ├── type: ptr
+    │   │       ├── fn: contextCapability$note(this contextCapability$Pad).ffi
+    │   │       └── args[0]: local #1 : ptr
+    │   ├── body[1] > let:
+    │   │   ├── local: #3
+    │   │   └── value > runtime:
+    │   │       ├── type: i64
+    │   │       ├── fn: zane_handle_made
+    │   │       └── args[0]: local #2 : ptr
+    │   ├── body[2] > if:
+    │   │   ├── cond > binary:
+    │   │   │   ├── type: i1
+    │   │   │   ├── op: ==
+    │   │   │   ├── left: local #3 : i64
+    │   │   │   └── right: 0 : i64
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_no_object
+    │   │       └── args:
+    │   └── body[3] > return > record:
+    │       ├── type: {ptr, i64}
+    │       ├── members[0] > member 0: local #2 : ptr
+    │       └── members[1] > member 1: local #3 : i64
+    ├── funcs[12] > func:
+    │   ├── symbol: contextCapability$value(this contextCapability$Note)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: contextCapability$value(this contextCapability$Note).ffi
+    │       └── args[0] > deref:
+    │           ├── type: {ptr, i64}
+    │           └── ptr: local #1 : ptr
+    ├── funcs[13] > func:
     │   ├── symbol: contextCapability$main()$lambda1.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
@@ -544,8 +752,54 @@
     │           ├── type: void
     │           ├── fn: zane_callback_detach
     │           └── args:
-    └── funcs[10] > func:
-        ├── symbol: contextCapability$main()$lambda2.adapter
+    ├── funcs[14] > func:
+    │   ├── symbol: contextCapability$main()$lambda2.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: contextCapability$main()$lambda2
+    │   │   ├── args[0] > deref:
+    │   │   │   ├── type: ptr
+    │   │   │   └── ptr > deref:
+    │   │   │       ├── type: ptr
+    │   │   │       └── ptr > offset:
+    │   │   │           ├── within: {ptr, ptr}
+    │   │   │           ├── path: 0
+    │   │   │           └── base: local #0 : ptr
+    │   │   └── args[1] > deref:
+    │   │       ├── type: i64
+    │   │       └── ptr > deref:
+    │   │           ├── type: ptr
+    │   │           └── ptr > offset:
+    │   │               ├── within: {ptr, ptr}
+    │   │               ├── path: 1
+    │   │               └── base: local #0 : ptr
+    │   └── body[3] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    └── funcs[15] > func:
+        ├── symbol: contextCapability$main()$lambda3.adapter
         ├── linkage: shared
         ├── params[0]: local #0 : ptr
         ├── params[1]: local #1 : ptr
@@ -567,7 +821,7 @@
         │       └── args:
         ├── body[2] > eval > call:
         │   ├── type: void
-        │   ├── fn: contextCapability$main()$lambda2
+        │   ├── fn: contextCapability$main()$lambda3
         │   ├── args[0] > deref:
         │   │   ├── type: ptr
         │   │   └── ptr > deref:

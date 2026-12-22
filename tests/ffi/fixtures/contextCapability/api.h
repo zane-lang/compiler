@@ -19,3 +19,9 @@ int64_t queue_taken(const void *app);
 
 /* The next count of the last tap made, or 0 when there is none. */
 int64_t tap_next(void *holder);
+
+/* A note, whose memory is the program's state. */
+typedef struct note_t note_t;
+note_t *note_of(const void *pad);
+void note_free(note_t *note);
+int64_t note_value(const note_t *note);

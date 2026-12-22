@@ -5,7 +5,9 @@
 /// no build folds, repeats or leaves out a call of either, though its
 /// arguments are known. `next` is generic over its context: only the type
 /// argument of `Held[Tap]` is an outside handle, so its calls write the
-/// tap's state.
+/// tap's state. `Line` is a distinct type of `Running`, so a method on it
+/// reaches the queue too. `Pad` holds neither a capability nor an outside
+/// handle, so its method `note` returns a data handle.
 package contextCapability;
 
 alias Unit = @primitives$Unit;
@@ -40,6 +42,21 @@ Running(queue &Queue) => init{ total = I64(0); queue; }
 I64 run(this Running, onEvent [Unit|this Running, I64] mut, events I32) mut foreign "queue_run";
 I64 taken(this Running) foreign "queue_taken";
 
+type Line = Running;
+
+Line(queue &Queue) => init{ total = I64(0); queue; }
+
+I64 handed(this Line) foreign "queue_taken";
+
+type Pad = #struct {
+	n I64;
+}
+
+type Note = #handle{ cType = "note_t"; free = "note_free"; }
+
+^Note note(this Pad) foreign "note_of";
+I64 value(this Note) foreign "note_value";
+
 type Held[A @kinds$Either] = #struct {
 	value A;
 }
@@ -47,6 +64,8 @@ type Held[A @kinds$Either] = #struct {
 Held[A](value ^A #Type) => init{ value; }
 
 I64 next(this Held[A @kinds$Either]) mut foreign "tap_next";
+
+Pad(n I64) => init{ n; }
 
 Unit main(out Out, queue Queue) {
 	running Running = Running(queue);
@@ -68,5 +87,12 @@ Unit main(out Out, queue Queue) {
 	out!show(held!next());
 	held!next();
 	out!show(held!next());
+	line Line = Line(queue);
+	out!show(line:handed());
+	out!show(Running(queue)!run(Unit(this Running, n I64) mut { return Unit(); }, I32(1)));
+	out!show(line:handed());
+	pad Pad = Pad(I64(1));
+	note Note = pad:note();
+	out!show(note:value());
 	return Unit();
 }

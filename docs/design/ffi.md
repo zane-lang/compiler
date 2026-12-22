@@ -341,7 +341,7 @@ signature, as `ffi.md` §5.2's table states, in `access` (`Pure`, `Reads`
 or `Writes`), which later stages read as they read a verb's derived ones.
 A method on a context (ffi-F11) reaches the foreign capabilities and
 outside handles that the context's type holds in its own fields, read
-through any distinct type; what a field's type holds in turn does not
+through any distinct type, also one of an `&`; what a field's type holds in turn does not
 count (`Tst.Types.holds_outside`). Pass 4 tests this on the verb's declaration.
 When a verb is generic over its context, a type argument may be the handle
 or the capability, so lowering repeats the test for each instance
@@ -357,7 +357,11 @@ is `Capability` when it is declared with `#extern`, whose `extern` carries
 the C global and the start-up function (`Handle.extern`). Otherwise it
 waits until every package's signatures are known, then is read from the
 foreign verbs that return the type, by `ffi.md` §4.2. A method on a context
-returns no handle (`ffi.md` §5.2), so pass 4 never reads a kind from one. Each check of §4.4
+settles no `handle_kind`, since what the context reaches follows from the
+`handle_kind` of each field's type. Such a method may return a data handle when the context's type holds
+no capability and no outside handle in a field, and returns no handle
+otherwise (`ffi.md` §5.2). Pass 5 repeats that test for each instance of a
+generic foreign verb (`Foreign_decls.check_instance_maker`). Each check of §4.4
 and §5.3 is then a test of the `handle_kind` against the verb's signature, so none
 of them needs to look past the declaration. All of this is
 `lib/tst/passes/foreign_decls.ml`, the last step of pass 4, which reads

@@ -13,6 +13,7 @@ static tap_t *last;
 tap_t *queue_tap(queue_t *queue, int64_t from) {
 	(void)queue;
 	last = malloc(sizeof *last);
+	if (!last) abort();
 	last->count = from;
 	return last;
 }
@@ -31,6 +32,21 @@ int64_t queue_taken(const void *app) {
 	(void)app;
 	return zane_queue.taken;
 }
+
+struct note_t {
+	int64_t value;
+};
+
+note_t *note_of(const void *pad) {
+	note_t *note = malloc(sizeof *note);
+	if (!note) abort();
+	note->value = pad ? 21 : 0;
+	return note;
+}
+
+void note_free(note_t *note) { free(note); }
+
+int64_t note_value(const note_t *note) { return note->value; }
 
 int64_t tap_next(void *holder) {
 	(void)holder;
