@@ -645,7 +645,10 @@ package's module of a symbol an archive defines, such as a thunk's call of
 a function an archive provides. So the module's references and the
 archive's definitions carry the same new name, and neither can bind to a
 symbol of that C name elsewhere. Undefined references, to the C library or
-a `system` library, keep their names.
+a `system` library, keep their names. On Windows, a symbol `__imp_S` follows `S`:
+the linker looks for the address of an imported function under that
+spelling alone, and a Rust archive defines both symbols for each system
+function it calls.
 
 A C source whose module holds assembly takes the archive's route. Clang
 keeps file-scope `__asm__` as the module's `module asm` text and a

@@ -125,6 +125,29 @@ let archive_kind triple =
   else if has "windows" then 2
   else 0
 
+(* The name an object's [symbol] takes when the C name [names] accepts takes
+   [prefix] after the target's [global_prefix], or [None] when it keeps its
+   own. On Windows `__imp_S` holds the address of an `S` that a DLL gives,
+   and the linker finds it by that spelling alone, so it follows `S`: an
+   archive may define both, as Rust's do for the system functions they
+   call. *)
+let rec renamed_symbol ~triple ~global_prefix ~prefix names symbol =
+  let after start s =
+    if String.starts_with ~prefix:start s then
+      Some (String.sub s (String.length start) (String.length s - String.length start))
+    else None
+  in
+  let import = "__imp_" in
+  let imported =
+    match after import symbol with
+    | Some s when archive_kind triple = 2 -> renamed_symbol ~triple ~global_prefix ~prefix names s
+    | _ -> None
+  in
+  match (imported, after global_prefix symbol) with
+  | Some renamed, _ -> Some (import ^ renamed)
+  | None, Some label when names label -> Some (global_prefix ^ prefix ^ label)
+  | None, _ -> None
+
 (* [p]'s objects and archives renamed, each symbol whose C name is in
    [names] taking [p]'s prefix after [global_prefix], as the module's
    globals of those names did: definitions and references alike. A symbol
@@ -132,13 +155,7 @@ let archive_kind triple =
 let renamed_apart ~triple ~global_prefix p names =
   let table = Hashtbl.create 64 in
   List.iter (fun n -> Hashtbl.replace table n ()) names;
-  let by_name symbol =
-    let g = String.length global_prefix in
-    if String.starts_with ~prefix:global_prefix symbol then
-      let label = String.sub symbol g (String.length symbol - g) in
-      if Hashtbl.mem table label then Some (global_prefix ^ p.prefix ^ label) else None
-    else None
-  in
+  let by_name = renamed_symbol ~triple ~global_prefix ~prefix:p.prefix (Hashtbl.mem table) in
   let one what bytes =
     Rewrite.rename ~rename:by_name bytes
     |> Result.map fst
