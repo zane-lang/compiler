@@ -109,7 +109,7 @@ let powers_of_two least greatest = List.init (greatest - least + 1) (fun k -> Fl
 
 (* Decimal ties, which round to the even digit, and integers whose fixed
    notation has more digits than their shortest text. *)
-let tied_singles = [ 446295.125; 446295.375; 123456792.; 999999984.; 1000000000. ]
+let tied_singles = [ 446295.125; 446295.375; 123456792.; 999999936.; 1000000000. ]
 let tied_doubles = [ 9007199254740994.; 12345678901234568.; 99999999999999984.; 4503599627370497.5 ]
 
 let numeric_texts =
