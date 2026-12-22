@@ -326,8 +326,8 @@ let frameworks () =
     Sys.mkdir (Filename.concat sdk "Cocoa.framework") 0o755;
     Sys.mkdir (Filename.concat sdk "LDAP.framework") 0o755;
     Sys.mkdir dir 0o755;
-    write_all (Filename.concat dir "c.coda")
-      "c [\n    setting  value  target\n    system   Cocoa  *\n    system   z      *\n    system   ldap   *\n]\n";
+    let rows = "c [\n    setting  value  target\n    system   Cocoa  *\n    system   z      *\n    system   ldap   *\n]\n" in
+    write_all (Filename.concat dir "c.coda") rows;
     write_all cc
       (Printf.sprintf
          "#!/bin/sh\n\
@@ -342,6 +342,10 @@ let frameworks () =
     in
     check "an Apple target links a framework of the row's name, in its own case"
       (linked ~cc "aarch64-apple-macos" = [ (1, "Cocoa", true); (2, "z", false); (3, "ldap", false) ]);
+    write_all (Filename.concat dir "c.coda") "c [\n    setting  value  target\n    system   Cocoa  *-apple-*\n]\n";
+    check "a row for Apple's systems applies to a target that leaves the vendor out"
+      (linked ~cc "aarch64-macos" = [ (1, "Cocoa", true) ] && linked ~cc "x86_64-linux-gnu" = []);
+    write_all (Filename.concat dir "c.coda") rows;
     check "another target links plain libraries, and asks no C compiler"
       (linked ~cc:"no-such-cc" "x86_64-unknown-linux-gnu" = [ (1, "Cocoa", false); (2, "z", false); (3, "ldap", false) ])
   end

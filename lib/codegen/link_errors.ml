@@ -6,11 +6,11 @@
 module Cite = Diagnostic.Cite
 
 (* Whether [text], a linker's errors, reports that the linker cannot find
-   the library [name], as `ld.lld`, `lld-link`, `ld64`, GNU `ld` and
-   `zig cc` write it (`zig cc` looks for a library itself before it
-   links). The name must end where the linker's word does, so `-lz` is
+   the library or, when [framework], the framework [name], as `ld.lld`,
+   `lld-link`, `ld64`, GNU `ld` and `zig cc` write it (`zig cc` looks for a
+   library itself before it links). The name must end where the linker's word does, so `-lz` is
    not found in `-lzstd`. *)
-let unfound_library text name =
+let unfound_library ~framework text name =
   let in_word = function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '.' | '+' | '-' -> true | _ -> false in
   let ends i = i >= String.length text || not (in_word text.[i]) in
   List.exists
@@ -20,14 +20,16 @@ let unfound_library text name =
       let rec at i j = j >= n || (text.[i + j] = word.[j] && at i (j + 1)) in
       let rec from i = i <= String.length text - n && ((at i 0 && ends (i + n)) || from (i + 1)) in
       from 0)
-    [ "unable to find library -l"; "library not found for -l"; "cannot find -l"; "system library '"; "system library \"" ]
+    (if framework then [ "framework '"; "framework not found "; "framework not found for -framework " ]
+    else
+    [ "unable to find library -l"; "library not found for -l"; "cannot find -l"; "system library '"; "system library \"" ])
 
 (* A failed link of [libraries] as the error that names the row of the
    library the linker could not find, when its [text] reports that. *)
 let library_error libraries text =
   List.find_map
     (fun (l : Foreign_c.library) ->
-      if unfound_library text l.name then
+      if unfound_library ~framework:l.framework text l.name then
         Some
           (Cite.spec "ffi.md" [ "2.4" ] @@ Printf.sprintf
              "%s names the system library `%s`, which the linker cannot find for the build's target"

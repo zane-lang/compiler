@@ -809,7 +809,9 @@ for again; one just asked for is not, so the C compiler links for that
 target and those flags until the kept answer is removed. A program neither
 can link is an error, and nothing is forgotten.
 
-A released toolchain runs no C compiler at all for the targets it bundles.
+A released toolchain runs no C compiler for the targets it bundles, unless
+a package holds C or names a system library for an Apple target
+([`ffi.md`](ffi.md) ffi-F4).
 Its `zanec` finds the toolchain from the `toolchain.coda` one directory above
 its executable, and, unless `ZANE_CC` names another C compiler, links with
 the toolchain's own `zig cc`; then, unless `ZIG` names another `zig`, a build

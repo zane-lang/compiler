@@ -76,7 +76,9 @@ type failure = Compile.failure = { diagnostics : Diagnostic.t list; sources : So
    Build.host_triple): MinGW's on Windows, not clang's default MSVC one, and
    elsewhere clang's default as a build naming the target spells it, read
    as Build.spelled_as_target reads it: conda-forge's `conda` vendor as
-   `unknown`, and its `arm64-apple-darwin20.0.0` as `aarch64-macos`. *)
+   `unknown`, and its `arm64-apple-darwin20.0.0` as `aarch64-macos`. An
+   Apple system's vendor is `apple` even where the target leaves it out, as
+   `aarch64-macos` does, so a `c.coda` row for `*-apple-*` applies to it. *)
 let triple target =
   let host () =
     if Sys.win32 then "x86_64-windows-gnu"
@@ -88,7 +90,10 @@ let triple target =
           (if arch = "arm64" then "aarch64" else arch) ^ "-macos"
       | _ -> default
   in
-  Clang.normalize (match target with Some t -> t | None -> host ())
+  let normal = Clang.normalize (match target with Some t -> t | None -> host ()) in
+  match String.split_on_char '-' normal with
+  | arch :: "unknown" :: system when Clang.is_apple normal -> String.concat "-" (arch :: "apple" :: system)
+  | _ -> normal
 
 let rec remove path =
   if Sys.is_directory path then begin

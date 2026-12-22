@@ -32,7 +32,8 @@ PROJECT = Path(__file__).resolve().parents[2]
 
 # The targets whose runtime a release bundles, compiled once by its own Zig
 # for a build with and without optimizing, with the linker command and files
-# that link a program with it, so a build for one runs no C compiler
+# that link a program with it, so a build of packages without C for one
+# runs no C compiler
 # (docs/design/lowering.md §7).
 RUNTIME_TARGETS = (
     "x86_64-linux-gnu",
