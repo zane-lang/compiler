@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (125)
+### With a default arm (126)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -126,6 +126,7 @@ file against the code.
 - `given` in `lib/tst/check/comptime_check.ml`
 - `no_reads` in `lib/tst/check/comptime_check.ml`
 - `reading` in `lib/tst/check/comptime_check.ml`
+- `constructor_call` in `lib/tst/check/constructor_calls.ml`
 - `call_value` in `lib/tst/check/function_calls.ml`
 - `method_call` in `lib/tst/check/method_calls.ml`
 - `negated_literal` in `lib/tst/check/operator_calls.ml`
