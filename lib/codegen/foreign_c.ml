@@ -150,8 +150,9 @@ let rec renamed_symbol ~triple ~global_prefix ~prefix names symbol =
 
 (* [p]'s objects and archives renamed, each symbol whose C name is in
    [names] taking [p]'s prefix after [global_prefix], as the module's
-   globals of those names did: definitions and references alike. A symbol
-   of any other name, such as the C library's, keeps it. *)
+   globals of those names did: definitions and references alike, by
+   [renamed_symbol]. A symbol of any other name, such as the C library's,
+   keeps it. *)
 let renamed_apart ~triple ~global_prefix p names =
   let table = Hashtbl.create 64 in
   List.iter (fun n -> Hashtbl.replace table n ()) names;

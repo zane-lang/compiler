@@ -645,10 +645,7 @@ package's module of a symbol an archive defines, such as a thunk's call of
 a function an archive provides. So the module's references and the
 archive's definitions carry the same new name, and neither can bind to a
 symbol of that C name elsewhere. Undefined references, to the C library or
-a `system` library, keep their names. On Windows, a symbol `__imp_S` follows `S`:
-the linker looks for the address of an imported function under that
-spelling alone, and a Rust archive defines both symbols for each system
-function it calls.
+a `system` library, keep their names.
 
 A C source whose module holds assembly takes the archive's route. Clang
 keeps file-scope `__asm__` as the module's `module asm` text and a
@@ -681,6 +678,11 @@ rewriter renames each object's symbols in place
 ([`separate-compilation.md`](separate-compilation.md) sep-C9), so the
 objects keep the sections, relocations and code the archive or the
 assembler made.
+
+On Windows, an object's symbol `__imp_S` follows `S` although the map holds
+only `S` (`Foreign_c.renamed_symbol`). It holds the address of a function a
+DLL gives, and the linker looks for that address under that spelling alone.
+A Rust archive defines both symbols for each system function it calls.
 
 Section names are not renamed, so a linker set is refused (`ffi.md` §2.5).
 Two versions that both place entries in a section named `plugins` would
