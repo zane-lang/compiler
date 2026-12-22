@@ -147,8 +147,9 @@ let with_sources (dir, rows) =
    places a global in one (docs/design/ffi.md ffi-F9). [file] is what the diagnostic
    names: the source, or the interface header a glue file includes. *)
 let linker_sets ~triple ~file (source : Compile.source) =
+  let coff = Clang.is_coff triple in
   match
-    List.filter (fun (_, section) -> Settings.is_linker_set ~coff:(Clang.is_coff triple) section) (Clang.sections source.Compile.bitcode)
+    List.filter (fun (_, section) -> Settings.is_linker_set ~coff section) (Clang.sections source.Compile.bitcode)
   with
   | [] -> Ok source
   | placed ->
@@ -189,7 +190,8 @@ let assembly ~header (source : Compile.source) =
    a module's are ([linker_sets]): [what] names the construct that places
    a section in the object, and [file] is the file the diagnostic names. *)
 let object_linker_sets ~triple ~file ~what (contents : Objects.contents) =
-  match List.sort_uniq compare (List.filter (Settings.is_linker_set ~coff:(Clang.is_coff triple)) contents.Objects.sections) with
+  let coff = Clang.is_coff triple in
+  match List.sort_uniq compare (List.filter (Settings.is_linker_set ~coff) contents.Objects.sections) with
   | [] -> Ok contents
   | placed ->
       Error
