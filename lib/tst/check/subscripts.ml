@@ -72,25 +72,26 @@ let veiled_subst (s : S.t) =
    ([Program.read_ahead]). A body applies a requirement only through a type
    parameter of a declared kind: `@kinds$Equal` itself, a kind that names
    it or has requirements of its own, or a kind with an associated alias that
-   reaches one. A constructor call with arguments, in any generic body or in a
-   field constructor's defaults, is resolved there ([Chosen]). *)
+   reaches one. A constructor call with arguments and an operator, in any
+   generic body or in a field constructor's defaults, are resolved there
+   ([Chosen]). *)
 let unread env (d : decl) (s : S.t) =
   let over_types = List.filter (fun (p : Ty.param) -> p.Ty.kind = Ty.Type_kind) s.S.generics in
   let carries (p : Ty.param) = Requirements.carried p.Ty.of_kind <> [] in
-  let constructs () =
+  let chooses () =
     let calls = match d.kind with Verb v -> Verb_signatures.body_calls v @ Verb_signatures.default_calls v | _ -> [] in
     List.exists
       (fun (c : N.Verb_call.t) ->
         match c.N.Verb_call.node with
         | N.Verb_call.Constructor { args = { N.Constructor_args.node = N.Constructor_args.Positional []; _ }; _ } -> false
-        | N.Verb_call.Constructor _ -> true
+        | N.Verb_call.Constructor _ | N.Verb_call.Op _ | N.Verb_call.Flip _ -> true
         (* Default: any other call reaches its verb by name, or through a declared kind. *)
         | _ -> false)
       calls
   in
   over_types <> []
   && (not (Hashtbl.mem (Env.instances env).read_ahead d.id))
-  && (List.exists carries over_types || constructs ())
+  && (List.exists carries over_types || chooses ())
 
 (* Reads [d]'s body by [read], quietly and without requests, for the verbs its
    calls resolve to ([unread]). The subscript

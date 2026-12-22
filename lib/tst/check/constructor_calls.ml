@@ -429,6 +429,9 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
           let args = written_args env ctx args in
           let actuals = actuals_of args in
           let reached = constructors_reached env ctx built open_ member actuals in
+          (* In an instance, the verb the body resolved the call to, which the
+             types of the arguments as written may not lead to. *)
+          let reached = { reached with cands = Chosen.candidates env ctx ~form:Construction span reached.cands } in
           let missing () =
             match Requirements.veiled_params (List.map (fun a -> a.aty) actuals) with
             (* An argument that failed to type may be the argument whose package
@@ -454,9 +457,11 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
             let made = reached_call env ~flow ctx ?at span (constructor_named built member) reached handle args in
             (* An associated function returns what it declares, not the
                type it is written after (types.md §3.4). *)
-            let associated =
-              List.for_all
-                (fun (s : S.t) -> match s.kind with S.Constructor { associated; _ } -> Option.is_some associated | _ -> false)
-                reached.cands
-            in
-            if associated then made else names_what_it_builds env span built open_ made))
+            match made.T.Expr.node with
+            | T.Expr.Construct { ctor; _ } | T.Expr.Construct_fields { ctor; _ } -> (
+                match ctor.T.Verb_ref.signature.S.kind with
+                | S.Constructor { associated = Some _; _ } -> made
+                (* Default: any other constructor builds the type named. *)
+                | _ -> names_what_it_builds env span built open_ made)
+            (* Default: a call that resolved to no verb was reported. *)
+            | _ -> made))

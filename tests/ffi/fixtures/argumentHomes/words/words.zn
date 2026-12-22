@@ -2,6 +2,7 @@
 package words;
 
 alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
 
 type String = struct { text @primitives$String; }
 String.of(text @primitives$String) => init{ text; }
@@ -11,6 +12,11 @@ String.named(value T Type) => String("generic");
 /// The body's own package reaches `String.named(value T Type)` alone, which
 /// every instance runs.
 String named(value T Type) => String.named(value);
+
+/// An associated function that takes any type, and a type of this package.
+I64 String.sized(value T Type) => I64(5);
+type Plain = struct { count I64; }
+Plain(count I64) => init{ count; }
 
 type Out = #struct { console &@capabilities$Console; }
 Out(console &@capabilities$Console) => init{ console; }
