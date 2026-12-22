@@ -291,16 +291,23 @@ class OptimizationTests(unittest.TestCase):
     def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
         # `weigher`'s object holds the glue of the instance it makes, and its
         # `comptime` call runs C of `weighed`, which stays in that package's
-        # object.
-        library = ["--package", f"weigher={FIXTURES / 'weigher'}", "--package", f"weighed={FIXTURES / 'weighed'}",
-                   "--import", "weigher:weighed=weighed"]
+        # object, so a program links both.
+        stamp = "v1.0%0123456789abcdef%"
+        weigher, weighed = f"{stamp}weigher", f"{stamp}weighed"
+        library = ["--package", f"{weigher}={FIXTURES / 'weigher'}", "--package", f"{weighed}={FIXTURES / 'weighed'}",
+                   "--import", f"{weigher}:weighed={weighed}"]
         for optimize in ([], ["--optimize"]):
             tree = run(ZANEC, "--no-root", "--cgt", *optimize, *library)
-            folded = tree.split("symbol: !weigher$folded(", 1)[1].split("symbol:", 1)[0]
+            folded = tree.split(f"symbol: {weigher}$folded(", 1)[1].split("symbol:", 1)[0]
             self.assertIn("36", folded)
             self.assertNotIn("weighTwice", folded)
-            run(ZANEC, "--no-root", "--object", self.out / "weigher.o", *optimize, *library)
-            self.assertTrue((self.out / "weigher.weighed.o").exists())
+            objects = [self.out / "weigher.o", self.out / "weigher.weighed.o"]
+            run(ZANEC, "--no-root", "--object", objects[0], *optimize, *library)
+            exe = self.out / "weigheruser"
+            run(ZANEC, "--build", exe, *optimize, *(f for o in objects for f in ("--link", o)),
+                "--package", f"weigheruser={FIXTURES / 'weigheruser'}", *library,
+                "--import", f"weigheruser:weigher={weigher}")
+            self.assertEqual(run_program(exe), "15\n")
 
     def test_a_generic_foreign_verb_of_a_library_built_before_its_instance(self):
         # The library's object holds the glue of the one instance the library
