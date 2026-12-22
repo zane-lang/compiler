@@ -59,7 +59,7 @@ Unit main(out Out) {
 	out!show(String.of(@primitives$String(String.measure(feed$sample()))));
 
 	// Direct in `json` before generic in `words`, as in any overload set; a
-	// generic body reaches only the generic one.
+	// generic body reaches only the generic constructor.
 	out!show(String.named(feed$sample()));
 	out!show(named(feed$sample()));
 

@@ -1,5 +1,5 @@
 /// Kinds that require a constructor, an associated function or an operator of
-/// a type other than the one that satisfies them.
+/// a type other than the satisfying type.
 package printing;
 
 import words$String;

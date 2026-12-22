@@ -144,8 +144,8 @@ let case_form env ctx span (tid : Ty.type_id) payload built open_ case (args : N
    The two forms are separate overload sets (types.md §3.3), so each lists,
    resolves and tests a bare literal against its own candidates only. [form]
    names the set in an error, and [slots_for] places the call's arguments in a
-   candidate's parameters. An instance of a generic body runs what the body
-   chose ([Chosen]): the outcome is returned with the signature the call was
+   candidate's parameters. An instance of a generic body runs the verb
+   resolved in the body ([Chosen]): the outcome is returned with the signature the call was
    written against, whose entries a match may name otherwise (generics.md
    §3.12). *)
 let resolve_form env ctx ?at span what ~form ?args ~required cands actuals slots_for =
@@ -161,7 +161,7 @@ let resolve_form env ctx ?at span what ~form ?args ~required cands actuals slots
       let o = Chosen.settled env ctx ~form:Construction span written in
       Option.iter (fun at -> record_callee env at o.sig_) at;
       (* An entry the body leaves out takes the default the match declares,
-         which need not declare the one the requirement does. *)
+         which may declare none where the requirement does. *)
       let undefaulted =
         List.find_opt
           (fun ((p : S.param), a) -> Option.is_none a && not p.S.has_default)
@@ -431,7 +431,7 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
           let reached = constructors_reached env ctx built open_ member actuals in
           let missing () =
             match Requirements.veiled_params (List.map (fun a -> a.aty) actuals) with
-            (* An argument that failed to type may be the one whose package
+            (* An argument that failed to type may be the argument whose package
                declares the constructor. *)
             | _ when any_failed actuals -> ()
             | p :: _ -> Veiled.unreached_constructor env span p (constructor_named built member)

@@ -390,7 +390,7 @@ type requests = {
   pending : pending Stack.t;
 }
 
-(* What a call in a generic body chose: a declared verb, by its owner, or a
+(* The verb a call in a generic body resolved to: a declared verb, by its owner, or a
    requirement of the kind of one of the body's type parameters. *)
 type chosen_form = Construction | Operation | Flipped
 type chosen = Declared_verb of Signature.owner | Requirement of Signature.t

@@ -20,7 +20,7 @@ Wrapped[T](held T Type) => init{ held; }
 implicit String(value Wrapped[T Type]) => String("implicit");
 String(value Wrapped[I64]) => String("named");
 
-/// `words$String` satisfies this kind through this package.
+/// `words$String` satisfies `FromJson` through this package.
 kind FromJson = Type;
 FromJson(value Json);
 

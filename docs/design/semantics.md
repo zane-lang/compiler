@@ -1233,7 +1233,7 @@ would find a verb of the type that fills it. In each instance a method or a
 function resolves again, against the type that fills the parameter, which
 declares a match for each such requirement in its home package. A
 constructor, an associated function or an operator does not: an instance
-runs what the body chose (`Chosen`). The body is read ahead, quietly and
+runs the verb resolved in the body (`Chosen`). The body is read ahead, quietly and
 veiled, before its first instance (`Program.read_ahead`), which files for
 each such call the declared verb or the requirement it resolved to, and an
 instance runs that verb, or the match of that requirement for its type
@@ -1816,12 +1816,12 @@ kind as introduced
 (`Requirements.missing`). For a method or a function that package is the
 type's home. For a constructor, an associated function or an operator it is
 any home package a call to it would search, read off the requirement's own
-types with the type in place of the kind
-([`generics.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/generics.md) §3.12, `Requirements.homes`): for
-`String(value Printable);` that of `String` and that of the type. When
+types ([`generics.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/generics.md) §3.12, `Requirements.homes`): for
+`String(value Printable);`, read with the type in place of `Printable`, that
+of `String` and that of the type. When
 several match, overload resolution for those types picks one, a direct one
-before a generic one (`Requirements.select`), and two it cannot choose
-between are an error at the type argument, which names both and their
+before a generic one (`Requirements.select`), and two matches of one phase
+are an error at the type argument, which names both and their
 packages. Where the requirement introduces a parameter, the
 match must introduce one in its place, of the same concept, so a concrete
 type or a wider kind there is no match (`Requirements.introduces_alike`).

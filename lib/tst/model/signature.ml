@@ -95,7 +95,7 @@ let home_to_string = function Package p -> p | Namespace n -> "@" ^ n
 
 let is_method s = match s.kind with Method | Subscript -> true | _ -> false
 
-(* The type a constructor or an associated function belongs to: the one it is
+(* The type a constructor or an associated function belongs to: the type it is
    named after, which only an associated function that writes a return type
    does not return (types.md §3.4). *)
 let belongs_to s =

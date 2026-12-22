@@ -231,7 +231,7 @@ let match_for env (wanted : S.t) =
   let verbs = Env.verbs env in
   let satisfies t k = Type_decls.satisfies env t k in
   (* A constructor or an operator searches the types it writes, so the type
-     that satisfies the kind adds nothing. *)
+     that fills the parameter adds nothing. *)
   match declared_matches ~verbs ~answers:(matching ~verbs ~satisfies) wanted Ty.Error with
   | [ one ] -> Some one
   | [] | _ :: _ :: _ -> None
@@ -358,7 +358,7 @@ let equal_operator ~verbs ~satisfies (t : Ty.t) =
 (* Whether [s] is `@kinds$Equal`'s requirement, as a generic body applies it. *)
 let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
 
-(* Why nothing answers a requirement, before the kind that has it is named. *)
+(* Why nothing answers a requirement; the caller names what carries it. *)
 let unmatched (wanted : S.t) (t : Ty.t) found =
   let wanted_text = quote (S.to_string wanted) ^ introducing wanted in
   let package = function S.Package p -> p | S.Namespace n -> n in
@@ -394,7 +394,7 @@ let missing env =
     | None ->
         Hashtbl.replace asking key ();
         let provisional = ref false in
-        (* Why nothing answers [wanted], or [None] when something does. *)
+        (* Why nothing answers [wanted], or [None] when a declaration does. *)
         let unanswered (wanted : S.t) =
           let judged answered = if answered then None else Some (unmatched wanted t []) in
           match (wanted.S.kind, t) with
@@ -545,8 +545,8 @@ let veiled_param (t : Ty.t) =
   (* Default: any other type, a new one included, is not veiled. *)
   | _ -> None
 
-(* The type parameters the types [ts] are, each once, whose kinds bring their
-   requirements to a call over values of those types. *)
+(* The type parameters the types [ts] are, each once: the requirements they
+   carry join a call over values of those types. *)
 let veiled_params ts =
   List.fold_left
     (fun kept t ->

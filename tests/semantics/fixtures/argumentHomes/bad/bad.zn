@@ -69,7 +69,7 @@ Unit pairs() {
     return Unit();
 }
 
-// A name an accessible constant, a case or a member of the type has. A
+// A function named like an accessible constant, a case or a member of the type. A
 // private constant is no clash.
 Frame.limit(spot Spot) => Frame(spot.at);
 Int Frame.limit(spot Spot, count Int) => count;
@@ -110,7 +110,7 @@ Unit kindsOf() {
     return Unit();
 }
 
-// A generic body calls only what the kind requires, or what the home package
+// A generic body calls only what `Type` or `Labelled` requires, or what the home package
 // of `Frame` declares.
 Frame reaching(x T Type) => Frame.stamped(x);
 Frame reached(x T Type) => Frame.label(x);

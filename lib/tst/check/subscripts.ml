@@ -73,7 +73,7 @@ let veiled_subst (s : S.t) =
    parameter of a declared kind: `@kinds$Equal` itself, a kind that names
    it or has requirements of its own, or a kind with an associated alias that
    reaches one. A constructor call with arguments, in any generic body or in a
-   field constructor's defaults, chooses its verb there ([Chosen]). *)
+   field constructor's defaults, is resolved there ([Chosen]). *)
 let unread env (d : decl) (s : S.t) =
   let over_types = List.filter (fun (p : Ty.param) -> p.Ty.kind = Ty.Type_kind) s.S.generics in
   let carries (p : Ty.param) = Requirements.carried p.Ty.of_kind <> [] in
@@ -92,8 +92,8 @@ let unread env (d : decl) (s : S.t) =
   && (not (Hashtbl.mem (Env.instances env).read_ahead d.id))
   && (List.exists carries over_types || constructs ())
 
-(* Reads [d]'s body by [read], quietly and without requests, for what its
-   calls choose ([unread]). The subscript
+(* Reads [d]'s body by [read], quietly and without requests, for the verbs its
+   calls resolve to ([unread]). The subscript
    results that read types are dropped after it: typed without requests,
    they hold no instance, and the call site that types one for the program
    must type it again to record its body. *)

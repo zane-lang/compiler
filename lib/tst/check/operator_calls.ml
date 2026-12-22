@@ -13,8 +13,8 @@ open Arguments
 open Handlers
 open Constructor_calls
 
-(* What an operator call at [span] does with its outcome: it files what a
-   generic body chose, and an instance runs it ([Chosen]). `@kinds$Equal`'s
+(* The outcome of an operator call at [span]: in a generic body it is filed,
+   and an instance runs the filed verb ([Chosen]). `@kinds$Equal`'s
    `==` is answered by the operator a comparison of the two values selects,
    so an instance resolves it again. *)
 let settle env ctx ~form span ~required (o : outcome) =

@@ -665,7 +665,7 @@ let constructor_homes (s : S.t) =
 (* types.md §3.11, §4.5: a constructor, positional or with fields, and an
    associated function are declared in one of those home packages. A
    parameter whose type did not resolve was reported, and may have been the
-   one that makes the declaration legal. *)
+   parameter that makes the declaration legal. *)
 let check_constructor_home env (d : decl) (s : S.t) =
   let failed = List.exists (fun (p : S.param) -> Ty.contains_failure p.S.ty) s.S.params in
   match s.S.kind with

@@ -1,9 +1,9 @@
 (* Pass 5: the verb an instance of a generic body runs where the body calls a
    constructor, an associated function or an operator (generics.md §3.8).
 
-   The body resolves such a call once, against the requirements of its type
-   parameters' kinds and the verbs its own package reaches, and an instance
-   runs what the body chose: a declared verb as it is, and for a requirement
+   The body resolves such a call once, against the requirements its type
+   parameters carry and the verbs its own package reaches, and an instance
+   runs the verb selected there: a declared verb as it is, and for a requirement
    the match for the types that fill the parameters. Resolving the call
    again at those types could reach another verb, since the home package of
    an argument's type is searched (types.md §3.11), and miss the match, since
@@ -21,7 +21,7 @@ open Overloads
 let at_declaration ctx =
   let own (name, (p : Ty.param)) =
     match (p.Ty.kind, List.assoc_opt name ctx.params) with
-    (* Default: a number parameter tells the two apart only beside a type
+    (* Default: a number parameter distinguishes the two only beside a type
        parameter, and a body with none is excluded below. *)
     | Ty.Number_kind, _ -> true
     | Ty.Type_kind, Some (Ty.Type (Ty.Veiled q)) -> q.Ty.id = p.Ty.id
@@ -30,7 +30,7 @@ let at_declaration ctx =
   in
   List.exists (fun (_, (p : Ty.param)) -> p.Ty.kind = Ty.Type_kind) ctx.generics && List.for_all own ctx.generics
 
-(* Files what the call of [form] at [span] chose in the body [ctx] checks; a
+(* Files the verb that the call of [form] at [span] resolved to in the body [ctx] checks; a
    desugared operator, as `a - b` is `a + ~b`, writes two forms at one place.
    [s] is one of [required], the requirements the call was offered, or a declared
    verb. *)
@@ -39,7 +39,7 @@ let record env ctx ~form span ~(required : S.t list) (s : S.t) =
     Hashtbl.replace (Env.instances env).chosen (ctx.package, form, span)
       (if List.memq s required then Requirement s else Declared_verb s.S.owner)
 
-(* What the body chose at [span], when [ctx] is an instance of it: a
+(* The verb filed for the body's call at [span], when [ctx] is an instance of it: a
    requirement is read for the types that fill the parameters. [None] in any
    other body, for a call the body did not resolve, which was reported there,
    and at a type argument that holds a veiled type, as a subscript that
@@ -57,7 +57,7 @@ let find env ctx ~form span =
     | (Some (Declared_verb _) | None) as found -> found
 
 (* The candidates of a call in the body [ctx] checks, of those [reached] by
-   the types of its arguments: in an instance, what the body chose alone. *)
+   the types of its arguments: in an instance, the verb filed for the body alone. *)
 let candidates env ctx ~form span (reached : S.t list) =
   match find env ctx ~form span with
   | Some (Requirement wanted) when Option.is_some (Requirements.match_for env wanted) -> [ wanted ]
@@ -67,7 +67,7 @@ let candidates env ctx ~form span (reached : S.t list) =
   | Some (Requirement _) | None -> reached
 
 (* [o], a call resolved among [candidates], with the match in place of the
-   requirement it chose. The match takes the converted arguments as they are:
+   requirement it resolved to. The match takes the converted arguments as they are:
    its parameter types are the requirement's. *)
 let settled env ctx ~form span (o : outcome) =
   match find env ctx ~form span with
