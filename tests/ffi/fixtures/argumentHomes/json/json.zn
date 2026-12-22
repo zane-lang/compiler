@@ -14,6 +14,9 @@ String.quoted(value Json) => String("quoted");
 I64 String.measure(value Json) => @operators$add(value.raw, I64(1));
 String.named(value Json) => String("json's own");
 
+/// A named constructor beside `words`'s associated function of its name.
+String.sized(left Json, right Json) => String.of(@primitives$String(@operators$add(left.raw, right.raw)));
+
 /// An implicit generic constructor, and a direct one that is not implicit.
 type Wrapped[T Type] = struct { held T; }
 Wrapped[T](held T Type) => init{ held; }

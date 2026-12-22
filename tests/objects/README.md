@@ -134,6 +134,10 @@ one element, long and short, a list of mixed elements, and 16 zeros of
 which the last is `-0.0`: only the long list of one element is pushed by a
 loop, the zeros keeping their signs.
 
+Its `weigher` fixture makes an instance of a generic foreign method of
+`weighed` and calls C of `weighed` at compile time. The program
+`weigheruser` links the objects of both packages and prints `15`.
+
 `facts_test.py` checks the facts codegen gives LLVM
 (docs/design/lowering.md §9, "What LLVM is told"). Its `facts` fixtures are
 `cells`, a library whose verbs write list elements through an owner and read

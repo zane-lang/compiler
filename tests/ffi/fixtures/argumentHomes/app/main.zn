@@ -11,6 +11,7 @@ import shapes;
 import words$String;
 import words$Out;
 import words$named;
+import words$Plain;
 
 alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
@@ -89,6 +90,17 @@ Unit main(out Out) {
 	// One name on two types of one name, declared by one package.
 	out!show(String.of(@primitives$String(shapes$Point.at(feed$cell()).x)));
 	out!show(String.of(@primitives$String(maps$Point.at(feed$cell()).x)));
+
+	// The function `words` declares, beside a constructor of its name.
+	out!show(String.of(@primitives$String(String.sized(feed$sample()))));
+	out!show(String.sized(feed$sample(), feed$small()));
+
+	out!show(printing$stretched(Plain(I64(7))));
+	box printing$Box[I64] = printing$Box(I64(9));
+	out!show(String.of(@primitives$String(printing$joined(box, box))));
+	out!show(String.of(@primitives$String(printing$flipped(box))));
+	out!show(String.of(@primitives$String(box + box)));
+	out!show(String.of(@primitives$String(~box)));
 
 	out!show(String.dim(Lamp(I64(3))));
 	out!show(String.of(@primitives$String(Step.from(Step.from(I64(5))).size)));

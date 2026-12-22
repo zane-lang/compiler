@@ -3,6 +3,7 @@
 package printing;
 
 import words$String;
+import words$Plain;
 
 alias I64 = @primitives$I64;
 
@@ -20,6 +21,26 @@ String(value Padded, width Width);
 /// The body converts `100`, so the type of the argument written there does
 /// not lead to this package.
 String padded(x T Padded) => String(x, 100);
+
+/// A match only this package declares: no type of an argument the body writes
+/// leads an instance here.
+kind Stretched = Type;
+String.stretched(value Stretched, width Width);
+String.stretched(value Plain, width Width) => String.of(@primitives$String(@operators$add(value.count, width.columns)));
+
+String stretched(x T Stretched) => String.stretched(x, 100);
+
+/// Operators on a generic type, beside operators on one instance of it: each body
+/// resolves to a generic operator, which its instances run.
+type Box[T Type] = struct { held T; }
+Box[T](held T Type) => init{ held; }
+I64 +(left Box[T Type], right Box[T]) => I64(1);
+I64 +(left Box[I64], right Box[I64]) => I64(2);
+I64 ~(box Box[T Type]) => I64(3);
+I64 ~(box Box[I64]) => I64(4);
+
+I64 joined(left Box[T Type], right Box[T]) => left + right;
+I64 flipped(box Box[T Type]) => ~box;
 
 kind Titled = Type;
 String.quoted(value Titled);
