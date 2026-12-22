@@ -121,6 +121,9 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `reject/archiveExport` | An `archive` row's member, a Windows object, exporting the function it defines with `__declspec(dllexport)`, whose linker directive renaming cannot reach, refused when the package is checked |
 | `reject/archiveLabel` | An `archive` row's member, a Mach-O object, defining a global symbol an `__asm__` label names without the `_` a C name takes there, which renaming cannot reach, refused when the package is checked |
 | `reject/archiveTarget` | An `archive` row's library built for another architecture than the build's target, refused when the package is checked |
+| `reject/archiveUrl` | `archive` rows whose URL is not an HTTPS one, names no host, holds a space, does not end in a SHA-256, or is not quoted, so that Coda reads its fragment as a comment, each reported |
+| `reject/archiveMissing` | An `archive` row naming a URL, in a run given no `--archives` directory; a second row for another target is not reported |
+| `reject/archiveHash` | An `archive` row naming a URL whose file in the `--archives` directory has another SHA-256 than the row's |
 | `reject/linkerSet` | C placing globals in sections named as C identifiers, linker sets, each of which the compiler refuses, beside one in a section that is not |
 | `reject/objectLinkerSet` | Linker sets placed through objects: an archive's member placing data in `plugins` and file-scope assembly placing data in `zane_hooks`, each of which the compiler refuses, beside a section of each that is not a linker set |
 | `reject/headerAssembly` | An interface header holding assembly, which reaches the glue and which the compiler refuses |

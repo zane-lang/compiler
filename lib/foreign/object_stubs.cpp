@@ -4,6 +4,7 @@
    assembly, optimized and emitted as an object of its own. What an entry
    gives back is plain data: bytes, names, and why it failed. */
 
+#include "llvm/ADT/StringExtras.h"
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Config/llvm-config.h"
 #include "llvm/IR/LLVMContext.h"
@@ -15,6 +16,7 @@
 #include "llvm/Object/ObjectFile.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/Error.h"
+#include "llvm/Support/SHA256.h"
 #include "llvm/Support/TargetSelect.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Target/TargetMachine.h"
@@ -260,6 +262,17 @@ extern "C" value zane_triple_arch(value triple) {
   std::string t(String_val(triple), caml_string_length(triple));
   result = string_of(llvm::Triple::getArchTypeName(llvm::Triple(llvm::Triple::normalize(t)).getArch()).str());
   CAMLreturn(result);
+}
+
+/* The SHA-256 of [bytes], in lower-case hexadecimal. */
+extern "C" value zane_sha256(value bytes) {
+  CAMLparam1(bytes);
+  std::string digits;
+  {
+    llvm::StringRef text(String_val(bytes), caml_string_length(bytes));
+    digits = llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(text)), /*LowerCase=*/true);
+  }
+  CAMLreturn(caml_alloc_initialized_string(digits.size(), digits.data()));
 }
 
 /* The members of the static library [bytes], each its name and its bytes,

@@ -41,6 +41,9 @@ type regions = { fixed : int option; spawned : int option }
    are the whole result. `--compile-commands OUT` writes the compilation
    database of the C sources of the packages without a stamp, for an
    editor's C language server, and checks nothing (docs/design/ffi.md ffi-F2).
+   `--url-archives OUT` writes the archives that the packages' `c.coda` files
+   have downloaded for the target, and reads no other file; `--archives DIR`
+   names the directory that holds them for every other build (ffi-F4).
    `--write-backs OUT` writes the places that a program's spawned calls
    write back into, and `--program-write-backs FILE` gives a library's build
    the file that a program's `--write-backs` wrote, so the library's object
@@ -58,6 +61,7 @@ type view =
   | Object of string
   | Tier_up of string
   | Compile_commands of string
+  | Url_archives of string
   | Write_backs of string
 
 (* Whether the build has a root package (packages.md §6.1): `--root` makes
@@ -106,6 +110,9 @@ type t = {
      tier 0 of a tiered build writes it, and `--tier-up` replays it
      (docs/design/tiers.md tier-T12). *)
   comptime_readings : string option;
+  (* The directory that holds each downloaded archive under its SHA-256
+     (docs/design/ffi.md ffi-F4). *)
+  archives : string option;
 }
 
 (* A package name as lexical.md §3 spells one: camelCase, so a lowercase
@@ -243,6 +250,10 @@ let parse arguments =
         packages (Some (Object output)) build rest
     | "--compile-commands" :: output :: rest when view = None && is_value output ->
         packages (Some (Compile_commands output)) build rest
+    | "--url-archives" :: output :: rest when view = None && is_value output ->
+        packages (Some (Url_archives output)) build rest
+    | "--archives" :: dir :: rest when build.archives = None && is_value dir ->
+        packages view { build with archives = Some dir } rest
     | "--write-backs" :: output :: rest when view = None && is_value output ->
         packages (Some (Write_backs output)) build rest
     | "--program-write-backs" :: file :: rest when build.program_write_backs = None && is_value file ->
@@ -302,6 +313,7 @@ let parse arguments =
       comptime_readings = None;
       tiered = false;
       program_write_backs = None;
+      archives = None;
     }
   in
   packages None empty arguments
@@ -310,7 +322,7 @@ let parse arguments =
 let starts = function
   | ( "--package" | "--root" | "--no-root" | "--target" | "--optimize" | "--build" | "--library" | "--object" | "--stamp"
     | "--link" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
-    | "--compile-commands" | "--write-backs" | "--program-write-backs"
+    | "--compile-commands" | "--url-archives" | "--archives" | "--write-backs" | "--program-write-backs"
     | "--tiered" | "--tier-up" | "--comptime-readings"
     | "--decls" | "--tst" | "--cgt" | "--ll" ) -> true
   | _ -> false

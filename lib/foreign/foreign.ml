@@ -259,19 +259,47 @@ let assemble ?cache ~triple ~cpu (source : Compile.source) =
   let* contents = unreachable_symbols ~file ~what contents in
   Ok { source; object_; contents }
 
+(* The file an `archive` row of [dir]'s names and its bytes. A downloaded
+   archive's file is in [archives], the directory where `zane` keeps each
+   under its SHA-256, and its bytes must have that hash (spec ffi.md
+   §2.4). *)
+let archive_file ?archives dir (row : Settings.row) =
+  let read path =
+    match Cache.read path with
+    | Some bytes -> Ok (path, bytes)
+    | None -> Error (Printf.sprintf "`%s` cannot be read" path)
+  in
+  match (Settings.download row.value, archives) with
+  | None, _ ->
+      let path = Source.Files.in_directory dir row.value in
+      Result.map_error (fun _ -> Printf.sprintf "`%s` cannot be read" row.value) (read path)
+  | Some (Error why), _ -> Error why
+  | Some (Ok d), None ->
+      Error
+        (Printf.sprintf "`%s` is a downloaded archive, and `--archives` gives no directory that holds it" d.Settings.url)
+  | Some (Ok d), Some archives -> (
+      match read (Source.Files.in_directory archives d.Settings.sha256) with
+      | Error why -> Error (Printf.sprintf "`%s` is not downloaded: %s" d.Settings.url why)
+      | Ok (path, bytes) ->
+          let found = Objects.sha256 bytes in
+          if found = d.Settings.sha256 then Ok (path, bytes)
+          else
+            Error
+              (Cite.spec "ffi.md" [ "2.4" ]
+              @@ Printf.sprintf
+                   "security error: the SHA-256 of `%s`, the archive downloaded from `%s`, is `%s` and not the row's; the file \
+                    does not hold what the row names, so nothing links it"
+                   path d.Settings.url found))
+
 (* The static library an `archive` row of [dir]'s names, read member by
    member, each member's sections held to the linker-set test, its
    symbols to [unreachable_symbols] and its architecture to [triple]'s,
    so this check rejects exactly the archives the build's link would. *)
-let archive ~triple dir (row : Settings.row) =
+let archive ?archives ~triple dir (row : Settings.row) =
   let ( let* ) = Result.bind in
-  let coda = Source.Files.in_directory dir Settings.file_name and path = Source.Files.in_directory dir row.value in
+  let coda = Source.Files.in_directory dir Settings.file_name in
   let at_row message = Error { diagnostics = [ Settings.problem coda row.number message ]; sources = [] } in
-  let* bytes =
-    match Cache.read path with
-    | Some bytes -> Ok bytes
-    | None -> at_row (Printf.sprintf "`%s` cannot be read" row.value)
-  in
+  let* path, bytes = match archive_file ?archives dir row with Ok file -> Ok file | Error why -> at_row why in
   let* members =
     match Objects.members bytes with
     | Ok members -> Ok members
@@ -346,7 +374,7 @@ let defined_objects (sources : (string * Clang.defined_variable list) list) obje
   in
   List.map (fun n -> (n, fst (Hashtbl.find kept n))) order
 
-let compile_package ?cache ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
+let compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let maps = Compile.prefix_maps ~dir ~headers in
   (* `-Wall` before the package's own settings: [warnings] shows what it
      finds in the package's own files alone. *)
@@ -370,7 +398,7 @@ let compile_package ?cache ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
     else Ok (Either.Left source)
   in
   let compiled = Result.map (List.partition_map Fun.id) (combine (List.map compiled_source sources)) in
-  let archive_row (row : Settings.row) = if row.setting = Settings.Archive then Some (archive ~triple dir row) else None in
+  let archive_row (row : Settings.row) = if row.setting = Settings.Archive then Some (archive ?archives ~triple dir row) else None in
   let archives = combine (List.filter_map archive_row rows) in
   let defined (sources : Compile.source list) assembled archives =
     defined_objects
@@ -436,7 +464,7 @@ let object_defined p =
 
 (* Every package's C, once the target's include directories are known
    from [cc]. *)
-let compile_all ?cache ~work ~cc ~cpu ~triple ~target packages =
+let compile_all ?cache ?archives ~work ~cc ~cpu ~triple ~target packages =
   (* A cache that cannot be written is no cache: the headers go in the
      build's own directory, and nothing is kept. *)
   let headers, cache =
@@ -448,7 +476,7 @@ let compile_all ?cache ~work ~cc ~cpu ~triple ~target packages =
   | Error message -> Error { diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
   | Ok include_dirs ->
       let fixed = Compile.fixed_flags ~triple ~cpu ~headers ~include_dirs in
-      combine (List.map (compile_package ?cache ~fixed ~headers ~triple ~cpu) packages)
+      combine (List.map (compile_package ?cache ?archives ~fixed ~headers ~triple ~cpu) packages)
 
 let no_c (dir, rows, _) =
   {
@@ -474,15 +502,33 @@ let has_c (dir, rows, sources) =
    linked clang with the include directories [cc] searches for that
    target, and a source holding assembly emitted for [cpu], the processor
    the build tunes for. A package with no C needs nothing of [cc], so a
-   build with no C anywhere never runs it. *)
-let compile_packages ?(cache = Cache.dir ()) ~cc ~cpu ~target dirs =
+   build with no C anywhere never runs it. [archives] is the directory of
+   the downloaded archives. *)
+let compile_packages ?(cache = Cache.dir ()) ?archives ~cc ~cpu ~target dirs =
   let triple = triple target in
   let ( let* ) = Result.bind in
   let* packages = combine (List.map (read_settings ~triple) dirs) in
   let* packages = combine (List.map with_sources packages) in
   if List.exists has_c packages then
-    compile_all ?cache ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
+    compile_all ?cache ?archives ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
   else Ok (List.map no_c packages)
+
+(* The downloads that the [packages]' `archive` rows name for a build for
+   [target], for `zane` to fetch (docs/design/ffi.md ffi-F4): a line
+   `SHA256 URL PACKAGE` for each, [packages] giving each package's name and
+   directory, and a line that repeats an earlier one left out. *)
+let url_archives ~target packages =
+  let triple = triple target in
+  let line name (row : Settings.row) =
+    match (row.setting, Settings.download row.value) with
+    | Settings.Archive, Some (Ok d) -> Some (Printf.sprintf "%s %s %s\n" d.Settings.sha256 d.Settings.url name)
+    | _ -> None
+  in
+  let add lines l = if List.mem l lines then lines else l :: lines in
+  combine (List.map (fun (name, dir) -> Result.map (fun (_, rows) -> (name, rows)) (read_settings ~triple dir)) packages)
+  |> Result.map (fun packages ->
+         let lines = List.concat_map (fun (name, rows) -> List.filter_map (line name) rows) packages in
+         String.concat "" (List.rev (List.fold_left add [] lines)))
 
 (* A compilation database (docs/design/ffi.md ffi-F2) for each C source of
    [dirs], as `compile_commands.json` holds one, for an editor's C

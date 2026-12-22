@@ -1,0 +1,13 @@
+c [
+    setting  value    target
+    archive  "http://example.org/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  "file:///libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  "HTTPS://example.org/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  "https:///libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  https://example.org/lib/libtally.a                                       *
+    archive  "https://example.org/lib/libtally.a#sha256=4f2a" *
+    archive  "https://example.org/lib/libtally.a#md5=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  "https://example.org/lib/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e800" *
+    archive  "https://example.org/lib tally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8" *
+    archive  https://example.org/lib/libtally.a#sha256=4f2a7c1e9b0d3856e1f4a2c7b9d08e6354af1b2c3d4e5f60718293a4b5c6d7e8  *
+]

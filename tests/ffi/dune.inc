@@ -3939,6 +3939,20 @@
   (diff golden/reject.archiveExport.err reject.archiveExport.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/archiveHash))
+ (action
+  (with-stderr-to
+   reject.archiveHash.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check "--target" "x86_64-unknown-linux-gnu" "--archives" "fixtures/reject/archiveHash/archives" --package fixtures/reject/archiveHash)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.archiveHash.err reject.archiveHash.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/archiveLabel) fixtures/reject/archiveLabel/labelled.a)
  (action
   (with-stderr-to
@@ -3953,6 +3967,20 @@
   (diff golden/reject.archiveLabel.err reject.archiveLabel.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/archiveMissing))
+ (action
+  (with-stderr-to
+   reject.archiveMissing.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check "--target" "x86_64-unknown-linux-gnu" --package fixtures/reject/archiveMissing)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.archiveMissing.err reject.archiveMissing.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/archiveTarget) fixtures/reject/archiveTarget/other.a)
  (action
   (with-stderr-to
@@ -3965,6 +3993,20 @@
  (alias runtest)
  (action
   (diff golden/reject.archiveTarget.err reject.archiveTarget.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/archiveUrl))
+ (action
+  (with-stderr-to
+   reject.archiveUrl.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/archiveUrl)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.archiveUrl.err reject.archiveUrl.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/archivedConstant) fixtures/reject/archivedConstant/token.a)

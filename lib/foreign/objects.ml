@@ -9,6 +9,7 @@ external emit_raw : string -> string -> string -> (string, string) result = "zan
 external read_raw : string -> ((string * string) list * string list * string * string, string) result
   = "zane_object_read"
 external triple_arch : string -> string = "zane_triple_arch"
+external sha256_raw : string -> string = "zane_sha256"
 external members_raw : string -> ((string * string) list, string) result = "zane_archive_members"
 
 (* What an object holds: the C names of the global symbols it defines,
@@ -100,6 +101,9 @@ let emit ?cache ~triple ~cpu ~key bitcode =
           Option.iter (fun kept -> Cache.keep_string ~dir:(Filename.dirname kept) ~kept object_) kept;
           object_)
         (emit_raw bitcode triple cpu)
+
+(* The SHA-256 of [bytes], in lower-case hexadecimal. *)
+let sha256 = sha256_raw
 
 (* The members of a static library, each its name and its bytes. *)
 let members = members_raw

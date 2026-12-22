@@ -314,6 +314,50 @@ let compile_commands () =
           check "packages with no C give an empty database, whatever the C compiler"
             (Foreign.compile_commands ~cache:None ~cc:"no-such-cc" ~cpu:"" ~target:None [ plain ] = Ok "[]\n"))
 
+(* An `archive` row's URL: which one the list of downloads names for the
+   build's target, how the row's archive is found under its SHA-256, and
+   that a file with other bytes is refused. The archive is an empty static
+   library, whose SHA-256 `sha256sum` computed. *)
+let downloads () =
+  let empty = "!<arch>\n" and hash = "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5" in
+  check "the SHA-256 of a file is the one `sha256sum` gives" (Foreign.Objects.sha256 empty = hash);
+  let url = "https://example.org/libtally.a" in
+  let upper = String.uppercase_ascii hash in
+  check "a URL row's hash is read in lower case"
+    (Settings.download (url ^ "#sha256=" ^ upper) = Some (Ok { Settings.url; sha256 = hash }));
+  check "a path is no download" (Settings.download "lib/libtally.a" = None);
+  let base = Filename.temp_dir "zane-archives-" "" in
+  Fun.protect ~finally:(fun () -> remove_tree base) (fun () ->
+      let package name rows =
+        let dir = Filename.concat base name in
+        Sys.mkdir dir 0o755;
+        write_all (Filename.concat dir "c.coda")
+          (String.concat "" ([ "c [\n    setting  value  target\n" ] @ List.map (fun r -> "    " ^ r ^ "\n") rows @ [ "]\n" ]));
+        dir
+      in
+      let row target = Printf.sprintf "archive  \"%s#sha256=%s\"  %s" url upper target in
+      let one = package "one" [ row "*-linux-*"; row "*"; row "*-windows-*" ] in
+      let two = package "two" [ "archive  libtally.a  *"; row "*-windows-*" ] in
+      let listed target = Foreign.url_archives ~target:(Some target) [ ("v1%0123456789abcdef%one", one); ("two", two) ] in
+      let line name = Printf.sprintf "%s %s %s\n" hash url name in
+      check "a package's downloads for the target are listed once" (listed "x86_64-unknown-linux-gnu" = Ok (line "v1%0123456789abcdef%one"));
+      check "each package's downloads are listed"
+        (listed "x86_64-w64-windows-gnu" = Ok (line "v1%0123456789abcdef%one" ^ line "two"));
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
+      let archives = Filename.concat base "archives" in
+      Sys.mkdir archives 0o755;
+      let compiled ?archives () = Foreign.compile_packages ~cache:None ?archives ~cc ~cpu:"" ~target:None [ one ] in
+      let refused = function Error _ -> true | Ok _ -> false in
+      check "a URL row needs the directory of downloads" (refused (compiled ()));
+      check "a URL row needs its file" (refused (compiled ~archives ()));
+      write_all (Filename.concat archives hash) empty;
+      check "a URL row's archive is read under its SHA-256"
+        (match compiled ~archives () with
+        | Ok [ { Foreign.archives = a :: _; _ } ] -> Filename.basename a.Foreign.path = hash
+        | _ -> false);
+      write_all (Filename.concat archives hash) (empty ^ "\n");
+      check "a downloaded archive whose SHA-256 is another is refused" (refused (compiled ~archives ())))
+
 (* The table's text read back: names with spaces, nested types, a
    variable's flags, and a struct's layout. *)
 let interface_text () =
@@ -1062,6 +1106,7 @@ let run () =
   mapping ();
   compiled ();
   compile_commands ();
+  downloads ();
   interface_text ();
   interface_header ();
   glue_refusals ();

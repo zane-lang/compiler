@@ -28,13 +28,20 @@ val assemble :
 
 (** Each package's C compiled for [target], or for the host when [target]
     is absent: the package's `c.coda` is read, and its C sources are
-    compiled by the linked clang (docs/design/ffi.md §1). *)
-val c_code : ?target:string -> Tst.Assembly.package list -> (Foreign.package list, failure) result
+    compiled by the linked clang (docs/design/ffi.md §1). [archives] is the
+    directory of the archives `zane` downloaded for its URL rows. *)
+val c_code : ?target:string -> ?archives:string -> Tst.Assembly.package list -> (Foreign.package list, failure) result
 
 (** Writes the compilation database of the C sources of the packages
     without a stamp, in the format of `compile_commands.json`, to the given
     file (docs/design/ffi.md ffi-F2). *)
 val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> (unit, failure) result
+
+(** Writes the archives that the packages' `c.coda` files have downloaded
+    for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
+    and reads no other file of the packages (docs/design/ffi.md ffi-F4). *)
+val url_archives :
+  ?target:string -> ?stamps:(string * string) list -> Tst.Assembly.request list -> string -> (unit, failure) result
 
 (** Semantics, which returns no tree when it finds a problem. *)
 val check : ?c:Foreign.package list -> Tst.Assembly.package list -> (Tst.Nodes.Program.t, failure) result

@@ -81,13 +81,14 @@ let show_warnings (p : Assembly.package) f =
     List.iter (fun d -> prerr_string (Diagnostic.render_in sources d)) warnings
 
 (* Each package's C (spec ffi.md §2), compiled for [target] by the linked
-   clang, with its `c.coda` read and checked (docs/design/ffi.md §1). *)
-let c_code ?target packages =
+   clang, with its `c.coda` read and checked (docs/design/ffi.md §1).
+   [archives] is the directory of the downloaded archives. *)
+let c_code ?target ?archives packages =
   let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
   match Codegen.target_cpu ?target () with
   | Error message -> fail [ Diagnostic.about_invocation message ]
   | Ok cpu -> (
-      match Foreign.compile_packages ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
+      match Foreign.compile_packages ?archives ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
       | Ok c ->
           List.iter2 show_warnings packages c;
           Ok c
@@ -165,6 +166,27 @@ let compile_commands ?target packages output =
       match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
       | Ok () -> Ok ()
       | Error message -> fail [ Diagnostic.about_invocation ("the compilation database could not be written: " ^ message) ])
+
+(* Writes to [output] the archives that the packages of [requests] have
+   downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each
+   package named by its path after its stamp, or by its directory's name.
+   This reads each package's `c.coda` and nothing else, so it checks itself
+   that each directory is there: one without a `c.coda` has no rows. *)
+let url_archives ?target ?(stamps = []) requests output =
+  let missing (r : Assembly.request) = not (Sys.file_exists r.directory && Sys.is_directory r.directory) in
+  match with_stamps stamps requests with
+  | Error _ as e -> e
+  | Ok requests when List.exists missing requests ->
+      let named r = Diagnostic.about_invocation (Printf.sprintf "the package directory `%s` does not exist" r.Assembly.directory) in
+      fail (List.map named (List.filter missing requests))
+  | Ok requests -> (
+      match Foreign.url_archives ~target (List.map (fun r -> (Assembly.id_of r, r.Assembly.directory)) requests) with
+      | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
+      | Ok text -> (
+          match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
+          | Ok () -> Ok ()
+          | Error message ->
+              fail [ Diagnostic.about_invocation ("the list of downloaded archives could not be written: " ^ message) ]))
 
 (* Semantics, which reports every problem it finds (docs/design/semantics.md
    sem-D4) and returns no tree when it finds any problem. *)
