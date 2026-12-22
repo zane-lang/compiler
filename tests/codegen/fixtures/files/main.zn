@@ -1,12 +1,14 @@
-/// The program's files (effects.md §6.7), in a directory of the fixture's
-/// own, named from the monotonic clock so that the builds the tests run at
-/// once each work in their own: a file written, read back, appended to and
-/// replaced, the file kind of a path, a directory made, listed in bytewise order and
-/// removed, a rename, and each failure aborting with its code; and, in a
-/// `comptime` call, the build machine's files, read from the directory the
-/// build runs in, which holds this fixture's source, with the codes the
-/// running program would get. Each check prints `yes`
-/// when it holds and `no` when it does not.
+/// The program's files (effects.md §6.7), in a directory that this run of
+/// the program made itself. The tests run several builds of the program at
+/// once in one directory. Each names its directory from the monotonic
+/// clock, and one that finds the name taken reads the clock again and tries
+/// another name. The program checks a file written, read back, appended to
+/// and replaced, the file kind of a path, a directory made, listed in
+/// bytewise order and removed, a rename, and each failure aborting with its
+/// code; and, in a `comptime` call, the build machine's files, read from the
+/// directory the build runs in, which holds this fixture's source, with the
+/// codes the running program would get. Each check prints `yes` when it
+/// holds and `no` when it does not.
 package files;
 
 alias I64 = @primitives$I64;
@@ -78,6 +80,30 @@ I64 listed(fs @capabilities$Filesystem, path String) {
 	return I64(0);
 }
 
+/// Makes a directory named from the clock and the number of the attempt, and
+/// returns its path. When another run of this program has already made a
+/// directory of that name, which `makeDirectory` reports with code 3, the
+/// function reads the clock again and makes another attempt, up to 100 in
+/// all. The attempt's number makes the next name a new one even when the
+/// clock has not ticked since the last reading. Aborts with the code of the
+/// last failure.
+String?I64 ownDirectory(this Files, clock &@capabilities$Clock) mut {
+	attempt I64(0);
+	@controlflow$repeat(I64(100), {
+		attempt = @operators$add(attempt, I64(1));
+		stamp String = @operators$concat(String(clock:monotonicNanoseconds()), String("-"));
+		dir String = @operators$concat(String("zane-files-"), @operators$concat(stamp, String(attempt)));
+		code I64 = this!made(dir);
+		@controlflow$branch(same(code, I64(0)), {
+			return dir;
+		});
+		@controlflow$branch(@operators$not(same(code, I64(3))), {
+			abort code;
+		});
+	});
+	abort I64(3);
+}
+
 /// The kind of this fixture's source, the number of names beside it, and
 /// the code reading a missing file gives, as one number, read at compile
 /// time: 1, 1 and 1 make 111.
@@ -107,16 +133,17 @@ Unit?String main(out Out, fs @capabilities$Filesystem, clock @capabilities$Clock
 	out!check(same(known, I64(111)));
 	refused I64 = comptime zeroByte(fs);
 	out!check(@operators$conjoin(same(refused, I64(663)), same(zeroByte(fs), I64(663))));
-	dir String = @operators$concat(String("zane-files-"), String(clock:monotonicNanoseconds()));
+	dir String = files!ownDirectory(clock) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));
 	b String = @operators$concat(slash, String("b.txt"));
 	sub String = @operators$concat(slash, String("sub"));
 
-	out!check(same(fs:fileKind(dir), I64(0)));
-	fs!makeDirectory(dir) ? code {
-		abort @operators$concat(String("failed with "), String(code));
-	}
+	// Another run can make or remove a directory at any path outside `dir`,
+	// so the checks that nothing is at a path use paths inside `dir`.
+	out!check(same(fs:fileKind(sub), I64(0)));
 	out!check(same(fs:fileKind(dir), I64(2)));
 	out!check(same(files!made(dir), I64(3)));
 
@@ -165,16 +192,16 @@ Unit?String main(out Out, fs @capabilities$Filesystem, clock @capabilities$Clock
 	out!check(same(files!unmade(dir), I64(5)));
 	out!check(same(read(fs, String.escaped("a\0b")), I64(6)));
 
-	// Removed again, so the directory is gone.
+	// Removed again, with `sub` checked to be gone before `dir` is removed.
 	fs!removeDirectory(sub) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
+	out!check(same(fs:fileKind(sub), I64(0)));
 	fs!removeFile(a) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
 	fs!removeDirectory(dir) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	out!check(same(fs:fileKind(dir), I64(0)));
 	return Unit();
 }
