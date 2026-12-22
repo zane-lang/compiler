@@ -60,7 +60,8 @@ let coff_standard =
      `section$start$SEGMENT$section`;
    - a COFF grouped section, `name$suffix`, which the linker gathers under
      `name`, ordered by suffix, unless `name` is a section the compiler or
-     the C library groups itself ([coff_standard]);
+     the C library groups itself ([coff_standard]). C reaches no range of a
+     section without a `$`, so none is a linker set;
    - an ELF section named as a C identifier, whose range the linker names
      `__start_` and `__stop_` it. A `$` in an ELF name groups nothing: Rust
      writes it in a section named after a mangled function. *)
@@ -73,7 +74,7 @@ let is_linker_set ~coff name =
       match String.index_opt name '$' with
       | Some i when coff -> not (List.mem (String.sub name 0 i) coff_standard)
       | Some _ -> false
-      | None -> is_identifier name)
+      | None -> (not coff) && is_identifier name)
 
 (* A `define` row's value: `NAME` or `NAME=VALUE`. *)
 let define_problem value =
