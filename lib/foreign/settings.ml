@@ -52,8 +52,8 @@ let coff_standard =
 
 (* Whether the section [name], as C's `section` attribute names it, is a
    linker set, which the linker gathers by its name from every object
-   into one range C can reach (spec ffi.md §2.5), in each object format's
-   form:
+   into one range C can reach (spec ffi.md §2.5), in the form of the build's
+   object format, COFF when [coff]:
    - a Mach-O section, `SEGMENT,section`, either of whose names lacks the
      `__` Apple's own segments and sections take, since the linker gathers
      any section by name and names its range
@@ -61,16 +61,18 @@ let coff_standard =
    - a COFF grouped section, `name$suffix`, which the linker gathers under
      `name`, ordered by suffix, unless `name` is a section the compiler or
      the C library groups itself ([coff_standard]);
-   - otherwise a section named as a C identifier, whose range ELF's
-     linker names `__start_` and `__stop_` it. *)
-let is_linker_set name =
+   - an ELF section named as a C identifier, whose range the linker names
+     `__start_` and `__stop_` it. A `$` in an ELF name groups nothing: Rust
+     writes it in a section named after a mangled function. *)
+let is_linker_set ~coff name =
   match String.index_opt name ',' with
   | Some i ->
       let segment = String.sub name 0 i and section = String.sub name (i + 1) (String.length name - i - 1) in
       not (String.starts_with ~prefix:"__" segment && String.starts_with ~prefix:"__" section)
   | None -> (
       match String.index_opt name '$' with
-      | Some i -> not (List.mem (String.sub name 0 i) coff_standard)
+      | Some i when coff -> not (List.mem (String.sub name 0 i) coff_standard)
+      | Some _ -> false
       | None -> is_identifier name)
 
 (* A `define` row's value: `NAME` or `NAME=VALUE`. *)

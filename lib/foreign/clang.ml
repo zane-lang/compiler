@@ -42,6 +42,11 @@ external declarations : string -> string list = "zane_bitcode_declarations"
 external host_triple : unit -> string = "zane_host_triple"
 external triple_parts : string -> string * string * string * string = "zane_triple_parts"
 
+(* Whether an object for [triple] is COFF, which a Windows target's is. *)
+let is_coff triple =
+  let _, _, os, _ = triple_parts triple in
+  os = "windows"
+
 let of_raw (ok, output, problems, warnings) =
   let problem (file, line, column, message) = { file; line; column; message } in
   { ok; output; problems = List.map problem problems; warnings = List.map problem warnings }
