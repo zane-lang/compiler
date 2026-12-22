@@ -57,6 +57,12 @@ recursively boxed values, and a box's payload past 1 MiB: whole chunks of
 its own, listed as its scope's, with no reservation, reused by the next
 box of its size and never by a string's block of that size.
 
+`unaligned.c` calls the runtime's functions with strings' and lists' handles
+one byte past a word, where a packed struct can hold them
+(docs/design/lowering.md low-L5). The fixture and the runtime are built with
+traps on accesses less aligned than their C type requires, so a handle read
+as if it were aligned ends the test.
+
 `growth.c` holds a list's oversized block to growing in place
 (docs/design/lowering.md §9): pushed from empty to 32 MiB, the list keeps
 the address it took at 1 MiB, every chunk it grew into is listed as its

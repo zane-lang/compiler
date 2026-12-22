@@ -95,7 +95,9 @@ one of:
   alignment in declaration order (`Nodes.Ty.order`). A struct that C's
   layout would pad, at its tail or between members, is **packed**: its
   members follow one another with no padding and its alignment is 1, so
-  it is exactly as large as its members (`Nodes.Ty.tight`). A struct with
+  it is exactly as large as its members (`Nodes.Ty.tight`). A string's or a
+  list's handle in it can therefore start at any byte, so the runtime
+  declares both handle types with an alignment of 1 (`runtime/zane.h`). A struct with
   no padding keeps C's layout and its alignment. The order and the choice
   are functions of the members' layouts alone, so every object that lays
   a type out computes the same offsets, and lowering reaches a member by its place

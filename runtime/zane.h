@@ -22,11 +22,18 @@
    its bytes or elements. A string has no terminator, and its length is in
    bytes; a list's is in elements. `room` is the size of the block the
    handle owns, or 0 when it owns none: a literal's bytes are the program's
-   own and are never returned. */
+   own and are never returned.
+
+   A handle may start at any byte: a struct that C's layout would pad is
+   packed (docs/design/lowering.md low-L5), and a handle in it follows the
+   member before it with no padding. So both types are declared with an
+   alignment of 1, and C reads and writes a handle through a pointer without
+   assuming more. */
+#define ZANE_ANYWHERE __attribute__((aligned(1)))
 typedef struct {
 	const char *bytes;
 	int64_t length, room;
-} zane_text;
+} zane_text ZANE_ANYWHERE;
 
 #if defined(ZANE_FRAME_REFS)
 /* Experimental (docs/experiments/goose-comparison): the items a pointer,
@@ -35,7 +42,7 @@ typedef struct {
 typedef struct {
 	char *items;
 	uint32_t count, room;
-} zane_list;
+} zane_list ZANE_ANYWHERE;
 #define ZL_ITEMS(l) ((l)->items)
 #define ZL_SET_ITEMS(l, p) ((l)->items = (p))
 #define ZL_MAKE(p, c, r) ((zane_list){ (p), (uint32_t)(c), (uint32_t)(r) })
@@ -43,7 +50,7 @@ typedef struct {
 typedef struct {
 	char *items;
 	int64_t count, room;
-} zane_list;
+} zane_list ZANE_ANYWHERE;
 #define ZL_ITEMS(l) ((l)->items)
 #define ZL_SET_ITEMS(l, p) ((l)->items = (p))
 #define ZL_MAKE(p, c, r) ((zane_list){ (p), (c), (r) })

@@ -389,13 +389,20 @@ let semantics () =
 
 let parts = [ "main"; "arena"; "region"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "held"; "files"; "tier" ]
 
+(* The flags a runtime test is built with beside the flags every test shares: traps on
+   unaligned accesses for the test of handles inside packed structs. *)
+let runtime_flags = function
+  | "unaligned" -> "-fsanitize=alignment -fsanitize-trap=alignment "
+  (* Default: a test is built with the shared flags alone unless it is named above. *)
+  | _ -> ""
+
 let runtime () =
   let sources = String.concat " " (List.map (Printf.sprintf "../../runtime/%s.c") parts) in
   List.iter
     (fun name ->
       Printf.printf
-        "(rule\n (deps %s.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h %s)\n (targets %s.exe)\n (action\n  (run %%{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -pthread -I ../../runtime -o %s.exe %s.c\n   %s)))\n\n"
-        name sources name name name sources;
+        "(rule\n (deps %s.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h %s)\n (targets %s.exe)\n (action\n  (run %%{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 %s-pthread -I ../../runtime -o %s.exe %s.c\n   %s)))\n\n"
+        name sources name (runtime_flags name) name name sources;
       Printf.printf "(rule\n (action\n  (with-stdout-to\n   %s.out.actual\n   (run ./%s.exe))))\n\n" name
         name;
       diff (name ^ ".out") (name ^ ".out.actual"))
