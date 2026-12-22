@@ -1478,7 +1478,7 @@ An exported lambda has entry-point rights in every build (`packages.md`
 §8.4): pass 5 checks its body as it checks `main`'s, with its capability
 parameters writable (`Entry_points`, `Entry_bodies`). A wrapper parameter
 is a type with exactly one capability constructor
-([`spec-divergences.md`](../spec-divergences.md) 27). The body first declares
+([`effects.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/effects.md) §6.1). The body first declares
 it as a local, made by a call of that constructor with the instance of each
 capability type it takes. The call is built typed and is not resolved, since
 the type's other constructors, or another package's, could accept the same

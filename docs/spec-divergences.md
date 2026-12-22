@@ -233,37 +233,9 @@ To reconcile the two, the compiler lends such an array as it lends a list
 of structs: in place when C lays the elements out as Zane does, and
 otherwise converted by a plan into a block of C's layout.
 
-## 27. A type is a wrapper by its capability constructors alone
-
-**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/effects.md#61-capabilities-must-be-passed-or-stored-explicitly)
-§6.1: a wrapper is "a type with exactly one constructor (`types.md` §3) whose only
-parameter is an `&` to a capability type and which declares no abort type".
-
-**Compiler** — a wrapper is a type with exactly one *capability
-constructor*: an unnamed one, positional or with fields, declared in the
-type's home package, whose every parameter is an `&` to a capability type.
-Any other constructor changes nothing: a named one, one that also takes
-another value, or one that another package declares
-([`types.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/types.md)
-§3.11), so no dependency can make a type stop being a wrapper. A
-capability constructor may take several capabilities, and the parameter
-resolves to each of them. A type with two capability constructors is an
-error as an entry point's parameter
-([`design/ffi.md`](design/ffi.md) ffi-F20). Two parameters of one entry
-point may resolve to one capability type, which the spec makes an error.
-Spec [#344](https://github.com/zane-lang/spec/pull/344), open and not
-merged, states the compiler's rule
-([`effects.md`](https://github.com/zane-lang/spec/blob/9ff3fd1/spec/effects.md) §6.1).
-
-A program observes the difference when a wrapper's type declares another
-constructor or takes several capabilities, or when two parameters of an
-entry point reach one capability.
-
----
-
 ## 28. Concurrent accesses to one capability are not all serialized
 
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/6062dcd/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
 §4.5: of two concurrent accesses to the same capability-backed state,
 "read/write: serialized" and "write/write: serialized", and "The compiler
 enforces this from effect signatures; the programmer does not add locks."
@@ -283,7 +255,7 @@ time:
   beside the body that started the pool.
 
 Each happens with one capability parameter in each entry point, and so does not depend on
-two parameters that reach one capability (27).
+two parameters that reach one capability.
 
 The compiler's own capabilities are affected in part. Each `print` of the
 console holds the output's mutex, and each resize of the thread pool holds
