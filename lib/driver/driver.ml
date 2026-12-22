@@ -520,6 +520,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | F.Unit -> Foreign.Glue.Unit
         | F.Terminated -> Foreign.Glue.Terminated
         | F.Converted p -> Foreign.Glue.Converted (plan p)
+        | F.Elements { size; align } -> Foreign.Glue.Elements { size; align }
         | F.View | F.Address | F.Value | F.Handle | F.Function -> Foreign.Glue.Same
       in
       let entry ?(label = fun (t : F.t) -> t.F.thunk) (t : F.t) =

@@ -219,7 +219,10 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
      whatever the handle's (Codegen.Emit). *)
   | _ when Types.is_list t -> ( match plan () with Some plan -> Foreign.Converted plan | None -> Foreign.View)
   | _ when Types.is_text t -> Foreign.View
-  | _ when Option.is_some (Types.array_of t) -> Foreign.Address
+  | _ when Option.is_some (Types.array_of t) -> (
+      match Nodes.Ty.size_align (ty st span t) with
+      | 0, _ | _, 1 -> Foreign.Address
+      | size, align -> Foreign.Elements { size; align })
   (* A function value hands C its lambda's C entry (ffi-F11), which only a
      lambda of a type that [c_signature] accepts has. *)
   | Tty.Verb fv when Option.is_some (c_signature st span fv) -> Foreign.Function
@@ -301,9 +304,9 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
       | _ -> Diagnostic.bug ~span "lowering: a foreign verb's parameter has no slot"
     in
     match (crossing st span p.T.Local.ty, value.Expr.node) with
-    (* An array is lent where it is (ffi-F10): C reads it through its address. *)
-    | Foreign.Address, Expr.Local id -> (Foreign.Address, { Expr.node = Expr.Address id; ty = Nodes.Ty.Ptr })
-    | Foreign.Address, Expr.Deref p -> (Foreign.Address, p)
+    (* A place is passed by its address, an array's included (ffi-F10). *)
+    | ((Foreign.Address | Foreign.Elements _) as c), Expr.Local id -> (c, { Expr.node = Expr.Address id; ty = Nodes.Ty.Ptr })
+    | ((Foreign.Address | Foreign.Elements _) as c), Expr.Deref p -> (c, p)
     (* A struct goes in C's layout, its fields in declaration order. *)
     (* Default: only a value-crossing struct is laid out for C; any other crossing passes the value
        as it is. *)

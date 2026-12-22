@@ -1,0 +1,86 @@
+/// Arrays inside packed values lent to C (ffi.md §3.4): a struct C would pad
+/// is packed (docs/design/lowering.md low-L5), so in a list of them an
+/// array's elements lie at any byte, and C is given an aligned copy of an
+/// array that starts where it could not read its elements. C reports how
+/// far each address is from a multiple of its element's alignment, always 0,
+/// and reads the elements: a member of a list's elements, a struct's member
+/// inside another, and an array of
+/// `F32`s. A string C returns from inside the copy outlives it.
+package packedArrays;
+
+alias Unit = @primitives$Unit;
+alias Bool = @primitives$Bool;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+alias String = @primitives$String;
+
+/// 25 bytes, so the second in a list starts at byte 25.
+type Row = struct {
+	cells @primitives$Array[I64, 3];
+	live Bool;
+}
+
+Row(n I64, live Bool) => init{
+	cells = @primitives$Array([n, @operators$add(n, I64(1)), @operators$add(n, I64(2))]);
+	live;
+}
+
+type Pair = struct {
+	left Row;
+	right Row;
+}
+
+Pair(left Row, right Row) => init{ left; right; }
+
+type Marks = struct {
+	letters @primitives$Array[I32, 1];
+	weights @primitives$Array[F32, 2];
+	set Bool;
+}
+
+Marks(letter I32, set Bool) => init{
+	letters = @primitives$Array([letter]);
+	weights = @primitives$Array([F32(1.0), F32(2.0)]);
+	set;
+}
+
+I64 misplaced(xs @primitives$Array[I64, 3]) foreign "misplaced";
+I64 misplacedFloats(xs @primitives$Array[F32, 2]) foreign "misplaced_floats";
+I64 total(xs @primitives$Array[I64, 3], ys @primitives$Array[I64, 3]) foreign "total";
+String firstBytes(xs @primitives$Array[I32, 1]) foreign "first_bytes";
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(out Out) {
+	yes Bool = @operators$lessThan(I64(1), I64(2));
+	rows @primitives$List[Row] = @primitives$List(Row);
+	rows!push(Row(I64(1), yes));
+	rows!push(Row(I64(4), yes));
+	rows!push(Row(I64(7), yes));
+	i I64 = I64(1);
+	@controlflow$repeat(I64(3), {
+		out!show(String(misplaced(rows[i].cells)));
+		out!show(String(total(rows[i].cells, rows[I64(1)].cells)));
+		i = @operators$add(i, I64(1));
+	});
+	pair Pair(rows[I64(1)], rows[I64(2)]);
+	out!show(String(misplaced(pair.right.cells)));
+	out!show(String(total(pair.left.cells, pair.right.cells)));
+	marks @primitives$List[Marks] = @primitives$List(Marks);
+	marks!push(Marks(I32(1684234849), yes));
+	marks!push(Marks(I32(1751606885), yes));
+	out!show(String(misplacedFloats(marks[I64(2)].weights)));
+	out!show(firstBytes(marks[I64(2)].letters));
+	return Unit();
+}

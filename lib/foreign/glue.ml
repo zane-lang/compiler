@@ -34,9 +34,24 @@ type plan = { top : layout; structs : layout list }
    Zane type whose C type is given, which C converts to its own, a `Bool`
    as a byte, `Unit` as no value, a string's handle as a `const char *` to
    its bytes and a NUL, a string C returns as a `zane_bytes`, a value in
-   Zane's layout that the thunk converts by a plan, and any other as the C
-   type itself. *)
-type kind = Scalar of string | Bool | Unit | Terminated | Text | Same | Converted of plan
+   Zane's layout that the thunk converts by a plan, the address of an array
+   of [size] bytes, which the thunk copies unless it is a multiple of
+   [align], and any other as the C type itself. *)
+type kind =
+  | Scalar of string
+  | Bool
+  | Unit
+  | Terminated
+  | Text
+  | Same
+  | Converted of plan
+  | Elements of { size : int; align : int }
+
+(* Whether the thunk may take blocks for the argument, which it frees once
+   the call returns. *)
+let keeps = function
+  | Converted _ | Elements _ -> true
+  | Scalar _ | Bool | Unit | Terminated | Text | Same -> false
 
 (* A thunk: its label, which is its symbol after the target's global
    prefix, the C function it calls, and how each argument and the result
@@ -186,7 +201,7 @@ let thunk n (e : entry) (f : C_interface.func) =
   let line fmt = Printf.ksprintf (fun s -> Buffer.add_string b s; Buffer.add_char b '\n') fmt in
   let name = Printf.sprintf "__zane_thunk_%d" n in
   List.iteri (fun i k -> match k with Converted plan -> Buffer.add_string b (converters ~name:(to_c_name n i) ~to_c:true plan) | _ -> ()) e.params;
-  let converted = List.exists (function Converted _ -> true | _ -> false) e.params in
+  let kept = List.exists keeps e.params in
   line "void %s(void *const *__zane_args, void *__zane_result) __asm__(\"%s\");" name (escaped e.label);
   line "void %s(void *const *__zane_args, void *__zane_result) {" name;
   List.iteri (fun i s -> line "  typedef __typeof__(%s) __zane_p%d;" s i) f.C_interface.spelled;
@@ -195,7 +210,7 @@ let thunk n (e : entry) (f : C_interface.func) =
      local's type is the parameter's without a `const` the header gives
      it, which a comma expression's value drops, since the conversion
      writes it. *)
-  if converted then line "  void *__zane_k = 0;";
+  if kept then line "  void *__zane_k = 0;";
   List.iteri
     (fun i k ->
       match k with
@@ -203,6 +218,12 @@ let thunk n (e : entry) (f : C_interface.func) =
           line "  __typeof__(((void)0, *(__zane_p%d *)0)) __zane_v%d;" i i;
           line "  __builtin_memset(&__zane_v%d, 0, sizeof __zane_v%d);" i i;
           line "  %s((const unsigned char *)__zane_args[%d], (unsigned char *)&__zane_v%d, &__zane_k);" (to_c_name n i) i i
+      (* An array (spec ffi.md §3.4), copied when it lies at an address C
+         may not read its elements at. A kept block is aligned to 16. *)
+      | Elements { size; align } ->
+          line "  const void *__zane_e%d = *(const void *const *)__zane_args[%d];" i i;
+          line "  if ((__UINTPTR_TYPE__)__zane_e%d & %d)" i (align - 1);
+          line "    __zane_e%d = __builtin_memcpy(__zane_keep(&__zane_k, %d), __zane_e%d, %d);" i size i size
       | _ -> ())
     e.params;
   (* A terminated string (spec ffi.md §3.4): its handle's bytes and
@@ -228,6 +249,7 @@ let thunk n (e : entry) (f : C_interface.func) =
     | Bool -> Printf.sprintf "(__zane_p%d)(*(const unsigned char *)__zane_args[%d] & 1)" i i
     | Same | Unit | Text -> Printf.sprintf "*(const __zane_p%d *)__zane_args[%d]" i i
     | Converted _ -> Printf.sprintf "__zane_v%d" i
+    | Elements _ -> Printf.sprintf "(__zane_p%d)__zane_e%d" i i
   in
   let call = Printf.sprintf "%s(%s)" e.c_function (String.concat ", " (List.mapi arg e.params)) in
   (match e.result with
@@ -238,11 +260,11 @@ let thunk n (e : entry) (f : C_interface.func) =
   | Unit -> line "  %s;" call
   | Scalar c -> line "  *(%s *)__zane_result = (%s)%s;" c c call
   | Bool -> line "  *(unsigned char *)__zane_result = (unsigned char)(%s != 0);" call
-  | Same | Terminated | Text | Converted _ ->
+  | Same | Terminated | Text | Converted _ | Elements _ ->
       line "  typedef __typeof__(%s) __zane_r;" f.C_interface.spelled_result;
       line "  __zane_r __zane_value = %s;" call;
       (* A string C returns from inside a terminated argument's copy, or
-         from inside a block a conversion took, either of which is freed or
+         from inside a block the thunk took, either of which is freed or
          whose frame ends as the thunk returns, is moved into a block the
          runtime takes as it is (ffi-F10). The view is read through a
          struct of the glue's own, since a header's `zane_bytes` is checked
@@ -259,7 +281,7 @@ let thunk n (e : entry) (f : C_interface.func) =
                  ]
                else [])
              e.params)
-        @ if converted then [ "__zane_kept(__zane_k, __zane_v.__zane_d)" ] else []
+        @ if kept then [ "__zane_kept(__zane_k, __zane_v.__zane_d)" ] else []
       in
       if e.result = Text && inside <> [] then begin
         line "  struct { const uint8_t *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_v;";
@@ -277,7 +299,7 @@ let thunk n (e : entry) (f : C_interface.func) =
       if k = Terminated then
         line "  if (__zane_c%d != __zane_s%d) __builtin_free(__zane_c%d);" i i i)
     e.params;
-  if converted then line "  __zane_release(__zane_k);";
+  if kept then line "  __zane_release(__zane_k);";
   line "}";
   Buffer.contents b
 
@@ -299,7 +321,7 @@ let file ~header (entries : (entry * C_interface.func) list) =
   Buffer.add_string b "uint8_t *zane_bytes_alloc(__SIZE_TYPE__ __zane_size);\n";
   let called = List.sort_uniq compare (List.map (fun ((e : entry), _) -> e.c_function) entries) in
   List.iter (fun c -> Buffer.add_string b (Printf.sprintf "#undef %s\n" c)) called;
-  if List.exists (fun ((e : entry), _) -> List.exists (function Converted _ -> true | _ -> false) e.params) entries then
+  if List.exists (fun ((e : entry), _) -> List.exists keeps e.params) entries then
     Buffer.add_string b keeping;
   List.iteri (fun n (e, f) -> Buffer.add_string b (thunk n e f)) entries;
   Buffer.contents b

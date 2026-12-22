@@ -315,6 +315,7 @@ let crossing = function
   | Foreign.View -> "view"
   | Foreign.Terminated -> "terminated"
   | Foreign.Address -> "address"
+  | Foreign.Elements { size; align } -> Printf.sprintf "elements @%d (%d bytes)" align size
   | Foreign.Value -> "value"
   | Foreign.Handle -> "handle"
   | Foreign.Function -> "function"

@@ -5,8 +5,8 @@
    [stopping] must stop the evaluator rather than fold: undefined behavior,
    `volatile` and atomic accesses, a fast-math flag, a thread-local
    variable, an integer wider than 64 bits (a switch on one read as
-   unmodelled), a weak declaration's address, an address's number, an
-   address moved further than any allocation spans or compared from
+   unmodelled), a weak declaration's address, an address's number
+   or bits past its alignment, an address moved further than any allocation spans or compared from
    outside its allocation, an address used after its storage ended (a
    `byval` copy's after its call, a freed block's), a C function
    with no body, a zero-sized allocation, and a spent budget; and the sign-only
@@ -74,6 +74,7 @@ ll t_struct(ll a, ll b) { struct point p = make(a, b); struct point q = p; q.x +
 struct wide { ll v[8]; };
 static ll ends(struct wide w) { w.v[0] += 1; return w.v[0] + w.v[7]; }
 ll t_byval(ll a, ll b) { struct wide w = { { a } }; w.v[7] = b; ll s = 0; for (int i = 0; i < 10; i++) s += ends(w); return s + w.v[0]; }
+ll t_aligned(ll a, ll b) { ll xs[4]; return (ll)((uintptr_t)&xs[a & 3] & 7) + 10 * (ll)((uintptr_t)((char *)xs + (b & 7)) & 7); }
 static const int16_t table[] = { 3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5 };
 ll t_table(ll a, ll b) { return table[a % 11] * 10 + table[b % 11]; }
 static ll counter = 10;
@@ -151,6 +152,7 @@ let cases =
     ("t_realloc", [ (3L, 5L) ]);
     ("t_pointers", [ (4L, 9L) ]);
     ("t_address_bits", [ (4L, 9L) ]);
+    ("t_aligned", [ (0L, 0L); (3L, 5L) ]);
     ("t_function_pointer", [ (7L, -2L) ]);
     ("t_bit_builtins", [ (0x12345678L, 0L); (-1L, 1024L) ]);
     ("t_rotate", [ (0x80000001L, 1L); (0x12345678L, 0L); (0x12345678L, 13L) ]);
@@ -182,7 +184,7 @@ ll s_volatile(ll a, ll b) { volatile ll x = a; return x + b; }
 ll s_atomic(ll a, ll b) { ll x = a; return __atomic_load_n(&x, __ATOMIC_SEQ_CST) + b; }
 ll s_address_number(ll a, ll b) { ll x = a; return (ll)(uintptr_t)&x + b; }
 ll s_address_order(ll a, ll b) { ll x = a, y = b; return &x < &y; }
-ll s_address_mask(ll a, ll b) { ll x = a; return ((uintptr_t)&x & 7) + b; }
+ll s_address_mask(ll a, ll b) { ll x = a; return ((uintptr_t)&x & 4095) + b; }
 ll s_address_truncated(ll a, ll b) { ll x = a; return (int)(uintptr_t)&x + b; }
 ll s_no_body(ll a, ll b) { double r = sin((double)a); return (ll)r + b; }
 ll s_zero_malloc(ll a, ll b) { void *p = malloc((size_t)a); free(p); return b; }

@@ -48,15 +48,15 @@
     │   ├── symbol: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64]).ffi
     │   ├── package: app
     │   ├── calls: sum
-    │   ├── params[0]: address
+    │   ├── params[0]: elements @8 (32 bytes)
     │   ├── params[1]: view
     │   └── result: f64
     ├── thunks[6] > thunk:
     │   ├── symbol: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4]).ffi
     │   ├── package: app
     │   ├── calls: same
-    │   ├── params[0]: address
-    │   ├── params[1]: address
+    │   ├── params[0]: elements @8 (32 bytes)
+    │   ├── params[1]: elements @8 (32 bytes)
     │   └── result: bool
     ├── thunks[7] > thunk:
     │   ├── symbol: app$greet(%primitives$String).ffi

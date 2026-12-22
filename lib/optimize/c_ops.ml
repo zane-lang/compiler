@@ -100,6 +100,12 @@ let rec binary_int opcode flags a b =
   | "add", Addr (bits, p), Int (_, y) | "add", Int (_, y), Addr (bits, p) -> Addr (bits, moved p (sext bits y))
   | "sub", Addr (bits, p), Int (_, y) -> Addr (bits, moved p (Int64.neg (sext bits y)))
   | "sub", Addr (bits, p), Addr (_, q) when p.alloc == q.alloc -> int bits (Int64.of_int (p.off - q.off))
+  (* The low bits of an address, as a test of its alignment reads them: its
+     allocation starts at a multiple of the allocation's alignment, a power
+     of two, so the bits below that are the offset's. *)
+  | "and", Addr (bits, p), Int (_, m) | "and", Int (_, m), Addr (bits, p)
+    when (not p.alloc.freed) && Int64.unsigned_compare m (Int64.of_int p.alloc.align) < 0 ->
+      int bits (Int64.logand (Int64.of_int p.off) m)
   | _, (Addr _ | Ptr _ | Null | Wild _), _ | _, _, (Addr _ | Ptr _ | Null | Wild _) -> stop number
   | _, Sign _, _ | _, _, Sign _ -> stop sign_only
   | _, Vec xs, Vec ys -> Vec (Array.map2 (binary_int opcode flags) xs ys)
