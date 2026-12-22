@@ -91,9 +91,22 @@ void zane_main(void) {
 	zane_text_f64(&formatted, DBL_TRUE_MIN);
 	check(holds(&formatted, "5e-324"));
 	zane_end((char *)&formatted, &text_type);
+	/* A decimal tie rounds to the even digit. */
+	zane_text_f32(&formatted, 446295.125f);
+	check(holds(&formatted, "446295.12"));
+	zane_end((char *)&formatted, &text_type);
+	/* Fixed notation writes an integer's own digits. */
+	zane_text_f32(&formatted, 123456792.0f);
+	check(holds(&formatted, "123456792"));
+	zane_end((char *)&formatted, &text_type);
+	/* 5.684341886080802e-14 also reads back as 2^-44, but it is not the
+	   nearest number with 16 digits. */
+	zane_text_f64(&formatted, 0x1p-44);
+	check(holds(&formatted, "5.6843418860808015e-14"));
+	zane_end((char *)&formatted, &text_type);
 
 	/* Exercise a comma decimal separator where available. Formatting keeps
-	   '.' and restores the host's locale; standard CI may have only C. */
+	   '.' and leaves the host's locale alone; standard CI may have only C. */
 	int locale_ok = 1;
 	const char *locales[] = { "de_DE.UTF-8", "de_DE.utf8", "German_Germany.1252" };
 	for (size_t i = 0; i < sizeof locales / sizeof *locales; i++) {

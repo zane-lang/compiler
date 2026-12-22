@@ -11,7 +11,7 @@ https://github.com/zane-lang/compiler. The included `pixi.lock`, which pins
 its conda-forge toolchain, and the OCaml bootstrap pins describe how it was
 built. The license
 notices of LLVM, OCaml, Coda and the OCaml libraries listed below,
-LGPL-2.1, and the GCC runtime exception are included here.
+Ryū, LGPL-2.1, and the GCC runtime exception are included here.
 
 The archive also includes:
 
@@ -21,6 +21,10 @@ The archive also includes:
 - LLVM's OCaml bindings (Apache-2.0 with LLVM exceptions), built into the
   compiler from the copy of LLVM 21.1.8's `llvm/bindings/ocaml` at
   `vendor/llvm-ocaml`
+- Ryū's digit search (Boost Software License 1.0), adapted in the runtime's
+  `ryu.c`, which every program that writes a float as text contains. A
+  compiled program needs no notice under that license:
+  https://github.com/ulfjack/ryu
 - Coda's parser and OCaml binding (MIT), built into the compiler from the
   submodule at `vendor/coda`: https://github.com/zane-lang/coda
 - OCaml libraries built into the compiler:

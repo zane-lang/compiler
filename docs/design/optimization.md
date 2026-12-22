@@ -502,10 +502,10 @@ request that makes either build of a program more than 1% slower
 ([`tests/perf/README.md`](../../tests/perf/README.md)).
 
 `tests/differential/` holds the two differential tests. `runtime_corpus.ml`
-makes about 21,500 runtime calls with the evaluator and the same calls in C,
+makes about 23,900 runtime calls with the evaluator and the same calls in C,
 linked with the runtime's parts, and requires equal output: integer and
 float edges, 2,000 random bit patterns of each float width for the shortest
-text, every malformed number text, texts with zero bytes, and lists of up
+text, every power of two of each width, every malformed number text, texts with zero bytes, and lists of up
 to 1,000 elements. Every runtime function whose class is not input is in its
 corpus or is one that codegen calls only for a node. `agreement.ml` runs whole
 programs' `main` in the evaluator and requires their native builds,

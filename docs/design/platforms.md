@@ -194,12 +194,13 @@ as it does everywhere else, and the program's arguments are read from
 `GetCommandLineW` through `CommandLineToArgvW` and converted from UTF-16 to
 UTF-8 (effects.md §6.6), which links the program with shell32. The program
 is linked with `--stack` for an 8 MiB main thread, where the linker would
-give it 1 MiB. Scalar float
-formatting and `parseF64` also use explicit C numeric-locale CRT calls (a
+give it 1 MiB. `parseF64` uses an
+explicit C numeric-locale CRT call (a
 `parseF64` of at most 19 digits that rounds exactly with one division is read
 by the runtime itself, with no CRT call); POSIX temporarily selects that
 locale on the calling thread. Both leave the host's
-locale intact.
+locale intact. The runtime writes a float's text itself, with the digit
+search of Ryū (`runtime/ryu.c`), so the text depends on no C library.
 
 A target is spelled as `zig cc` reads it, such as `x86_64-windows-gnu`. The
 compiler hands LLVM that triple's normal form, `x86_64-unknown-windows-gnu`,

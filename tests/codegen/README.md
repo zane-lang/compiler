@@ -454,17 +454,17 @@ makes of them.
   texts shorter than a block and longer than several, finding the first
   position counted from 1 or 0; and hashes equal strings made apart alike
   with `hashBytes`.
-- `files` is the program's files (effects.md §6.7), in a directory named
-  from the monotonic clock so that the builds the suite runs at once each
-  work in their own: a file written, read back, appended to, emptied and
-  made by an append, the file kind of each path, a directory listed in
-  bytewise order with a directory among its files and listed empty, a
-  rename over an existing file, each failure aborting with its code
-  (nothing there, a file listed as a directory, a full directory removed,
-  a path with a zero byte), and everything removed again; and, in a
-  `comptime` call, the build machine's files: the fixture's own source,
-  its directory and a missing file, read from the directory the build runs
-  in.
+- `files` is the program's files (effects.md §6.7), in a directory named from
+  the monotonic clock and the number of the attempt; a program that finds the
+  name taken makes another attempt, and stops with `failed with 3` after 100,
+  so that the builds the suite runs at once each work in their own: a file
+  written, read back, appended to, emptied and made by an append, the file kind
+  of each path, a directory listed in bytewise order with a directory among its
+  files and listed empty, a rename over an existing file, each failure aborting
+  with its code (nothing there, a file listed as a directory, a full directory
+  removed, a path with a zero byte), and everything removed again; and, in a
+  `comptime` call, the build machine's files: the fixture's own source, its
+  directory and a missing file, read from the directory the build runs in.
 - `mapEntries` reads a map literal's keys and values as lists
   (generics.md §8.7): one element per entry written, a repeated key
   included, in written order; each entry run once, key before value, though

@@ -11,9 +11,12 @@
    elements read at their ends.
 
    The corpus size: about 2,000 seeded random bit patterns of each float
-   width exercise the shortest-text search, which no list of edges covers;
+   width exercise the shortest-text search, which no list of edges covers.
+   Every power of two of each width is in the corpus, because the next float
+   below one is nearer than the next above, and runtime/ryu.c treats those
+   floats apart;
    every other part is an edge list, or all pairs of one. The whole corpus
-   is about 21,500 calls, which both sides make in about 0.3 seconds, so
+   is about 23,900 calls, which both sides make in about 0.3 seconds, so
    the test stays fast enough for every CI run.
 
    A call with an index or range out of bounds makes the runtime stop the
@@ -102,6 +105,13 @@ let singles =
   let edges = List.concat_map (fun f -> [ single f; Float.neg (single f) ]) edges in
   edges @ List.init 2000 (fun _ -> Int32.float_of_bits (Random.State.bits32 random))
 
+let powers_of_two least greatest = List.init (greatest - least + 1) (fun k -> Float.ldexp 1. (least + k))
+
+(* Decimal ties, which round to the even digit, and integers whose fixed
+   notation has more digits than their shortest text. *)
+let tied_singles = [ 446295.125; 446295.375; 123456792.; 999999936.; 1000000000. ]
+let tied_doubles = [ 9007199254740994.; 12345678901234568.; 99999999999999984.; 4503599627370497.5 ]
+
 let numeric_texts =
   let malformed =
     [ ""; "-"; "+5"; " 5"; "5 "; "1_000"; "0x10"; "3."; ".5"; "1e5"; "1E5"; "nan"; "inf"; "-inf"; "--1"; "1-";
@@ -152,8 +162,8 @@ let corpus =
     [
       List.map (fun n -> Text_i32 (Cgt.Machine.wrap Ty.I32 n)) integers;
       List.map (fun n -> Text_i64 n) integers;
-      List.map (fun f -> Text_f32 f) singles;
-      List.map (fun f -> Text_f64 f) doubles;
+      List.map (fun f -> Text_f32 f) (singles @ tied_singles @ powers_of_two (-149) 127);
+      List.map (fun f -> Text_f64 f) (doubles @ tied_doubles @ powers_of_two (-1074) 1023);
       List.map (fun s -> Parse_i64 s) numeric_texts;
       List.map (fun s -> Parse_f64 s) numeric_texts;
       List.concat_map
