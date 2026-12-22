@@ -547,8 +547,8 @@ holds and writes one module: every instance, every non-generic verb, every
 lifted lambda. It takes the code to lower from the same list of bodies the
 analyses walk (`Tst.Bodies.all`, [`semantics.md`](semantics.md) §3). A
 package does not reach codegen as a unit of its own.
-[`separate-compilation.md`](separate-compilation.md) designs one object per
-package, which a library's prebuilt release needs.
+[`separate-compilation.md`](separate-compilation.md) describes one object
+per package, which a library's prebuilt release needs.
 
 **low-L16. Constants live in the program's scope.** A package constant is
 evaluated once, in dependency order, into the program's own scope, before
@@ -889,14 +889,15 @@ The binary takes the same `--package` flags as the semantic views:
 | `--ll` | prints the LLVM module |
 | `--build OUT` | builds the program into the executable `OUT` |
 | `--library OUT` | builds a plugin package, a root without `main` that carries an export line or declares an exported lambda, into the dynamic library at the path `OUT`, whose extension the caller chooses, linked with the runtime compiled for one, offering its exports ([`ffi.md`](ffi.md) ffi-F20, ffi-F21) |
-| `--object OUT` | writes the object file `OUT` of the project's own packages, with no runtime and no link ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside it `STEM.c.hashes`, the file of their C modules' hashes when they have any, and `STEM.c.N.o`, the objects of their C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
+| `--object OUT` | writes the object file `OUT` of the project's first package, with no runtime and no link, and, with `--no-root`, the object file `STEM.PATH.o` of each other package of the project ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside each object, under that object's own `STEM`, `STEM.c.hashes`, the file of its C modules' hashes when it has any, and `STEM.c.N.o`, the objects of its C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
 | `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) tier-T1, tier-T4, tier-T5) |
 | `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |
 | `--program-write-backs FILE` | with `--no-root` and `--cgt`, `--ll` or `--object`, lowers the library for the one program whose places `FILE` names, reading every other place plainly (§9, "Snapshots") |
 | `--stamp PATH=STAMP` | names the symbols of the package at `PATH` with `STAMP`, as `--package STAMPPATH=DIR` does; a dependency given one arrives as objects of its own, so its verbs are declared rather than lowered (sep-C1, sep-C6, sep-C10) |
 | `--import PACKAGE:PATH=PACKAGE` | the package the first imports by the import path `PATH`, `pkg` or `key.pkg`, each package named by its identity (sep-C10) |
-| `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are (sep-C7) |
+| `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are, unless it holds a package the build does not reach (sep-C7) |
+| `--reached OUT` | writes the identities of the packages the build reaches, a line each, and builds nothing ([`separate-compilation.md`](separate-compilation.md) sep-C13) |
 | `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)) |
 | `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
 | `--fixed-region BYTES` | the size of the main context's range of frames, a whole number of MiB, 256 MiB when absent (§9) |

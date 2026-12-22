@@ -34,7 +34,7 @@ mispredicted branches as they were.
     tests/perf/run --promote                  # write golden/NAME.out from this build
 
 A program's library packages are a dependency compiled from source, as
-`zane` compiles one: into one object of their own, unoptimized and with a
+`zane` compiles one: into objects of their own, unoptimized and with a
 stamp, for the program alone, from the file of the places it writes back
 into (docs/design/lowering.md §9, "Snapshots"), and linked with each build.
 
@@ -109,7 +109,7 @@ def libraries(name):
 
 def library_object(zanec, name, work, build):
     """The `--link` flags for program `name`'s library packages: their
-    object, built for the program as `zane` builds a dependency from source,
+    objects, built for the program as `zane` builds a dependency from source,
     into *work* beside *build*'s, or why it could not be built."""
     libs = libraries(name)
     if not libs:
@@ -120,7 +120,7 @@ def library_object(zanec, name, work, build):
         built = subprocess.run(command, capture_output=True, text=True)
         if built.returncode:
             return None, f"its library failed to build:\n{built.stdout}{built.stderr}"
-    return ["--link", obj], None
+    return [flag for o in sorted(work.glob(f"{name}.{build}.lib*.o")) for flag in ("--link", o)], None
 
 
 def totals(profile):

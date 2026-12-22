@@ -36,7 +36,9 @@ type write_backs
 
 (** The program, lowered from the root package's `main`, or from every
     function, lambda constant and handle type of the project's own packages
-    when the build is a [library]. Every build but a library's also lowers
+    when the build is a [library], or those of the first package when the
+    library's object holds that package [alone]
+    (docs/design/separate-compilation.md sep-C3). Every build but a library's also lowers
     the exported lambdas it gives C symbols. [plugin], false when absent,
     lowers a plugin package's root, which declares no `main` (packages.md
     §8.1), from its exported lambdas alone, with no entry; a caller passes
@@ -52,6 +54,7 @@ type write_backs
 val lower :
   ?library:bool ->
   ?plugin:bool ->
+  ?alone:bool ->
   ?import_bodies:bool ->
   ?foreign_roots:bool ->
   ?fixed_region:int ->

@@ -25,3 +25,4 @@
 0000000000000280 (__DATA,__data) weak external _v1.0.1%3f9a1c02b7e4d6a8%geometry$unit.state
 0000000000000288 (__DATA,__const) non-external _v1.0.1%3f9a1c02b7e4d6a8%geometry$double.c.address
 0000000000000290 (__DATA,__const) non-external _v1.0.1%3f9a1c02b7e4d6a8%geometry$entry v1.0.1%3f9a1c02b7e4d6a8%geometry$same[%primitives$I64](%primitives$I64)$lambda1.address
+0000000000000298 (__TEXT,__const) external _v1.0.1%3f9a1c02b7e4d6a8%geometry$%object

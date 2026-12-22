@@ -1,7 +1,6 @@
-/// A library that uses another, built with it into one object: what atlas
-/// declares carries the placeholder and is exported, and what it reaches in
-/// geometry is local to the object, an instance of geometry's generic at
-/// atlas's own type included.
+/// A library that uses another, built with it into an object for each: what
+/// atlas declares carries the placeholder and is exported, and an instance
+/// of geometry's generic at atlas's own type is shared.
 package atlas;
 
 import geometry;

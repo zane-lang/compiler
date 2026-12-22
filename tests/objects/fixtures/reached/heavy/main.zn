@@ -1,0 +1,16 @@
+/// A program that imports `parts.native`.
+package heavy;
+
+import parts.native;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit main(out Out) {
+	out.console!print(String(native$far()));
+	out.console!print(String.escaped("\n"));
+	return Unit();
+}

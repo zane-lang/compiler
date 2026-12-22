@@ -169,7 +169,9 @@ program value such as the console an entry point receives holds
   before its package's name, in its verbs' names and in its types' names
   wherever a symbol names one: `!geometry$sum(this !geometry$Point)`. Its
   verbs are exported, the instances of its generics are shared, and what it
-  reaches in other packages is local
+  reaches in other packages is local. The object also defines a constant
+  named after its package, `!geometry$%object`, which marks it as
+  that package's object
   ([`separate-compilation.md`](separate-compilation.md) sep-C4, sep-C5).
 - A dependency given a stamp is named with it, and arrives as objects of its
   own: its verbs are declared, not defined, and an instance of its generics

@@ -139,8 +139,9 @@ date, or when a file cites a label no note defines.
 
 - **sep-C1** A compilation generates code for its first package and every package that shares its stamp.
 - **sep-C2** A dependency is read from source.
-- **sep-C3** `--object OUT` writes the project's object file.
+- **sep-C3** `--object OUT` writes an object file for each of the project's packages.
 - **sep-C10** A package is known by its identity, and imports through its own keys.
+- **sep-C13** A build holds only the packages it reaches.
 - **sep-C4** A generic instance is emitted where it is needed, and named by its home package.
 - **sep-C5** Every symbol a library defines carries the `!` placeholder.
 - **sep-C6** A reference to a dependency's symbol is written already stamped.

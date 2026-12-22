@@ -13,6 +13,7 @@
 00000000 a @feat.00
 00000000 r v1.0.1%3f9a1c02b7e4d6a8%geometry$double.c.address
 00000008 r v1.0.1%3f9a1c02b7e4d6a8%geometry$entry v1.0.1%3f9a1c02b7e4d6a8%geometry$same[%primitives$I64](%primitives$I64)$lambda1.address
+00000010 R v1.0.1%3f9a1c02b7e4d6a8%geometry$%object
 00000010 T v1.0.1%3f9a1c02b7e4d6a8%geometry$sum(this v1.0.1%3f9a1c02b7e4d6a8%geometry$Point)
 00000020 T v1.0.1%3f9a1c02b7e4d6a8%geometry$area(%primitives$I64, %primitives$I64)
 00000030 T v1.0.1%3f9a1c02b7e4d6a8%geometry$_product(%primitives$I64, %primitives$I64)

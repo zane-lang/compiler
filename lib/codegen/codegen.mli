@@ -122,8 +122,10 @@ type tier = Tiers.tier = Plain | Tier0 | Tier1
     optimizer when [optimize] or for [Tier1]. *)
 val prepare : ?target:string -> ?optimize:bool -> ?tier:tier -> Llvm.llmodule -> (unit, string) result
 
+(** An object file at the given path, which also defines the symbol
+    [marker], when given. *)
 val object_file :
-  ?target:string -> ?optimize:bool -> ?tier:tier -> Llvm.llmodule -> string -> (unit, string) result
+  ?target:string -> ?optimize:bool -> ?tier:tier -> ?marker:string -> Llvm.llmodule -> string -> (unit, string) result
 
 (** An executable at the given path, linked with the runtime and the objects
     in [link]. *)

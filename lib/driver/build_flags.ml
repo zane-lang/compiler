@@ -21,7 +21,7 @@ type regions = { fixed : int option; spawned : int option }
    them (`--decls`), or the whole typed tree (`--tst`). Past semantics it
    prints the code-generation tree (`--cgt`) or the LLVM module (`--ll`), or
    builds the program into an executable (`--build OUT`,
-   docs/design/lowering.md §7) or the root package into an object file
+   docs/design/lowering.md §7) or each library package into an object file
    (`--object OUT`, docs/design/separate-compilation.md sep-C3). A package's
    stamp puts the package's version and identity into its symbols (sep-C6).
    `--import` gives the package that each of a package's import keys names
@@ -42,7 +42,9 @@ type regions = { fixed : int option; spawned : int option }
    database of the C sources of the packages without a stamp, for an
    editor's C language server, and checks nothing (docs/design/ffi.md ffi-F2).
    `--url-archives OUT` writes the archives that the packages' `c.coda` files
-   have downloaded for the target, and reads no other file; `--archives DIR`
+   have downloaded for the target, and reads no other file; `--reached OUT`
+   writes the packages the build reaches, and reads their Zane files alone
+   (docs/design/separate-compilation.md sep-C13); `--archives DIR`
    names the directory that holds them for every other build (ffi-F4).
    `--write-backs OUT` writes the places that a program's spawned calls
    write back into, and `--program-write-backs FILE` gives a library's build
@@ -62,6 +64,7 @@ type view =
   | Tier_up of string
   | Compile_commands of string
   | Url_archives of string
+  | Reached of string
   | Write_backs of string
 
 (* Whether the build has a root package (packages.md §6.1): `--root` makes
@@ -252,6 +255,8 @@ let parse arguments =
         packages (Some (Compile_commands output)) build rest
     | "--url-archives" :: output :: rest when view = None && is_value output ->
         packages (Some (Url_archives output)) build rest
+    | "--reached" :: output :: rest when view = None && is_value output ->
+        packages (Some (Reached output)) build rest
     | "--archives" :: dir :: rest when build.archives = None && is_value dir ->
         packages view { build with archives = Some dir } rest
     | "--write-backs" :: output :: rest when view = None && is_value output ->
@@ -322,7 +327,7 @@ let parse arguments =
 let starts = function
   | ( "--package" | "--root" | "--no-root" | "--target" | "--optimize" | "--build" | "--library" | "--object" | "--stamp"
     | "--link" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
-    | "--compile-commands" | "--url-archives" | "--archives" | "--write-backs" | "--program-write-backs"
+    | "--compile-commands" | "--url-archives" | "--reached" | "--archives" | "--write-backs" | "--program-write-backs"
     | "--tiered" | "--tier-up" | "--comptime-readings"
     | "--decls" | "--tst" | "--cgt" | "--ll" ) -> true
   | _ -> false

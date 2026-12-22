@@ -1239,8 +1239,15 @@ let write_beside output objects =
    objects its C sources holding assembly were assembled into, renamed,
    are written beside it, and its archives are left to the consumer's
    link, which reads them itself, from the package's source or from the
-   downloaded files, and renames them (docs/design/ffi.md ffi-F15). *)
-let object_file ?target ?(optimize = false) ?tier m output =
+   downloaded files, and renames them (docs/design/ffi.md ffi-F15). The
+   object also defines the symbol [marker], when given, which names the
+   package the object holds. *)
+let object_file ?target ?(optimize = false) ?tier ?marker m output =
+  let define name =
+    let g = Llvm.define_global name (Llvm.const_null (Llvm.i8_type (Llvm.module_context m))) m in
+    Llvm.set_global_constant true g
+  in
+  Option.iter define marker;
   Result.bind (prepare_whole ?target ~optimize ?tier m) (fun (_, tm, _, (apart : Foreign_c.apart)) ->
       match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile output tm with
       | () -> write_beside output apart.objects

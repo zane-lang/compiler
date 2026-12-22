@@ -51,7 +51,7 @@ let print_usage () =
   prerr_endline "usage: zanec [--cst|--sst] (SOURCE|-)";
   prerr_endline
     "       zanec [--check|--decls|--tst|--cgt|--ll|--build OUT [--tiered]|--library OUT|--object OUT|--tier-up OUT";
-  prerr_endline "              |--compile-commands OUT|--url-archives OUT|--write-backs OUT]";
+  prerr_endline "              |--compile-commands OUT|--url-archives OUT|--reached OUT|--write-backs OUT]";
   prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
@@ -115,8 +115,10 @@ let run_file stage (filename, input) =
 
 let ( let* ) = Result.bind
 
-(* Lowering and codegen, once semantics has accepted the program. *)
-let generate ~plugin packages c_code build program =
+(* Lowering and codegen, once semantics has accepted the program. With
+   [alone], the object holds the first package of [packages] and no other
+   of its project (docs/design/separate-compilation.md sep-C3). *)
+let generate ?(alone = false) ~plugin packages c_code build program =
   let* () = match build.view with Object output -> Driver.check_object_output output | _ -> Ok () in
   let root = Option.value build.root ~default:true in
   let target = build.target and optimize = build.optimize and pack = build.pack and memoize = build.memoize in
@@ -125,7 +127,7 @@ let generate ~plugin packages c_code build program =
      the glue again to compare it. *)
   let compare_glue = optimize && build.c_hashes <> [] in
   let* cgt =
-    Driver.lower ~regions:build.regions ~compare_glue ?program_write_backs:build.program_write_backs ~plugin ~root packages
+    Driver.lower ~regions:build.regions ~compare_glue ?program_write_backs:build.program_write_backs ~plugin ~alone ~root packages
       program
   in
   (* The C is made from the lowered tree, whose thunks and function values
@@ -134,7 +136,7 @@ let generate ~plugin packages c_code build program =
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
-    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~root packages c_code cgt
+    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code cgt
   in
   (* A call marked `comptime` runs in every build, and may call into C, so
      a build with one makes the C before evaluating it. *)
@@ -171,10 +173,25 @@ let generate ~plugin packages c_code build program =
       Driver.tier_up ?target ~pack ~memoize ~c ~regions:build.regions cgt output
   | Object output ->
       let* c = c () in
-      let* () = Driver.object_file ?target ~pack ~memoize ~c ~regions:build.regions ~optimize cgt output in
-      let* () = Driver.write_hashes ~output (Driver.hashes_of packages c_code c) in
+      let* () = Driver.object_file ?target ~pack ~memoize ~c ~regions:build.regions ~root ~packages ~optimize cgt output in
+      let* () = Driver.write_hashes ~output (Driver.hashes_of ~alone packages c_code c) in
       Driver.write_arguments_marker ~output ~read:read_arguments
-  | Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Write_backs _ -> Ok ()
+  | Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _ | Write_backs _ -> Ok ()
+
+(* A library's object file for each package of its project, the first at the
+   path `--object` gives and each other beside it. A program's build then
+   links only those of the packages it reaches (sep-C7). *)
+let generate_objects packages c_code build program output =
+  let one (p : Tst.Assembly.package) output =
+    let packages, c_code, program = Driver.led_by p packages c_code program in
+    generate ~alone:true ~plugin:false packages c_code { build with Driver.Build_flags.view = Object output } program
+  in
+  List.fold_left
+    (fun result (p, output) ->
+      let* () = result in
+      one p output)
+    (Ok ())
+    (Driver.library_objects packages output)
 
 (* Without `--root` or `--no-root`, the root needs its `main`, or the
    exports of a plugin package, once the program is lowered, since lowering
@@ -182,13 +199,13 @@ let generate ~plugin packages c_code build program =
 let needs_entry build =
   match (build.root, build.view) with
   | Some true, _ | None, (Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _) -> true
-  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _) -> false
+  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _) -> false
 
 (* What the view builds the root into. *)
 let built_into = function
   | Build _ | Object _ | Tier_up _ -> `Executable
   | Library _ -> `Library
-  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Url_archives _ | Write_backs _ -> `Other
+  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Url_archives _ | Reached _ | Write_backs _ -> `Other
 
 (* No tree is printed when semantics found a problem, since neither tree view
    can show a tree with holes in it. *)
@@ -199,16 +216,19 @@ let run_packages build =
   Cgt.Ref32.library := (match build.view with Library _ -> true | _ -> false);
   let* () = match build.view with Build _ | Library _ | Tier_up _ -> Driver.buildable build.root | _ -> Ok () in
   let root = Option.value build.root ~default:true in
-  let assembled () = Driver.assemble ~root ~imports:build.imports ~stamps:build.stamps build.packages in
+  let assembled ?(reached = true) () = Driver.assemble ~root ~imports:build.imports ~reached ~stamps:build.stamps build.packages in
   match build.view with
-  (* This view reads no Zane source, so nothing is assembled. *)
   | Url_archives output -> Driver.url_archives ?target:build.target ~stamps:build.stamps build.packages output
+  | Reached output ->
+      let* packages = assembled () in
+      Driver.reached_packages packages output
   | Assembled ->
       let* packages = assembled () in
       print_string (Tree_graph.render (Tst.Assembly.to_node packages));
       Ok ()
+  (* An editor edits every package of the project, reached or not. *)
   | Compile_commands output ->
-      let* packages = assembled () in
+      let* packages = assembled ~reached:false () in
       Driver.compile_commands ?target:build.target packages output
   | Check | Declarations | Typed | Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _ -> (
       let* packages = assembled () in
@@ -223,7 +243,10 @@ let run_packages build =
       | Declarations | Typed ->
           print_string (Tree_graph.render (Tst.to_node ~bodies:(build.view = Typed) program));
           Ok ()
-      | _ -> generate ~plugin packages c build program)
+      | Object output when not root -> generate_objects packages c build program output
+      | _ ->
+          let* link = Driver.reached_objects packages build.link in
+          generate ~plugin packages c { build with link } program)
 
 (* The only place the binary exits: 0 when the run did what it was asked,
    1 when the compiler refused the program, 2 for a command it cannot run,

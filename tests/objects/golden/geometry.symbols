@@ -1,3 +1,4 @@
+R !geometry$%object
 T !geometry$Point(%primitives$I64, %primitives$I64)
 T !geometry$_product(%primitives$I64, %primitives$I64)
 T !geometry$_through([%primitives$I64|%primitives$I64], %primitives$I64)
