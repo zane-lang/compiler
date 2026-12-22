@@ -95,6 +95,9 @@ def build(zanec, rootless, flags, out, programs, langbench, core):
         "--package", f"{STAMP}math={core / 'lib/math'}",
         "--import", f"{STAMP}math:core={STAMP}core",
     ]
+    # An object of a package that another compiler built into [out].
+    for stale in out.glob("core*.o"):
+        stale.unlink()
     run([zanec, *rootless, *flags, "--object", core_o, *stamped])
     # An earlier compiler writes both packages into the one object.
     links = [flag for o in sorted(out.glob("core*.o")) for flag in ("--link", o)]

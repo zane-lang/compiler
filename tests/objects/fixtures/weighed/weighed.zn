@@ -1,0 +1,12 @@
+/// A package with a foreign method generic over its context, and a foreign
+/// verb that is not generic.
+package weighed;
+
+alias I64 = @primitives$I64;
+
+type Scale[A @kinds$Either] = #struct { app A; }
+
+Scale[A](app A Type) => init{ app; }
+
+I64 weigh(this Scale[A Type], n I64) mut foreign "weigh_with";
+I64 weighTwice(n I64) foreign "weigh_twice";

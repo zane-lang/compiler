@@ -245,7 +245,7 @@ needed.
 
 **sep-C7. A program links its root object, its dependencies' objects, and the
 runtime.** `--build OUT` takes each dependency's rewritten objects with
-`--link FILE`, leaves out those of a package the build does not reach
+`--link FILE`, leaves out each that holds packages of which the build reaches none
 (`Driver.reached_objects`, sep-C13), and has `clang` link them with the
 root's object and the runtime, as it links the runtime today. The program's
 entry stays `zane_main` ([`lowering.md`](lowering.md) low-L16), so only the

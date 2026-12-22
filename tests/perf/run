@@ -115,6 +115,9 @@ def library_object(zanec, name, work, build):
     if not libs:
         return [], None
     places, obj = work / f"{name}.{build}.write-backs", work / f"{name}.{build}.lib.o"
+    # An object of a package that another compiler built into *work*.
+    for stale in work.glob(f"{name}.{build}.lib*.o"):
+        stale.unlink()
     for command in ([zanec, "--write-backs", places, "--package", HERE / name, *libs],
                     [zanec, "--no-root", "--object", obj, "--program-write-backs", places, *libs]):
         built = subprocess.run(command, capture_output=True, text=True)

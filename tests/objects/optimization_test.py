@@ -224,7 +224,8 @@ class OptimizationTests(unittest.TestCase):
         (archives / hashlib.sha256(downloaded).hexdigest()).write_bytes(downloaded)
         run(ZANEC, "--no-root", "--object", self.out / "reached.o", "--archives", archives, *library)
         objects = sorted(self.out.glob("reached*.o"))
-        self.assertEqual([o.name for o in objects], ["reached.native.c.0.o", "reached.native.o", "reached.o"])
+        self.assertEqual([o.name for o in objects], 
+                         ["reached.native.c.0.o", "reached.native.c.1.o", "reached.native.o", "reached.o"])
         links = [f for o in objects for f in ("--link", o)]
         listed = self.out / "listed"
 
@@ -286,6 +287,20 @@ class OptimizationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("broken.zn", result.stderr)
         self.assertFalse(listed.exists())
+
+    def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
+        # `weigher`'s object holds the glue of the instance it makes, and its
+        # `comptime` call runs C of `weighed`, which stays in that package's
+        # object.
+        library = ["--package", f"weigher={FIXTURES / 'weigher'}", "--package", f"weighed={FIXTURES / 'weighed'}",
+                   "--import", "weigher:weighed=weighed"]
+        for optimize in ([], ["--optimize"]):
+            tree = run(ZANEC, "--no-root", "--cgt", *optimize, *library)
+            folded = tree.split("symbol: !weigher$folded(", 1)[1].split("symbol:", 1)[0]
+            self.assertIn("36", folded)
+            self.assertNotIn("weighTwice", folded)
+            run(ZANEC, "--no-root", "--object", self.out / "weigher.o", *optimize, *library)
+            self.assertTrue((self.out / "weigher.weighed.o").exists())
 
     def test_a_generic_foreign_verb_of_a_library_built_before_its_instance(self):
         # The library's object holds the glue of the one instance the library

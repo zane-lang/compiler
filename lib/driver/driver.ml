@@ -365,7 +365,7 @@ let retained_c ~hashes ~sibling ~(entry : ?label:(Cgt.Nodes.Foreign.t -> string)
   let own (t : Cgt.Nodes.Foreign.t) = String.starts_with ~prefix:(id ^ "$") t.Cgt.Nodes.Foreign.thunk in
   match rows with
   | [] when not sibling -> Ok None
-  | _ when entries = [] || not (List.for_all own entries) -> Ok None
+  | _ when (entries = [] && not sibling) || not (List.for_all own entries) -> Ok None
   | rows ->
       let labels = match rows with first :: _ -> first.H.labels | [] -> id in
       (* A thunk's symbol names the package in several places: before the
@@ -387,7 +387,7 @@ let retained_c ~hashes ~sibling ~(entry : ?label:(Cgt.Nodes.Foreign.t -> string)
                 else None)
               f.Foreign.sources
           in
-          if glue = [] then None else Some (labels, sources, glue))
+          if glue = [] && (sources = [] || not sibling) then None else Some (labels, sources, glue))
         (Foreign.glue f (List.map (fun t -> entry ~label t) entries))
 
 (* The rows of each file in [paths]. `--object` wrote these files beside a
@@ -487,10 +487,12 @@ let led_by (p : Assembly.package) packages (c : Foreign.package list) (program :
    that package, which no name of a Zane or a C declaration spells. *)
 let object_marker id = id ^ "$%object"
 
-(* The packages that an object defining [names] holds: the package whose
-   marker it defines, or in an object without a marker, which holds an
-   assembled C source, those that its C names are prefixed with. *)
-let packages_held names =
+(* The packages that an object of [contents] holds: the package whose marker
+   it defines, or in an object without a marker, which holds an assembled C
+   source, those that its C names are prefixed with. The names it uses
+   count too: a source may define only functions local to it, and a
+   package's C uses no other package's. *)
+let packages_held (contents : Foreign.Objects.contents) =
   let prefix_before mark name =
     let n = String.length mark in
     let rec from i =
@@ -500,8 +502,8 @@ let packages_held names =
     in
     from 0
   in
-  match List.filter_map (prefix_before (object_marker "")) names with
-  | [] -> List.filter_map (prefix_before "$%c$") names
+  match List.filter_map (prefix_before (object_marker "")) contents.defined with
+  | [] -> List.filter_map (prefix_before "$%c$") (contents.defined @ contents.used)
   | marked -> marked
 
 (* The files of [link] that hold the objects of [packages], which are those
@@ -517,7 +519,7 @@ let reached_objects packages link =
         match Foreign.Objects.read bytes with
         | Error why -> fail [ Diagnostic.about_invocation (Printf.sprintf "`%s` is not an object file: %s" file why) ]
         | Ok c ->
-            let held = packages_held c.Foreign.Objects.defined in
+            let held = packages_held c in
             Ok (held = [] || List.exists reached held))
   in
   List.fold_right
@@ -728,7 +730,19 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
           let sources_define () =
             List.concat_map (fun (s : Foreign.Compile.source) -> fst (Foreign.Clang.definitions s.bitcode)) f.Foreign.sources
           in
-          let* retained = if fresh = [] then retained_c ~hashes ~sibling ~entry p f entries else Ok None in
+          let kept = List.filter (fun t -> not (List.memq t fresh)) entries in
+          let* retained =
+            if fresh = [] || sibling then retained_c ~hashes ~sibling ~entry p f kept
+            else Ok None
+          in
+          (* The glue written here and the retained modules are two packages,
+             since the object holds the first and never the second. *)
+          let written =
+            if fresh = [] then []
+            else
+              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
+              [ package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shared:fresh () ]
+          in
           match retained with
           | Some (labels, sources, glue) ->
               (* Every C name that the package's sources define, including
@@ -737,28 +751,28 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
                  module calls into a source by the name the dependency's
                  objects define it under. *)
               let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
+              let archives = if fresh = [] then archives else [] in
               Ok
-                (Some
-                   (package ~sources ~glue ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries) ~archives ~defined
-                      ~labels ()))
-          | None when fresh <> [] ->
-              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
-              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shared:fresh ()))
-          | None when archives <> [] -> Ok (Some (package ~archives ~defined ()))
-          | None -> Ok (if libraries = [] then None else Some (package ()))
+                (written
+                @ [ package ~sources ~glue ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) kept) ~archives ~defined
+                      ~labels () ])
+          | None when fresh <> [] -> Ok written
+          | None when archives <> [] -> Ok [ package ~archives ~defined () ]
+          | None -> Ok (if libraries = [] then [] else [ package () ])
         else if f.Foreign.sources = [] && objects = [] && archives = [] && entries = [] then
-          Ok (if libraries = [] then None else Some (package ()))
+          Ok (if libraries = [] then [] else [ package () ])
         else
           Result.map
             (fun glue ->
               let c_module files (s : Foreign.Compile.source) = { Codegen.key = s.key; bitcode = s.bitcode; files } in
-              Some
-                (package
+              [
+                package
                    ~sources:(List.map (fun (s : Foreign.Compile.source) -> c_module s.includes s) f.Foreign.sources)
                    ~glue:(List.map (fun (header, s) -> c_module [ header ] s) glue)
                    ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries)
                    ~shared:(if root then [] else instances entries)
-                   ~objects ~archives ~defined:(Foreign.object_defined f) ()))
+                   ~objects ~archives ~defined:(Foreign.object_defined f) ();
+              ])
             (Foreign.glue f (List.map entry entries))
       in
       (* The object's function values that C can call (docs/design/ffi.md
@@ -810,7 +824,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
               | None, None -> Diagnostic.bug ("codegen: the exported lambda `" ^ name ^ "` has no C entry"))
             cgt.Cgt.Nodes.Program.exports
         in
-        if p = [] && exports = [] then Ok None
+        if p = [] && exports = [] then Ok []
         else
           let entry ?export (c : C.t) =
             {
@@ -824,7 +838,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
           Result.map
             (fun (s : Foreign.Compile.source) ->
               let id = match packages with (r : Assembly.package) :: _ -> r.Assembly.id | [] -> "" in
-              Some
+              [
                 {
                   Codegen.prefix = prefix id;
                   sources = [];
@@ -838,7 +852,8 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
                   labels = None;
                   keeps_names = false;
                   shared_thunks = [];
-                })
+                };
+              ])
             (Result.bind
                (Result.map_error
                   (fun message -> { Foreign.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] })
@@ -848,7 +863,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
                    (List.map (fun c -> entry c) p @ List.map (fun (c, name) -> entry ~export:name c) exports)))
       in
       match Foreign.combine ((if c = [] then [] else List.map2 one packages c) @ [ callbacks () ]) with
-      | Ok cs -> Ok (List.filter_map Fun.id cs)
+      | Ok cs -> Ok (List.concat cs)
       | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics)
 
 (* The handling of the clock readings that a tiered build's `comptime`

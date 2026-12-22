@@ -185,10 +185,15 @@ extern "C" value zane_object_read(value bytes) {
           llvm::consumeError(flags.takeError());
           continue;
         }
-        if ((*flags & F::SF_Undefined) || (*flags & F::SF_FormatSpecific)) continue;
+        if (*flags & F::SF_FormatSpecific) continue;
         llvm::Expected<llvm::StringRef> name = s.getName();
         if (!name) {
           llvm::consumeError(name.takeError());
+          continue;
+        }
+        if (*flags & F::SF_Undefined) {
+          llvm::StringRef used = *name;
+          if (!macho || used.consume_front("_")) names.emplace_back(used.str(), "used");
           continue;
         }
         llvm::Expected<llvm::object::SymbolRef::Type> type = s.getType();
