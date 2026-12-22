@@ -1,3 +1,7 @@
+R !_shaders$%object
+R !gui$%object
+R !gui.opengl$%object
+R !math$%object
 T !_shaders$compiled()
 T !gui$draw()
 T !gui.opengl$frame()

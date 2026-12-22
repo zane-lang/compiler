@@ -1,3 +1,7 @@
+R v2.0%0123456789abcdef%_shaders$%object
+R v2.0%0123456789abcdef%gui$%object
+R v2.0%0123456789abcdef%gui.opengl$%object
+R v2.0%0123456789abcdef%math$%object
 T v2.0%0123456789abcdef%_shaders$compiled()
 T v2.0%0123456789abcdef%gui$draw()
 T v2.0%0123456789abcdef%gui.opengl$frame()

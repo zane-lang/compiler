@@ -1,0 +1,15 @@
+/// The first package of a project whose other package is `weighed`. It
+/// makes an instance of `weighed`'s generic foreign method, so its object
+/// holds the instance's glue, and it reaches `weighed`'s C at compile time.
+package weigher;
+
+import weighed;
+
+alias I64 = @primitives$I64;
+
+I64 weighOnce(n I64) {
+	scale weighed$Scale[I64] = weighed$Scale(I64(0));
+	return scale!weighed$weigh(n);
+}
+
+I64 folded() => comptime weighed$weighTwice(I64(4));

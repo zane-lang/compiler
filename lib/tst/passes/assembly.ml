@@ -400,9 +400,11 @@ let claimed_by earlier request =
   List.find_opt (fun other -> String.equal (id_of other) id) earlier
 
 (* Each key goes to the package that imports by it. Both ends must be
-   packages of the build, and a package imports by each key once. *)
-let attach_imports packages imports =
-  let known id = List.exists (fun p -> String.equal p.id id) packages in
+   among [ids], the packages the driver gave, and a package imports by each
+   key once. A key may name a package the build does not reach, which no
+   import then names. *)
+let attach_imports ~ids packages imports =
+  let known id = List.mem id ids in
   let problem message = in_directory "." message in
   let unknown (from, key, target) =
     List.filter_map
@@ -439,13 +441,78 @@ let attach_imports packages imports =
            packages)
   | problems -> Error problems
 
+(* A package's stamp: its identity up to and including the last `%`. *)
+let stamp_of id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+
+(* The import paths that the files of [p] write, in their imports and
+   export lines (packages.md §3.1, §8.3). *)
+let import_paths (p : package) =
+  let path library (package : Sst.Nodes.Name.t) =
+    match library with
+    | Some (l : Sst.Nodes.Name.t) -> l.Sst.Nodes.Name.text ^ "." ^ package.Sst.Nodes.Name.text
+    | None -> package.Sst.Nodes.Name.text
+  in
+  let of_decl (d : Sst.Nodes.Decl.t) =
+    match d.Sst.Nodes.Decl.node with
+    | Sst.Nodes.Decl.Import { import; _ } ->
+        let library, package = Cst.Nodes.Import.path import.Cst.Nodes.Import.node in
+        Some (path library package)
+    | Sst.Nodes.Decl.ExportLine { library; package; _ } -> Some (path library package)
+    (* Default: only an import and an export line name another package. *)
+    | _ -> None
+  in
+  List.concat_map (fun f -> List.filter_map of_decl f.sst.Sst.Nodes.Package.decls) p.files
+
+(* The import paths of [p] that name none of [packages], the packages of the
+   build. *)
+let unresolved_paths packages (p : package) =
+  let resolves path =
+    if p.keyed then List.mem_assoc path p.imports
+    else List.exists (fun (other : package) -> String.equal other.name path) packages
+  in
+  List.sort_uniq String.compare (List.filter (fun path -> not (resolves path)) (import_paths p))
+
+(* The packages of [requests] that the build reaches, each loaded once by
+   [load]: the first package, or in a build without a root every package of
+   its project, and every package that a reached one's imports name. An
+   import that names no package, or that several could be, is semantics'
+   to report, so it reaches each package it could name. *)
+let load_reached ~root ~imports ~load requests =
+  let loaded = Hashtbl.create 16 in
+  let targets from path =
+    if imports <> [] then
+      List.filter_map (fun (f, key, target) -> if String.equal f from && String.equal key path then Some target else None) imports
+    else List.filter_map (fun r -> if String.equal (name_of r) path then Some (id_of r) else None) requests
+  in
+  let rec reach index request =
+    let id = id_of request in
+    if not (Hashtbl.mem loaded id) then begin
+      let result = load index request in
+      Hashtbl.replace loaded id result;
+      match result with
+      | Error _ -> ()
+      | Ok p -> List.iter (fun path -> List.iter reach_id (targets id path)) (import_paths p)
+    end
+  and reach_id id =
+    List.iteri (fun i r -> if String.equal (id_of r) id then reach i r) requests
+  in
+  (match requests with
+  | [] -> ()
+  | first :: _ when root -> reach 0 first
+  | first :: _ ->
+      let project = stamp_of (id_of first) in
+      List.iteri (fun i r -> if String.equal (stamp_of (id_of r)) project then reach i r) requests);
+  List.filter_map (fun r -> Hashtbl.find_opt loaded (id_of r)) requests
+
 (* Problems come out in the order the directories were given, and within a
    directory in file order, so a run reads top to bottom like the command
    that started it. [imports] gives each package's keys, as the importing
    package's identity, the key and the imported package's identity. The
    first package is the root unless [root] is false, as in a library build,
-   which has no root (packages.md §6.1). *)
-let assemble_requests ?buffers ?(root = true) ?(imports = []) requests =
+   which has no root (packages.md §6.1). With [reached], a package the
+   build does not reach is no part of it, and its files are not read. *)
+let assemble_requests ?buffers ?(root = true) ?(imports = []) ?(reached = false) requests =
+  let load index request = load_package ?buffers ~is_root:(root && index = 0) request in
   let rec go earlier index = function
     | [] -> []
     | request :: rest ->
@@ -459,7 +526,7 @@ let assemble_requests ?buffers ?(root = true) ?(imports = []) requests =
                     (Printf.sprintf "the package `%s` is already the directory `%s`" (id_of request)
                        first.directory);
                 ]
-          | None -> load_package ?buffers ~is_root:(root && index = 0) request
+          | None -> load index request
         in
         (* Only a directory that got the identity holds it, so a third
            duplicate is reported against the first directory, not the
@@ -470,10 +537,13 @@ let assemble_requests ?buffers ?(root = true) ?(imports = []) requests =
   let failure problems =
     Error { diagnostics = List.map fst problems; sources = List.concat_map snd problems }
   in
-  match all_or_problems (go [] 0 requests) with
+  let ids = List.map id_of requests in
+  let unique = List.length (List.sort_uniq String.compare ids) = List.length ids in
+  let loaded = if reached && unique then load_reached ~root ~imports ~load requests else go [] 0 requests in
+  match all_or_problems loaded with
   | Error problems -> failure problems
   | Ok packages -> (
-      match attach_imports packages imports with
+      match attach_imports ~ids packages imports with
       | Ok packages -> Ok packages
       | Error problems -> failure problems)
 

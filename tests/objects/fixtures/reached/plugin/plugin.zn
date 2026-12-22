@@ -1,0 +1,4 @@
+/// A plugin that reaches `plain` through its export line alone.
+package plugin;
+
+export parts.plain;

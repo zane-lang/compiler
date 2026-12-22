@@ -1,0 +1,4 @@
+/// A parameterized library package, which names no other package.
+package cell[T Type];
+
+T held(value T) => value;

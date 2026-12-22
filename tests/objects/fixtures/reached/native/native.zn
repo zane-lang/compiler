@@ -1,0 +1,10 @@
+/// A library package whose C calls a function that nothing defines, and
+/// whose `c.coda` names an archive.
+package native;
+
+import plain;
+
+alias I64 = @primitives$I64;
+
+I64 _nowhere() foreign "calls_nowhere";
+I64 far() => @operators$add(_nowhere(), plain$seven());

@@ -352,6 +352,7 @@ let archive ?archives ~triple dir (row : Settings.row) =
         {
           Objects.defined = union (fun c -> c.Objects.defined);
           data = union (fun c -> c.Objects.data);
+          used = union (fun c -> c.Objects.used);
           locals = union (fun c -> c.Objects.locals);
           sections = union (fun c -> c.Objects.sections);
           arch = target;

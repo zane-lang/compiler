@@ -270,7 +270,9 @@ have downloaded for its target, a line `SHA256 URL PACKAGE` for each: the
 hash in lower case, the URL without its fragment, and the package by its
 path after its stamp, or by its directory's name when its `--package` flag
 gives no path. It reads each package's `c.coda` and no other file, so `zane`
-can run it before the archives are there. It leaves out a line that repeats
+can run it before the archives are there; `zane` gives it only the packages
+that the build reaches ([`separate-compilation.md`](separate-compilation.md)
+sep-C13). It leaves out a line that repeats
 an earlier one, and writes an empty file when no row names a URL. `--archives DIR`
 gives every other run the directory in which `zane` keeps each archive under
 its hash, and the archive is then read as one in the package is. `zanec`
@@ -1210,11 +1212,13 @@ state, as it has one of the runtime's, whichever tier is running.
 
 **ffi-F15. A release archive holds a package build's object, C included, and
 the objects of its sources holding assembly.** `--object OUT` writes the
-package's object with its C linked in (ffi-F13 or ffi-F14), and beside it
-`STEM.c.hashes`, `STEM` being `OUT` without its extension: for each of
-the packages' C sources and glue modules, the hash ffi-F3 keys its module
-by, which ffi-F13's first condition reads (`lib/foreign/hashes.ml`). It is a
-Coda table, `c-hashes`, of the package as the object's symbols name it,
+package's object with its C linked in (ffi-F13 or ffi-F14), and one beside
+it for each other package of the project, as
+[`separate-compilation.md`](separate-compilation.md) sep-C3 describes. Beside
+each object it writes `STEM.c.hashes`, `STEM` being the object's path without
+its extension: for each of the package's C sources and glue modules, the
+hash ffi-F3 keys its module by, which ffi-F13's first condition reads
+(`lib/foreign/hashes.ml`). It is a Coda table, `c-hashes`, of the package as the object's symbols name it,
 the package as its glue's labels name it, whether the module is a
 `source` or `glue`, the source or interface header it was compiled from,
 and the hash. `--rewrite` stamps the first column as it stamps the

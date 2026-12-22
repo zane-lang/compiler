@@ -506,9 +506,10 @@ let start_function st main span entry makes (funcs : Func.t list) =
 (* The state that lowering [p] starts from: every declaration and instance
    known, and the places spawned calls write back into, which for a library
    come from the program it is built for, [program_write_backs], when there
-   is one. Also which packages are the project's own and which are
-   stamped. *)
-let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_write_backs (p : T.Program.t) =
+   is one. Also which packages this object holds and which have objects of
+   their own: a dependency's, and with [alone] every package of the project
+   but the first (docs/design/separate-compilation.md sep-C3). *)
+let prepare ?(plugin = false) ?(alone = false) ~library ~import_bodies ~fixed_region ~program_write_backs (p : T.Program.t) =
   (* A package's stamp is its home's: an instance of a parameterized
      package carries its arguments after its home's identity, and they may
      hold a `%` of their own (packages.md §2.6). *)
@@ -522,10 +523,15 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
      its arguments existed. *)
   let instance p = not (String.equal (Tst.Assembly.home_of p) p) in
   let root = match p.T.Program.packages with r :: _ -> stamp_of r.T.Package.name | [] -> "" in
-  let own p = String.equal (stamp_of p) root in
+  let project p = String.equal (stamp_of p) root in
+  let own =
+    match p.T.Program.packages with
+    | first :: _ when alone -> fun p -> String.equal (Tst.Assembly.home_of p) first.T.Package.name
+    | _ -> project
+  in
   let exports p = library && own p && not (instance p) in
-  let stamp p = if library && own p && root = "" then "!" else "" in
-  let stamped p = (not (own p)) && stamp_of p <> "" && not (instance p) in
+  let stamp p = if library && project p && root = "" then "!" else "" in
+  let stamped p = (not (own p)) && (stamp_of p <> "" || (alone && project p)) && not (instance p) in
   (* A program none of whose code spawns or makes a worker pool runs on one
      thread, so nothing writes back while the program reads (lowering.md
      §9). A library's code may run in a program that spawns. *)
@@ -679,9 +685,9 @@ let write_backs (p : T.Program.t) =
      place. *)
   | Refusal (span, message) -> Error (render Tst.Provenance.Plain span message)
 
-let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(foreign_roots = false) ?(fixed_region = Runtime.default_fixed_region)
+let program ?(library = false) ?(plugin = false) ?(alone = false) ?(import_bodies = false) ?(foreign_roots = false) ?(fixed_region = Runtime.default_fixed_region)
     ?program_write_backs (p : T.Program.t) =
-  let st, own, stamped = prepare ~plugin ~library ~import_bodies ~fixed_region ~program_write_backs p in
+  let st, own, stamped = prepare ~plugin ~alone ~library ~import_bodies ~fixed_region ~program_write_backs p in
   try
     (* The root package is the first (docs/design/semantics.md §2), and its `main`
        is where the program starts (packages.md §6.2). *)

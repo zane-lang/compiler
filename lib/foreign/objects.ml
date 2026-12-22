@@ -13,7 +13,8 @@ external sha256_raw : string -> string = "zane_sha256"
 external members_raw : string -> ((string * string) list, string) result = "zane_archive_members"
 
 (* What an object holds: the C names of the global symbols it defines,
-   and of those the ones that are data, the names of the variables and
+   and of those the ones that are data, the C names of the symbols it uses
+   and does not define, the names of the variables and
    functions local to it, its sections' names, the architecture it is for, as
    [triple_arch] spells a triple's, the symbols its linker directives
    name, and, for Mach-O, the global symbols it defines without the `_`
@@ -21,6 +22,7 @@ external members_raw : string -> ((string * string) list, string) result = "zane
 type contents = {
   defined : string list;
   data : string list;
+  used : string list;
   locals : string list;
   sections : string list;
   arch : string;
@@ -72,8 +74,9 @@ let read bytes =
     (fun (names, sections, arch, directives) ->
       {
         defined =
-          List.filter_map (fun (n, kind) -> if kind = "local" || kind = "unprefixed" then None else Some n) names;
+          List.filter_map (fun (n, kind) -> if List.mem kind [ "local"; "unprefixed"; "used" ] then None else Some n) names;
         data = kind "data" names;
+        used = kind "used" names;
         locals = kind "local" names;
         sections;
         arch;

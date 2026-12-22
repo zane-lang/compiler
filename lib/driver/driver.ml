@@ -62,12 +62,13 @@ let with_stamps stamps requests =
 
 (* The packages of the build, read from their directories. When [root] is
    true, the first package is the root; a library build has no root
-   (packages.md §6.1). *)
-let assemble ?buffers ?(root = true) ?(imports = []) ?(stamps = []) requests =
+   (packages.md §6.1). With [reached], only the packages the build reaches
+   through imports are read. *)
+let assemble ?buffers ?(root = true) ?(imports = []) ?(reached = false) ?(stamps = []) requests =
   match with_stamps stamps requests with
   | Error _ as e -> e
   | Ok requests -> (
-      match Assembly.assemble_requests ?buffers ~root ~imports requests with
+      match Assembly.assemble_requests ?buffers ~root ~imports ~reached requests with
       | Ok packages -> Ok packages
       | Error { Assembly.diagnostics; sources } -> fail ~sources diagnostics)
 
@@ -167,6 +168,29 @@ let compile_commands ?target packages output =
       | Ok () -> Ok ()
       | Error message -> fail [ Diagnostic.about_invocation ("the compilation database could not be written: " ^ message) ])
 
+(* Writes the list [text] to [output], which an error names as [what]. *)
+let write_list ~what ~output text =
+  match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
+  | Ok () -> Ok ()
+  | Error message -> fail [ Diagnostic.about_invocation (Printf.sprintf "%s could not be written: %s" what message) ]
+
+(* Writes to [output] the identity of each of [packages], a line each. An
+   import path that names no package is an error, since a list without that
+   package would hide the mistake from the build `zane` runs with the list. *)
+let reached_packages packages output =
+  let unresolved (p : Assembly.package) =
+    List.map
+      (fun path ->
+        Diagnostic.about_invocation
+          (Printf.sprintf "the package `%s` imports `%s`, which names no package of the build" p.Assembly.id path))
+      (Assembly.unresolved_paths packages p)
+  in
+  match List.concat_map unresolved packages with
+  | [] ->
+      write_list ~what:"the list of reached packages" ~output
+        (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))
+  | problems -> fail problems
+
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each
    package named by its path after its stamp, or by its directory's name.
@@ -182,11 +206,7 @@ let url_archives ?target ?(stamps = []) requests output =
   | Ok requests -> (
       match Foreign.url_archives ~target (List.map (fun r -> (Assembly.id_of r, r.Assembly.directory)) requests) with
       | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
-      | Ok text -> (
-          match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
-          | Ok () -> Ok ()
-          | Error message ->
-              fail [ Diagnostic.about_invocation ("the list of downloaded archives could not be written: " ^ message) ]))
+      | Ok text -> write_list ~what:"the list of downloaded archives" ~output text)
 
 (* Semantics, which reports every problem it finds (docs/design/semantics.md
    sem-D4) and returns no tree when it finds any problem. *)
@@ -281,7 +301,7 @@ let no_regions = { fixed = None; spawned = None }
    LLVM inlines these bodies and defines them in no object
    (docs/design/separate-compilation.md sep-C12), and an unoptimized build's
    inlining needs them as much as an optimized build's does. *)
-let lower ?(regions = no_regions) ?(compare_glue = false) ?program_write_backs ?(plugin = false) ~root packages program =
+let lower ?(regions = no_regions) ?(compare_glue = false) ?program_write_backs ?(plugin = false) ?(alone = false) ~root packages program =
   let read path =
     match In_channel.with_open_bin path In_channel.input_all with
     | exception Sys_error why -> fail [ Diagnostic.about_invocation why ]
@@ -295,7 +315,7 @@ let lower ?(regions = no_regions) ?(compare_glue = false) ?program_write_backs ?
     match program_write_backs with Some path -> Result.map Option.some (read path) | None -> Ok None
   in
   match
-    Cgt.lower ~library:(not root) ~plugin ~import_bodies:true ~foreign_roots:compare_glue ?fixed_region:regions.fixed
+    Cgt.lower ~library:(not root) ~plugin ~alone ~import_bodies:true ~foreign_roots:compare_glue ?fixed_region:regions.fixed
       ?program_write_backs program
   with
   | Ok cgt -> Ok cgt
@@ -312,24 +332,42 @@ let write_backs packages program ~output =
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
+(* A package's stamp: its id up to and including the last `%`. *)
+let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+
+(* The stamp of the first of [packages], which the packages of one project
+   share. *)
+let project_stamp packages = match packages with (r : Assembly.package) :: _ -> stamp r.Assembly.id | [] -> ""
+
+(* Whether a build of [packages] leaves [p] to another object than it
+   writes: it leaves each dependency, and each package of the project but
+   the first when its object holds the first package [alone]
+   (docs/design/separate-compilation.md sep-C3). *)
+let is_elsewhere ~alone packages (p : Assembly.package) =
+  let own = stamp p.Assembly.id and project = project_stamp packages in
+  if own = project then
+    alone && match packages with (r : Assembly.package) :: _ -> r.Assembly.id <> p.Assembly.id | [] -> false
+  else own <> ""
+
 (* The modules of [f], the C of the stamped dependency [p], that an
-   optimized build retains (docs/design/ffi.md ffi-F13). These are the modules of
+   build retains (docs/design/ffi.md ffi-F13). These are the modules of
    its C sources and of its glue whose hashes match the hashes its release
    published, [hashes]. The glue is written again from the dependency's
    thunks, [entries], under the labels that the publisher's glue used.
    [None] when the release published no hashes for [p], or when no hash
-   matches. *)
-let retained_c ~hashes ~(entry : ?label:(Cgt.Nodes.Foreign.t -> string) -> Cgt.Nodes.Foreign.t -> Foreign.Glue.entry) (p : Assembly.package) (f : Foreign.package) (entries : Cgt.Nodes.Foreign.t list) =
+   matches. A [sibling], a package of the project whose object this run
+   writes too, publishes none and always matches. *)
+let retained_c ~hashes ~sibling ~(entry : ?label:(Cgt.Nodes.Foreign.t -> string) -> Cgt.Nodes.Foreign.t -> Foreign.Glue.entry) (p : Assembly.package) (f : Foreign.package) (entries : Cgt.Nodes.Foreign.t list) =
   let module H = Foreign.Hashes in
-  let id = p.Assembly.id in
+  let id = if sibling && stamp p.Assembly.id = "" then "!" ^ p.Assembly.id else p.Assembly.id in
   let rows = List.filter (fun (r : H.row) -> r.H.package = id) hashes in
-  let agreed kind key = List.exists (fun (r : H.row) -> r.H.kind = kind && r.H.hash = key) rows in
+  let agreed kind key = sibling || List.exists (fun (r : H.row) -> r.H.kind = kind && r.H.hash = key) rows in
   let own (t : Cgt.Nodes.Foreign.t) = String.starts_with ~prefix:(id ^ "$") t.Cgt.Nodes.Foreign.thunk in
   match rows with
-  | [] -> Ok None
-  | _ when entries = [] || not (List.for_all own entries) -> Ok None
-  | first :: _ ->
-      let labels = first.H.labels in
+  | [] when not sibling -> Ok None
+  | _ when (entries = [] && not sibling) || not (List.for_all own entries) -> Ok None
+  | rows ->
+      let labels = match rows with first :: _ -> first.H.labels | [] -> id in
       (* A thunk's symbol names the package in several places: before the
          verb, and in each of the package's own types that the verb names,
          as in `this lib$State`. *)
@@ -349,7 +387,7 @@ let retained_c ~hashes ~(entry : ?label:(Cgt.Nodes.Foreign.t -> string) -> Cgt.N
                 else None)
               f.Foreign.sources
           in
-          if glue = [] then None else Some (labels, sources, glue))
+          if glue = [] && (sources = [] || not sibling) then None else Some (labels, sources, glue))
         (Foreign.glue f (List.map (fun t -> entry ~label t) entries))
 
 (* The rows of each file in [paths]. `--object` wrote these files beside a
@@ -364,24 +402,13 @@ let read_hashes paths =
   | Ok rows -> Ok (List.concat rows)
   | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
 
-(* A package's stamp: its id up to and including the last `%`. *)
-let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
-
-(* The stamp of the first of [packages], which the packages of one project
-   share. *)
-let project_stamp packages = match packages with (r : Assembly.package) :: _ -> stamp r.Assembly.id | [] -> ""
-
-(* Whether [p] is a dependency with an object of its own, in a build whose
-   first package has the stamp [project]. *)
-let is_elsewhere ~project (p : Assembly.package) = stamp p.Assembly.id <> "" && stamp p.Assembly.id <> project
-
 (* The rows of the [Foreign.Hashes] file for the packages this object holds,
    whose C [c_modules] made as [cs]. There is a row for the hash of each C
    source, taken from [c], and for the hash of each glue module. Each row
    names the package and its labels as the package's symbols spell them, and
    the file relative to the package's directory. A dependency's glue that
    this build wrote for an instance gets none. *)
-let hashes_of packages (c : Foreign.package list) (cs : Codegen.c_package list) =
+let hashes_of ?(alone = false) packages (c : Foreign.package list) (cs : Codegen.c_package list) =
   let module H = Foreign.Hashes in
   let relative dir file =
     let dir = if Filename.is_relative dir then Filename.concat (Sys.getcwd ()) dir else dir in
@@ -412,8 +439,7 @@ let hashes_of packages (c : Foreign.package list) (cs : Codegen.c_package list) 
         let sources = if k.Codegen.sources = [] then [] else f.Foreign.sources in
         List.map (fun (s : Foreign.Compile.source) -> row H.Source s.path s.key) sources @ glue
   in
-  let project = project_stamp packages in
-  if c = [] then [] else List.concat (List.map2 (fun p f -> if is_elsewhere ~project p then [] else rows p f) packages c)
+  if c = [] then [] else List.concat (List.map2 (fun p f -> if is_elsewhere ~alone packages p then [] else rows p f) packages c)
 
 (* Writes [rows] beside the object [output], as `STEM.c.hashes`, after
    removing any such file an earlier build wrote there. No file is written
@@ -426,6 +452,82 @@ let write_hashes ~output rows =
   with
   | () -> Ok ()
   | exception Sys_error why -> fail [ Diagnostic.about_invocation ("cannot write the C modules' hashes: " ^ why) ]
+
+(* Each package of the project that a library's build of [packages] writes an
+   object for, with that object's path: [output] for the first, and
+   `STEM.PATH.o` for each other, PATH being the package's path within
+   `lib/`, `gui.opengl` for a subpackage (sep-C3). *)
+let library_objects packages output =
+  let project = project_stamp packages in
+  let path (p : Assembly.package) =
+    let n = String.length (stamp p.Assembly.id) in
+    String.sub p.Assembly.id n (String.length p.Assembly.id - n)
+  in
+  List.filter (fun (p : Assembly.package) -> stamp p.Assembly.id = project) packages
+  |> List.mapi (fun i p ->
+         (p, if i = 0 then output else Printf.sprintf "%s.%s.o" (Filename.remove_extension output) (path p)))
+
+(* [packages], the C of each and the checked program, with [p] first, as the
+   build of [p]'s own object reads them. *)
+let led_by (p : Assembly.package) packages (c : Foreign.package list) (program : Tst.Nodes.Program.t) =
+  let first is xs =
+    let led, rest = List.partition is xs in
+    led @ rest
+  in
+  let named = first (fun ((q : Assembly.package), _) -> q.Assembly.id = p.Assembly.id) (List.combine packages c) in
+  ( List.map fst named,
+    List.map snd named,
+    {
+      program with
+      Tst.Nodes.Program.packages =
+        first (fun (q : Tst.Nodes.Package.t) -> q.Tst.Nodes.Package.name = p.Assembly.id) program.Tst.Nodes.Program.packages;
+    } )
+
+(* The symbol that a library's object for the package [id] defines to name
+   that package, which no name of a Zane or a C declaration spells. *)
+let object_marker id = id ^ "$%object"
+
+(* The packages that an object of [contents] holds: the package whose marker
+   it defines, or in an object without a marker, which holds an assembled C
+   source, those that its C names are prefixed with. The names it uses
+   count too: a source may define only functions local to it, and a
+   package's C uses no other package's. *)
+let packages_held (contents : Foreign.Objects.contents) =
+  let prefix_before mark name =
+    let n = String.length mark in
+    let rec from i =
+      if i + n > String.length name then None
+      else if String.sub name i n = mark then Some (String.sub name 0 i)
+      else from (i + 1)
+    in
+    from 0
+  in
+  match List.filter_map (prefix_before (object_marker "")) contents.defined with
+  | [] -> List.filter_map (prefix_before "$%c$") (contents.defined @ contents.used)
+  | marked -> marked
+
+(* The files of [link] that hold the objects of [packages], which are those
+   the build reaches: an object of any other package is left out, since what
+   it refers to is no part of the build (sep-C7). *)
+let reached_objects packages link =
+  let ( let* ) = Result.bind in
+  let reached id = List.exists (fun (p : Assembly.package) -> p.Assembly.id = id) packages in
+  let kept file =
+    match In_channel.with_open_bin file In_channel.input_all with
+    | exception Sys_error why -> fail [ Diagnostic.about_invocation why ]
+    | bytes -> (
+        match Foreign.Objects.read bytes with
+        | Error why -> fail [ Diagnostic.about_invocation (Printf.sprintf "`%s` is not an object file: %s" file why) ]
+        | Ok c ->
+            let held = packages_held c in
+            Ok (held = [] || List.exists reached held))
+  in
+  List.fold_right
+    (fun file rest ->
+      let* rest = rest in
+      let* keep = kept file in
+      Ok (if keep then file :: rest else rest))
+    link (Ok [])
 
 (* The path of the marker beside the object [output]: `STEM.arguments`. *)
 let arguments_marker output = Filename.remove_extension output ^ ".arguments"
@@ -473,7 +575,7 @@ let write_arguments_marker ~output ~read =
    docs/design/ffi.md ffi-F9). Every other package's are renamed after it. *)
 let keeps_c_names ~plugin (p : Assembly.package) = p.Assembly.is_root && (plugin || p.Assembly.name = "test")
 
-let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packages (c : Foreign.package list) (cgt : Cgt.Nodes.Program.t) =
+let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) (cgt : Cgt.Nodes.Program.t) =
   let module F = Cgt.Nodes.Foreign in
   (* The packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
@@ -600,7 +702,8 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
            after the C names that those objects define with the package's
            prefix, which are the names the dependency's own build renamed
            (docs/design/ffi.md ffi-F15). *)
-        let elsewhere = is_elsewhere ~project p in
+        let elsewhere = is_elsewhere ~alone packages p in
+        let sibling = elsewhere && stamp p.Assembly.id = project in
         let ( let* ) = Result.bind in
         if elsewhere then
           let* defined =
@@ -628,7 +731,19 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
           let sources_define () =
             List.concat_map (fun (s : Foreign.Compile.source) -> fst (Foreign.Clang.definitions s.bitcode)) f.Foreign.sources
           in
-          let* retained = if fresh = [] then retained_c ~hashes ~entry p f entries else Ok None in
+          let kept = List.filter (fun t -> not (List.memq t fresh)) entries in
+          let* retained =
+            if fresh = [] || sibling then retained_c ~hashes ~sibling ~entry p f kept
+            else Ok None
+          in
+          (* The glue written here and the retained modules are two packages,
+             since the object holds the first and never the second. *)
+          let written =
+            if fresh = [] then []
+            else
+              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
+              [ package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shared:fresh () ]
+          in
           match retained with
           | Some (labels, sources, glue) ->
               (* Every C name that the package's sources define, including
@@ -637,28 +752,28 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                  module calls into a source by the name the dependency's
                  objects define it under. *)
               let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
+              let archives = if fresh = [] then archives else [] in
               Ok
-                (Some
-                   (package ~sources ~glue ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries) ~archives ~defined
-                      ~labels ()))
-          | None when fresh <> [] ->
-              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
-              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shared:fresh ()))
-          | None when archives <> [] -> Ok (Some (package ~archives ~defined ()))
-          | None -> Ok (if libraries = [] then None else Some (package ()))
+                (written
+                @ [ package ~sources ~glue ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) kept) ~archives ~defined
+                      ~labels () ])
+          | None when fresh <> [] -> Ok written
+          | None when archives <> [] -> Ok [ package ~archives ~defined () ]
+          | None -> Ok (if libraries = [] then [] else [ package () ])
         else if f.Foreign.sources = [] && objects = [] && archives = [] && entries = [] then
-          Ok (if libraries = [] then None else Some (package ()))
+          Ok (if libraries = [] then [] else [ package () ])
         else
           Result.map
             (fun glue ->
               let c_module files (s : Foreign.Compile.source) = { Codegen.key = s.key; bitcode = s.bitcode; files } in
-              Some
-                (package
+              [
+                package
                    ~sources:(List.map (fun (s : Foreign.Compile.source) -> c_module s.includes s) f.Foreign.sources)
                    ~glue:(List.map (fun (header, s) -> c_module [ header ] s) glue)
                    ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries)
                    ~shared:(if root then [] else instances entries)
-                   ~objects ~archives ~defined:(Foreign.object_defined f) ()))
+                   ~objects ~archives ~defined:(Foreign.object_defined f) ();
+              ])
             (Foreign.glue f (List.map entry entries))
       in
       (* The object's function values that C can call (docs/design/ffi.md
@@ -710,7 +825,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
               | None, None -> Diagnostic.bug ("codegen: the exported lambda `" ^ name ^ "` has no C entry"))
             cgt.Cgt.Nodes.Program.exports
         in
-        if p = [] && exports = [] then Ok None
+        if p = [] && exports = [] then Ok []
         else
           let entry ?export (c : C.t) =
             {
@@ -724,7 +839,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
           Result.map
             (fun (s : Foreign.Compile.source) ->
               let id = match packages with (r : Assembly.package) :: _ -> r.Assembly.id | [] -> "" in
-              Some
+              [
                 {
                   Codegen.prefix = prefix id;
                   sources = [];
@@ -738,7 +853,8 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                   labels = None;
                   keeps_names = false;
                   shared_thunks = [];
-                })
+                };
+              ])
             (Result.bind
                (Result.map_error
                   (fun message -> { Foreign.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] })
@@ -748,7 +864,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                    (List.map (fun c -> entry c) p @ List.map (fun (c, name) -> entry ~export:name c) exports)))
       in
       match Foreign.combine ((if c = [] then [] else List.map2 one packages c) @ [ callbacks () ]) with
-      | Ok cs -> Ok (List.filter_map Fun.id cs)
+      | Ok cs -> Ok (List.concat cs)
       | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics)
 
 (* The handling of the clock readings that a tiered build's `comptime`
@@ -893,8 +1009,16 @@ let executable ?target ?pack ?memoize ?c ?(regions = no_regions) ?(tiered = fals
 let tier_up ?target ?pack ?memoize ?c ?(regions = no_regions) cgt output =
   built (emitted ?target ?pack ?memoize ?c ~tiered:true ~version:true regions cgt (fun m -> Codegen.shared_library ?target m output))
 
-let object_file ?target ?pack ?memoize ?c ?(regions = no_regions) ~optimize cgt output =
-  built (emitted ?target ?pack ?memoize ?c ~version:optimize regions cgt (fun m -> Codegen.object_file ?target ~optimize m output))
+(* A library's object holds the first of [packages], and also defines that
+   package's marker. *)
+let object_file ?target ?pack ?memoize ?c ?(regions = no_regions) ?(root = true) ?(packages = []) ~optimize cgt output =
+  let marker =
+    match packages with
+    | (p : Assembly.package) :: _ when not root ->
+        Some (object_marker ((if stamp p.Assembly.id = "" then "!" else "") ^ p.Assembly.id))
+    | _ -> None
+  in
+  built (emitted ?target ?pack ?memoize ?c ~version:optimize regions cgt (fun m -> Codegen.object_file ?target ?marker ~optimize m output))
 
 let bundle_runtime ~target ~optimize dir = built (Codegen.bundle_runtime ~target ~optimize dir)
 

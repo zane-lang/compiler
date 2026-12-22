@@ -1,0 +1,9 @@
+/// A library package without C, which its sibling `native` imports.
+package plain;
+
+alias I64 = @primitives$I64;
+
+type Seven = struct { value I64; }
+Seven() => init{ value = I64(7); }
+
+I64 seven() => I64(7);

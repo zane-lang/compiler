@@ -40,7 +40,7 @@
 
 (rule
  (deps (source_tree fixtures/atlas) (source_tree fixtures/geometry))
- (targets atlas.o)
+ (targets atlas.o atlas.geometry.o)
  (action
   (run
    %{exe:../../bin/zanec/zanec.exe} --target x86_64-unknown-linux-gnu
@@ -67,7 +67,7 @@
  (action
   (with-stdout-to
    atlas.symbols.actual
-   (run sh -c "llvm-nm --defined-only %{dep:atlas.o} | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
+   (run sh -c "llvm-nm --defined-only %{dep:atlas.o} %{dep:atlas.geometry.o} | grep '^[0-9a-f]' | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
 
 (rule
  (alias runtest)
@@ -534,13 +534,13 @@
 
 ; A project laid out in lib/ and bin/ (packages.md §2): math, which gui and
 ; its subpackage gui.opengl share; _shaders, private to the project; and
-; the program viewer. Every library package is built into one object, each
-; exported under the `!` placeholder by its path, and the program built
-; from source and against that object stamped prints `yes`.
+; the program viewer. Every library package is built into an object of
+; its own, exported under the `!` placeholder by its path, and the program
+; built from source and against those objects stamped prints `yes`.
 
 (rule
  (deps (source_tree fixtures/layout))
- (targets layout.o)
+ (targets layout.o layout._shaders.o layout.gui.o layout.gui.opengl.o)
  (action
   (run %{exe:../../bin/zanec/zanec.exe} --target x86_64-unknown-linux-gnu --no-root --object layout.o --package math=fixtures/layout/lib/math --package _shaders=fixtures/layout/lib/_shaders --package gui=fixtures/layout/lib/gui --package gui.opengl=fixtures/layout/lib/gui/opengl --import gui:opengl=gui.opengl --import gui:math=math --import gui.opengl:math=math --import gui.opengl:_shaders=_shaders)))
 
@@ -548,7 +548,7 @@
  (action
   (with-stdout-to
    layout.symbols.actual
-   (run sh -c "llvm-nm --defined-only %{dep:layout.o} | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
+   (run sh -c "llvm-nm --defined-only %{dep:layout.o} %{dep:layout._shaders.o} %{dep:layout.gui.o} %{dep:layout.gui.opengl.o} | grep '^[0-9a-f]' | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
 
 (rule
  (alias runtest)
@@ -557,13 +557,13 @@
 
 (rule
  (deps (source_tree fixtures/layout))
- (targets layout.stamped.o)
+ (targets layout.stamped.o layout.stamped._shaders.o layout.stamped.gui.o layout.stamped.gui.opengl.o)
  (action
   (run %{exe:../../bin/zanec/zanec.exe} --no-root --object layout.stamped.o --package v2.0%0123456789abcdef%math=fixtures/layout/lib/math --package v2.0%0123456789abcdef%_shaders=fixtures/layout/lib/_shaders --package v2.0%0123456789abcdef%gui=fixtures/layout/lib/gui --package v2.0%0123456789abcdef%gui.opengl=fixtures/layout/lib/gui/opengl --import v2.0%0123456789abcdef%gui:opengl=v2.0%0123456789abcdef%gui.opengl --import v2.0%0123456789abcdef%gui:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:_shaders=v2.0%0123456789abcdef%_shaders)))
 
 (rule
  (deps (source_tree fixtures/layout))
- (targets layout.stamped.elf.o)
+ (targets layout.stamped.elf.o layout.stamped.elf._shaders.o layout.stamped.elf.gui.o layout.stamped.elf.gui.opengl.o)
  (action
   (run %{exe:../../bin/zanec/zanec.exe} --target x86_64-unknown-linux-gnu --no-root --object layout.stamped.elf.o --package v2.0%0123456789abcdef%math=fixtures/layout/lib/math --package v2.0%0123456789abcdef%_shaders=fixtures/layout/lib/_shaders --package v2.0%0123456789abcdef%gui=fixtures/layout/lib/gui --package v2.0%0123456789abcdef%gui.opengl=fixtures/layout/lib/gui/opengl --import v2.0%0123456789abcdef%gui:opengl=v2.0%0123456789abcdef%gui.opengl --import v2.0%0123456789abcdef%gui:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:_shaders=v2.0%0123456789abcdef%_shaders)))
 
@@ -571,7 +571,7 @@
  (action
   (with-stdout-to
    layout.stamped.symbols.actual
-   (run sh -c "llvm-nm --defined-only %{dep:layout.stamped.elf.o} | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
+   (run sh -c "llvm-nm --defined-only %{dep:layout.stamped.elf.o} %{dep:layout.stamped.elf._shaders.o} %{dep:layout.stamped.elf.gui.o} %{dep:layout.stamped.elf.gui.opengl.o} | grep '^[0-9a-f]' | sed 's/^[0-9a-f]* //' | LC_ALL=C sort"))))
 
 (rule
  (alias runtest)
@@ -616,7 +616,7 @@
  (deps (source_tree fixtures/layout))
  (targets viewer.stamped.exe)
  (action
-  (run %{exe:../../bin/zanec/zanec.exe} --link %{dep:layout.stamped.o} --build viewer.stamped.exe --package viewer=fixtures/layout/bin/viewer --package v2.0%0123456789abcdef%math=fixtures/layout/lib/math --package v2.0%0123456789abcdef%_shaders=fixtures/layout/lib/_shaders --package v2.0%0123456789abcdef%gui=fixtures/layout/lib/gui --package v2.0%0123456789abcdef%gui.opengl=fixtures/layout/lib/gui/opengl --import v2.0%0123456789abcdef%gui:opengl=v2.0%0123456789abcdef%gui.opengl --import v2.0%0123456789abcdef%gui:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:_shaders=v2.0%0123456789abcdef%_shaders --import viewer:gui=v2.0%0123456789abcdef%gui)))
+  (run %{exe:../../bin/zanec/zanec.exe} --link %{dep:layout.stamped.o} --link %{dep:layout.stamped._shaders.o} --link %{dep:layout.stamped.gui.o} --link %{dep:layout.stamped.gui.opengl.o} --build viewer.stamped.exe --package viewer=fixtures/layout/bin/viewer --package v2.0%0123456789abcdef%math=fixtures/layout/lib/math --package v2.0%0123456789abcdef%_shaders=fixtures/layout/lib/_shaders --package v2.0%0123456789abcdef%gui=fixtures/layout/lib/gui --package v2.0%0123456789abcdef%gui.opengl=fixtures/layout/lib/gui/opengl --import v2.0%0123456789abcdef%gui:opengl=v2.0%0123456789abcdef%gui.opengl --import v2.0%0123456789abcdef%gui:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:math=v2.0%0123456789abcdef%math --import v2.0%0123456789abcdef%gui.opengl:_shaders=v2.0%0123456789abcdef%_shaders --import viewer:gui=v2.0%0123456789abcdef%gui)))
 
 (rule
  (action

@@ -187,8 +187,8 @@ An object built from code whose marked calls read the arguments depends on
 them, while any other object is the same whatever arguments the build was
 given. So `--object OUT` marks a dependent object: when any marked call of the
 build read `arguments`, `zanec` writes an empty file
-`STEM.arguments` beside the object, `STEM` being `OUT` without its
-extension, and when none did, it removes such a file an earlier build left
+`STEM.arguments` beside the object, `STEM` being the object's path without
+its extension, and when none did, it removes such a file an earlier build left
 there ([`separate-compilation.md`](separate-compilation.md) sep-C3). The marker
 records the read, not the values: `zane` keys its cache of a marked object
 on the arguments it passed, and of an unmarked object on nothing else.

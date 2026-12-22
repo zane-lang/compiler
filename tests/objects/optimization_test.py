@@ -1,6 +1,7 @@
 """Cross-package folding, inlining and separate-object ABI regressions."""
 
 from pathlib import Path
+import hashlib
 import os
 import re
 import subprocess
@@ -207,6 +208,99 @@ class OptimizationTests(unittest.TestCase):
                 "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaledboth:scaled={scaled}",
                 "--import", f"scaledboth:scaledmid={mid}", "--import", f"{mid}:scaled={scaled}")
             self.assertEqual(run_program(exe), "one glue\n")
+
+    def test_a_program_links_only_the_packages_it_reaches(self):
+        # `native`'s C calls a function that nothing defines, and its
+        # `c.coda` names an archive that a build without `--archives` has
+        # not got, so a build that takes in any of `native` fails.
+        stamp = "v1.0%0123456789abcdef%"
+        plain, native = f"{stamp}plain", f"{stamp}native"
+        fixtures = FIXTURES / "reached"
+        library = ["--package", f"{plain}={fixtures / 'plain'}", "--package", f"{native}={fixtures / 'native'}",
+                   "--import", f"{native}:plain={plain}"]
+        archives = self.out / "archives"
+        archives.mkdir()
+        downloaded = b"!<arch>\n"
+        (archives / hashlib.sha256(downloaded).hexdigest()).write_bytes(downloaded)
+        run(ZANEC, "--no-root", "--object", self.out / "reached.o", "--archives", archives, *library)
+        objects = sorted(self.out.glob("reached*.o"))
+        self.assertEqual([o.name for o in objects], 
+                         ["reached.native.c.0.o", "reached.native.c.1.o", "reached.native.o", "reached.o"])
+        links = [f for o in objects for f in ("--link", o)]
+        listed = self.out / "listed"
+
+        def reached(*flags):
+            run(ZANEC, "--reached", listed, *flags)
+            return listed.read_text().splitlines()
+
+        self.assertEqual(reached("--no-root", *library), [plain, native])
+        light = ["--root", "--package", f"light={fixtures / 'light'}", *library,
+                 "--import", f"light:parts.plain={plain}", "--import", f"light:parts.native={native}"]
+        heavy = ["--root", "--package", f"heavy={fixtures / 'heavy'}", *library,
+                 "--import", f"heavy:parts.native={native}"]
+        self.assertEqual(reached(*light), ["light", plain])
+        self.assertEqual(reached(*heavy), ["heavy", plain, native])
+        # `zane` gives the build only the listed packages, though it links
+        # every object of a release.
+        filtered = [*light[:3], *library[:2], *light[-4:-2]]
+        for build in (light, filtered):
+            for optimize in ([], ["--optimize"]):
+                exe = self.out / "light"
+                run(ZANEC, "--build", exe, *optimize, *links, *build)
+                self.assertEqual(run_program(exe), "7\n")
+        refused = subprocess.run([str(a) for a in [ZANEC, "--build", self.out / "heavy", *links, "--archives", archives, *heavy]],
+                                 capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("defined_nowhere", refused.stderr)
+
+    def test_the_reached_packages_are_listed(self):
+        fixtures, listed = FIXTURES / "reached", self.out / "listed"
+        broken = self.out / "broken"
+        broken.mkdir()
+        (broken / "broken.zn").write_text("package broken;\n\nimport ;\n")
+
+        def reached(root, keys):
+            names = [root, "plain", "native", "cell", "broken"]
+            dirs = {"broken": broken}
+            command = [ZANEC, "--reached", listed, "--root"]
+            for name in names:
+                command += ["--package", f"{name}={dirs.get(name, fixtures / name)}"]
+            for source, key, target in keys:
+                command += ["--import", f"{source}:{key}={target}"]
+            return subprocess.run([str(a) for a in command], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+
+        keys = [("native", "plain", "plain")] + [
+            (root, f"parts.{name}", name) for root in ("argued", "plugin", "light") for name in ("plain", "native", "cell")]
+        for root, expected in [("argued", ["argued", "plain", "cell"]), ("plugin", ["plugin", "plain"])]:
+            result = reached(root, [k for k in keys if k[0] in (root, "native")])
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(listed.read_text().splitlines(), expected)
+        # The file is not written when an import or an export line names no
+        # package, or when a reached package cannot be read.
+        listed.unlink()
+        for root, key in [("light", "parts.plain"), ("plugin", "parts.plain"), ("argued", "parts.cell")]:
+            result = reached(root, [k for k in keys if k[0] == root and k[1] != key] + keys[:1])
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"the package `{root}` imports `{key}`, which names no package of the build", result.stderr)
+            self.assertFalse(listed.exists())
+        result = reached("light", [("light", "parts.plain", "broken")])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("broken.zn", result.stderr)
+        self.assertFalse(listed.exists())
+
+    def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
+        # `weigher`'s object holds the glue of the instance it makes, and its
+        # `comptime` call runs C of `weighed`, which stays in that package's
+        # object.
+        library = ["--package", f"weigher={FIXTURES / 'weigher'}", "--package", f"weighed={FIXTURES / 'weighed'}",
+                   "--import", "weigher:weighed=weighed"]
+        for optimize in ([], ["--optimize"]):
+            tree = run(ZANEC, "--no-root", "--cgt", *optimize, *library)
+            folded = tree.split("symbol: !weigher$folded(", 1)[1].split("symbol:", 1)[0]
+            self.assertIn("36", folded)
+            self.assertNotIn("weighTwice", folded)
+            run(ZANEC, "--no-root", "--object", self.out / "weigher.o", *optimize, *library)
+            self.assertTrue((self.out / "weigher.weighed.o").exists())
 
     def test_a_generic_foreign_verb_of_a_library_built_before_its_instance(self):
         # The library's object holds the glue of the one instance the library

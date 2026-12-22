@@ -17,11 +17,14 @@ val render : failure -> string list
     gives packages their stamps by path: each entry must
     name exactly one package and give a value that is a stamp. [imports]
     gives each package's import keys (docs/design/separate-compilation.md
-    sep-C6, sep-C10). *)
+    sep-C6, sep-C10). With [reached], the build holds only the packages
+    that its root, or a library build's own project, reaches through
+    imports, and no file of any other is read (sep-C13). *)
 val assemble :
   ?buffers:(string * string) list ->
   ?root:bool ->
   ?imports:(string * string * string) list ->
+  ?reached:bool ->
   ?stamps:(string * string) list ->
   Tst.Assembly.request list ->
   (Tst.Assembly.package list, failure) result
@@ -36,6 +39,10 @@ val c_code : ?target:string -> ?archives:string -> Tst.Assembly.package list -> 
     without a stamp, in the format of `compile_commands.json`, to the given
     file (docs/design/ffi.md ffi-F2). *)
 val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> (unit, failure) result
+
+(** Writes the identity of each package to the given file, a line each. An
+    import path or an export line that names none of them is an error. *)
+val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) result
 
 (** Writes the archives that the packages' `c.coda` files have downloaded
     for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
@@ -101,6 +108,7 @@ val lower :
   ?compare_glue:bool ->
   ?program_write_backs:string ->
   ?plugin:bool ->
+  ?alone:bool ->
   root:bool ->
   Tst.Assembly.package list ->
   Tst.Nodes.Program.t ->
@@ -126,6 +134,7 @@ val c_modules :
   ?link:string list ->
   ?hashes:Foreign.Hashes.row list ->
   ?plugin:bool ->
+  ?alone:bool ->
   root:bool ->
   Tst.Assembly.package list ->
   Foreign.package list ->
@@ -230,7 +239,27 @@ val read_hashes : string list -> (Foreign.Hashes.row list, failure) result
 (** The hash rows for those packages of [c] (as [c_code] made them) that
     the object holds, taken from the packages [c_modules] returned. `--object`
     writes these rows beside the object (docs/design/ffi.md ffi-F15). *)
-val hashes_of : Tst.Assembly.package list -> Foreign.package list -> Codegen.c_package list -> Foreign.Hashes.row list
+val hashes_of : ?alone:bool -> Tst.Assembly.package list -> Foreign.package list -> Codegen.c_package list -> Foreign.Hashes.row list
+
+(** Each package of the project that a library's build of the packages writes
+    an object for, with the object's path: the given path for the first, and
+    `STEM.PATH.o` beside it for each other
+    (docs/design/separate-compilation.md sep-C3). *)
+val library_objects : Tst.Assembly.package list -> string -> (Tst.Assembly.package * string) list
+
+(** The packages, the C of each and the checked program, reordered so that
+    the given package comes first. *)
+val led_by :
+  Tst.Assembly.package ->
+  Tst.Assembly.package list ->
+  Foreign.package list ->
+  Tst.Nodes.Program.t ->
+  Tst.Assembly.package list * Foreign.package list * Tst.Nodes.Program.t
+
+(** The `--link` files without the objects of packages that are not among
+    the given packages, which are those the build reaches
+    (docs/design/separate-compilation.md sep-C7). *)
+val reached_objects : Tst.Assembly.package list -> string list -> (string list, failure) result
 
 (** Writes [rows] beside the object [output] as `STEM.c.hashes`, after
     removing any such file an earlier build wrote there. No file is written
@@ -255,6 +284,8 @@ val object_file :
   ?memoize:bool ->
   ?c:Codegen.c_package list ->
   ?regions:regions ->
+  ?root:bool ->
+  ?packages:Tst.Assembly.package list ->
   optimize:bool ->
   Cgt.Nodes.Program.t ->
   string ->

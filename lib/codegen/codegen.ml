@@ -263,6 +263,6 @@ let executable ?target ?optimize ?tier ?link m output =
   Build.executable ?target ?optimize ?tier ?link m output
 let shared_library ?target m output = Build.shared_library ?target m output
 let dynamic_library ?target ?optimize ?link m output = Build.dynamic_library ?target ?optimize ?link m output
-let object_file ?target ?optimize ?tier m output = Build.object_file ?target ?optimize ?tier m output
+let object_file ?target ?optimize ?tier ?marker m output = Build.object_file ?target ?optimize ?tier ?marker m output
 let prepare ?target ?optimize ?tier m = Result.map ignore (Build.prepare ?target ?optimize ?tier m)
 let bundle_runtime ~target ~optimize dir = Build.bundle_runtime ~target ~optimize dir

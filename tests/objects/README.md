@@ -1,7 +1,8 @@
 # Object tests
 
 Libraries built into objects of their own
-(docs/design/separate-compilation.md). Each fixture is one package.
+(docs/design/separate-compilation.md), one object for each package. Each
+fixture is one package, except where its entry below names several.
 `golden/NAME.cgt` is a library's code-generation tree, which shows each
 function's linkage, and `golden/NAME.symbols` the symbols its object defines,
 as `nm` lists them without their addresses: `T` for an exported function, `W`
@@ -22,8 +23,8 @@ program linked from several objects wrote.
   `same` holds a lambda of such a type too, lifted with each instance, so
   that lambda's adapter and C entry are shared, as the instance is.
 - `atlas` is a library package that uses `geometry` as another library
-  package of the same project, built with it into one object. What both
-  declare is exported under the `!` placeholder, an instance of geometry's
+  package of the same project, built with it into an object for each. What
+  both declare is exported under the `!` placeholder, an instance of geometry's
   generic at atlas's own type included.
 
   atlas is also built with a stamp of its own while geometry has none, so
@@ -64,7 +65,8 @@ program linked from several objects wrote.
   calls it with that type and with another. The program's build writes the
   glue of both, and the linker keeps one copy of the glue that `looped`'s
   object holds too.
-  `counted` and `counteduser` are the same, except that `counted`'s
+  `counted` and `counteduser` are the same as `scaled` and `scaleduser`,
+  except that `counted`'s
   interface header defines a counter its source and an inline reader share.
   That counter is in the library's object, so the program's build refuses
   to write glue holding a second copy of it.
@@ -73,6 +75,15 @@ program linked from several objects wrote.
   is assembled into an object of its own that already runs the
   constructor. The program's build refuses to write glue that would run it
   a second time.
+- `reached` holds two packages of one library, `plain` without C, and
+  `native`, whose C calls a function that nothing defines and whose
+  `c.coda` names an archive by URL. The program `light` imports `plain`
+  alone, so `--reached` lists no `native` for it, and it links beside
+  `native`'s objects without that archive. The program `heavy` imports
+  `native`, so its link fails. The program `argued` gives a type of `plain`
+  as an argument to the parameterized package `cell`, and the plugin
+  `plugin` reaches `plain` through an export line, so `--reached` lists
+  `plain` for both.
 - `versions` holds two versions of `geometry` whose `Point`s differ in
   layout, `atlas`, which uses the first, and `app`, a program that uses the
   second under the key `geo` and uses atlas. Each library is built into an
@@ -101,10 +112,10 @@ program linked from several objects wrote.
   and optimized builds.
 - `layout` is a project laid out in `lib/` and `bin/`: `math`, which `gui`
   and its subpackage `gui.opengl` share, `_shaders`, private to the project,
-  and the program `viewer`. Every library package is built into one object,
-  each exported by its path, as `!gui.opengl$frame()`, and once more with a
+  and the program `viewer`. Every library package is built into an object of
+  its own, exported by its path, as `!gui.opengl$frame()`, and once more with a
   stamp, as a dependency compiled from source is. `viewer` is built from
-  source and against the stamped object, and prints `yes` both times.
+  source and against the stamped objects, and prints `yes` both times.
   `golden/layout.noisy.err` is the error for a library function that writes
   the console it is passed, which only an entry point's body or a `mut`
   method holding it may, and

@@ -21,11 +21,12 @@ against its dependencies' source, and generates code for that package alone.
 
 **sep-C1. A compilation generates code for its first package and every package
 that shares its stamp.** The first `--package` comes first, and the others
-are its dependencies, direct and transitive. Every package is loaded and
-checked, since the first package's types and calls name theirs. The packages
-whose stamp is the first package's, or that are unstamped with it, are the
-project being compiled: its library packages and, in a program's build, the
-program package (`packages.md` §2.1). A package with another stamp (sep-C6) is a
+are its dependencies, direct and transitive. Every package the build reaches
+(sep-C13) is loaded and checked, since the first package's types and calls
+name theirs. The packages whose stamp is the first package's, or that are
+unstamped with it, are the project being compiled: its library packages and,
+in a program's build, the program package (`packages.md` §2.1). A library's
+build writes an object for each of them (sep-C3). A package with another stamp (sep-C6) is a
 dependency that arrives as prebuilt objects, so lowering and codegen emit
 nothing it declares: only what the project's own packages declare, plus the
 generic instances they need (sep-C4). Every build also retains reachable
@@ -46,14 +47,30 @@ dependency's source, the same `.zn` files its objects were built from at the
 pinned commit, rather than against an interface file. So nothing besides the
 source and the objects needs publishing, and nothing new needs versioning
 with the compiler. The cost is that every build parses and checks every
-package in the graph; caching that is left to measurement (§6).
+package it reaches (sep-C13); caching that is left to measurement (§6).
 
-**sep-C3. `--object OUT` writes the project's object file.** It holds every
-library package the project compiles (sep-C1), subpackages and `_`-prefixed
-packages included (`dependencies.md` §3.1). It is the library's counterpart
-to `--build`: no runtime and no link, only the object, and beside it the
-objects of the packages' C sources holding assembly, which cannot be
-renamed inside it, and the file of its C modules' hashes
+**sep-C3. `--object OUT` writes an object file for each of the project's
+packages.** With `--no-root`, `OUT` holds the first package, and
+`STEM.PATH.o` beside it holds each other library package the project
+compiles (sep-C1), subpackages and `_`-prefixed packages included
+(`dependencies.md` §3.1). `STEM` is `OUT` without its extension, and PATH is
+the package's path, such as `gui.opengl`. A program that reaches one package
+of a library then links that package's object without the others' (sep-C7),
+whose C may need libraries the program has not got. LLVM's linker for
+Windows reports a missing symbol even in code that nothing calls, so one
+object could not serve both.
+
+Each object is lowered and optimized on its own (`Driver.led_by`), with the
+project's other packages treated as dependencies are: their functions are
+`Imported`, and their bodies and their C are there to inline (sep-C12,
+[`ffi.md`](ffi.md) ffi-F13). Each defines a constant whose name is the package's
+identity followed by `$%object`, which names the package the object holds to
+`Driver.reached_objects`.
+
+`--object` is the library's counterpart to `--build`: no runtime and no
+link, only the objects, and beside each the objects of its package's C
+sources holding assembly, which cannot be renamed inside it, and the file of
+its C modules' hashes
 ([`ffi.md`](ffi.md) ffi-F15). When a `comptime` call of the build read the
 runtime's `arguments`, `--object` also writes an empty `STEM.arguments`
 beside the object, `STEM` being `OUT` without its extension, and when none
@@ -119,6 +136,26 @@ given no `--import` at all imports a package by its name, which then has to
 name one package of the build, as in the test fixtures; a package name two packages
 share is an error at the import, naming both, and a path with a library key
 is an error, since such a build has no keys.
+
+**sep-C13. A build holds only the packages it reaches.** `zane` gives a build
+the packages of its dependencies, and the program may import only some. The build
+starts from its root, or with `--no-root` from every package that shares the
+first package's stamp, and takes in each package that an import or an export
+line of a package it holds names (`Assembly.load_reached`). `zanec` reads no
+file of any other package: its Zane is not checked, its C is not compiled,
+and the link takes neither its objects (sep-C7) nor its archives and
+`system` libraries. So a program that uses one package of a library needs
+nothing that another package's C needs. `--compile-commands` holds every
+package it is given, since an editor opens the files of each.
+
+`--reached OUT` writes the identities of the packages that a build with the
+same `--root`, `--package` and `--import` flags reaches, a line each, in the
+order of the `--package` flags. It fails when a reached package's import or
+export line names no package it is given, and `zane` then runs the build with
+every package, whose diagnostic names the packages the library has. It reads their Zane files alone, so `zane`
+runs it before any archive is there. `zane` then gives the build only those
+packages, compiles for each dependency only those of its packages, and
+downloads only their archives ([`ffi.md`](ffi.md) ffi-F4).
 
 ---
 
@@ -208,10 +245,11 @@ needed.
 
 **sep-C7. A program links its root object, its dependencies' objects, and the
 runtime.** `--build OUT` takes each dependency's rewritten objects with
-`--link FILE`, and has `clang` link them with the root's object and the
-runtime, as it links the runtime today. The program's entry stays
-`zane_main` ([`lowering.md`](lowering.md) low-L16), so only the root may
-declare it.
+`--link FILE`, leaves out each that holds packages of which the build reaches none
+(`Driver.reached_objects`, sep-C13), and has `clang` link them with the
+root's object and the runtime, as it links the runtime today. The program's
+entry stays `zane_main` ([`lowering.md`](lowering.md) low-L16), so only the
+root may declare it.
 
 **sep-C8. Walk tables stay private to each object.** A type's walk table is read
 only by the runtime, through the pointer its object passes, and its walks are
@@ -341,5 +379,5 @@ test passing.
 
 ## 6. Open questions
 
-- **Checking every package on every build.** sep-C2 parses and checks the whole
-  graph each time. Caching a checked dependency is left to measurement.
+- **Checking every package on every build.** sep-C2 parses and checks every
+  package the build reaches each time. Caching a checked dependency is left to measurement.

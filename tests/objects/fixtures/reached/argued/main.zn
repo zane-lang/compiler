@@ -1,0 +1,12 @@
+/// A program that names `plain` only in the argument it gives `cell`.
+package argued;
+
+import parts.plain;
+import parts.cell[plain$Seven] as cell;
+
+alias Unit = @primitives$Unit;
+
+Unit main() {
+	seven plain$Seven = cell$held(plain$Seven());
+	return Unit();
+}

@@ -85,9 +85,9 @@ def packages(name, source, langbench, core):
 
 
 def build(zanec, rootless, flags, out, programs, langbench, core):
-    """Each program built with [flags] into [out], linked with a core
-    object built the same way and [rootless], that compiler's spelling of
-    a build without a root."""
+    """Each program built with [flags] into [out], linked with the objects
+    of core and math built the same way and [rootless], that compiler's
+    spelling of a build without a root."""
     out.mkdir(parents=True, exist_ok=True)
     core_o = out / "core.o"
     stamped = [
@@ -95,11 +95,16 @@ def build(zanec, rootless, flags, out, programs, langbench, core):
         "--package", f"{STAMP}math={core / 'lib/math'}",
         "--import", f"{STAMP}math:core={STAMP}core",
     ]
+    # An object of a package that another compiler built into [out].
+    for stale in out.glob("core*.o"):
+        stale.unlink()
     run([zanec, *rootless, *flags, "--object", core_o, *stamped])
+    # An earlier compiler writes both packages into the one object.
+    links = [flag for o in sorted(out.glob("core*.o")) for flag in ("--link", o)]
     built = {}
     for test, source in programs:
         exe = out / f"{test['id']}.exe"
-        run([zanec, *flags, "--build", exe, "--link", core_o,
+        run([zanec, *flags, "--build", exe, *links,
              *packages(test["id"], source, langbench, core)])
         built[test["id"]] = exe
     return built
