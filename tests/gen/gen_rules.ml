@@ -387,7 +387,7 @@ let semantics () =
 
 (* runtime *)
 
-let parts = [ "main"; "arena"; "region"; "ryu"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "held"; "files"; "tier" ]
+let parts = [ "main"; "arena"; "region"; "ryu"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "held"; "access"; "files"; "tier" ]
 
 (* The flags a runtime test is built with beside the flags every test shares: traps on
    unaligned accesses for the test of handles inside packed structs. *)

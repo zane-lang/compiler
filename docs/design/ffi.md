@@ -19,7 +19,7 @@
 > a dependency's C retained for an optimized build to inline where the
 > hashes match (ffi-F13, ffi-F15); and C folded at compile time, in `lib/optimize/`
 > (ffi-F16–ffi-F19); exported lambdas and dynamic libraries (ffi-F20, ffi-F21), with the
-> objects C holds (ffi-F22); the
+> objects C holds (ffi-F22), and calls on one outside state taking turns (ffi-F23); the
 > fixtures of §7 and the entries of
 > [`optimizations.md`](../optimizations.md) for ffi-F13 and ffi-F16 are in place
 > too, so every step of §8 is built. This page describes how the compiler implements the spec's C
@@ -1128,8 +1128,15 @@ concurrent accesses to one state may overlap only when both read it
 ([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md#45-effect-conflicts-on-external-resources)
 §4.5). The states are one for each foreign capability and one for each
 outside handle's object (spec `ffi.md` §5.6), and the filesystem's. Each is
-named by an address: the capability's global, the handle's C object, and a
-variable of the runtime's.
+named by one word. For a handle it is its C object's address, and for the
+filesystem that of a variable of the runtime's. For a capability it is a
+hash of its package's path and its C global's name with the top bit set,
+which no address has (`Type_layout.capability_state`), rather than the
+global's address: the glue would have to declare the global again under its
+renamed symbol, and Mach-O's assembler labels make that a second global in
+one module. The path has no release stamp, so two versions of a package in
+one program share their capabilities' identities: their calls wait for each
+other more often than they must, and never less.
 
 *What one access is.* One foreign call, from its start until the string or
 the value C returned is copied, or one of the filesystem's functions. The
@@ -1141,8 +1148,10 @@ makes two accesses, and another may fall between them.
 *Which states a call reaches* follows from its signature (`ffi.md` §5.2),
 and lowering records them on its thunk (`Foreign.states`): the capability
 that is its subject, each outside handle it is passed, and for a context
-each capability and outside handle among the context type's own fields,
-whose addresses lowering passes the thunk after C's arguments. The free
+each capability and outside handle among the context type's own fields.
+Lowering passes the thunk the values of those handles after C's arguments;
+the thunk reads the other handles from C's arguments, and a capability's
+identity is written in it. The free
 function and the setter of an outside handle write the handle's state and
 its capability's own. The call writes all of them when the method is `mut`,
 and otherwise reads them.
@@ -1157,7 +1166,9 @@ under one mutex held only while the table is read or changed:
   on each other.
 - Those waiting are served in the order they came: an access waits for an
   earlier one it conflicts with, even one that waits too. So reads that
-  keep arriving never hold back a write, nor writes a read.
+  keep arriving never hold back a write, nor writes a read. Only an access
+  within another passes those that wait, since the outer one, which they
+  may wait for, cannot end before it.
 - A pool thread that waits has a stand-in (`zane_block_begin`), as in every
   other wait, so waiting accesses never use up the thread pool.
 
@@ -1168,7 +1179,7 @@ the callback meanwhile. An access runs within another when it is made
 
 - by a function value that C called, on the same thread, during the other;
 - by a call spawned there, which carries the access it was spawned within
-  (`zane_task.access`);
+  (`zane_task.within`);
 - by the work of a worker pool that such code waits for: while a context
   waits for a pool, the pool's steps and funnel run within whatever the
   context runs within (`zane_umbrella`);
@@ -1190,7 +1201,7 @@ right to wait for the other loop, and neither loop would end. When an
 access starts to wait, and when a context starts to wait for a pool, the
 runtime follows who waits for whom, and if that leads back to the waiting
 access, it lets one access of the cycle run at once instead. That access
-overlaps the one it should wait for, which the spec does not allow; it is
+overlaps the one it should wait for, which the spec does not allow. This is
 kept because the alternative is a program that hangs, and because which of
 the two the spec asks for is open (`docs/spec-divergences.md`).
 
@@ -1208,8 +1219,15 @@ the same table, as one more state that a host's call takes for its whole
 run, so that a cycle through both kinds is found too. An object's lock is
 never the one let through.
 
-A fold makes no access: the evaluator runs one call at a time, and reads
-`zane_concurrent` as 0.
+A string C returns may be bytes that the next write changes. A call that
+took its states so copies the string into a block of `zane_bytes_alloc`
+before it gives them back (`zane_access_text`), unless it already is one.
+
+A fold makes no access: the evaluator runs one call at a time, reads
+`zane_concurrent` as 0, and passes over the runtime's functions named here.
+The glue of a program with exports raises the variable from a constructor
+through one of them, `zane_access_always`, since a fold runs a program's
+constructors and would stop at an atomic write.
 
 A lock for each capability, a `pthread_rwlock_t` beside the global, was
 the other candidate. It cannot tell a callback's access from a stranger's:
@@ -1760,10 +1778,9 @@ writes of an outside handle's state are serialized (`concurrency.md`
 §4.5), so the adapters of such a type take the object's reader/writer
 lock around the call (`zane_c_held_lock`, `zane_c_held_unlock`): the
 writer alone and in place, readers together, and neither copies, takes a
-snapshot's retry, or counts itself in an epoch. A call takes all of its
-objects' locks in one runtime call, in the order of the objects'
-addresses, so two calls that each lock two objects never wait on each
-other.
+snapshot's retry, or counts itself in an epoch. The locks are states in
+ffi-F23's table, and a call takes all of its objects' as one access, so two
+calls that each lock two objects never wait on each other.
 
 A type that is written but never borrowed read-only, or read but never
 written, is not shared: its writer writes in place, and its readers count
@@ -1858,6 +1875,15 @@ running program makes.
   `fixtures/pluginLocked`'s host bumps a foreign handle's C object
   through a `this T mut` export on one thread while another reads it, and
   no read lands mid-bump.
+  `fixtures/serialized` and `fixtures/serializedCallbacks` run conflicting
+  accesses to one state at once (ffi-F23). Each access stays in C until
+  another joins it or 200 ms pass, and C counts those that overlap a
+  conflicting one, so an access that nothing serializes is counted
+  whatever the scheduler does. `fixtures/pluginSerialized` does so from two
+  threads of a host, and has a loop's callback need an object whose own call
+  waits for the loop. `tests/runtime/filesystem.c` holds the filesystem's
+  calls to the same rule through a named pipe, whose open blocks until the
+  test opens its other end.
   `fixtures/heldSnapshot`'s `heldSnapshot.cgt` holds the writer's copy and
   write-back, a reader's epoch count, and its element read through a
   snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past

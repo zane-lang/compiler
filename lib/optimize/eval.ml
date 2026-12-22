@@ -1093,16 +1093,12 @@ and c_run run =
   | Some c, _ -> c
   | None, None -> stop "a call into C whose body is not in the build"
   | None, Some ir ->
-      let rec c =
-        lazy
-          (C_eval.create ir
-             {
-               C_eval.spend = spend run;
-               declared = (fun name args -> C_cross.adapter run.prog.c (Lazy.force c) name args (call run));
-               bounded = run.bounded;
-             })
+      (* C's constructors run while its state is made, before any function
+         value has been passed to C. *)
+      let declared name args =
+        match run.c_run with Some c -> C_cross.adapter run.prog.c c name args (call run) | None -> None
       in
-      let c = Lazy.force c in
+      let c = C_eval.create ir { C_eval.spend = spend run; declared; bounded = run.bounded } in
       run.c_run <- Some c;
       c
 

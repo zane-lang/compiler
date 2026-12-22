@@ -43,7 +43,7 @@ static int zane_started;
 int64_t zane_threads, zane_wanted, zane_queued;
 /* The pool's threads that wait: in a join of a call running elsewhere, in
    a `register`'s wait for its event source, for a constant another thread
-   is making, or for a worker pool to finish. The pool keeps a thread more
+   is making, for an access's turn, or for a worker pool to finish. The pool keeps a thread more
    for each, however many there are, so a wait holds back only the caller
    of the waiting call (concurrency.md §3.4). */
 static int64_t zane_blocked;
@@ -94,7 +94,7 @@ void zane_run(zane_task *t) {
 	zane_context *outer = zane_self;
 	zane_context *c = zane_context_new();
 	/* A call spawned from a pool's work publishes to that pool. */
-	c->workers = t->owner->workers;
+	c->in = (zane_origin){ t->within, t->owner->in.workers, t->owner->in.adrift };
 	/* A joiner following its wait reads the context from here (value.c). */
 	__atomic_store_n(&t->context, c, __ATOMIC_RELEASE);
 	zane_self = c;
@@ -203,6 +203,7 @@ static void zane_fill(void) {
 }
 
 static void zane_start(void) {
+	__atomic_add_fetch(&zane_concurrent, 1, __ATOMIC_RELAXED);
 	pthread_mutex_init(&zane_deque_at(0)->lock, NULL);
 	if (!zane_wanted) zane_wanted = zane_processors();
 	zane_started = 1;
@@ -268,7 +269,8 @@ void zane_set_threads_auto(void) { zane_set_threads(zane_processors()); }
    there are at once, up to the 2^24 deques the pool can make, which a
    system's limit on threads stops well before: a join of a call running elsewhere (snapshot.c), a
    `register`'s wait (zane_tick), a wait for a constant another thread is
-   making (value.c), and a worker pool's end (workers.c). A thread outside
+   making (value.c), an access's wait for its turn (access.c), and a
+   worker pool's end (workers.c). A thread outside
    the pool needs none, since no queued work waits for it, and neither
    does a blocking call into C, which the runtime does not see. Returns 1
    when this thread is one of the pool's, and zane_block_end takes that
@@ -485,6 +487,7 @@ void zane_spawn(char *frame, void (*run)(char *), char *dest, const zane_type *t
 	t->type = type;
 	t->size = size;
 	t->owner = c;
+	t->within = c->in.access;
 	__atomic_store_n(&t->context, NULL, __ATOMIC_RELAXED);
 	t->next = m->tasks;
 	m->tasks = t;
@@ -503,7 +506,7 @@ void zane_spawn(char *frame, void (*run)(char *), char *dest, const zane_type *t
 	pthread_mutex_unlock(&zane_pool);
 	zane_deque *d = zane_deque_at(zane_mine);
 	pthread_mutex_lock(&d->lock);
-	t->deque = zane_mine;
+	t->deque = (int32_t)zane_mine;
 	zane_set_state(t, ZANE_QUEUED);
 	t->before = d->last;
 	if (d->last) d->last->after = t;

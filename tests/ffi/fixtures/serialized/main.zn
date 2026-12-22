@@ -1,0 +1,186 @@
+/// Conflicting accesses to one foreign capability, or to one outside
+/// handle, that a program may run at once (concurrency.md §4.5, ffi.md
+/// §5.6, docs/design/ffi.md ffi-F23). `api.c` counts the ones that overlap:
+/// every line's count is 0, since each foreign call is serialized against
+/// those it conflicts with. Two reads, and writes to two capabilities, do
+/// not conflict, and the last lines are `1` because they run together:
+/// each waits for the other.
+package serialized;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Console = @capabilities$Console;
+alias Pool[T @kinds$Either, S @kinds$Either, E Type] = @primitives$WorkerPool[T, S, E];
+
+type Left = #extern{ cType = "cell_t"; global = "zane_left"; }
+type Right = #extern{ cType = "cell_t"; global = "zane_right"; }
+type Slot = #handle{ cType = "slot_t"; free = "slot_free"; }
+
+I64 read(this Left) foreign "cell_read";
+I64 write(this Left) mut foreign "cell_write";
+I64 readTogether(this Left) foreign "cell_read_together";
+I64 writeBeside(this Left) mut foreign "cell_write_beside";
+I64 writeBeside(this Right) mut foreign "cell_write_beside";
+I64 overlaps(this Left) foreign "cell_overlaps";
+^Slot slot(this Left) mut foreign "cell_slot";
+I64 press(this Left, slot Slot) mut foreign "cell_press";
+I64 peek(this Slot) foreign "slot_peek";
+
+type Out = #struct { console &Console; }
+Out(console &Console) => init{ console; }
+
+Unit show(this Out, what String, n I64) mut {
+	this.console!print(what);
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type Meter = #struct { left &Left; }
+Meter(left &Left) => init{ left; }
+
+type Log = #struct { left &Left; }
+Log(left &Left) => init{ left; }
+I64 put(this Log) mut => this.left!write();
+
+/// Contexts: the capability and the handle are fields of the subject's type.
+type Desk = #struct { left &Left; }
+Desk(left &Left) => init{ left; }
+I64 write(this Desk) mut foreign "desk_write";
+
+type Label = #struct { slot &Slot; }
+Label(slot &Slot) => init{ slot; }
+I64 peek(this Label) foreign "drawer_peek";
+
+type Drawer = #struct { slot Slot; }
+Drawer(slot ^Slot) => init{ slot; }
+I64 peek(this Drawer) foreign "drawer_peek";
+
+String text(this Left) foreign "cell_text";
+Unit letter(this Left) mut foreign "cell_letter";
+I64 mixedLetters(text String) foreign "mixed_letters";
+
+/// How many of `n` texts are mixed from two writes.
+I64 mixed(left Left, n I64) {
+	found I64(0);
+	@controlflow$repeat(n, {
+		found = @operators$add(found, mixedLetters(left:text()));
+	});
+	return found;
+}
+
+I64 peekIn(label Label) => label:peek();
+I64 peekIn(drawer Drawer) => drawer:peek();
+
+I64 look(left Left) => left:read();
+I64 lookThrough(meter Meter) => meter.left:read();
+I64 lookTogether(left Left) => left:readTogether();
+I64 peekAt(slot Slot) => slot:peek();
+
+writeLeft I64(left Left) => left!write() export "serialized_write";
+besideRight I64(right Right) => right!writeBeside() export "serialized_beside";
+
+/// A pool's state, whose funnel writes the capability.
+type Sink = #struct { left &Left; }
+Sink(left &Left) => init{ left; }
+
+type Tick = struct { n I64; }
+Tick(n I64) => init{ n; }
+
+Unit main(out Out, left Left, meter Meter, log Log, right Right) {
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		left!write();
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("write beside a read "), left:overlaps());
+
+	@controlflow$branch(true, {
+		seen I64 = spawn lookThrough(meter);
+		left!write();
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("write beside a wrapper's read "), left:overlaps());
+
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		log!put();
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("wrapper's write beside a read "), left:overlaps());
+
+	@controlflow$branch(true, {
+		spawn writeLeft();
+		spawn writeLeft();
+	});
+	out!show(String.escaped("two exports "), left:overlaps());
+
+	@controlflow$branch(true, {
+		pool Pool[Tick, Sink, I64] = @primitives$WorkerPool(Tick, Sink(left), Unit(this Sink, n I64) mut {
+			this.left!write();
+			return Unit();
+		});
+		pool!start(Tick(I64(0)), @primitives$Bool(this Tick, shared Sink, publish [Unit|I64]) mut {
+			publish(I64(1));
+			return false;
+		});
+		left!write();
+		left!write();
+	});
+	out!show(String.escaped("a funnel beside its body "), left:overlaps());
+
+	slot Slot = left!slot();
+	@controlflow$branch(true, {
+		seen I64 = spawn peekAt(slot);
+		out!show(String.escaped("a handle a capability writes "), left!press(slot));
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+
+	desk Desk = Desk(left);
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		out!show(String.escaped("a context's capability "), desk!write());
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	label Label = Label(slot);
+	@controlflow$branch(true, {
+		seen I64 = spawn peekIn(label);
+		out!show(String.escaped("a context's handle "), left!press(slot));
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	drawer Drawer = Drawer(left!slot());
+	@controlflow$branch(true, {
+		seen I64 = spawn peekIn(drawer);
+		out!show(String.escaped("a context's own handle "), left!press(drawer.slot));
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		@controlflow$branch(true, {
+			short Slot = left!slot();
+		});
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("a handle's end "), left:overlaps());
+
+	@controlflow$branch(true, {
+		first I64 = spawn mixed(left, I64(300));
+		second I64 = spawn mixed(left, I64(300));
+		@controlflow$repeat(I64(3000), { left!letter(); });
+		out!show(String.escaped("texts mixed from two writes "), @operators$add(first, second));
+	});
+
+	@controlflow$branch(true, {
+		seen I64 = spawn lookTogether(left);
+		out!show(String.escaped("two reads together "), left:readTogether());
+		out!show(String.escaped("two reads together "), seen);
+	});
+	@controlflow$branch(true, {
+		seen I64 = spawn besideRight();
+		out!show(String.escaped("two capabilities together "), left!writeBeside());
+		out!show(String.escaped("two capabilities together "), seen);
+	});
+	return Unit();
+}

@@ -1,0 +1,35 @@
+/// Exports a host calls from two threads at once (concurrency.md §4.7),
+/// each of which reaches one foreign capability (docs/design/ffi.md ffi-F23).
+/// `Held` owns an outside handle, so the calls on one object take turns
+/// too, and `bump` waits for the capability while it has the object.
+package taken;
+
+alias I64 = @primitives$I64;
+
+type Cell = #extern{ cType = "cell_t"; global = "zane_cell"; }
+type Slot = #handle{ cType = "slot_t"; free = "slot_free"; }
+
+^Slot slot(this Cell) mut foreign "cell_slot";
+I64 write(this Cell) mut foreign "cell_write";
+I64 loop(this Cell) mut foreign "cell_loop";
+I64 overlaps(this Cell) foreign "cell_overlaps";
+I64 value(this Slot) foreign "slot_value";
+
+type Held = #struct {
+	slot Slot;
+	n I64;
+}
+
+Held(made ^Slot) => init{ slot = made; n = I64(0); }
+
+make ^Held(cell Cell) => Held(cell!slot()) export "held_new";
+bump I64(this Held, cell Cell) mut {
+	this.n = @operators$add(this.n, I64(1));
+	return cell!write();
+} export "held_bump";
+peek I64(this Held) => this.slot:value() export "held_peek";
+end @primitives$Unit(held ^Held) => @primitives$Unit() export "held_end";
+
+write I64(cell Cell) => cell!write() export "cell_bump";
+drive I64(cell Cell) => cell!loop() export "cell_drive";
+overlaps I64(cell Cell) => cell:overlaps() export "cell_overlapped";

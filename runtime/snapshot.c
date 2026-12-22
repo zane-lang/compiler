@@ -260,7 +260,7 @@ _Thread_local int zane_host_call;
 __attribute__((cold, noinline)) void zane_callback_attach(void) {
 	zane_thread_start();
 	zane_self = zane_host_call ? zane_host_context_new() : zane_context_new();
-	zane_self->workers = NULL;
+	zane_self->in = (zane_origin){ NULL, NULL, !zane_host_call };
 	zane_scope_enter(0);
 }
 

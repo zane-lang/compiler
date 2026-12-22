@@ -1,0 +1,22 @@
+/// A pure C function folds in a program whose glue and C have constructors
+/// (docs/design/ffi.md ffi-F16, ffi-F23), which a fold runs first: the glue's,
+/// which a program with an exported lambda has, and the C source's, which
+/// calls the C library. `42` is a constant in the optimized tree.
+package foldedExports;
+
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+I64 triple(n I64) foreign "triple";
+I64 back() foreign "back";
+
+seven I64() => I64(7) export "zane_seven";
+
+Unit main(console @capabilities$Console) {
+	console!print(String(triple(I64(14))));
+	console!print(String.escaped("\n"));
+	console!print(String(back()));
+	console!print(String.escaped("\n"));
+	return Unit();
+}

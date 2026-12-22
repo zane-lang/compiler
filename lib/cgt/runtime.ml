@@ -387,6 +387,11 @@ let facts = function
 let name f = (facts f).name
 let signature f = (facts f).signature
 
+(* The words a frame leaves for the runtime's record of an access
+   (ZANE_ACCESS_WORDS, runtime/zane_abi.h, which the unit tests hold this
+   to), which an exported lambda's adapter passes [C_held_lock]. *)
+let access_words = 11
+
 (* Every function, each payload in one form: [facts] above is the place
    that names every constructor, and a unit test checks this list against
    [type fn]. *)

@@ -275,25 +275,59 @@ let made st ctx span (v : verb) (call : Expr.t) =
     Stat.Return (st.returns handle);
   ]
 
+(* Whether the handle type [tid] stands for state outside the program. *)
+let outside st tid =
+  match Hashtbl.find_opt st.handle_kinds tid with
+  | Some (T.Decl.Capability | T.Decl.Outside _) -> true
+  | Some T.Decl.Data | None -> false
+
 (* The generic foreign verb's C function [f] for the instance whose
    parameters are [params]: an instance whose context holds a foreign
    capability or an outside handle as a type argument reaches it, as a
    context declared with that field does (ffi.md §5.2). [mut] is whether the
    verb is `mut`. *)
 let at_instance st ~mut (f : T.Foreign.t) (params : T.Parameter.t list) =
-  let outside tid =
-    match Hashtbl.find_opt st.handle_kinds tid with
-    | Some (T.Decl.Capability | T.Decl.Outside) -> true
-    | Some T.Decl.Data | None -> false
-  in
   match params with
-  | { T.Parameter.subject = true; local; _ } :: _ when Types.holds_outside st.types ~outside local.T.Local.ty ->
+  | { T.Parameter.subject = true; local; _ } :: _ when Types.holds_outside st.types ~outside:(outside st) local.T.Local.ty ->
       { f with T.Foreign.access = (if mut then T.Foreign.Writes else T.Foreign.Reads) }
   | _ -> f
 
+(* The states outside the program that a call reaches through its
+   parameters [params] (spec ffi.md §5.2, docs/design/ffi.md ffi-F23), and the
+   slots it passes the thunk after theirs: for each outside handle among a
+   context's own fields, its value, whose first word is its C object's
+   pointer, read by [lower] as the field is read anywhere. *)
+let states st span ~lower (params : T.Local.t list) =
+  let reached slot (t : Tty.t) =
+    match handle_kind st (Tty.strip_mode t) with
+    | Some T.Decl.Capability -> (
+        match Tty.strip_mode t with Tty.Named (tid, _) -> Some (capability_state st tid) | _ -> None)
+    | Some (T.Decl.Outside _) -> Some (Foreign.Of_handle slot)
+    | Some T.Decl.Data | None -> None
+  in
+  let direct = List.filter_map Fun.id (List.mapi (fun i (p : T.Local.t) -> reached i p.T.Local.ty) params) in
+  match params with
+  | this_ :: _ when context st this_.T.Local.ty ->
+      let struct_, fields = Types.outside_fields st.types ~outside:(outside st) this_.T.Local.ty in
+      let at node ty = { T.Expr.node; ty; span } in
+      let target = at (T.Expr.Var (T.Name_ref.Local this_)) struct_ in
+      let field (states, slots) (slot, (name, t)) =
+        match reached (List.length params + List.length slots) t with
+        | Some (Foreign.Of_handle _ as s) ->
+            let handle = ty st span (Tty.strip_mode t) in
+            let read = lower (at (T.Expr.Field { target; field = name; slot }) t) in
+            let value = if Tty.is_ref t then { Expr.node = Expr.Deref read; ty = handle } else read in
+            (states @ [ s ], slots @ [ value ])
+        | Some (Foreign.Of_capability _ as s) -> (states @ [ s ], slots)
+        | None -> (states, slots)
+      in
+      List.fold_left field (direct, []) fields
+  | _ -> (direct, [])
+
 (* The function's body: [params] are its parameters' locals, as [env]
-   binds them, and [f] is the C function the verb names. *)
-let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
+   binds them, and [f] is the C function the verb names. [lower] lowers an
+   expression in the body. *)
+let body st ctx env span ~lower (v : verb) (f : T.Foreign.t) : Stat.t list =
   let symbol = Verbs.symbol st v in
   let arg (p : T.Local.t) =
     let t = ty st span p.T.Local.ty in
@@ -332,8 +366,9 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     | _, Some s -> Callback.c s
     | _ -> ty st span ret
   in
+  let states, slots = if f.T.Foreign.access = T.Foreign.Pure then ([], []) else states st span ~lower (locals v) in
   let call =
-    { Expr.node = Expr.Foreign_call { thunk = thunk symbol; args = List.map snd args }; ty = call_ty }
+    { Expr.node = Expr.Foreign_call { thunk = thunk symbol; args = List.map snd args @ slots }; ty = call_ty }
   in
   let package = match v.signature.S.home with S.Package p -> p | S.Namespace n -> n in
   (* Every instance of a generic foreign verb calls the one C function
@@ -348,6 +383,7 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
       result;
       capability = f.T.Foreign.access <> T.Foreign.Pure;
       writes = f.T.Foreign.access = T.Foreign.Writes;
+      states;
       instance = v.instance <> [];
     }
   in

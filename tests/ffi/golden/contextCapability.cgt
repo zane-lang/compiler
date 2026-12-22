@@ -651,7 +651,13 @@
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
     │       ├── fn: contextCapability$next[contextCapability$Tap](this contextCapability$Held[contextCapability$Tap]).ffi
-    │       └── args[0]: local #1 : ptr
+    │       ├── args[0]: local #1 : ptr
+    │       └── args[1] > member:
+    │           ├── type: {ptr, i64}
+    │           ├── index: 0
+    │           └── value > deref:
+    │               ├── type: {{ptr, i64}}
+    │               └── ptr: local #1 : ptr
     ├── funcs[9] > func:
     │   ├── symbol: contextCapability$handed(this contextCapability$Line)
     │   ├── params[0]: local #1 : ptr

@@ -170,7 +170,7 @@ let context_of env (v : verb) =
 let holds_outside env t =
   let outside tid =
     match Verbs.handle_kind (Env.verbs env) tid with
-    | Some (Nodes.Decl.Capability | Nodes.Decl.Outside) -> true
+    | Some (Nodes.Decl.Capability | Nodes.Decl.Outside _) -> true
     | Some Nodes.Decl.Data | None -> false
   in
   Types.holds_outside (Type_decls.types env) ~outside t
@@ -237,7 +237,10 @@ let kinds env (tables : verbs) verbs =
       let outside, data = List.partition (on_outside env (Hashtbl.find_opt owners)) (makers info) in
       let kind =
         match (outside, data) with
-        | _ :: _, [] -> Nodes.Decl.Outside
+        | _ :: _, [] -> (
+            match Hashtbl.find_opt owners info.tid with
+            | Some cap -> Nodes.Decl.Outside cap
+            | None -> Diagnostic.bug "foreign: an outside handle belongs to no foreign capability")
         | [], _ -> Nodes.Decl.Data
         | o :: _, d :: _ ->
             error env info.decl.span
@@ -247,7 +250,8 @@ let kinds env (tables : verbs) verbs =
                  (quote info.tid.Ty.name) (quote o.signature.S.name) (quote d.signature.S.name));
             Nodes.Decl.Data
       in
-      if kind = Nodes.Decl.Outside then begin
+      let is_outside = match kind with Nodes.Decl.Outside _ -> true | Nodes.Decl.Capability | Nodes.Decl.Data -> false in
+      if is_outside then begin
         let caps =
           List.sort_uniq compare (List.filter_map (reached_capability env (Hashtbl.find_opt owners)) outside)
         in
@@ -718,17 +722,16 @@ let handle_pointer env (v : verb) tid kind position =
   | Nodes.Decl.Capability, Result -> Ok false
   | Nodes.Decl.Capability, Param ->
       Error (Cite.spec "ffi.md" [ "3.7"; "5.1" ] "a foreign capability stands in a foreign verb only as the subject of a method")
-  | Nodes.Decl.Outside, Subject -> Ok (not mut)
-  | Nodes.Decl.Outside, Param -> (
-      let owner = Verbs.handle_owner (Env.verbs env) tid in
+  | Nodes.Decl.Outside _, Subject -> Ok (not mut)
+  | Nodes.Decl.Outside owner, Param -> (
       match subject_handle env v with
-      | Some (cap, h) when is_capability h && Some cap = owner -> Ok (not mut)
+      | Some (cap, h) when is_capability h && cap = owner -> Ok (not mut)
       | _ ->
           Error
             (Cite.spec "ffi.md" [ "4.4" ] @@ Printf.sprintf
-               "an outside handle is passed only to a method on the foreign capability it belongs to%s, which reaches its state; a method on the handle itself takes it as its subject"
-               (match owner with Some c -> ", " ^ quote c.Ty.name | None -> "")))
-  | (Nodes.Decl.Outside | Nodes.Decl.Data), Result -> Ok false
+               "an outside handle is passed only to a method on the foreign capability it belongs to, %s, which reaches its state; a method on the handle itself takes it as its subject"
+               (quote owner.Ty.name)))
+  | (Nodes.Decl.Outside _ | Nodes.Decl.Data), Result -> Ok false
   | Nodes.Decl.Data, Subject -> Ok (not mut)
   | Nodes.Decl.Data, Param -> Ok true
 
@@ -1132,7 +1135,7 @@ let check_maker env (v : verb) =
   | Some (tid, _) when on_holding_context env v -> error env (ret_span v) (holding_maker tid)
   | Some (tid, _) -> (
       match Verbs.handle_kind (Env.verbs env) tid with
-      | Some Nodes.Decl.Outside when not (v.signature.S.is_mut && on_outside env (Verbs.handle_owner (Env.verbs env)) v) ->
+      | Some (Nodes.Decl.Outside _) when not (v.signature.S.is_mut && on_outside env (Verbs.handle_owner (Env.verbs env)) v) ->
           error env v.decl.span
             (Cite.spec "ffi.md" [ "5.3" ] @@ Printf.sprintf
                "%s is an outside handle, which only a `mut` method on the foreign capability it belongs to, or on an outside handle that belongs to it, makes: opening one is a write to outside state"

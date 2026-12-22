@@ -315,6 +315,8 @@ static void zane_library_pin(void) {
 
 __attribute__((constructor)) static void zane_library_start(void) {
 	zane_library_pin();
+	/* A host may call from several threads at any time. */
+	zane_access_always();
 	zane_argc = 0;
 	zane_argv = zane_no_arguments;
 	const char *check = getenv("ZANE_CHECK");

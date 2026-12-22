@@ -762,7 +762,7 @@ let glue_refusals () =
         match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target [ dir ] with
         | Ok [ p ] -> (
             let entry =
-              { Foreign.Glue.label = "pkg.fenced.ffi"; c_function = "fenced"; params = []; result = Foreign.Glue.Scalar "int32_t" }
+              { Foreign.Glue.label = "pkg.fenced.ffi"; c_function = "fenced"; params = []; result = Foreign.Glue.Scalar "int32_t"; states = []; writes = false; calls_back = false }
             in
             match Foreign.glue p [ entry ] with
             | Error { Foreign.diagnostics = { Diagnostic.location = Diagnostic.Location.File f; _ } :: _; _ } ->
@@ -816,7 +816,7 @@ let glue_paths () =
       write_all (Filename.concat dir "api.h") "static inline int fenced(void) { return 1; }\n";
       let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       let entry =
-        { Foreign.Glue.label = "pkg.fenced.ffi"; c_function = "fenced"; params = []; result = Foreign.Glue.Scalar "int32_t" }
+        { Foreign.Glue.label = "pkg.fenced.ffi"; c_function = "fenced"; params = []; result = Foreign.Glue.Scalar "int32_t"; states = []; writes = false; calls_back = false }
       in
       check "a header under a directory named past ASCII is included by its glue"
         (match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target:None [ dir ] with
@@ -840,6 +840,9 @@ let glue_prototypes () =
           c_function = "twice";
           params = [ Foreign.Glue.Scalar "int32_t" ];
           result = Foreign.Glue.Scalar "int32_t";
+          states = [];
+          writes = false;
+          calls_back = false;
         }
       in
       check "a function prototyped by a later header has its thunk in that header's glue"
@@ -1150,7 +1153,7 @@ let glue_order () =
         ];
     }
   in
-  let entry label = { Foreign.Glue.label; c_function = "f"; params = []; result = Foreign.Glue.Unit } in
+  let entry label = { Foreign.Glue.label; c_function = "f"; params = []; result = Foreign.Glue.Unit; states = []; writes = false; calls_back = false } in
   let text order = List.map snd (Foreign.Glue.files [ ("h.h", table) ] (List.map entry order)) in
   check "a glue file does not depend on the order its thunks are reached" (text [ "b"; "a" ] = text [ "a"; "b" ])
 

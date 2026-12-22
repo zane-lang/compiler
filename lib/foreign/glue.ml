@@ -54,9 +54,27 @@ let keeps = function
   | Scalar _ | Bool | Unit | Terminated | Text | Same -> false
 
 (* A thunk: its label, which is its symbol after the target's global
-   prefix, the C function it calls, and how each argument and the result
-   are passed. *)
-type entry = { label : string; c_function : string; params : kind list; result : kind }
+   prefix, the C function it calls, how each argument and the result
+   are passed, the states outside the program that the call reaches
+   (docs/design/ffi.md ffi-F23), each the object of the handle in the slot
+   given or a foreign capability's own by its identity, whether it writes
+   them or reads them, and whether it passes C a function value. *)
+type state = Of_handle of int | Of_capability of int64
+
+type entry = {
+  label : string;
+  c_function : string;
+  params : kind list;
+  result : kind;
+  states : state list;
+  writes : bool;
+  calls_back : bool;
+}
+
+(* The room a thunk leaves in its frame for the runtime's record of an
+   access (ZANE_ACCESS_WORDS, runtime/zane_abi.h, which tests/unit/ holds
+   both to). *)
+let access_words = 11
 
 (* [s] as a C string literal's contents. *)
 let escaped s =
@@ -256,6 +274,28 @@ let thunk n (e : entry) (f : C_interface.func) =
   | Unit -> line "  (void)__zane_result;"
   | _ -> ());
   if e.params = [] then line "  (void)__zane_args;";
+  (* The call waits for its turn at the states it reaches, and gives them
+     back once what C returned is copied (ffi-F23). While nothing can run
+     beside it, a call that passes C no function value takes none. *)
+  let reaches = e.states <> [] in
+  if reaches then begin
+    line "  long long __zane_access[%d];" access_words;
+    line "  struct { const void *__zane_at; int64_t __zane_write; } __zane_states[%d];" (List.length e.states);
+    if e.calls_back then line "  {"
+    else begin
+      line "  int __zane_takes = __atomic_load_n(&zane_concurrent, __ATOMIC_RELAXED) != 0;";
+      line "  if (__builtin_expect(__zane_takes, 0)) {"
+    end;
+    List.iteri
+      (fun i s ->
+        (match s with
+        | Of_handle slot -> line "    __zane_states[%d].__zane_at = *(const void *const *)__zane_args[%d];" i slot
+        | Of_capability identity -> line "    __zane_states[%d].__zane_at = (const void *)(__UINTPTR_TYPE__)0x%LxULL;" i identity);
+        line "    __zane_states[%d].__zane_write = %d;" i (Bool.to_int e.writes))
+      e.states;
+    line "    zane_access_begin(__zane_access, __zane_states, %d, %d);" (List.length e.states) (Bool.to_int e.calls_back);
+    line "  }"
+  end;
   (match e.result with
   | Unit -> line "  %s;" call
   | Scalar c -> line "  *(%s *)__zane_result = (%s)%s;" c c call
@@ -293,7 +333,18 @@ let thunk n (e : entry) (f : C_interface.func) =
         line "  }";
         line "  __builtin_memcpy(&__zane_value, &__zane_v, sizeof __zane_v);"
       end;
+      (* The bytes C returns may be state that another call writes. *)
+      if e.result = Text && reaches then begin
+        line "  %s{" (if e.calls_back then "" else "if (__builtin_expect(__zane_takes, 0)) ");
+        line "    struct { const void *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_w;";
+        line "    __builtin_memcpy(&__zane_w, &__zane_value, sizeof __zane_w);";
+        line "    __zane_w.__zane_d = zane_access_text(__zane_w.__zane_d, __zane_w.__zane_n);";
+        line "    __builtin_memcpy(&__zane_value, &__zane_w, sizeof __zane_w);";
+        line "  }"
+      end;
       line "  __builtin_memcpy(__zane_result, &__zane_value, sizeof __zane_value);");
+  if reaches then
+    line "  %szane_access_end(__zane_access);" (if e.calls_back then "" else "if (__builtin_expect(__zane_takes, 0)) ");
   List.iteri
     (fun i k ->
       if k = Terminated then
@@ -319,6 +370,12 @@ let file ~header (entries : (entry * C_interface.func) list) =
   Buffer.add_string b (Printf.sprintf "#include \"%s\"\n" header);
   Buffer.add_string b "#include <stdint.h>\n";
   Buffer.add_string b "uint8_t *zane_bytes_alloc(__SIZE_TYPE__ __zane_size);\n";
+  if List.exists (fun ((e : entry), _) -> e.states <> []) entries then
+    Buffer.add_string b
+      "extern int zane_concurrent;\n\
+       void zane_access_begin(void *__zane_a, const void *__zane_s, int64_t __zane_n, int __zane_f);\n\
+       void zane_access_end(void *__zane_a);\n\
+       const void *zane_access_text(const void *__zane_b, __SIZE_TYPE__ __zane_n);\n";
   let called = List.sort_uniq compare (List.map (fun ((e : entry), _) -> e.c_function) entries) in
   List.iter (fun c -> Buffer.add_string b (Printf.sprintf "#undef %s\n" c)) called;
   if List.exists (fun ((e : entry), _) -> List.exists keeps e.params) entries then
@@ -434,7 +491,13 @@ let callbacks_file (callbacks : callback list) =
   line "#endif";
   (* An export's call of its adapter is a host's call, whose context's range
      is `fixed-region` (runtime/snapshot.c). *)
-  if List.exists (fun (c : callback) -> c.export) callbacks then line "extern _Thread_local int zane_host_call;";
+  if List.exists (fun (c : callback) -> c.export) callbacks then begin
+    line "extern _Thread_local int zane_host_call;";
+    (* C may call an export from a thread of its own at any time, so from
+       the start an access may run beside another (ffi-F23). *)
+    line "void zane_access_always(void);";
+    line "__attribute__((constructor)) static void __zane_exports(void) { zane_access_always(); }"
+  end;
   let converts (c : callback) = List.exists (function Converted _ -> true | _ -> false) (c.result :: c.params) in
   if List.exists converts callbacks then Buffer.add_string b keeping;
   if List.exists (fun (c : callback) -> match c.result with Converted _ -> true | _ -> false) callbacks then

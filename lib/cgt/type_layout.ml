@@ -213,9 +213,35 @@ let stride st span t =
    thunk is named after the type, with a suffix that no walk of the type has.
    An outside handle's thunks reach a capability (ffi-F17), since its object is
    outside state. A capability has neither thunk. *)
+(* The identity of the state of the foreign capability [cap]
+   (docs/design/ffi.md ffi-F23): a hash of its C global's name after its
+   package's, with the top bit set, as no address of a handle's C object
+   has it. A dependency's glue names a state as its own release did, before
+   the package had a stamp, so the package is named without one. Two
+   versions of a package so share an identity, and a call on one's
+   capability only waits for the other's more often than it has to. *)
+let capability_state st (cap : Tty.type_id) =
+  let home = Tst.Assembly.home_of cap.Tty.package in
+  let path =
+    match String.rindex_opt home '%' with
+    | Some i -> String.sub home (i + 1) (String.length home - i - 1)
+    | None -> home
+  in
+  match Types.definition st.types (Tty.Named (cap, [])) with
+  | Some (Types.Handle { T.Handle.extern = Some { T.Handle.global; _ }; _ }) ->
+      Foreign.Of_capability (Int64.logor Int64.min_int (Symbol.identity (path ^ "$" ^ global)))
+  | _ -> Diagnostic.bug "lowering: a foreign capability is no `#extern` type"
+
 let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
   match (t, h.T.Handle.free) with
   | Tty.Named ({ package; _ }, _), Some free ->
+      (* An outside handle's end and its overwriting write its state and
+         its capability's own (spec ffi.md §5.6). *)
+      let capability, owner =
+        match kind with
+        | T.Decl.Outside cap -> (true, [ capability_state st cap ])
+        | T.Decl.Capability | T.Decl.Data -> (false, [])
+      in
       let symbol = Symbol.ty ~stamp:st.stamp t in
       let thunk suffix c_function params =
         let name = symbol ^ suffix in
@@ -227,8 +253,9 @@ let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
               c_function;
               params;
               result = Foreign.Unit;
-              capability = kind = T.Decl.Outside;
-              writes = kind = T.Decl.Outside;
+              capability;
+              writes = capability;
+              states = (if capability then owner @ List.mapi (fun i _ -> Foreign.Of_handle i) params else []);
               instance = false;
             }
             :: st.thunks;
@@ -269,6 +296,8 @@ let startup_call st ~package ~symbol ~init =
         result = Foreign.Unit;
         capability = true;
         writes = true;
+        (* Nothing runs beside it. *)
+        states = [];
         instance = false;
       }
       :: st.thunks;

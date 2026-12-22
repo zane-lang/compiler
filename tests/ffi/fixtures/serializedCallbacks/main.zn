@@ -1,0 +1,171 @@
+/// Foreign calls that call back into the program while other calls want
+/// the same capability (ffi.md §3.6, §3.8, concurrency.md §4.5,
+/// docs/design/ffi.md ffi-F23). A loop's call is one access from its start
+/// to its end, so a call from elsewhere waits for all of it, and the
+/// calls its step makes, however they are made, belong to it and never
+/// wait for it. `api.c` counts the calls that overlap one they conflict
+/// with, 0 on every line. The last line is reached though its two loops
+/// each write the other's capability from their steps.
+package serializedCallbacks;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Console = @capabilities$Console;
+alias Pool[T @kinds$Either, S @kinds$Either, E Type] = @primitives$WorkerPool[T, S, E];
+
+type Left = #extern{ cType = "cell_t"; global = "zane_left"; }
+type Right = #extern{ cType = "cell_t"; global = "zane_right"; }
+
+I64 read(this Left) foreign "cell_read";
+I64 write(this Left) mut foreign "cell_write";
+I64 write(this Right) mut foreign "cell_write";
+I64 readInside(this Left) foreign "cell_read_inside";
+I64 writeInside(this Left) mut foreign "cell_write_inside";
+I64 overlaps(this Left) foreign "cell_overlaps";
+I64 overlaps(this Right) foreign "cell_overlaps";
+I64 bothLoops(loop I64) foreign "both_loops";
+
+type Out = #struct { console &Console; }
+Out(console &Console) => init{ console; }
+
+Unit show(this Out, what String, n I64) mut {
+	this.console!print(what);
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type Running = #struct { left &Left; }
+Running(left &Left) => init{ left; }
+Unit loop(this Running, step [Unit|this Running] mut) mut foreign "left_loop";
+Unit loopElsewhere(this Running, step [Unit|this Running] mut) mut foreign "left_loop_elsewhere";
+Unit scan(this Running, step [Unit|this Running]) foreign "left_scan";
+
+type Turning = #struct { right &Right; }
+Turning(right &Right) => init{ right; }
+Unit loop(this Turning, step [Unit|this Turning] mut) mut foreign "right_loop";
+
+/// Two contexts that each reach one capability in C, and hold the other
+/// for their steps, one level down, where it is no part of the call's own
+/// reach (ffi.md §5.2).
+type LeftFirst = #struct { left &Left; other Other; }
+type Other = #struct { right &Right; }
+LeftFirst(left &Left, right &Right) => init{ left; other = Other{ right; }; }
+Other{ right &Right; } => init{ right; }
+Unit loop(this LeftFirst, step [Unit|this LeftFirst] mut) mut foreign "left_loop";
+
+type RightFirst = #struct { right &Right; one One; }
+type One = #struct { left &Left; }
+RightFirst(right &Right, left &Left) => init{ right; one = One{ left; }; }
+One{ left &Left; } => init{ left; }
+Unit loop(this RightFirst, step [Unit|this RightFirst] mut) mut foreign "right_loop";
+
+I64 look(left Left) => left:read();
+I64 lookInside(left Left) => left:readInside();
+writeLeft I64(left Left) => left!write() export "callbacks_write";
+writeRight I64(right Right) => right!write() export "callbacks_write_right";
+
+/// Runs its right loop, whose steps write the left cell.
+rightFirst Unit(right Right, left Left) {
+	turning RightFirst = RightFirst(right, left);
+	turning!loop(Unit(this RightFirst) mut {
+		bothLoops(I64(2));
+		this.one.left!write();
+		return Unit();
+	});
+	return Unit();
+} export "callbacks_right_first";
+
+type Sink = #struct { left &Left; }
+Sink(left &Left) => init{ left; }
+
+type Tick = struct { n I64; }
+Tick(n I64) => init{ n; }
+
+Unit main(out Out, left Left, right Right) {
+	running Running = Running(left);
+
+	// A read from elsewhere, for as long as the loop runs.
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		running!loop(Unit(this Running) mut {
+			this.left:readInside();
+			this.left!writeInside();
+			return Unit();
+		});
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("a loop beside a read "), left:overlaps());
+
+	// A call the step spawns and waits for.
+	running!loop(Unit(this Running) mut {
+		seen I64 = spawn lookInside(this.left);
+		this.left:readInside();
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+		return Unit();
+	});
+	out!show(String.escaped("a step that spawns "), left:overlaps());
+
+	// A pool the step waits for, whose funnel writes the cell.
+	running!loop(Unit(this Running) mut {
+		pool Pool[Tick, Sink, I64] = @primitives$WorkerPool(Tick, Sink(this.left), Unit(this Sink, n I64) mut {
+			this.left!writeInside();
+			return Unit();
+		});
+		pool!start(Tick(I64(0)), @primitives$Bool(this Tick, shared Sink, publish [Unit|I64]) mut {
+			publish(I64(1));
+			return false;
+		});
+		this.left!writeInside();
+		return Unit();
+	});
+	out!show(String.escaped("a step with a pool "), left:overlaps());
+
+	// Steps on a thread C started, beside a read from elsewhere.
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		running!loopElsewhere(Unit(this Running) mut {
+			this.left!writeInside();
+			return Unit();
+		});
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("steps on C's thread "), left:overlaps());
+
+	// A write waits for the scan, and the scan's reads do not wait for it.
+	@controlflow$branch(true, {
+		spawn writeLeft();
+		running:scan(Unit(this Running) {
+			this.left:readInside();
+			this.left:readInside();
+			return Unit();
+		});
+	});
+	out!show(String.escaped("a scan beside a write "), left:overlaps());
+
+	// A step that writes another capability, which others write.
+	@controlflow$branch(true, {
+		spawn writeRight();
+		spawn writeRight();
+		first LeftFirst = LeftFirst(left, right);
+		first!loop(Unit(this LeftFirst) mut {
+			this.other.right!write();
+			return Unit();
+		});
+	});
+	out!show(String.escaped("a step beside writes "), right:overlaps());
+
+	// Two loops whose steps each write the other's capability.
+	@controlflow$branch(true, {
+		spawn rightFirst();
+		first LeftFirst = LeftFirst(left, right);
+		first!loop(Unit(this LeftFirst) mut {
+			bothLoops(I64(1));
+			this.other.right!write();
+			return Unit();
+		});
+	});
+	out.console!print(String.escaped("opposite orders end\n"));
+	return Unit();
+}

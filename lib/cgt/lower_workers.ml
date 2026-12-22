@@ -24,15 +24,10 @@ let read_at st span t (at : Expr.t) =
   let lowered = ty st span t in
   if lowered = Nodes.Ty.Void then unit_value else { Expr.node = Expr.Deref at; ty = lowered }
 
-(* A 64-bit FNV-1a hash of a type's symbol: the event type's identity,
+(* A hash of a type's symbol: the event type's identity,
    which the runtime compares where a walk table's address would differ
    between objects (`zane_workers_publish`). *)
-let type_id st span t =
-  let h = ref 0xcbf29ce484222325L in
-  String.iter
-    (fun c -> h := Int64.mul (Int64.logxor !h (Int64.of_int (Char.code c))) 0x100000001b3L)
-    (layout st span t);
-  { Expr.node = Expr.Int !h; ty = Nodes.Ty.I64 }
+let type_id st span t = { Expr.node = Expr.Int (Symbol.identity (layout st span t)); ty = Nodes.Ty.I64 }
 
 (* A value of type [t] that a thunk computes and nothing keeps: held in a
    scope of its own when it owns a block, so that scope's end ends it, and

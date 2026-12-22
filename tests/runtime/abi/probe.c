@@ -36,6 +36,7 @@ int main(void) {
 	SHOW(ZANE_CONTEXT_TOP, offsetof(zane_context, top));
 	SHOW(ZANE_CONTEXT_LIMIT, offsetof(zane_context, limit));
 	SHOW(ZANE_TASK_SIZE, sizeof(zane_task));
+	SHOW(ZANE_ACCESS_WORDS, sizeof(zane_access) / 8);
 	SHOW(ZANE_HANDLE_LENGTH, offsetof(zane_text, length));
 	SHOW(ZANE_HANDLE_ROOM, offsetof(zane_text, room));
 	SHOW(ZANE_HANDLE_SIZE, sizeof(zane_text));

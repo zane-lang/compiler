@@ -632,6 +632,14 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
           params = List.map kind t.F.params;
           (* Only a string result is returned as a view. *)
           result = (match t.F.result with F.View -> Foreign.Glue.Text | r -> kind r);
+          states =
+            List.map
+              (function
+                | F.Of_handle slot -> Foreign.Glue.Of_handle slot
+                | F.Of_capability identity -> Foreign.Glue.Of_capability identity)
+              t.F.states;
+          writes = t.F.writes;
+          calls_back = List.mem F.Function t.F.params;
         }
       in
       (* A package's C outside its module: the objects assembled from its

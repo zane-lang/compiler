@@ -39,8 +39,9 @@ typedef struct zane_lent {
    snapshot.c). A reader counts itself in for its whole call. A writer
    never waits. An object that
    owns a foreign handle is not copied, since a copy shares each handle's C
-   object: its readers and its writer take `lock` instead, so reads and
-   writes of the handle's state are serialized (concurrency.md §4.5). */
+   object: its readers and its writer take turns instead (zane_c_held_lock),
+   so reads and writes of the handle's state are serialized (concurrency.md
+   §4.5). */
 typedef struct zane_c_held {
 	zane_mark mark;
 	zane_context context;
@@ -49,7 +50,6 @@ typedef struct zane_c_held {
 	   through their first words (lib/foreign/glue.ml, `__zane_keep`). */
 	void *kept;
 	zane_epochs epochs;
-	pthread_rwlock_t lock;
 } zane_c_held;
 
 static zane_c_held *zane_c_held_of(const char *object) {
@@ -65,7 +65,6 @@ char *zane_c_held_new(int64_t size, int64_t align) {
 	if (!h) zane_broken("out of memory for an object a host holds");
 	h->mark.context = &h->context;
 	h->mark.depth = ZANE_ISLAND_DEPTH;
-	if (pthread_rwlock_init(&h->lock, NULL)) zane_broken("no lock for an object a host holds");
 	return zane_alloc_held(&h->mark, size < 8 ? 8 : size, align < 8 ? 8 : align);
 }
 
@@ -147,40 +146,21 @@ void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *
 }
 
 /* A call on objects that own foreign handles begins. `pairs` holds `n`
-   pairs of words, each an object's address and whether the call writes
-   it: the call takes each object's lock, as a reader, which may run beside
-   other readers, or as the writer, which runs alone. Every call takes its
-   locks in the order of the objects' addresses, so two calls that each
-   lock two of the objects never wait on each other. An object named twice
-   is locked once. */
+   pairs of words, each an object's address and whether the call writes it,
+   then ZANE_ACCESS_WORDS words of room: the call is one access to every
+   object it names (access.c), so it runs beside other readers of an
+   object and alone when it writes one. A pointer that names no object
+   stops the program. A host passes one object twice only as two read-only
+   borrows, since a `this T mut` subject's lambda takes no second path to a
+   `T`. */
 void zane_c_held_lock(int64_t *pairs, int64_t n) {
-	for (int64_t i = 1; i < n; i++)
-		for (int64_t j = i; j > 0 && (uintptr_t)pairs[2 * j] < (uintptr_t)pairs[2 * j - 2]; j--) {
-			int64_t at = pairs[2 * j], write = pairs[2 * j + 1];
-			pairs[2 * j] = pairs[2 * j - 2];
-			pairs[2 * j + 1] = pairs[2 * j - 1];
-			pairs[2 * j - 2] = at;
-			pairs[2 * j - 1] = write;
-		}
-	for (int64_t i = 0; i < n; i++) {
-		int write = pairs[2 * i + 1] != 0;
-		if (i > 0 && pairs[2 * i] == pairs[2 * i - 2]) continue;
-		/* A host passes one object twice only as two read-only borrows,
-		   since a `this T mut` subject's lambda takes no second path to a
-		   `T`. */
-		zane_c_held *h = zane_c_held_of((char *)(intptr_t)pairs[2 * i]);
-		if (write ? pthread_rwlock_wrlock(&h->lock) : pthread_rwlock_rdlock(&h->lock))
-			zane_broken("the lock of an object a host holds failed");
-	}
+	_Static_assert(sizeof(zane_reach) == 2 * sizeof *pairs, "a pair is a state");
+	for (int64_t i = 0; i < n; i++) zane_c_held_of((char *)(intptr_t)pairs[2 * i]);
+	zane_access_begin((zane_access *)(pairs + 2 * n), (const zane_reach *)pairs, n, ZANE_ACCESS_OBJECT);
 }
 
-/* That call is over: each lock `pairs` names, once, is given back. */
-void zane_c_held_unlock(int64_t *pairs, int64_t n) {
-	for (int64_t i = 0; i < n; i++) {
-		if (i > 0 && pairs[2 * i] == pairs[2 * i - 2]) continue;
-		pthread_rwlock_unlock(&zane_c_held_of((char *)(intptr_t)pairs[2 * i])->lock);
-	}
-}
+/* That call is over. */
+void zane_c_held_unlock(int64_t *pairs, int64_t n) { zane_access_end((zane_access *)(pairs + 2 * n)); }
 
 /* The object at `object` ended, by an exported lambda that took its owner,
    whose scope ended its value: the lists it lent C end, its top-level
@@ -195,6 +175,5 @@ void zane_c_held_end(char *object) {
 	if (zane_checking && h->mark.heap.live != 0) zane_broken("an object a host held drained with blocks still out");
 	zane_unmap(&h->mark);
 	zane_give_spares(&h->context);
-	pthread_rwlock_destroy(&h->lock);
 	free(h);
 }
