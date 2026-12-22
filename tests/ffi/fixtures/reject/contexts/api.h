@@ -10,3 +10,7 @@ int64_t other_subject(void *app, int64_t (*f)(void *, int64_t));
 int64_t read_only(void *app, int64_t (*f)(void *, int64_t));
 int64_t not_void(void *app, int64_t (*f)(int64_t *, int64_t));
 int64_t on_pair(pair p, int64_t (*f)(void *, int64_t));
+
+typedef struct token_t token_t;
+token_t *make_token(void *app);
+void free_token(token_t *token);

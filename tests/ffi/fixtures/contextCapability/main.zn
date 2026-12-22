@@ -1,0 +1,72 @@
+/// A context that holds a foreign capability or an outside handle in a
+/// field (ffi.md §5.2, docs/design/ffi.md ffi-F7): a foreign method on it
+/// reaches that state, which C finds through its own globals. `run`, a `mut`
+/// method on `Running`, writes the queue's state, and `taken` reads it, so
+/// no build folds, repeats or leaves out a call of either, though its
+/// arguments are known. `next` is generic over its context: only the type
+/// argument of `Held[Tap]` is an outside handle, so its calls write the
+/// tap's state.
+package contextCapability;
+
+alias Unit = @primitives$Unit;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, n I64) mut {
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type Queue = #extern{ cType = "queue_t"; global = "zane_queue"; }
+type Tap = #handle{ cType = "tap_t"; free = "tap_free"; }
+
+^Tap tap(this Queue, from I64) mut foreign "queue_tap";
+
+type Running = #struct {
+	total I64;
+	queue &Queue;
+}
+
+Running(queue &Queue) => init{ total = I64(0); queue; }
+
+I64 run(this Running, onEvent [Unit|this Running, I64] mut, events I32) mut foreign "queue_run";
+I64 taken(this Running) foreign "queue_taken";
+
+type Held[A @kinds$Either] = #struct {
+	value A;
+}
+
+Held[A](value ^A #Type) => init{ value; }
+
+I64 next(this Held[A @kinds$Either]) mut foreign "tap_next";
+
+Unit main(out Out, queue Queue) {
+	running Running = Running(queue);
+	add [Unit|this Running, I64] mut = Unit(this Running, n I64) mut {
+		this.total = @operators$add(this.total, n);
+		return Unit();
+	}
+	out!show(running:taken());
+	out!show(running!run(add, I32(2)));
+	out!show(running!run(add, I32(2)));
+	running!run(add, I32(1));
+	out!show(running:taken());
+	out!show(running.total);
+	out!show(Running(queue):taken());
+	out!show(Running(queue)!run(add, I32(1)));
+	out!show(Running(queue)!run(Unit(this Running, n I64) mut { return Unit(); }, I32(1)));
+	out!show(Running(queue):taken());
+	held Held[Tap] = Held(queue!tap(I64(10)));
+	out!show(held!next());
+	held!next();
+	out!show(held!next());
+	return Unit();
+}

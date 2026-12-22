@@ -61,12 +61,14 @@ end
    that it reads and writes, which its signature states (§5.2). *)
 module Foreign = struct
   type access =
-    (* A function, or a method on a data handle: it reads and writes
+    (* A function, or a method on a data handle or on a context that holds
+       no foreign capability and no outside handle: it reads and writes
        nothing outside the program. *)
     | Pure
-    (* A method without `mut` on a foreign capability. *)
+    (* A method without `mut` on a foreign capability, on an outside
+       handle, or on a context that holds either in a field. *)
     | Reads
-    (* A `mut` method on a foreign capability. *)
+    (* A `mut` method on one of those. *)
     | Writes
 
   type t = {

@@ -19,9 +19,10 @@ let describe = function
   | Calls_mut c -> Printf.sprintf "writes outside state through the C function `%s`" c
 
 (* The C function [thunk] calls, when a call of it writes capability-backed
-   state: a `mut` method on a foreign capability. Ending or overwriting an
-   outside handle writes too (spec ffi.md §5.2), but only such a method makes
-   one (§5.3), so an expression that can end one can already make that
+   state: a `mut` method on a foreign capability, on an outside handle, or on
+   a context that holds either in a field. Ending or overwriting an outside
+   handle writes too (spec ffi.md §5.2), but only a `mut` method on a
+   capability or on an outside handle makes one (§5.3), so an expression that can end one can already make that
    call. *)
 let writes_capability ~foreign thunk =
   match Hashtbl.find_opt foreign thunk with

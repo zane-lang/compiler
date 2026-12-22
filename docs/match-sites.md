@@ -362,7 +362,7 @@ file against the code.
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (35)
+### Without a default arm (36)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -385,6 +385,7 @@ file against the code.
 - `mentions` in `lib/tst/model/ty.ml`
 - `to_string` in `lib/tst/model/ty.ml`
 - `definition` in `lib/tst/model/types.ml`
+- `holds_outside` in `lib/tst/model/types.ml`
 - `holds_reference` in `lib/tst/model/types.ml`
 - `is_capability` in `lib/tst/model/types.ml`
 - `is_reference` in `lib/tst/model/types.ml`

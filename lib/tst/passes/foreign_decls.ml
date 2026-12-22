@@ -156,6 +156,27 @@ let reached_capability env owners v =
 
 let on_outside env owners v = reached_capability env owners v <> None
 
+(* The type of the verb's context (§3.8), when the verb is a method on one. *)
+let context_of env (v : verb) =
+  match (v.signature.S.kind, v.signature.S.params) with
+  | S.Method, this_ :: _ when is_context env this_.S.ty -> Some this_.S.ty
+  | _ -> None
+
+(* Whether the verb is a method on a context whose type holds a foreign
+   capability or an outside handle in a field (§5.2). Each handle type's
+   [handle_kind] is known by then ([kinds]). A generic verb's context may
+   hold one only as an instance's type argument, which lowering tests again
+   for each instance (Cgt.Lower_foreign.at_instance). *)
+let on_holding_context env v =
+  let outside tid =
+    match Verbs.handle_kind (Env.verbs env) tid with
+    | Some (Nodes.Decl.Capability | Nodes.Decl.Outside) -> true
+    | Some Nodes.Decl.Data | None -> false
+  in
+  match context_of env v with
+  | Some t -> Types.holds_outside (Type_decls.types env) ~outside t
+  | None -> false
+
 (* ---------------------------------------------------------------------- *)
 (* Kinds                                                                  *)
 (* ---------------------------------------------------------------------- *)
@@ -183,8 +204,14 @@ let kinds env (tables : verbs) verbs =
       (Env.types env) []
     |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id)
   in
+  (* A method on a context makes no handle ([check_maker]). *)
   let makers (info : type_info) =
-    List.filter (fun v -> match handle_of env v.signature.S.ret with Some (tid, _) -> tid = info.tid | None -> false) verbs
+    List.filter
+      (fun v ->
+        match handle_of env v.signature.S.ret with
+        | Some (tid, _) -> tid = info.tid && context_of env v = None
+        | None -> false)
+      verbs
   in
   let rec settle () =
     let changed =
@@ -1072,14 +1099,20 @@ let check_parameters env (v : verb) =
   report (ret_span v) "the result" ~own:(s.S.ret :: Option.to_list s.S.abort) ~written:(written_ret env pkg v.ret);
   !clean
 
-(* §5.1, §5.3: no foreign verb returns a foreign capability, and a foreign
-   verb that returns an outside handle is a `mut` method on the foreign
-   capability it belongs to, or on an outside handle that belongs to it. *)
+(* §5.1, §5.2, §5.3: no foreign verb returns a foreign capability, a foreign
+   method on a context returns no handle, and a foreign verb that returns an
+   outside handle is a `mut` method on the foreign capability it belongs to,
+   or on an outside handle that belongs to it. *)
 let check_maker env (v : verb) =
   match handle_of env v.signature.S.ret with
   | Some (_, h) when is_capability h ->
       error env (ret_span v)
         (Cite.spec "ffi.md" [ "5.1" ] "no foreign verb returns a foreign capability: its one instance is its C global, which an entry point receives")
+  | Some (tid, _) when context_of env v <> None ->
+      error env (ret_span v)
+        (Cite.spec "ffi.md" [ "5.2" ] @@ Printf.sprintf
+           "a foreign method on a context returns no handle, and %s is one: a function makes a data handle, and a `mut` method on the capability an outside handle belongs to makes it"
+           (quote tid.Ty.name))
   | Some (tid, _) -> (
       match Verbs.handle_kind (Env.verbs env) tid with
       | Some Nodes.Decl.Outside when not (v.signature.S.is_mut && on_outside env (Verbs.handle_owner (Env.verbs env)) v) ->
@@ -1143,7 +1176,7 @@ let check_against_c env (v : verb) =
 
 (* The state outside the program that the verb reads and writes (§5.2). *)
 let access env v =
-  if not (on_outside env (Verbs.handle_owner (Env.verbs env)) v) then F.Pure
+  if not (on_outside env (Verbs.handle_owner (Env.verbs env)) v || on_holding_context env v) then F.Pure
   else if v.signature.S.is_mut then F.Writes
   else F.Reads
 
