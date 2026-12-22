@@ -132,9 +132,9 @@ let prune ~tiered m rt =
       if not (internal f) then
         if Hashtbl.mem reached f then Llvm.set_linkage Llvm.Linkage.Available_externally f else delete_body f)
     defined;
-  (* A thread's variable is read as the program reads its own
-     ([Walks.runtime_thread_variable]), whatever model the runtime was
-     compiled for. *)
+  (* A thread's variable is read as the emitted code of this program or
+     dynamic library reads it ([Walks.runtime_thread_variable]), whatever
+     model the runtime was compiled for. *)
   Llvm.iter_globals
     (fun g ->
       if not (internal g) then begin

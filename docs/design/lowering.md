@@ -752,7 +752,8 @@ back (§9, "What LLVM is told"). LLVM inlines them
 where it judges a call worth it, and every call it leaves still goes to the
 runtime the program links, so nothing the runtime keeps is copied: each of
 its variables comes in as a declaration of the runtime's own, a thread's
-read as the program's own code reads them.
+read as the code around the call reads them, so at a fixed offset in a
+program only ([`ffi.md`](ffi.md) ffi-F21).
 The bitcode is compiled position-independent, so no definition in it is
 taken for the program's. A body is left out, and its function stays a call,
 when a copy would behave differently: it reads a variable of the
