@@ -130,8 +130,10 @@ static void zane_numeric_init(void) {
 	if (!zane_numeric_locale) zane_broken("creating the numeric locale");
 }
 
-/* The decimal digits of `value`, written at `out`, and how many there are. */
-static int zane_write_digits(char *out, uint64_t value) {
+/* The decimal digits of `value`, written at `out`, and how many there are.
+   Kept out of line: inlined into a program's function, the digit loop takes
+   registers the program's own loops need. */
+static __attribute__((noinline)) int zane_write_digits(char *out, uint64_t value) {
 	char reversed[20];
 	int count = 0;
 	do {
@@ -212,8 +214,6 @@ static void zane_text_special(zane_text *out, double value) {
 	zane_text_from_buffer(out, name, (int)strlen(name));
 }
 
-void zane_text_i32(zane_text *out, int32_t value) { zane_text_i64(out, value); }
-
 void zane_text_i64(zane_text *out, int64_t value) {
 	char buffer[32];
 	int sign = value < 0;
@@ -223,6 +223,7 @@ void zane_text_i64(zane_text *out, int64_t value) {
 	zane_text_from_buffer(out, buffer, sign + zane_write_digits(buffer + sign, magnitude));
 }
 
+void zane_text_i32(zane_text *out, int32_t value) { zane_text_i64(out, value); }
 void zane_text_bytes(zane_text *out, const zane_list *bytes) {
 	int64_t n = ZL_COUNT(bytes);
 	if (n <= 0) {
