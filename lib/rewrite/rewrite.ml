@@ -56,6 +56,13 @@ let remap ~from ~to_ input =
 
 let rename = apply
 
+let export ~exported input =
+  if not (Coff.is input) then Ok input
+  else
+    match Coff.export ~exported input with
+    | output -> Ok output
+    | exception Field.Malformed what -> Error ("the object file is malformed: " ^ what)
+
 let respell ~from ~into symbol =
   let b = Buffer.create (String.length symbol) and n = String.length from in
   let rec go i =

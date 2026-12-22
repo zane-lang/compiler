@@ -31,9 +31,9 @@ type c_library = { name : string; framework : bool; row : string }
     and names the C names those objects define as its archives'
     (docs/design/ffi.md ffi-F15); with [labels], the package as its publisher's
     glue labels named it, it also has the sources' and glue modules an
-    optimized build retains (ffi-F13). A package that [keeps_names] has its C
-    globals renamed as any package's are and also offered under their C
-    names (ffi-F9). The [shared_thunks] are the thunks of an instance,
+    optimized build retains (ffi-F13). A package that [keeps_names] has its
+    objects and archives linked under their C names, and the link gives its
+    module's globals theirs back (ffi-F9). The [shared_thunks] are the thunks of an instance,
     which every object using the instance defines. *)
 type c_package = {
   prefix : string;
@@ -123,17 +123,21 @@ type tier = Tiers.tier = Plain | Tier0 | Tier1
 val prepare : ?target:string -> ?optimize:bool -> ?tier:tier -> Llvm.llmodule -> (unit, string) result
 
 (** An object file at the given path, which also defines the symbol
-    [marker], when given. *)
+    [marker], when given. Its "PIE Level" flag is dropped, so a program and
+    a dynamic library can both link it. *)
 val object_file :
   ?target:string -> ?optimize:bool -> ?tier:tier -> ?marker:string -> Llvm.llmodule -> string -> (unit, string) result
 
 (** An executable at the given path, linked with the runtime and the objects
-    in [link]. *)
+    in [link]. The globals of each package whose C prefix [offered] holds
+    take their C names back in every object linked (docs/design/ffi.md
+    ffi-F9), here and in [dynamic_library]. *)
 val executable :
   ?target:string ->
   ?optimize:bool ->
   ?tier:tier ->
   ?link:string list ->
+  ?offered:string list ->
   Llvm.llmodule ->
   string ->
   (unit, string) result
@@ -146,10 +150,16 @@ val shared_library : ?target:string -> Llvm.llmodule -> string -> (unit, string)
 (** A plugin package's dynamic library at the given path (packages.md
     §8.1): the module linked as a shared library with the runtime compiled
     for one and the objects in [link], offering its host the exports of the
-    program's C entries. It changes [m] in place first: every definition of
+    program's C entries and the C names of the [offered] packages. It changes [m] in place first: every definition of
     its Zane code is hidden, and its "PIE Level" flag dropped. *)
 val dynamic_library :
-  ?target:string -> ?optimize:bool -> ?link:string list -> Llvm.llmodule -> string -> (unit, string) result
+  ?target:string ->
+  ?optimize:bool ->
+  ?link:string list ->
+  ?offered:string list ->
+  Llvm.llmodule ->
+  string ->
+  (unit, string) result
 
 (** The runtime compiled for [target] into the directory a released
     toolchain bundles it in, under the name a build for that target, with

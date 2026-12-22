@@ -51,7 +51,7 @@ let print_usage () =
   prerr_endline "usage: zanec [--cst|--sst] (SOURCE|-)";
   prerr_endline
     "       zanec [--check|--decls|--tst|--cgt|--ll|--build OUT [--tiered]|--library OUT|--object OUT|--tier-up OUT";
-  prerr_endline "              |--compile-commands OUT|--url-archives OUT|--reached OUT|--write-backs OUT]";
+  prerr_endline "              |--compile-commands OUT|--url-archives OUT|--reached OUT|--root-kind OUT|--write-backs OUT]";
   prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
@@ -136,7 +136,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
-    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code cgt
+    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code program cgt
   in
   (* A call marked `comptime` runs in every build, and may call into C, so
      a build with one makes the C before evaluating it. *)
@@ -163,10 +163,12 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       Ok ()
   | Library output ->
       let* c = c () in
-      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~optimize ~link:build.link cgt output
+      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:build.link cgt output
   | Build output ->
       let* c = c () in
-      Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~optimize
+      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~offered ~optimize
         ~link:build.link cgt output
   | Tier_up output ->
       let* c = c () in
@@ -176,7 +178,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       let* () = Driver.object_file ?target ~pack ~memoize ~c ~regions:build.regions ~root ~packages ~optimize cgt output in
       let* () = Driver.write_hashes ~output (Driver.hashes_of ~alone packages c_code c) in
       Driver.write_arguments_marker ~output ~read:read_arguments
-  | Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _ | Write_backs _ -> Ok ()
+  | Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _ | Root_kind _ | Write_backs _ -> Ok ()
 
 (* A library's object file for each package of its project, the first at the
    path `--object` gives and each other beside it. A program's build then
@@ -199,13 +201,13 @@ let generate_objects packages c_code build program output =
 let needs_entry build =
   match (build.root, build.view) with
   | Some true, _ | None, (Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _) -> true
-  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _) -> false
+  | Some false, _ | None, (Assembled | Check | Declarations | Typed | Compile_commands _ | Url_archives _ | Reached _ | Root_kind _) -> false
 
 (* What the view builds the root into. *)
 let built_into = function
   | Build _ | Object _ | Tier_up _ -> `Executable
   | Library _ -> `Library
-  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Url_archives _ | Reached _ | Write_backs _ -> `Other
+  | Assembled | Check | Declarations | Typed | Cgt | Ir | Compile_commands _ | Url_archives _ | Reached _ | Root_kind _ | Write_backs _ -> `Other
 
 (* No tree is printed when semantics found a problem, since neither tree view
    can show a tree with holes in it. *)
@@ -222,6 +224,9 @@ let run_packages build =
   | Reached output ->
       let* packages = assembled () in
       Driver.reached_packages packages output
+  | Root_kind output ->
+      let* packages = assembled () in
+      Driver.write_root_kind packages output
   | Assembled ->
       let* packages = assembled () in
       print_string (Tree_graph.render (Tst.Assembly.to_node packages));

@@ -1,0 +1,7 @@
+/// A plugin that converts through `levels`, which its dynamic library
+/// takes from an object of its own.
+package leveler;
+
+import levels;
+
+raise @primitives$I64(steps @primitives$I64) => @primitives$I64(levels$Level(steps)) export "leveler_raise";

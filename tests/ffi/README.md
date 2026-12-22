@@ -14,7 +14,8 @@ still to `golden/NAME.out`: it is for a program whose C keeps state that a
 call folded at compile time reads (spec `ffi.md` §5.5), so that it prints
 otherwise optimized. `golden/reject.NAME.err` holds what it reports for
 `fixtures/reject/NAME`, checked, or built when the fixture holds a file
-named `build`, for one refused only when it is built, and
+named `build`, for one refused only when it is built, or built as a plugin's
+dynamic library when it holds a file named `library`, and
 `golden/reject.NAME.ll.err` what `zanec --ll` reports for one only
 codegen refuses. `golden/NAME.released.out` holds what the fixture's root
 prints linked against releases of its other packages, as `released`
@@ -29,7 +30,8 @@ holds what the C host `fixtures/NAME/host.c` prints given the fixture, a
 plugin package and the libraries it reaches, built by `--library` into a
 dynamic library unoptimized and optimized (docs/design/ffi.md ffi-F21): the
 host loads both and calls their exports, run with drains checked and
-unchecked. A fixture's `flags` file
+unchecked. For such a fixture, `golden/NAME.released.out` holds what the host prints
+given the plugin linked against a release of its other packages. A fixture's `flags` file
 lists the extra flags it is built with, one per line. A directory `NAME.archive` anywhere in a fixture
 holds the C sources of the static library `NAME.a` beside it, which an
 `archive` row names: the rules build it for the host with `archive`,
@@ -72,6 +74,7 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `structSpans` | Lists of C-compatible structs and structs that hold lists, lent to C as `zane_span` views (ffi.md §3.3, §3.4, §3.6; docs/design/ffi.md ffi-F10): a list of `Event`s, which Zane lays out otherwise than C, converted with zero padding; a list of `Vec2`s, laid out alike, lent in place, also as both lists of a `Path`; a `Block` holding a list of samples, also as a `const` parameter; a string C returns from inside an event's conversion, copied before the conversion is freed; lists of `Owner`s and `Leaf`s, each holding the other, the leaf inline; a `Bus` holding its name's bytes, a list of blocks and a list of events; a `Node` holding a list of nodes; and function values that C passes a list of events, a bus and a tree in its own layout |
 | `callbackValues` | Function values C calls with strings, lists, arrays and data handles: each word of a string as a `zane_bytes`, a list and an array in C's own frame, a borrowed data handle, and a data handle C makes and gives, which the lambda's roaming owner releases when it ends, seen through a capability's count of releases |
 | `plugin` | A plugin package (packages.md §8.1) built into a dynamic library twice, both of which `host.c` loads into one process: each prints through its own console, writing what one call printed before it returns, reads a package constant made at the first call that reads it, counts through a foreign capability an exported lambda receives, in C state of its own, whose start-up function runs once as each file loads, takes a value type, `Bool`s and a string from C, gives a `Bool`, gets no arguments, and offers its root's C function `plugin_entry` by that name, which calls an export of `tally`, a library its export line names, whose exported lambdas write the console and are called from four threads the host starts; `unused`, which no export line names, offers no export, and the runtime no symbol |
+| `pluginExported` | A plugin whose export line names `clip`, a library with C of its own (packages.md §8.3): the host finds `clip`'s C by its C names, a function, a constant, a variable, a thread-local variable, a weak function, one of a source holding assembly, and one of the `archive` member that the C uses, but no function of a member nothing uses, none C hides, except in a DLL, which offers those too, and none of `quiet`, which no export line names. The host defines some of the names itself and offers them to the libraries it loads, and each library's C still reaches its own. `golden/pluginExported.released.out` is the same from a release of `clip` and `quiet` |
 | `pluginDepth` | A plugin whose host call nests its frames 3 deep, past `spawned-fixed-region`, and then 100 deep, past `fixed-region`: a host call is bounded as the main context is (memory.md §3.7), and the stop ends the host's process before it prints the second result (docs/design/ffi.md ffi-F21) |
 | `pluginStop` | A plugin whose host keeps the library's pool busy with two spawned calls that sleep in C for 3 seconds, while another host thread indexes past an array's end: the stop ends the host's process at once with status 1 (packages.md §6.3, docs/design/ffi.md ffi-F21), so neither the spawned calls' nor the stopping call's return is printed, as it would be if the library's destructor joined the pool on the way out |
 | `pluginContexts` | An exported lambda that is also a foreign method's callback (ffi.md §3.8, packages.md §8.2, §8.5; docs/design/ffi.md ffi-F11): the host writes a C-held object through the export `tally_add`, then the library passes a `Tally` of its own to C as a context with the same lambda as the callback, which reaches it through the context's entry rather than the export's, in an unoptimized and an optimized library |
@@ -79,7 +82,7 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `pluginSpans` | Exported lambdas that take and lend values whose lists cross as views (packages.md §8.2): the host passes a `Block` holding a list of samples and a list of `Event`s in C's layout, then reads the list of events and the latest block a `this T mut` export lends it, converted into C's layout with zero padding, before and after a later write, in an unoptimized and an optimized library |
 | `pluginLocked` | A C-held `Meter` that owns a foreign handle (concurrency.md §4.5, §4.7, docs/design/ffi.md ffi-F22): one host thread bumps the handle's C object, whose two counts a bump writes apart, through a `this T mut` export, while another reads it through a `this T` export; the object's lock keeps every read between bumps |
 | `pluginWrapped` | C-held objects of a generic distinct type (packages.md §8.5, types.md §5.1): `Counted` names `Wrap[Counter]`, a distinct type of the reference struct `Counter`, and the host makes two through a `^T` result, writes them through a `this T mut` subject, reads them through `this T` subjects and ends both through a `^T` parameter, in an unoptimized and an optimized library, with drains checked and not |
-| `testHost` | A test package whose export line names `widget` (packages.md §7.2): its C calls `widget`'s exported lambda and its own by their C names, and `main` calls its own directly |
+| `testHost` | A test package whose export line names `widget` (packages.md §7.2): its C calls `widget`'s exported lambda, `widget`'s C and its own exported lambda by their C names, and `main` calls its own directly |
 | `warnings` | A C warning in a source of the package's own directory, which `--check` shows, and the same in a vendored source below it, which it does not |
 | `noObject` | A null result from a foreign verb that declares no abort, which stops the program |
 | `callbackNull` | A null pointer C passes a function value for a data handle, which stops the program before the lambda runs |
@@ -112,6 +115,7 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `reject/noMatch` | A `source` pattern that matches no file |
 | `reject/sharedState` | An interface header whose private state, which a `static inline` function the glue calls reads, two sources including it define, so the glue's copy can be neither's |
 | `reject/assembledState` | An interface header whose private state, which a `static inline` function the glue calls reads, a source holding assembly, assembled apart, defines too, which the compiler refuses: its copy is in the source's own object |
+| `reject/exportedNames` | A plugin whose C defines a function that the C of the library its export line names defines too, and one with the name of that library's exported lambda, each reported with both packages |
 | `reject/archivedConstructor` | An interface header running a constructor of its own whose definitions an `archive` row's member compiles too, which the compiler refuses: which of the header's constructors the archive runs cannot be determined |
 | `reject/archivedHeaderConstructor` | An interface header of declarations, an inline function and a static constructor, included by an `archive` row's member that defines the variable the constructor sets, which the member's copy of the constructor was folded into, which the compiler refuses |
 | `reject/archivedLibraryConstructor` | An interface header whose static constructor reaches only the C library, included by an `archive` row's member that shares nothing with the glue but runs a constructor of its own, which the compiler refuses: that constructor may be the header's |

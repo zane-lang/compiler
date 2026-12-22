@@ -900,6 +900,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--import PACKAGE:PATH=PACKAGE` | the package the first imports by the import path `PATH`, `pkg` or `key.pkg`, each package named by its identity (sep-C10) |
 | `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are, unless it holds packages and the build reaches none of them (sep-C7) |
 | `--reached OUT` | writes the identities of the packages the build reaches, a line each, and builds nothing ([`separate-compilation.md`](separate-compilation.md) sep-C13) |
+| `--root-kind OUT` | writes `program` when the root package declares a function `main`, or else `plugin`, even for a root with no export, which the build that follows refuses; reads the packages' Zane files alone, and builds nothing, so `zane` learns whether to give `--build` or `--library`; with a root only |
 | `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)) |
 | `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
 | `--fixed-region BYTES` | the size of the main context's range of frames, a whole number of MiB, 256 MiB when absent (§9) |
@@ -915,7 +916,8 @@ reference to the package version stamped `FROM` moved to the version stamped
 `TO`, as remapping does (sep-C11).
 
 `--no-root` refuses `--build` and `--library`, since a build without a root is
-neither an executable nor a dynamic library.
+neither an executable nor a dynamic library, and `--write-backs` and
+`--root-kind`, which read the root.
 With it, lowering starts from every verb each of the project's own packages
 declares that is not generic and has a function of its own, and from their
 lambda-variables, rather than from `main`, and names them with the `!`

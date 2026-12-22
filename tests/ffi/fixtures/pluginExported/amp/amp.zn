@@ -1,0 +1,16 @@
+/// A plugin package (packages.md §8.1) whose host finds the C names of a
+/// library: its export line names `clip`, whose C keeps its C names
+/// (§8.3), and it imports `quiet`, which no export line names, so the C of
+/// `quiet` stays the package's own (ffi.md §2.5).
+package amp;
+
+import clip;
+import quiet;
+
+export clip;
+
+alias I64 = @primitives$I64;
+
+I64 entered() foreign "amp_entered";
+
+raise I64(x I64) => @operators$add(clip$scaled(x), @operators$add(quiet$entry(), entered())) export "amp_raise";

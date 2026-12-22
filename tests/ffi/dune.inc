@@ -17,6 +17,14 @@
    (run sh %{dep:../../../archive} tally.a tally.archive))))
 
 (subdir
+ fixtures/pluginExported/clip
+ (rule
+  (targets level.a)
+  (deps (glob_files level.archive/*) (env_var ZANE_CC) (env_var AR) (env_var STRIP))
+  (action
+   (run sh %{dep:../../../archive} level.a level.archive))))
+
+(subdir
  fixtures/reject/archiveDirective
  (rule
   (targets linked.a)
@@ -4153,6 +4161,66 @@
   (diff golden/pluginDepth.plugin.out pluginDepth.plugin.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/pluginExported) fixtures/pluginExported/clip/level.a)
+ (targets pluginExported.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginExported.plugin.library --package fixtures/pluginExported/amp --package fixtures/pluginExported/clip --package fixtures/pluginExported/quiet)))
+
+(rule
+ (deps (source_tree fixtures/pluginExported) fixtures/pluginExported/clip/level.a)
+ (targets pluginExported.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginExported.plugin.optimized.library --optimize --package fixtures/pluginExported/amp --package fixtures/pluginExported/clip --package fixtures/pluginExported/quiet)))
+
+(rule
+ (deps fixtures/pluginExported/host.c)
+ (targets pluginExported.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginExported.host.exe fixtures/pluginExported/host.c)))
+
+(rule
+ (deps pluginExported.plugin.library pluginExported.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginExported.plugin.checked.out.actual
+    (run ./pluginExported.host.exe pluginExported.plugin.library pluginExported.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginExported.plugin.out pluginExported.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginExported.plugin.library pluginExported.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginExported.plugin.unchecked.out.actual
+    (run ./pluginExported.host.exe pluginExported.plugin.optimized.library pluginExported.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginExported.plugin.out pluginExported.plugin.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/pluginExported) fixtures/pluginExported/clip/level.a)
+ (action
+  (with-stdout-to
+   pluginExported.released.out.actual
+   (run sh %{dep:released} --host ./%{dep:pluginExported.host.exe} %{exe:../../bin/zanec/zanec.exe} fixtures/pluginExported))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginExported.released.out pluginExported.released.out.actual)))
+
+(rule
  (deps (source_tree fixtures/pluginHeld))
  (targets pluginHeld.plugin.library)
  (action
@@ -4815,6 +4883,20 @@
  (alias runtest)
  (action
   (diff golden/reject.escapes.err reject.escapes.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/exportedNames))
+ (action
+  (with-stderr-to
+   reject.exportedNames.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --library reject.exportedNames.library --package fixtures/reject/exportedNames/amp --package fixtures/reject/exportedNames/clip)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.exportedNames.err reject.exportedNames.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/fixedMacro))

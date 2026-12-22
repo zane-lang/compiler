@@ -877,10 +877,10 @@ let attached_c m = List.assq_opt m !attached
    the retained modules of stamped dependencies, which only a build that
    is not [alone] links (Foreign_c.unretained), and what reaches the link
    apart from it (Foreign_c.apart). *)
-let c_module ?(alone = true) tm m packages =
+let c_module ?(alone = true) ?(library = false) tm m packages =
   let packages = if alone then Foreign_c.unretained packages else packages in
   let ctx = Llvm.module_context m in
-  match Foreign_c.program_module ctx ~triple:(Llvm.target_triple m) ~data_layout:(Llvm.data_layout m) packages with
+  match Foreign_c.program_module ctx ~library ~triple:(Llvm.target_triple m) ~data_layout:(Llvm.data_layout m) packages with
   | Error _ as error -> error
   | Ok ((None, _, _) as c) -> Ok c
   | Ok ((Some _, _, _) as c) when not alone -> Ok c
@@ -896,7 +896,7 @@ let c_module ?(alone = true) tm m packages =
    languages at once, and optimized on its own first otherwise. The
    retained modules of stamped dependencies are linked after it, for LLVM
    to inline. What reaches the link apart from the module comes back. *)
-let link_c ~optimize tm m =
+let link_c ?library ~optimize tm m =
   match attached_c m with
   | None -> Ok Foreign_c.nothing_apart
   | Some packages ->
@@ -906,7 +906,7 @@ let link_c ~optimize tm m =
           Option.iter (Llvm_linker.link_modules m) c;
           List.iter (Llvm_linker.link_modules m) retained;
           apart)
-        (c_module ~alone:(not optimize) tm m packages)
+        (c_module ~alone:(not optimize) ?library tm m packages)
 
 (* With `ZANE_TSAN=1`, every function [m] defines is built for
    ThreadSanitizer, and [pipeline] gains its passes; the C compiler then
@@ -973,7 +973,7 @@ let rewrites tm m =
    the runtime's bodies for LLVM to inline first ([Runtime_bodies]), the
    tiers the same bodies, so tier 0 exports what tier 1's may import. *)
 let prepare_whole ?target ?(optimize = false) ?(tier = Tiers.Plain) ?fingerprint ?(bundled = bundled_dir ())
-    ?(cache = Cache.dir ()) ?whole ?(separate_c = false) m =
+    ?(cache = Cache.dir ()) ?whole ?(separate_c = false) ?library m =
   let optimize = optimize || tier = Tiers.Tier1 in
   Result.bind (target_machine ?target ~optimize ()) (fun (triple, tm) ->
       let hash =
@@ -993,7 +993,7 @@ let prepare_whole ?target ?(optimize = false) ?(tier = Tiers.Plain) ?fingerprint
           Ok Foreign_c.nothing_apart
         end
         else if separate_c && not optimize then Ok Foreign_c.nothing_apart
-        else link_c ~optimize:(optimize && tier = Tiers.Plain) tm m
+        else link_c ?library ~optimize:(optimize && tier = Tiers.Plain) tm m
       in
       Result.bind linked @@ fun apart ->
       let whole =
@@ -1249,6 +1249,9 @@ let object_file ?target ?(optimize = false) ?tier ?marker m output =
   in
   Option.iter define marker;
   Result.bind (prepare_whole ?target ~optimize ?tier m) (fun (_, tm, _, (apart : Foreign_c.apart)) ->
+      (* A plugin's dynamic library may link the object (docs/design/ffi.md
+         ffi-F21). *)
+      Foreign_c.drop_pie_level m;
       match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile output tm with
       | () -> write_beside output apart.objects
       | exception Llvm_target.Error message -> cannot_write "the object file" message)
@@ -1365,7 +1368,7 @@ let c_object ?target ?cache ?(library = false) m dir =
       | None ->
           let ( let* ) = Result.bind in
           let* _, tm = target_machine ?target ~optimize:true () in
-          let* c, _, apart = c_module tm m packages in
+          let* c, _, apart = c_module ~library tm m packages in
           let* c =
             match c with
             | None -> Ok []
@@ -1377,6 +1380,45 @@ let c_object ?target ?cache ?(library = false) m dir =
           let files = joined { no_c_files with objects = c } apart in
           Ok (match stem with Some stem -> keep_c_files stem files | None -> files))
 
+(* The program's object [obj] and [c], with the objects of [link] among
+   [c]'s, for the link. When the build offers the C names of the packages whose
+   C prefixes [offered] holds, each object that names one of their globals is
+   rewritten, [obj] in place and any other to [dir], with the C name for it, so every definition and
+   reference meets under the C name, whichever build made the object
+   (docs/design/ffi.md ffi-F9). *)
+let offer_c_names ~library ~triple ~offered ~link m obj dir (c : c_files) =
+  let global_prefix = Walks.global_prefix (Llvm.data_layout m) in
+  let ( let* ) = Result.bind in
+  let given i path =
+    match
+      let bytes = In_channel.with_open_bin path In_channel.input_all in
+      let* renamed = Foreign_c.offer ~library ~triple ~global_prefix offered bytes in
+      match renamed with
+      | None -> Ok path
+      | Some bytes ->
+          (* [obj] is the build's own, and a DLL's import library takes its name. *)
+          let fresh = if i = 0 then path else Filename.concat dir (Printf.sprintf "offered.%d.o" i) in
+          Out_channel.with_open_bin fresh (fun oc -> output_string oc bytes);
+          Ok fresh
+    with
+    | Ok path -> Ok path
+    | Error why -> Error (Printf.sprintf "cannot give the C names of %s back: %s" path why)
+    | exception Sys_error why -> Error (Diagnostic.cannot_write "an object with its C names" why)
+  in
+  let rec all i = function
+    | [] -> Ok []
+    | path :: rest ->
+        let* path = given i path in
+        let* rest = all (i + 1) rest in
+        Ok (path :: rest)
+  in
+  let objects = c.objects @ link in
+  if offered = [] then Ok (obj, { c with objects })
+  else
+    let* obj = given 0 obj in
+    let* objects = all 1 objects in
+    Ok (obj, { c with objects })
+
 (* [link] is the objects of the program's stamped dependencies, which the C
    compiler links with it (docs/design/separate-compilation.md sep-C7). [cache]
    is where the compiled runtime is kept, [Cache.dir ()] unless given, and
@@ -1387,7 +1429,7 @@ let c_object ?target ?cache ?(library = false) m dir =
    libraries, before the runtime and the libraries it links with
    (docs/design/ffi.md ffi-F4). *)
 let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundled_dir ()) ?(cache = Cache.dir ())
-    m output =
+    ?(offered = []) m output =
   let libraries =
     match attached_c m with Some packages -> Foreign_c.libraries packages | None -> []
   in
@@ -1398,7 +1440,7 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
       let level = level ~optimize and system = system_libraries target in
       let flags = target_flag target @ level in
       let rows = List.concat_map Foreign_c.link_library libraries in
-      let deps (c : c_files) = c.objects @ link @ c.archives @ rows in
+      let deps (c : c_files) = c.objects @ c.archives @ rows in
       let args c obj runtime = flags @ [ "-o"; output; obj ] @ deps c @ [ runtime ] @ system in
       let bundled_link =
         Option.map
@@ -1429,9 +1471,10 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
             Result.bind (c_object ?target ?cache m dir) (fun files ->
                 Result.map (joined files) (write_apart dir apart))
           in
-          match (runtime, c) with
+          let linked = Result.bind c (offer_c_names ~library:false ~triple ~offered ~link m obj dir) in
+          match (runtime, linked) with
           | (Error _ as error), _ | _, (Error _ as error) -> error
-          | Ok runtime, Ok c ->
+          | Ok runtime, Ok (obj, c) ->
               link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple
                 ~args:(args c obj runtime) ~deps:(deps c) ~obj ~runtime ~output dir))
 
@@ -1452,12 +1495,13 @@ let hide_definitions m =
    whose start-up runs as the library is loaded (runtime/main.c), and the
    objects of [link], as [executable] links them. The C links as it does
    for an executable. *)
-let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled_dir ()) ?(cache = Cache.dir ()) m output =
+let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled_dir ()) ?(cache = Cache.dir ())
+    ?(offered = []) m output =
   let libraries =
     match attached_c m with Some packages -> Foreign_c.libraries packages | None -> []
   in
   hide_definitions m;
-  match prepare_whole ?target ~optimize ~separate_c:true m with
+  match prepare_whole ?target ~optimize ~separate_c:true ~library:true m with
   | Error _ as error -> error
   | Ok (triple, tm, _, apart) -> (
       Foreign_c.drop_pie_level m;
@@ -1465,7 +1509,7 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
       let level = library_level ~optimize and system = library_system_libraries target in
       let flags = target_flag target @ level @ library_link triple in
       let rows = List.concat_map Foreign_c.link_library libraries in
-      let deps (c : c_files) = c.objects @ link @ c.archives @ rows in
+      let deps (c : c_files) = c.objects @ c.archives @ rows in
       let args c obj runtime = flags @ [ "-o"; output; obj ] @ deps c @ [ runtime ] @ system in
       let bundled_link =
         Option.map
@@ -1486,9 +1530,10 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
             Result.bind (c_object ?target ?cache ~library:true m dir) (fun files ->
                 Result.map (joined files) (write_apart dir apart))
           in
-          match (runtime, c) with
+          let linked = Result.bind c (offer_c_names ~library:true ~triple ~offered ~link m obj dir) in
+          match (runtime, linked) with
           | (Error _ as error), _ | _, (Error _ as error) -> error
-          | Ok runtime, Ok c ->
+          | Ok runtime, Ok (obj, c) ->
               link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple ~args:(args c obj runtime) ~deps:(deps c)
                 ~obj ~runtime ~output dir))
 

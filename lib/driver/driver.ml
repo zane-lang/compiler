@@ -245,7 +245,7 @@ let analyze ?(c = []) ?placeholder packages =
    exports. *)
 type root_kind = Program | Plugin
 
-(* A root that declares `main` is a program's; one that declares none is a
+(* A root that declares a function `main` is a program's; one that declares none is a
    plugin's when it carries an export line or declares an exported lambda,
    and an error otherwise, however far the build goes. This is the only
    check for `main`: lowering assumes it. *)
@@ -256,7 +256,7 @@ let root_kind (program : Tst.Nodes.Program.t) =
         List.exists
           (fun (d : Tst.Nodes.Decl.t) ->
             match d.Tst.Nodes.Decl.node with
-            | Tst.Nodes.Decl.Verb { signature; _ } -> signature.Tst.Signature.name = "main"
+            | Tst.Nodes.Decl.Verb { signature = { Tst.Signature.kind = Tst.Signature.Function; name = "main"; _ }; _ } -> true
             | _ -> false)
           root.Tst.Nodes.Package.decls
       in
@@ -278,6 +278,28 @@ let root_kind (program : Tst.Nodes.Program.t) =
                  root.Tst.Nodes.Package.name);
           ]
   | [] -> Ok Program
+
+(* Whether the root package among [packages] declares `main`, read from its
+   files before semantics checks them. For every root that [root_kind]
+   accepts, the answer is the one [root_kind] gives. *)
+let declares_main (root : Assembly.package) =
+  let module D = Sst.Nodes.Decl in
+  let module V = Sst.Nodes.Verb_decl in
+  let is_main (d : D.t) =
+    match d.D.node with
+    | D.Verb { V.node = V.Func { name; _ }; _ } -> name.Sst.Nodes.Name.text = "main"
+    (* Default: only a function is the program's `main`; a method may have the name too. *)
+    | _ -> false
+  in
+  List.exists (fun (f : Assembly.file) -> List.exists is_main f.Assembly.sst.Sst.Nodes.Package.decls) root.Assembly.files
+
+(* Writes to [output] whether the build's root, the first of [packages], is
+   a program or a plugin; [Build_flags] refuses a build without a root. A
+   root with neither `main` nor an export is written as a plugin, since only
+   semantics finds the exports, and the build that follows reports it
+   ([root_kind]). *)
+let write_root_kind packages output =
+  write_list ~what:"the root's kind" ~output (if declares_main (List.hd packages) then "program\n" else "plugin\n")
 
 (* A program's root builds into an executable or an object, and a plugin's
    into a dynamic library (packages.md §8.1). *)
@@ -560,6 +582,97 @@ let write_arguments_marker ~output ~read =
   | exception Sys_error why ->
       fail [ Diagnostic.about_invocation ("cannot write the marker of the build's arguments: " ^ why) ]
 
+(* Whether the package [p]'s C globals keep their C names, so that a host
+   finds a symbol its C defines by the name it looks it up by, such as
+   CLAP's `clap_entry` (packages.md §8.3, docs/design/ffi.md ffi-F9): the
+   root of a dynamic-library build or of a test build, and each package
+   that root's export lines name. Every other package's are renamed after
+   it. *)
+let keeps_c_names ~plugin (program : Tst.Nodes.Program.t) packages (p : Assembly.package) =
+  match packages with
+  | (root : Assembly.package) :: _ when root.is_root && (plugin || root.name = "test") ->
+      p.id = root.id || List.exists (fun id -> Assembly.home_of id = p.id) program.Tst.Nodes.Program.export_lines
+  | _ -> false
+
+(* What a package's C globals are renamed to start with, in a build with a
+   root: the package's symbol, `$%c$` and the C name follow. *)
+let c_prefix id = id ^ "$%c$"
+
+(* Each of [names] that starts with [prefix], without it. *)
+let after prefix names =
+  let n = String.length prefix in
+  List.filter_map
+    (fun name -> if String.starts_with ~prefix name then Some (String.sub name n (String.length name - n)) else None)
+    names
+
+(* The names that the objects in [link] define (Foreign.Objects.read). *)
+let published link =
+  let one path =
+    match In_channel.with_open_bin path In_channel.input_all with
+    | exception Sys_error why -> Error why
+    | bytes ->
+        Result.map (fun (c : Foreign.Objects.contents) -> c.Foreign.Objects.defined) (Foreign.Objects.read bytes)
+        |> Result.map_error (Printf.sprintf "`%s` is not an object file: %s" path)
+  in
+  List.fold_left
+    (fun names path -> Result.bind names (fun names -> Result.map (fun more -> more :: names) (one path)))
+    (Ok []) link
+  |> Result.map List.concat
+
+(* The C prefixes of the packages that keep their C names, for the link of
+   the C [cs] and the objects [link] to give those names back (Codegen). Each
+   C name occurs once among those packages' C definitions and the exported
+   lambdas' names (packages.md §8.2), so a second one is an error that
+   names the packages of both. *)
+let offered ~plugin ~link packages (program : Tst.Nodes.Program.t) (cs : Codegen.c_package list) =
+  match List.filter (keeps_c_names ~plugin program packages) packages with
+  | [] -> Ok []
+  | keeping -> (
+      match published link with
+      | Error message -> fail [ Diagnostic.about_invocation message ]
+      | Ok published ->
+          let seen = Hashtbl.create 64 in
+          (* A package's name without its stamp. *)
+          let shown id =
+            let n = String.length (stamp id) in
+            String.sub id n (String.length id - n)
+          in
+          (* [name] taken by [owner], described by [what]: an error when
+             another definition has it. *)
+          let take what owner name =
+            match Hashtbl.find_opt seen name with
+            | None ->
+                Hashtbl.replace seen name (what, owner);
+                None
+            | Some (earlier, other) when earlier = what && other = owner -> None
+            | Some (earlier, other) ->
+                Some
+                  (Diagnostic.about_invocation
+                     (Cite.spec "packages.md" [ "8.2" ] @@ Printf.sprintf
+                        "`%s` is the C name of %s of the package `%s` and of %s of the package `%s`; each C name occurs once among the exported lambdas and the C of the packages this build exports"
+                        name earlier (shown other) what (shown owner)))
+          in
+          let exported =
+            List.filter_map
+              (fun (e : Tst.Nodes.Export.t) -> take "an exported lambda" e.package e.symbol)
+              program.Tst.Nodes.Program.exports
+          in
+          let defined (p : Assembly.package) =
+            let prefix = c_prefix p.id in
+            let own (c : Codegen.c_package) =
+              if c.prefix <> prefix then []
+              else if c.labels <> None then c.defined
+              else
+                let module_ (m : Codegen.c_module) = fst (Foreign.Clang.definitions m.bitcode) in
+                List.filter (fun n -> not (List.mem n c.thunks)) (List.concat_map module_ (c.sources @ c.glue)) @ c.defined
+            in
+            List.sort_uniq compare (after prefix published @ List.concat_map own cs)
+          in
+          let c = List.concat_map (fun (p : Assembly.package) -> List.filter_map (take "a C definition" p.id) (defined p)) keeping in
+          match exported @ c with
+          | [] -> Ok (List.map (fun (p : Assembly.package) -> c_prefix p.id) keeping)
+          | diagnostics -> fail diagnostics)
+
 (* The C code each package of the build compiles into this object, for
    codegen to link (docs/design/ffi.md ffi-F8, ffi-F9): the modules of the package's
    C sources, and of its glue, made for the thunks that [cgt]'s foreign
@@ -568,28 +681,14 @@ let write_arguments_marker ~output ~read =
    are renamed after the package's symbols: with `!` before the package
    name in a library's object, which fetching stamps, and with no prefix in
    a program's object. *)
-(* Whether the package [p]'s C globals keep their C names: those of the
-   root of a dynamic-library build or of a test build, of which a build has
-   one copy, so that a host finds a symbol the root's C defines by the name
-   it looks it up by, such as CLAP's `clap_entry` (packages.md §8.1,
-   docs/design/ffi.md ffi-F9). Every other package's are renamed after it. *)
-let keeps_c_names ~plugin (p : Assembly.package) = p.Assembly.is_root && (plugin || p.Assembly.name = "test")
-
-let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) (cgt : Cgt.Nodes.Program.t) =
+let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) program (cgt : Cgt.Nodes.Program.t) =
   let module F = Cgt.Nodes.Foreign in
   (* The packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
      with them. Only a library's own unstamped packages are named with the
      `!` placeholder (separate-compilation.md sep-C1, sep-C6), as Cgt names them. *)
   let project = project_stamp packages in
-  let prefix id = (if (not root) && project = "" && stamp id = "" then "!" else "") ^ id ^ "$%c$" in
-  (* Each of [names] that starts with [own], without it. *)
-  let after own names =
-    let n = String.length own in
-    List.filter_map
-      (fun name -> if String.starts_with ~prefix:own name then Some (String.sub name n (String.length name - n)) else None)
-      names
-  in
+  let prefix id = (if (not root) && project = "" && stamp id = "" then "!" else "") ^ c_prefix id in
   match Codegen.global_prefix ?target () with
   | Error message -> fail [ Diagnostic.about_invocation message ]
   | Ok global_prefix -> (
@@ -653,25 +752,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),
          read the first time a stamped dependency's archives need them. *)
-      let published =
-        let rec all = function
-          | [] -> Ok []
-          | Ok x :: rest -> Result.map (List.cons x) (all rest)
-          | (Error _ as e) :: _ -> e
-        in
-        lazy
-          (all
-             (List.map
-                (fun path ->
-                  match In_channel.with_open_bin path In_channel.input_all with
-                  | exception Sys_error why -> Error why
-                  | bytes ->
-                      Result.map
-                        (fun (c : Foreign.Objects.contents) -> c.Foreign.Objects.defined)
-                        (Foreign.Objects.read bytes)
-                      |> Result.map_error (Printf.sprintf "`%s` is not an object file: %s" path))
-                link))
-      in
+      let published = lazy (published link) in
       let one (p : Assembly.package) (f : Foreign.package) =
         (* An instance's foreign verbs call its home package's C (packages.md §2.6). *)
         let entries =
@@ -693,7 +774,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
             defined;
             libraries;
             labels;
-            keeps_names = keeps_c_names ~plugin p;
+            keeps_names = keeps_c_names ~plugin program packages p;
             shared_thunks = List.map (fun (t : F.t) -> t.F.thunk) shared;
           }
         in
@@ -712,7 +793,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
               match Lazy.force published with
               | Error message ->
                   Error { Foreign.Compile.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
-              | Ok names -> Ok (Foreign.object_defined f @ after (prefix p.Assembly.id) (List.concat names))
+              | Ok names -> Ok (Foreign.object_defined f @ after (prefix p.Assembly.id) names)
           in
           (* The dependency's objects may lack the glue of an instance this
              build uses, since they were built before it: its glue is
@@ -991,18 +1072,18 @@ let ir ?target ?pack ?memoize ?c ?(regions = no_regions) ~optimize cgt =
          Result.map (fun () -> Codegen.ir m) (Codegen.prepare ?target ~optimize m)))
 
 (* A plugin's dynamic library (packages.md §8.1). *)
-let library ?target ?pack ?memoize ?c ?(regions = no_regions) ~optimize ~link cgt output =
+let library ?target ?pack ?memoize ?c ?(regions = no_regions) ?offered ~optimize ~link cgt output =
   built
     (emitted ?target ?pack ?memoize ?c ~tiered:false ~version:optimize regions cgt (fun m ->
-         Codegen.dynamic_library ?target ~optimize ~link m output))
+         Codegen.dynamic_library ?target ~optimize ~link ?offered m output))
 
 (* A [tiered] build is tier 0 (docs/design/tiers.md). Every build plans its
    memoization the same way, so tier 0 and tier 1 emit the same module. *)
-let executable ?target ?pack ?memoize ?c ?(regions = no_regions) ?(tiered = false) ~optimize ~link cgt output =
+let executable ?target ?pack ?memoize ?c ?(regions = no_regions) ?(tiered = false) ?offered ~optimize ~link cgt output =
   let tier = if tiered then Codegen.Tier0 else Codegen.Plain in
   built
     (emitted ?target ?pack ?memoize ?c ~tiered ~version:(optimize || tiered) regions cgt (fun m ->
-         Codegen.executable ?target ~optimize ~tier ~link m output))
+         Codegen.executable ?target ~optimize ~tier ~link ?offered m output))
 
 (* Tier 1 of a tiered build, built from the tree that lowering made, without
    stage 5, so tier 1 emits the same module as tier 0. *)

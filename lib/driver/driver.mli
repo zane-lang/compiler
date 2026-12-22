@@ -44,6 +44,11 @@ val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> 
     import path or an export line that names none of them is an error. *)
 val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) result
 
+(** Writes `program` to the given file when the root package declares
+    `main`, or else `plugin` (packages.md §2.1). The first package is the
+    root. *)
+val write_root_kind : Tst.Assembly.package list -> string -> (unit, failure) result
+
 (** Writes the archives that the packages' `c.coda` files have downloaded
     for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
     and reads no other file of the packages (docs/design/ffi.md ffi-F4). *)
@@ -125,9 +130,10 @@ val write_backs : Tst.Assembly.package list -> Tst.Nodes.Program.t -> output:str
     build without [root] builds a library, whose C globals are renamed for
     fetching to stamp. A stamped dependency's archives are renamed after
     the C names that [link]'s objects define with the dependency's prefix
-    (docs/design/ffi.md ffi-F15). The root of a [plugin] build, or of a test
-    build, keeps its C globals' C names (ffi-F9). The modules of the dependency's C whose hashes
-    match [hashes], the rows its release published, are retained for an
+    (docs/design/ffi.md ffi-F15). A package whose C names
+    the build offers a host, in a [plugin] build or a test build, keeps its
+    objects and archives as they are (ffi-F9). The modules of the dependency's
+    C whose hashes match [hashes], the rows its release published, are retained for an
     optimized build to inline (ffi-F13). *)
 val c_modules :
   ?target:string ->
@@ -138,8 +144,23 @@ val c_modules :
   root:bool ->
   Tst.Assembly.package list ->
   Foreign.package list ->
+  Tst.Nodes.Program.t ->
   Cgt.Nodes.Program.t ->
   (Codegen.c_package list, failure) result
+
+(** The C prefixes of the packages that keep their C names, for [library] and
+    [executable] to give the names back in the C and in the objects [link]:
+    in a [plugin] build or a test build, the root and the packages its
+    export lines name (packages.md §8.3, docs/design/ffi.md ffi-F9). Two
+    definitions of one C name among them, or one with an exported lambda's
+    name, are an error. *)
+val offered :
+  plugin:bool ->
+  link:string list ->
+  Tst.Assembly.package list ->
+  Tst.Nodes.Program.t ->
+  Codegen.c_package list ->
+  (string list, failure) result
 
 (** The handling of the monotonic-clock readings that a tiered build's
     `comptime` calls make (docs/design/tiers.md tier-T12): [Record file], for tier
@@ -199,6 +220,7 @@ val executable :
   ?c:Codegen.c_package list ->
   ?regions:regions ->
   ?tiered:bool ->
+  ?offered:string list ->
   optimize:bool ->
   link:string list ->
   Cgt.Nodes.Program.t ->
@@ -207,13 +229,15 @@ val executable :
 
 (** A plugin package's dynamic library (`--library`, packages.md §8.1):
     the program linked as a shared library with the runtime's start-up for
-    one, and each export a C function the library offers its host. *)
+    one, and each export a C function the library offers its host, as it
+    offers the C names of the packages whose C prefixes [offered] holds. *)
 val library :
   ?target:string ->
   ?pack:bool ->
   ?memoize:bool ->
   ?c:Codegen.c_package list ->
   ?regions:regions ->
+  ?offered:string list ->
   optimize:bool ->
   link:string list ->
   Cgt.Nodes.Program.t ->

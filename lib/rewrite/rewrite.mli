@@ -27,6 +27,12 @@ val remap : from:string -> to_:string -> string -> (string * int, string) result
     ffi-F9). *)
 val rename : rename:(string -> string option) -> string -> (string * int, string) result
 
+(** The object with a directive that makes a DLL export each symbol it
+    defines that [exported] accepts, but a thread-local variable, whose
+    address differs between threads. A format other than COFF exports by
+    a symbol's visibility, and its object comes back as it is. *)
+val export : exported:(string -> bool) -> string -> (string, string) result
+
 (** [symbol] with every occurrence of [from] spelled [into]. [from] is a
     package's name, which a symbol contains before the symbol's own name and
     in each of the package's types that the symbol names. An occurrence that

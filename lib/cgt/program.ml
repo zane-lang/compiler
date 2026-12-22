@@ -777,7 +777,7 @@ let program ?(library = false) ?(plugin = false) ?(alone = false) ?(import_bodie
         List.find_map
           (fun (d : T.Decl.t) ->
             match d.T.Decl.node with
-            | T.Decl.Verb { signature; _ } when signature.S.name = "main" ->
+            | T.Decl.Verb { signature = { S.kind = S.Function; name = "main"; _ }; _ } ->
                 verb_of st d.T.Decl.id []
             | _ -> None)
           root.T.Package.decls
