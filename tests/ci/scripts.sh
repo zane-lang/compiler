@@ -167,8 +167,8 @@ rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
 
 # --- retry-unstarted ----------------------------------------------------------
 
-# Whether the script re-runs run 300, on $head, at the given attempt, which is
-# the run's latest unless LATEST says otherwise.
+# Whether the script re-runs run 300, on $head, at the given attempt. LATEST
+# holds the run's latest attempt, by default the given one.
 expect_retry() {
 	: >"$scratch/api/posted"
 	respond repos/zane-lang/compiler/actions/runs/300 "{\"run_attempt\": ${LATEST:-$2}}"
