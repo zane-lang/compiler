@@ -74,7 +74,7 @@ ll t_struct(ll a, ll b) { struct point p = make(a, b); struct point q = p; q.x +
 struct wide { ll v[8]; };
 static ll ends(struct wide w) { w.v[0] += 1; return w.v[0] + w.v[7]; }
 ll t_byval(ll a, ll b) { struct wide w = { { a } }; w.v[7] = b; ll s = 0; for (int i = 0; i < 10; i++) s += ends(w); return s + w.v[0]; }
-ll t_aligned(ll a, ll b) { ll xs[4]; return (ll)((uintptr_t)&xs[a & 3] % 8) + 10 * (ll)((uintptr_t)((char *)xs + (b & 7)) & 7); }
+ll t_aligned(ll a, ll b) { ll xs[4]; return (ll)((uintptr_t)&xs[a & 3] & 7) + 10 * (ll)((uintptr_t)((char *)xs + (b & 7)) & 7); }
 static const int16_t table[] = { 3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5 };
 ll t_table(ll a, ll b) { return table[a % 11] * 10 + table[b % 11]; }
 static ll counter = 10;
