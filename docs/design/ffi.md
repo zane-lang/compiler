@@ -1197,13 +1197,37 @@ do is within it and does not wait.
 
 *Waits that would never end.* A callback of a loop on one capability may
 write a second, whose own loop's callback writes the first. Each write is
-right to wait for the other loop, and neither loop would end. When an
+right to wait for the other loop, and neither loop would end. So when an
 access starts to wait, and when a context starts to wait for a pool, the
-runtime follows who waits for whom, and if that leads back to the waiting
-access, it lets one access of the cycle run at once instead. That access
-overlaps the one it should wait for, which the spec does not allow. This is
-kept because the alternative is a program that hangs, and because which of
-the two the spec asks for is open (`docs/spec-divergences.md`).
+runtime searches for circles in who waits for whom (`zane_stuck`, the
+strongly connected parts of that graph), and an access on a circle stops
+waiting for the calls of the circle. Each of those is suspended: a callback
+of its own waits, so its C does not run. Three rules keep two pieces of C
+from touching one state at once:
+
+- The access still waits for every other access it conflicts with, such as
+  a plain read that runs beside a suspended one. It runs only once all it
+  waits for is on the circle, which is looked at again whenever an access
+  ends.
+- The overlapped call stays suspended until the access ends. The callback's
+  access that kept it so may itself get its turn first, so an access that
+  ends does not return to the call it ran within while an access that began
+  later overlaps that call (`zane_holds_back`).
+- One access is let through at a time, and the circles are searched again
+  after each.
+
+None of this brings a new hang. If only waiting accesses are left, some
+circle leads to nothing outside itself, and an access on it waits for that
+circle alone. A circle has an access that is not ending, since one that
+overlaps a call always began after it, and that order has no circle.
+
+The overlap itself the spec does not allow yet. It is kept because the
+alternative is a program that hangs (`docs/spec-divergences.md`).
+
+For an access on a thread that C made, the runtime cannot tell which call it
+belongs to, so every running call that passed C a function value counts as
+suspended in it. When two such calls run, one that is not may be
+overlapped.
 
 *When no access can run beside another*, a thunk that passes C no function
 value tests one variable, `zane_concurrent`, and takes nothing. The
@@ -1883,7 +1907,10 @@ running program makes.
   threads of a host, and has a loop's callback need an object whose own call
   waits for the loop. `tests/runtime/filesystem.c` holds the filesystem's
   calls to the same rule through a named pipe, whose open blocks until the
-  test opens its other end.
+  test opens its other end. `tests/runtime/turns.c` builds a circle of waits
+  beside calls that are not on it, one step at a time, and
+  `tests/runtime/accesses.c` nests accesses at random, where no two that
+  conflict may touch their state at once.
   `fixtures/heldSnapshot`'s `heldSnapshot.cgt` holds the writer's copy and
   write-back, a reader's epoch count, and its element read through a
   snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past

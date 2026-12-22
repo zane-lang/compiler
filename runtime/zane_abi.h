@@ -48,7 +48,7 @@
 
 /* The words the glue and an adapter leave in their frames for an access's
    record (`zane_access`). */
-#define ZANE_ACCESS_WORDS 11
+#define ZANE_ACCESS_WORDS 12
 
 /* A string's or a list's handle (`zane_text`, `zane_list`): its bytes or
    elements, its length or count, and its room. */

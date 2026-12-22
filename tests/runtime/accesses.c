@@ -56,8 +56,7 @@ static void one_access(uint64_t *seed, work w) {
 	if (n == 0) return;
 	zane_access a;
 	zane_access_begin(&a, states, n, w.depth ? ZANE_ACCESS_CALLS_BACK : 0);
-	if (w.ordered)
-		for (int64_t i = 0; i < n; i++) look(&states[i]);
+	for (int64_t i = 0; i < n; i++) look(&states[i]);
 	if (w.depth) {
 		work inner = { next(seed), last, w.depth - 1, w.ordered };
 		zane_mark *scope = zane_scope_enter(0);
@@ -69,6 +68,8 @@ static void one_access(uint64_t *seed, work w) {
 		inner.seed = next(seed);
 		nested(inner);
 		zane_scope_drain(scope);
+		/* Its C goes on after the callback. */
+		for (int64_t i = 0; i < n; i++) look(&states[i]);
 	}
 	zane_access_end(&a);
 }
@@ -103,7 +104,8 @@ void zane_main(void) {
 	/* From inside others, at a state after each. */
 	all(2, 1);
 	check(whole());
-	/* In any order, so that accesses wait on each other in cycles: all end. */
+	/* In any order, so that accesses wait on each other in circles: all end,
+	   and one overlaps another only while a callback suspends one of them. */
 	all(2, 0);
-	check(1);
+	check(whole());
 }

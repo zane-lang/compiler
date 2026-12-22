@@ -74,7 +74,7 @@ type entry = {
 (* The room a thunk leaves in its frame for the runtime's record of an
    access (ZANE_ACCESS_WORDS, runtime/zane_abi.h, which tests/unit/ holds
    both to). *)
-let access_words = 11
+let access_words = 12
 
 (* [s] as a C string literal's contents. *)
 let escaped s =

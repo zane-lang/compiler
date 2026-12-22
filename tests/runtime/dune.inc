@@ -235,6 +235,24 @@
   (diff golden/texts.out texts.out.actual)))
 
 (rule
+ (deps turns.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
+ (targets turns.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -pthread -I ../../runtime -o turns.exe turns.c
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)))
+
+(rule
+ (action
+  (with-stdout-to
+   turns.out.actual
+   (run ./turns.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/turns.out turns.out.actual)))
+
+(rule
  (deps unaligned.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
  (targets unaligned.exe)
  (action

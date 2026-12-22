@@ -248,8 +248,8 @@ callback reaches is held while the callback's own access to it runs, not
 for the whole outer call. Two calls may therefore each hold a state that
 the other's callback needs, as two event loops whose steps each write the
 other's capability do. Neither would end, so the runtime lets one of the
-accesses run at once, and it overlaps the call it conflicts with
-(`zane_break_cycles`, `runtime/access.c`,
+accesses run at once, and it overlaps the call it conflicts with, which
+stays suspended in its callback meanwhile (`zane_stuck`, `runtime/access.c`,
 `tests/ffi/fixtures/serializedCallbacks`).
 
 To reconcile the two, a call would also hold, from its start, every state

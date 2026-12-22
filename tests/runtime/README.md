@@ -172,8 +172,14 @@ state races and the read during the funnel fail.
 (docs/design/ffi.md ffi-F23), each to one or two states in either order: no
 write overlaps another access, also when accesses are made inside others or
 by calls spawned there. Then they nest in any order, so that they wait on
-each other in cycles, and all end. With conflicts ignored, the first two
-counts fail in every run.
+each other in circles. All end, and none touches its state, before its
+callback or after it, while a conflicting one does. With conflicts ignored,
+every count fails.
+
+`turns.c` makes one such circle step by step, beside a plain call that reads
+each of its states. A write of the circle starts only once that call has
+ended, and the call the write overlaps does not go on before the write ends,
+even when a second circle lets that call's callback finish.
 
 `filesystem.c` holds the filesystem's calls to taking turns
 (concurrency.md §4.5, docs/design/ffi.md ffi-F23). A read of a named pipe

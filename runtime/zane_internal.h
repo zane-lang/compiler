@@ -209,10 +209,12 @@ typedef struct zane_access {
 	zane_context *context;
 	pthread_cond_t *turn;
 	struct zane_access *next, *before;
-	uint64_t seen;
+	/* A search for circles of waits (access.c). */
+	struct zane_access *open;
+	int32_t visit, low, part;
 	/* Whether it passes C a function value, whether it is a host's call on
-	   C-held objects (held.c), and whether it waits. */
-	int8_t calls_back, object, waits;
+	   C-held objects (held.c), whether it waits, and whether its C is over. */
+	int8_t calls_back, object, waits, ended;
 } zane_access;
 
 _Static_assert(sizeof(zane_access) == 8 * ZANE_ACCESS_WORDS, "a frame leaves room for an access's record");

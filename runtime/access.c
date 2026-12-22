@@ -11,8 +11,9 @@
 /* Accesses to outside state (concurrency.md §4.5, docs/design/ffi.md ffi-F23) */
 /* ---------------------------------------------------------------------- */
 
-/* Two accesses to one state overlap only when both read it, or when one
-   runs within the other. Every running access, and every one that waits,
+/* Two accesses to one state overlap only when both read it, when one runs
+   within the other, or when they would wait for each other forever, and
+   then one of them is suspended in a callback. Every running access, and every one that waits,
    is in one of two lists under one mutex, held only while the lists are
    read or changed. An access takes all its states at once, so it holds
    none while it waits.
@@ -32,9 +33,10 @@ void zane_access_always(void) { __atomic_add_fetch(&zane_concurrent, 1, __ATOMIC
 static pthread_mutex_t zane_accesses = PTHREAD_MUTEX_INITIALIZER;
 /* The accesses that run, in no order, and those that wait, oldest first. */
 static zane_access *zane_running, *zane_waiting_first, *zane_waiting_last;
-/* One number for each search for a cycle of waits, which marks the
-   accesses it has been to. */
-static uint64_t zane_search;
+/* Whether an access may wait on a cycle that no search has broken: one
+   began to wait since the last search, or that found one that waits for
+   something else too. */
+static int zane_cycles;
 
 /* The address of the filesystem's state. */
 static const char zane_files_state;
@@ -62,22 +64,46 @@ static int zane_within(zane_origin in, const zane_access *a) {
 	}
 }
 
+/* The accesses that what ran within `in` goes back to as it ends, whose C
+   it had suspended: the innermost one, or for a function value that C
+   called on a thread of its own every one that passed C a function value. */
+static int zane_goes_back(zane_origin in, const zane_access *a) {
+	for (;;) {
+		if (in.access) return in.access == a;
+		if (in.adrift) return a->calls_back;
+		const zane_umbrella *u = in.workers ? zane_workers_umbrella(in.workers) : NULL;
+		if (!u || !u->up) return 0;
+		in = u->in;
+	}
+}
+
+/* Whether `r`, which runs, overlaps an access that `w`, which has ended,
+   goes back to. The one that ran last did not wait for the other, which
+   was suspended and must stay so until it ends. The running accesses are
+   in the opposite order to the one they started to run in. */
+static int zane_holds_back(const zane_access *w, const zane_access *r) {
+	if (zane_within(w->in, r)) return 0;
+	for (const zane_access *p = r->next; p; p = p->next)
+		if (zane_goes_back(w->in, p) && zane_conflict(p, r) && !zane_within(r->in, p)) return 1;
+	return 0;
+}
+
 /* Whether the access `w`, waiting or about to, waits for `r`, which runs. */
 static int zane_waits_for(const zane_access *w, const zane_access *r) {
-	return zane_conflict(w, r) && !zane_within(w->in, r);
+	return w->ended ? zane_holds_back(w, r) : zane_conflict(w, r) && !zane_within(w->in, r);
 }
 
 /* Whether `w` waits for `earlier`, which waits too: only an access that
    runs within no other does, since what another one runs within cannot end
    before it. */
 static int zane_waits_behind(const zane_access *w, const zane_access *earlier) {
-	return zane_conflict(w, earlier) && !zane_within(w->in, NULL);
+	return !w->ended && !earlier->ended && zane_conflict(w, earlier) && !zane_within(w->in, NULL);
 }
 
 static int zane_ready_to_run(const zane_access *w) {
 	for (const zane_access *r = zane_running; r; r = r->next)
 		if (zane_waits_for(w, r)) return 0;
-	for (const zane_access *e = zane_waiting_first; e != w; e = e->next)
+	for (const zane_access *e = zane_waiting_first; e && e != w; e = e->next)
 		if (zane_waits_behind(w, e)) return 0;
 	return 1;
 }
@@ -97,52 +123,133 @@ static void zane_wait_access(zane_access *a) {
 	zane_waiting_last = a;
 }
 
-/* A waiting access lets its thread go on. */
-static void zane_let_run(zane_access *w) {
+static void zane_leave_wait(zane_access *w) {
 	if (w->before) w->before->next = w->next;
 	else zane_waiting_first = w->next;
 	if (w->next) w->next->before = w->before;
 	else zane_waiting_last = w->before;
-	zane_run_access(w);
 	w->waits = 0;
+}
+
+/* A waiting access lets its thread go on. */
+static void zane_let_run(zane_access *w) {
+	zane_leave_wait(w);
+	if (!w->ended) zane_run_access(w);
 	pthread_cond_signal(w->turn);
 }
 
-/* Every waiting access whose turn has come runs. */
+/* A search for the circles of waits: the strongly connected parts of the
+   graph in which a waiting access leads to each running one it waits for
+   and each earlier one it waits behind, and a running one to each waiting
+   one within it, before whose end it cannot end (Tarjan's algorithm).
+   Each access gets the number of its part, above zero. */
+typedef struct {
+	zane_access *open;
+	int32_t visits, parts;
+} zane_search;
+
+static void zane_visit(zane_search *s, zane_access *a);
+
+/* An edge from `a` to `b`. */
+static void zane_follow(zane_search *s, zane_access *a, zane_access *b) {
+	if (b->part) return;
+	if (!b->visit) zane_visit(s, b);
+	/* `b` reaches back to an access of a part still open. */
+	if (!b->part && b->low < a->low) a->low = b->low;
+}
+
+static void zane_visit(zane_search *s, zane_access *a) {
+	a->visit = a->low = ++s->visits;
+	a->open = s->open;
+	s->open = a;
+	if (a->waits) {
+		for (zane_access *r = zane_running; r; r = r->next)
+			if (zane_waits_for(a, r)) zane_follow(s, a, r);
+		for (zane_access *e = zane_waiting_first; e != a; e = e->next)
+			if (zane_waits_behind(a, e)) zane_follow(s, a, e);
+	} else {
+		for (zane_access *w = zane_waiting_first; w; w = w->next)
+			if (zane_within(w->in, a)) zane_follow(s, a, w);
+	}
+	if (a->low != a->visit) return;
+	/* A part of one access is no circle. */
+	int32_t part = s->open == a ? -1 : ++s->parts;
+	for (zane_access *o = NULL; o != a;) {
+		o = s->open;
+		s->open = o->open;
+		o->part = part;
+	}
+}
+
+/* Whether every running access that `w` waits for is on a circle with it,
+   so that each is suspended and stays so until `w` ends. */
+static int zane_waits_in_circle(const zane_access *w) {
+	for (const zane_access *r = zane_running; r; r = r->next)
+		if (zane_waits_for(w, r) && r->part != w->part) return 0;
+	return 1;
+}
+
+static int zane_is_nested(const zane_access *w) { return w->in.access || w->in.workers || w->in.adrift; }
+
+/* A waiting access that may run though it waits, or null: one on a circle
+   that waits for nothing outside it, but no object's. Each circle that
+   nothing outside holds up has one that is nested. An ended one goes on so
+   only when no other is on a circle, which takes C that called it on a
+   thread of its own, where what it goes back to is a guess. */
+static zane_access *zane_stuck(void) {
+	zane_search s = { NULL, 0, 0 };
+	for (zane_access *a = zane_running; a; a = a->next) a->visit = a->part = 0;
+	for (zane_access *a = zane_waiting_first; a; a = a->next) a->visit = a->part = 0;
+	for (zane_access *w = zane_waiting_first; w; w = w->next)
+		if (zane_is_nested(w) && !w->visit) zane_visit(&s, w);
+	zane_access *ended = NULL;
+	int other = 0;
+	for (zane_access *w = zane_waiting_first; w; w = w->next) {
+		if (!zane_is_nested(w) || w->part <= 0 || w->object) continue;
+		int lets = zane_waits_in_circle(w);
+		if (lets && !w->ended) return w;
+		if (lets && !ended) ended = w;
+		if (!w->ended) other = 1;
+	}
+	zane_cycles = other;
+	return other ? NULL : ended;
+}
+
+/* Every waiting access whose turn has come runs, and then one at a time
+   those that would wait forever. */
 static void zane_take_turns(void) {
-	for (zane_access *w = zane_waiting_first, *next; w; w = next) {
-		next = w->next;
-		if (zane_ready_to_run(w)) zane_let_run(w);
+	zane_access *w = zane_waiting_first;
+	while (w) {
+		for (zane_access *next; w; w = next) {
+			next = w->next;
+			if (zane_ready_to_run(w)) zane_let_run(w);
+		}
+		w = zane_cycles ? zane_stuck() : NULL;
+		if (!w) return;
+		zane_let_run(w);
+		w = zane_waiting_first;
 	}
 }
 
-/* Whether the wait of `at` leads back to `target`: `at` waits for a
-   running access, which cannot end before an access within it that waits
-   in turn, or behind an earlier one. `*let` is then an access of the cycle
-   that may run at once, or null when each is an object's. */
-static int zane_leads_to(zane_access *at, const zane_access *target, zane_access **let) {
-	if (at->seen == zane_search) return 0;
-	at->seen = zane_search;
-	int found = 0;
-	for (zane_access *r = zane_running; r && !found; r = r->next) {
-		if (!zane_waits_for(at, r)) continue;
-		for (zane_access *w = zane_waiting_first; w && !found; w = w->next)
-			if (zane_within(w->in, r)) found = w == target || zane_leads_to(w, target, let);
+/* The turn of `a`, which is in the list of those that wait. The table's
+   mutex is held, before and after. */
+static void zane_wait_turn(zane_access *a) {
+	pthread_cond_t turn;
+	pthread_cond_init(&turn, NULL);
+	a->turn = &turn;
+	zane_cycles = 1;
+	zane_take_turns();
+	if (a->waits) {
+		/* The pool's lock is taken without this one, as everywhere. */
+		pthread_mutex_unlock(&zane_accesses);
+		int began = zane_block_begin();
+		pthread_mutex_lock(&zane_accesses);
+		while (a->waits) pthread_cond_wait(&turn, &zane_accesses);
+		pthread_mutex_unlock(&zane_accesses);
+		zane_block_end(began);
+		pthread_mutex_lock(&zane_accesses);
 	}
-	for (zane_access *e = zane_waiting_first; e != at && !found; e = e->next)
-		if (zane_waits_behind(at, e)) found = e == target || zane_leads_to(e, target, let);
-	if (found && !at->object) *let = at;
-	return found;
-}
-
-/* While the wait of `w` is on a cycle, one access of the cycle runs. */
-static void zane_break_cycles(zane_access *w) {
-	while (w->waits) {
-		zane_access *let = NULL;
-		zane_search++;
-		if (!zane_leads_to(w, w, &let) || !let) return;
-		zane_let_run(let);
-	}
+	pthread_cond_destroy(&turn);
 }
 
 /* The context whose work this thread does: a finished call's while its
@@ -161,8 +268,7 @@ void zane_access_begin(zane_access *a, const zane_reach *states, int64_t count, 
 	a->object = (flags & ZANE_ACCESS_OBJECT) != 0;
 	a->in = c ? c->in : (zane_origin){ NULL, NULL, 0 };
 	a->context = c;
-	a->seen = 0;
-	pthread_cond_t turn;
+	a->ended = 0;
 	pthread_mutex_lock(&zane_accesses);
 	/* The host rule (packages.md §8.5) keeps a host from calling back in to
 	   write, or to read, an object the call it is in writes. */
@@ -172,27 +278,11 @@ void zane_access_begin(zane_access *a, const zane_reach *states, int64_t count, 
 				zane_broken("the lock of an object a host holds failed");
 	zane_wait_access(a);
 	a->waits = 1;
-	a->turn = &turn;
 	if (zane_ready_to_run(a)) {
-		zane_waiting_last = a->before;
-		if (a->before) a->before->next = NULL;
-		else zane_waiting_first = NULL;
+		zane_leave_wait(a);
 		zane_run_access(a);
-		a->waits = 0;
 	} else {
-		pthread_cond_init(&turn, NULL);
-		zane_break_cycles(a);
-		if (a->waits) {
-			/* The pool's lock is taken without this one, as everywhere. */
-			pthread_mutex_unlock(&zane_accesses);
-			int began = zane_block_begin();
-			pthread_mutex_lock(&zane_accesses);
-			while (a->waits) pthread_cond_wait(&turn, &zane_accesses);
-			pthread_mutex_unlock(&zane_accesses);
-			zane_block_end(began);
-			pthread_mutex_lock(&zane_accesses);
-		}
-		pthread_cond_destroy(&turn);
+		zane_wait_turn(a);
 	}
 	pthread_mutex_unlock(&zane_accesses);
 	if (c) c->in.access = a;
@@ -205,6 +295,14 @@ void zane_access_end(zane_access *a) {
 	else zane_running = a->next;
 	if (a->next) a->next->before = a->before;
 	if (zane_waiting_first) zane_take_turns();
+	/* Its C is over, but what it ran within may be overlapped, and then
+	   goes on only after that. */
+	a->ended = 1;
+	if (zane_running && !zane_ready_to_run(a)) {
+		zane_wait_access(a);
+		a->waits = 1;
+		zane_wait_turn(a);
+	}
 	pthread_mutex_unlock(&zane_accesses);
 	if (a->calls_back) __atomic_sub_fetch(&zane_concurrent, 1, __ATOMIC_RELAXED);
 }
@@ -219,13 +317,8 @@ void zane_umbrella_open(zane_umbrella *u) {
 	pthread_mutex_lock(&zane_accesses);
 	u->in = c->in;
 	u->up = 1;
+	zane_cycles = 1;
 	zane_take_turns();
-	for (zane_access *w = zane_waiting_first, *next; w; w = next) {
-		next = w->next;
-		zane_break_cycles(w);
-		/* The one let through may be the next, no longer in the list. */
-		if (next && !next->waits) next = zane_waiting_first;
-	}
 	pthread_mutex_unlock(&zane_accesses);
 }
 
