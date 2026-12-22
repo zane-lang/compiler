@@ -16,9 +16,10 @@ type c_module = { key : string; bitcode : string; files : string list }
     its members, each its name and its bytes (docs/design/ffi.md ffi-F4). *)
 type c_archive = { digest : string; members : (string * string) list }
 
-(** A package's `system` row's library, and the row, as an error about it
+(** A package's `system` row's library, whether it is an Apple target's
+    framework, and the row, as an error about it
     names it. *)
-type c_library = { name : string; row : string }
+type c_library = { name : string; framework : bool; row : string }
 
 (** One package's C code for the program (docs/design/ffi.md ffi-F4, ffi-F9): the
     prefix its globals are renamed with, its sources' and its glue's

@@ -123,6 +123,21 @@ let asked ~dir ~kind ~cc ~triple target =
           in
           Ok dirs)
 
+(* The frameworks of [dirs], an Apple target's search list: the name of each
+   `NAME.framework` in its framework directories. The names are read from
+   the listing, so a name matches in its own case on a file system that
+   ignores case. *)
+let frameworks dirs =
+  let name entry = if Filename.check_suffix entry ".framework" then Some (Filename.chop_suffix entry ".framework") else None in
+  List.concat_map
+    (function
+      | System _ -> []
+      | Framework d -> (
+          match Sys.readdir d with
+          | exception Sys_error _ -> []
+          | entries -> List.filter_map name (Array.to_list entries)))
+    dirs
+
 (* The directories of `INCLUDE`, as MSVC reads it. *)
 let msvc_dirs () =
   match Sys.getenv_opt "INCLUDE" with

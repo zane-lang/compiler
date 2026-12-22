@@ -211,10 +211,13 @@ let linked_in_process () =
     let unfound _ = Error "ld.lld: error: unable to find library -lzane_gone\n" in
     let libraries =
       [
-        { Codegen__Foreign_c.name = "zane"; row = "row 1 of `c.coda`" };
-        { name = "zane_gone"; row = "row 2 of `c.coda`" };
+        { Codegen__Foreign_c.name = "zane"; framework = false; row = "row 1 of `c.coda`" };
+        { name = "zane_gone"; framework = false; row = "row 2 of `c.coda`" };
       ]
     in
+    check "a framework links by its name, and a library after `-l`"
+      (List.concat_map Codegen__Foreign_c.link_library [ { Codegen__Foreign_c.name = "Cocoa"; framework = true; row = "" }; List.hd libraries ]
+      = [ "-framework"; "Cocoa"; "-lzane" ]);
     let obj = "/w/program.o" and runtime = "/r/runtime.o" and output = "six" in
     let unfinding = Filename.concat directory "unfinding-cc" in
     write_all unfinding

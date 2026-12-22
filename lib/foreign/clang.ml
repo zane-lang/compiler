@@ -47,6 +47,11 @@ let is_coff triple =
   let _, _, os, _ = triple_parts triple in
   os = "windows"
 
+(* Whether [triple] is one of Apple's systems. *)
+let is_apple triple =
+  let _, _, os, _ = triple_parts triple in
+  List.mem os [ "darwin"; "macosx"; "ios"; "tvos"; "watchos"; "xros"; "driverkit" ]
+
 let of_raw (ok, output, problems, warnings) =
   let problem (file, line, column, message) = { file; line; column; message } in
   { ok; output; problems = List.map problem problems; warnings = List.map problem warnings }

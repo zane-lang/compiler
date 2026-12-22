@@ -314,6 +314,38 @@ let compile_commands () =
           check "packages with no C give an empty database, whatever the C compiler"
             (Foreign.compile_commands ~cache:None ~cc:"no-such-cc" ~cpu:"" ~target:None [ plain ] = Ok "[]\n"))
 
+(* A `system` row names a framework of an Apple target when the C compiler's
+   search list for the target holds one of that name, and a plain library
+   otherwise. The C compiler is a script that prints such a list. *)
+let frameworks () =
+  if Sys.unix then begin
+    let base = Filename.temp_dir "zane-frameworks-" "" in
+    Fun.protect ~finally:(fun () -> remove_tree base) @@ fun () ->
+    let sdk = Filename.concat base "Frameworks" and dir = Filename.concat base "pkg" and cc = Filename.concat base "cc" in
+    Sys.mkdir sdk 0o755;
+    Sys.mkdir (Filename.concat sdk "Cocoa.framework") 0o755;
+    Sys.mkdir (Filename.concat sdk "LDAP.framework") 0o755;
+    Sys.mkdir dir 0o755;
+    write_all (Filename.concat dir "c.coda")
+      "c [\n    setting  value  target\n    system   Cocoa  *\n    system   z      *\n    system   ldap   *\n]\n";
+    write_all cc
+      (Printf.sprintf
+         "#!/bin/sh\n\
+          case \" $* \" in *' --version '*) echo clang version 1;; *' -E '*) printf '#include <...> search starts here:\\n %s \
+          (framework directory)\\nEnd of search list.\\n';; *) echo include;; esac\n"
+         sdk);
+    Unix.chmod cc 0o755;
+    let linked ~cc target =
+      match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target:(Some target) [ dir ] with
+      | Ok [ p ] -> List.map (fun (l : Foreign.library) -> (l.number, l.name, l.framework)) p.Foreign.libraries
+      | _ -> []
+    in
+    check "an Apple target links a framework of the row's name, in its own case"
+      (linked ~cc "aarch64-apple-macos" = [ (1, "Cocoa", true); (2, "z", false); (3, "ldap", false) ]);
+    check "another target links plain libraries, and asks no C compiler"
+      (linked ~cc:"no-such-cc" "x86_64-unknown-linux-gnu" = [ (1, "Cocoa", false); (2, "z", false); (3, "ldap", false) ])
+  end
+
 (* An `archive` row's URL: which one the list of downloads names for the
    build's target, how the row's archive is found under its SHA-256, and
    that a file with other bytes is refused. The archive is an empty static
@@ -1045,6 +1077,7 @@ let own_hashes () =
         sources = [];
         assembled = [];
         archives = [];
+        libraries = [];
         tables = [];
         header_warnings = [];
         triple = "";
@@ -1110,6 +1143,7 @@ let run () =
   compiled ();
   compile_commands ();
   downloads ();
+  frameworks ();
   interface_text ();
   interface_header ();
   glue_refusals ();
