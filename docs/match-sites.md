@@ -413,7 +413,7 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (110)
+### With a default arm (111)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
@@ -457,6 +457,7 @@ file against the code.
 - `plan` in `lib/codegen/interleave.ml`
 - `reads_element` in `lib/codegen/interleave.ml`
 - `root` in `lib/codegen/interleave.ml`
+- `without_copies` in `lib/codegen/interleave.ml`
 - `bound_in` in `lib/codegen/lookahead.ml`
 - `list_address` in `lib/codegen/lookahead.ml`
 - `members_only` in `lib/codegen/lookahead.ml`
@@ -546,7 +547,7 @@ file against the code.
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (73)
+### With a default arm (74)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `calls` in `lib/cgt/memo.ml`
@@ -578,6 +579,7 @@ file against the code.
 - `path_of` in `lib/codegen/interleave.ml`
 - `plan` in `lib/codegen/interleave.ml`
 - `redirect` in `lib/codegen/interleave.ml`
+- `without_copies` in `lib/codegen/interleave.ml`
 - `assigned_outside_loops` in `lib/codegen/lookahead.ml`
 - `bound_in` in `lib/codegen/lookahead.ml`
 - `heavy` in `lib/codegen/lookahead.ml`

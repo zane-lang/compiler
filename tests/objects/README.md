@@ -228,7 +228,8 @@ iteration, in loops an optimized build interleaves
 (`lib/codegen/interleave.ml`): a sum, retired in any order, and a push, a
 float sum, a store to `out[i]`, a walk's result written over a local and a
 sum guarded by its own running value, retired in iteration order, and a
-walk whose prefetched index is a local of one step, while a
+walk whose prefetched index is a local of one step, and two walks that read
+their nodes through a container's own `[]` verb, as `core`'s `List` has, while a
 search keyed by a running total, a write before the walk and a walk of the
 list the loop pushes onto are left alone (`ZANE_INTERLEAVE_REPORT=1` prints
 which loops are interleaved). Each build prints the same at counts below, at
