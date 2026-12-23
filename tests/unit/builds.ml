@@ -515,6 +515,17 @@ exit 1
              && (Bodies.internal g || Llvm.is_declaration g)
              && ((not (Llvm.is_thread_local g)) || Llvm.thread_local_mode g = Llvm.ThreadLocalMode.InitialExec))
            true m);
+      Cgt.Ref32.library := true;
+      let l = Fun.protect ~finally:(fun () -> Cgt.Ref32.library := false) (fun () -> taken ~tiered:false) in
+      check "a dynamic library's look a thread's variables up, as its own"
+        (Llvm.fold_left_globals
+           (fun ok g ->
+             ok
+             && (Bodies.internal g
+                || (not (Llvm.is_thread_local g))
+                || (Llvm.thread_local_mode g = Llvm.ThreadLocalMode.GeneralDynamic && Llvm.visibility g = Llvm.Visibility.Hidden)))
+           true l);
+      Llvm.dispose_module l;
       let outside v = Bodies.foreign v && not (List.mem (Llvm.value_name v) names) in
       let calls_out m =
         Llvm.fold_left_functions

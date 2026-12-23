@@ -73,10 +73,8 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
         | _ -> Llvm.define_global g.Global.symbol (Llvm.const_null (stored env g.Global.ty)) m
       in
       if g.Global.per_thread then Llvm.set_thread_local true v;
-      (* The runtime's, read at a fixed offset from the thread's pointer as
-         Walks.zane_open is. *)
       if g.Global.per_thread && g.Global.linkage = Cgt.Nodes.Linkage.Imported then
-        Llvm.set_thread_local_mode Llvm.ThreadLocalMode.InitialExec v;
+        Walks.runtime_thread_variable v;
       (match g.Global.linkage with
       | Cgt.Nodes.Linkage.Local -> Llvm.set_linkage Llvm.Linkage.Internal v
       | Cgt.Nodes.Linkage.Shared -> Llvm.set_linkage Llvm.Linkage.Link_once_odr v

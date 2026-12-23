@@ -711,6 +711,14 @@
  (action
   (run python3 %{dep:optimization_test.py} %{exe:../../bin/zanec/zanec.exe})))
 
+; The per-thread variables of a plugin's dynamic library: 40 libraries load
+; into one process, and none takes from the reserve that they would share.
+(rule
+ (alias runtest)
+ (deps thread_vars_test.py)
+ (action
+  (run python3 %{dep:thread_vars_test.py} %{exe:../../bin/zanec/zanec.exe})))
+
 ; The facts codegen gives LLVM: no snapshot in a program none of whose code
 ; spawns, snapshots kept wherever a spawned call may write back (in a
 ; library built for one program, where that program writes back), the

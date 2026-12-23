@@ -263,16 +263,31 @@ let take ?(bump_only = false) c region size =
     Llvm.build_phi [ (top, pop); (at, fits); (found, slow_end) ] "" c.b
   end
 
+(* How code reads [g], a variable of the runtime of which each thread has its
+   own. A program and its runtime are linked into one executable, so it is
+   read at a fixed offset from the thread's pointer rather than through a
+   call. On ELF a plugin's dynamic library (Cgt.Ref32.library) looks the
+   offset up through the C library instead, as C compiled for a shared
+   library does: a fixed one comes out of a small reserve that all libraries
+   a process loads share (docs/design/ffi.md ffi-F21). The library defines the variable
+   itself and offers it to nobody, so [g] is hidden, and LLVM looks up the
+   library's block once for several reads. For Mach-O and
+   COFF, LLVM makes the same code of every model. *)
+let runtime_thread_variable g =
+  if !Cgt.Ref32.library then begin
+    Llvm.set_thread_local_mode Llvm.ThreadLocalMode.GeneralDynamic g;
+    Llvm.set_visibility Llvm.Visibility.Hidden g
+  end
+  else Llvm.set_thread_local_mode Llvm.ThreadLocalMode.InitialExec g
+
 (* The runtime's `zane_open`, the innermost scope's record while no other
-   thread can reach this thread's context, else null (runtime/arena.c). The
-   program and the runtime are linked into one executable, so it is read at
-   a fixed offset from the thread's pointer rather than through a call. *)
+   thread can reach this thread's context, else null (runtime/arena.c). *)
 let zane_open m ptr =
   match Llvm.lookup_global "zane_open" m with
   | Some g -> g
   | None ->
       let g = Llvm.declare_global ptr "zane_open" m in
-      Llvm.set_thread_local_mode Llvm.ThreadLocalMode.InitialExec g;
+      runtime_thread_variable g;
       g
 
 (* A box's block (memory.md §3.6), in the innermost region, the runtime's
