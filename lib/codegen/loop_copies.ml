@@ -21,15 +21,6 @@ let short_trips = 4
    returns, or leaves a block that holds it. *)
 let leaves_early = Cgt.Traverse.leaves
 
-(* Whether [e] reads or writes a list's or an array's element, whose
-   check IRCE may take out of a loop. *)
-let indexes (e : Expr.t) =
-  match e.Expr.node with
-  | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> true
-  (* Default: only a read of a list's or an array's element has a check IRCE can take out of a loop;
-     any other node, a new one included, has none. *)
-  | _ -> false
-
 (* Whether a loop with [body] in the function [symbol] is emitted twice
    (Stat.Repeat): it holds no loop, no spawned call and no call back into
    [symbol], whose cost would dwarf a check, nothing leaves it before its

@@ -231,6 +231,8 @@ repo's `langbench/` and print what it prints at the same size.
     slots they write.
   - `cursor`: a whitespace skip whose counter only steps is weighted as a
     search.
+  - `skips`: so is one whose block parameter, a copy of the counter, the
+    block never reads, and a parser's methods get it inlined.
   - `peeled`: a tree-building recursion's leaves take no call.
   - `flags`: a one-byte flag's store leaves an integer field in a
     register.

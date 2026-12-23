@@ -2080,13 +2080,23 @@ test passing.
   count names, and IRCE's split pays when it runs long: weighted,
   Distance::Jaro's match-window search ran 2% more instructions. A loop
   around another may go round many times between the inner loop's exits.
-  A loop whose counter is read nowhere but by its own step, and that reads
-  or writes an element, is a search too (`Loop_shapes.idle_counter`): a
-  `to` over a ceiling that stands for a `while`, whose index a method it
-  calls moves, as a tokenizer's whitespace skip does (`tests/perf`
-  `cursor`, 10% more estimated cycles unweighted). A loop that reads no
-  element has no check for IRCE to split, so `floats`' escape test stays
-  unweighted.
+  A loop whose counter nothing uses but the counter's own step, and that
+  reads or writes an element at an index it loads from a field, is a search
+  too (`Loop_shapes.idle_counter`): a `loop` over a ceiling that stands for
+  a `while`, whose index a method it calls moves, as a tokenizer's
+  whitespace skip does (`tests/perf` `cursor`, 10% more estimated cycles
+  unweighted). A copy of the counter, or a sum of it, in a local that
+  nothing reads does not use the counter (`Loop_shapes.live_reads`):
+  `core`'s `loop` binds the block's parameter to such a copy even when the
+  block never reads the parameter. IRCE's split also makes a small function
+  that holds the loop too large for LLVM to inline: unweighted, `tests/perf`
+  `skips`, a parser whose methods call such a skip, takes 36% more estimated
+  cycles, and LangArena's Calculator::Ast a third more time. An index the
+  loop keeps in a local that halves or jumps, as a binary search's middle
+  does, is no use to IRCE, so its loop stays unweighted: weighted,
+  LangArena's Compress::ArithDecode, whose binary search takes 8 of its 9
+  passes, took 11% more time. A loop that reads no element has no check for
+  IRCE to split, so `floats`' escape test stays unweighted.
 
   Any other loop that codegen emits once has no branch weights, and LLVM guesses it goes
   round often enough for IRCE to split it. In `tests/perf` `flips`,
