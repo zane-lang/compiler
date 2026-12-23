@@ -326,8 +326,9 @@ let check_instance env (p : pending) =
 (* The uses of veiled values the declaration check reported join the other
    diagnostics. An instance's error about the same place in the body is that
    use failing for one type argument, so it is dropped: one mistake, one
-   diagnostic (sem-D4). An instance of a parameterized package reports in
-   place, where the check of the package itself did. *)
+   diagnostic (sem-D4). An instance of a parameterized package reports such
+   an error at the use itself, so any other report at the location of a
+   veiled use is dropped too. *)
 let merge_veiled env =
   let reports = !(Env.reports env) in
   let spans =

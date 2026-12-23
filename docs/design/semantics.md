@@ -1264,7 +1264,9 @@ body:
   instance.
 - An instantiated body keeps only its veiled-value errors from this check,
   since its instances report the rest. An instance's error about the same
-  place is that use failing for one type argument, so pass 5 drops it.
+  place is that use failing for one type argument, so pass 5 drops it. An
+  instance of a parameterized package (sem-D15) reports its error at the use
+  itself, and pass 5 drops any other report there.
 
 Number parameters stay symbolic. Pass 5 requests no instances during this
 check, records no uses for an instantiated body, and puts nothing into the tree. An error that

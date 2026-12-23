@@ -136,13 +136,16 @@ let file_under_names env (pkg : package) (decl : decl) =
 
 (* Files the kinds [home] declares under their names in its instance [pkg]:
    one kind, whichever instance names it. A declaration of the instance
-   that reuses a kind's name is reported where [home] is filed. *)
+   that reuses a kind's name is reported where [home] is filed. A kind's
+   requirements need no name in [pkg]: the later passes read them among the
+   declarations of the kind's own package. *)
 let share_kinds (home : package) (pkg : package) =
   List.iter
     (fun (d : decl) ->
       match d.kind with
       | Kind_decl { name; _ } -> Hashtbl.replace pkg.types (name_of name) d
-      (* Default: each instance files its own copy of every other declaration it names. *)
+      (* Default: an instance files its own copy of any other declaration that
+         a file reaches by a name. *)
       | _ -> ())
     home.decls
 

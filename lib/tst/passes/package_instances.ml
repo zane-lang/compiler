@@ -116,9 +116,10 @@ let declared_kind env (file : file) (name : N.Name_type.t) =
         match qualified env file q.N.Name.text ident.N.Name.text ~members:(package_types env) with
         | Ok (_, _, reachable) -> reachable
         | Error _ -> [])
-    (* A kind is the same in every instance, but its instance's arguments
-       are not read yet here; an intrinsic kind has no requirement, and no
-       alias is a kind. *)
+    (* A kind named through an instance, `clap[Synth]$AppKind`, is not
+       followed, since the arguments of that instance may still wait to be
+       read. An intrinsic kind has no requirement, and no alias is a
+       kind. *)
     | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ | N.Name_type.Member _ -> []
   in
   List.find_map (fun (d : decl) -> match d.kind with Kind_decl { name; value } -> Some (d, name.N.Name.text, value) | _ -> None) found
