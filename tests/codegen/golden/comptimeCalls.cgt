@@ -31,8 +31,8 @@
     ├── globals[10]: comptimeCalls$summed.state : i64
     ├── globals[11]: zane_self : i64, imported
     ├── callbacks[0] > callback:
-    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda18
-    │   ├── entry: comptimeCalls$entry comptimeCalls$locals(this comptimeCalls$Out)$lambda18
+    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda13
+    │   ├── entry: comptimeCalls$entry comptimeCalls$locals(this comptimeCalls$Out)$lambda13
     │   ├── takes[0]: i64
     │   └── gives: i64
     ├── callbacks[1] > callback:
@@ -910,291 +910,8 @@
     │       │   └── body[3]: leave @20
     │       ├── body[22] > let:
     │       │   ├── local: #24
-    │       │   └── value: 0 : i64
-    │       ├── body[23] > let:
-    │       │   ├── local: #25
-    │       │   └── value: 0 : i64
-    │       ├── body[24] > let:
-    │       │   ├── local: #26
-    │       │   └── value: 1 : i64
-    │       ├── body[25] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @28
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #27
-    │       │   │   └── value: 3 : i64
-    │       │   ├── body[1] > repeat:
-    │       │   │   ├── count > binary:
-    │       │   │   │   ├── type: i64
-    │       │   │   │   ├── op: +
-    │       │   │   │   ├── left > binary:
-    │       │   │   │   │   ├── type: i64
-    │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #27 : i64
-    │       │   │   │   │   └── right > flip:
-    │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #26 : i64
-    │       │   │   │   └── right: 1 : i64
-    │       │   │   ├── body[0] > if:
-    │       │   │   │   ├── cond: true : i1
-    │       │   │   │   ├── body[0] > assign:
-    │       │   │   │   │   ├── place: #24
-    │       │   │   │   │   └── value: 5 : i64
-    │       │   │   │   ├── body[1] > eval > call:
-    │       │   │   │   │   ├── type: void
-    │       │   │   │   │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   │   │   │   ├── args[0]: local #1 : ptr
-    │       │   │   │   │   └── args[1] > binary:
-    │       │   │   │   │       ├── type: i1
-    │       │   │   │   │       ├── op: ==
-    │       │   │   │   │       ├── left: 10 : i64
-    │       │   │   │   │       └── right: 10 : i64
-    │       │   │   │   ├── body[2] > assign:
-    │       │   │   │   │   ├── place: #24
-    │       │   │   │   │   └── value > binary:
-    │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       ├── op: +
-    │       │   │   │   │       ├── left: local #24 : i64
-    │       │   │   │   │       └── right: local #26 : i64
-    │       │   │   │   └── body[3] > assign:
-    │       │   │   │       ├── place: #25
-    │       │   │   │       └── value > binary:
-    │       │   │   │           ├── type: i64
-    │       │   │   │           ├── op: +
-    │       │   │   │           ├── left: local #25 : i64
-    │       │   │   │           └── right: 1 : i64
-    │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #26
-    │       │   │       └── value > binary:
-    │       │   │           ├── type: i64
-    │       │   │           ├── op: +
-    │       │   │           ├── left: local #26 : i64
-    │       │   │           └── right: 1 : i64
-    │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @28
-    │       ├── body[26] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   ├── args[0]: local #1 : ptr
-    │       │   └── args[1] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: local #25 : i64
-    │       │       └── right: 3 : i64
-    │       ├── body[27] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   ├── args[0]: local #1 : ptr
-    │       │   └── args[1] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: local #24 : i64
-    │       │       └── right: 8 : i64
-    │       ├── body[28] > let:
-    │       │   ├── local: #31
-    │       │   └── value: 100 : i64
-    │       ├── body[29] > let:
-    │       │   ├── local: #32
-    │       │   └── value: 1 : i64
-    │       ├── body[30] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @34
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #33
-    │       │   │   └── value: 2 : i64
-    │       │   ├── body[1] > repeat:
-    │       │   │   ├── count > binary:
-    │       │   │   │   ├── type: i64
-    │       │   │   │   ├── op: +
-    │       │   │   │   ├── left > binary:
-    │       │   │   │   │   ├── type: i64
-    │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #33 : i64
-    │       │   │   │   │   └── right > flip:
-    │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #32 : i64
-    │       │   │   │   └── right: 1 : i64
-    │       │   │   ├── body[0] > if:
-    │       │   │   │   ├── cond: true : i1
-    │       │   │   │   ├── body[0] > assign:
-    │       │   │   │   │   ├── place: #31
-    │       │   │   │   │   └── value: 0 : i64
-    │       │   │   │   ├── body[1] > let:
-    │       │   │   │   │   ├── local: #37
-    │       │   │   │   │   └── value: 1 : i64
-    │       │   │   │   ├── body[2] > eval > expand:
-    │       │   │   │   │   ├── type: void
-    │       │   │   │   │   ├── label: @39
-    │       │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   ├── local: #38
-    │       │   │   │   │   │   └── value: 4 : i64
-    │       │   │   │   │   ├── body[1] > repeat:
-    │       │   │   │   │   │   ├── count > binary:
-    │       │   │   │   │   │   │   ├── type: i64
-    │       │   │   │   │   │   │   ├── op: +
-    │       │   │   │   │   │   │   ├── left > binary:
-    │       │   │   │   │   │   │   │   ├── type: i64
-    │       │   │   │   │   │   │   │   ├── op: +
-    │       │   │   │   │   │   │   │   ├── left: local #38 : i64
-    │       │   │   │   │   │   │   │   └── right > flip:
-    │       │   │   │   │   │   │   │       ├── type: i64
-    │       │   │   │   │   │   │   │       └── value: local #37 : i64
-    │       │   │   │   │   │   │   └── right: 1 : i64
-    │       │   │   │   │   │   ├── body[0] > if:
-    │       │   │   │   │   │   │   ├── cond: true : i1
-    │       │   │   │   │   │   │   └── body[0] > assign:
-    │       │   │   │   │   │   │       ├── place: #31
-    │       │   │   │   │   │   │       └── value > binary:
-    │       │   │   │   │   │   │           ├── type: i64
-    │       │   │   │   │   │   │           ├── op: +
-    │       │   │   │   │   │   │           ├── left: local #31 : i64
-    │       │   │   │   │   │   │           └── right: local #37 : i64
-    │       │   │   │   │   │   └── body[1] > assign:
-    │       │   │   │   │   │       ├── place: #37
-    │       │   │   │   │   │       └── value > binary:
-    │       │   │   │   │   │           ├── type: i64
-    │       │   │   │   │   │           ├── op: +
-    │       │   │   │   │   │           ├── left: local #37 : i64
-    │       │   │   │   │   │           └── right: 1 : i64
-    │       │   │   │   │   ├── body[2] > eval: unit : void
-    │       │   │   │   │   └── body[3]: leave @39
-    │       │   │   │   └── body[3] > eval > call:
-    │       │   │   │       ├── type: void
-    │       │   │   │       ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   │   │       ├── args[0]: local #1 : ptr
-    │       │   │   │       └── args[1] > binary:
-    │       │   │   │           ├── type: i1
-    │       │   │   │           ├── op: ==
-    │       │   │   │           ├── left: 20 : i64
-    │       │   │   │           └── right: 20 : i64
-    │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #32
-    │       │   │       └── value > binary:
-    │       │   │           ├── type: i64
-    │       │   │           ├── op: +
-    │       │   │           ├── left: local #32 : i64
-    │       │   │           └── right: 1 : i64
-    │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @34
-    │       ├── body[31] > let:
-    │       │   ├── local: #42
-    │       │   └── value: 0 : i64
-    │       ├── body[32] > let:
-    │       │   ├── local: #43
-    │       │   └── value: 1 : i64
-    │       ├── body[33] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @45
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #44
-    │       │   │   └── value: 2 : i64
-    │       │   ├── body[1] > repeat:
-    │       │   │   ├── count > binary:
-    │       │   │   │   ├── type: i64
-    │       │   │   │   ├── op: +
-    │       │   │   │   ├── left > binary:
-    │       │   │   │   │   ├── type: i64
-    │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #44 : i64
-    │       │   │   │   │   └── right > flip:
-    │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #43 : i64
-    │       │   │   │   └── right: 1 : i64
-    │       │   │   ├── body[0] > if:
-    │       │   │   │   ├── cond: true : i1
-    │       │   │   │   ├── body[0] > assign:
-    │       │   │   │   │   ├── place: #42
-    │       │   │   │   │   └── value: 9 : i64
-    │       │   │   │   ├── body[1] > let:
-    │       │   │   │   │   ├── local: #48
-    │       │   │   │   │   └── value: 1 : i64
-    │       │   │   │   ├── body[2] > eval > expand:
-    │       │   │   │   │   ├── type: void
-    │       │   │   │   │   ├── label: @50
-    │       │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   ├── local: #49
-    │       │   │   │   │   │   └── value: 2 : i64
-    │       │   │   │   │   ├── body[1] > repeat:
-    │       │   │   │   │   │   ├── count > binary:
-    │       │   │   │   │   │   │   ├── type: i64
-    │       │   │   │   │   │   │   ├── op: +
-    │       │   │   │   │   │   │   ├── left > binary:
-    │       │   │   │   │   │   │   │   ├── type: i64
-    │       │   │   │   │   │   │   │   ├── op: +
-    │       │   │   │   │   │   │   │   ├── left: local #49 : i64
-    │       │   │   │   │   │   │   │   └── right > flip:
-    │       │   │   │   │   │   │   │       ├── type: i64
-    │       │   │   │   │   │   │   │       └── value: local #48 : i64
-    │       │   │   │   │   │   │   └── right: 1 : i64
-    │       │   │   │   │   │   ├── body[0] > if:
-    │       │   │   │   │   │   │   ├── cond: true : i1
-    │       │   │   │   │   │   │   └── body[0] > eval > call:
-    │       │   │   │   │   │   │       ├── type: void
-    │       │   │   │   │   │   │       ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   │   │   │   │   │       ├── args[0]: local #1 : ptr
-    │       │   │   │   │   │   │       └── args[1] > binary:
-    │       │   │   │   │   │   │           ├── type: i1
-    │       │   │   │   │   │   │           ├── op: ==
-    │       │   │   │   │   │   │           ├── left: 18 : i64
-    │       │   │   │   │   │   │           └── right: 18 : i64
-    │       │   │   │   │   │   └── body[1] > assign:
-    │       │   │   │   │   │       ├── place: #48
-    │       │   │   │   │   │       └── value > binary:
-    │       │   │   │   │   │           ├── type: i64
-    │       │   │   │   │   │           ├── op: +
-    │       │   │   │   │   │           ├── left: local #48 : i64
-    │       │   │   │   │   │           └── right: 1 : i64
-    │       │   │   │   │   ├── body[2] > eval: unit : void
-    │       │   │   │   │   └── body[3]: leave @50
-    │       │   │   │   └── body[3] > assign:
-    │       │   │   │       ├── place: #42
-    │       │   │   │       └── value: local #43 : i64
-    │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #43
-    │       │   │       └── value > binary:
-    │       │   │           ├── type: i64
-    │       │   │           ├── op: +
-    │       │   │           ├── left: local #43 : i64
-    │       │   │           └── right: 1 : i64
-    │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @45
-    │       ├── body[34] > let:
-    │       │   ├── local: #53
-    │       │   └── value: local #26 : i64
-    │       ├── body[35] > assign:
-    │       │   ├── place: #53
-    │       │   └── value: 3 : i64
-    │       ├── body[36] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   ├── args[0]: local #1 : ptr
-    │       │   └── args[1] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: 6 : i64
-    │       │       └── right: 6 : i64
-    │       ├── body[37] > let:
-    │       │   ├── local: #54
-    │       │   └── value: 2 : i64
-    │       ├── body[38] > let:
-    │       │   ├── local: #55
-    │       │   └── value: local #54 : i64
-    │       ├── body[39] > assign:
-    │       │   ├── place: #54
-    │       │   └── value: 4 : i64
-    │       ├── body[40] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
-    │       │   ├── args[0]: local #1 : ptr
-    │       │   └── args[1] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: 12 : i64
-    │       │       └── right: 12 : i64
-    │       ├── body[41] > let:
-    │       │   ├── local: #56
-    │       │   └── value: function comptimeCalls$locals(this comptimeCalls$Out)$lambda18
-    │       ├── body[42] > eval > call:
+    │       │   └── value: function comptimeCalls$locals(this comptimeCalls$Out)$lambda13
+    │       ├── body[23] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
     │       │   ├── args[0]: local #1 : ptr
@@ -1203,7 +920,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 18 : i64
     │       │       └── right: 18 : i64
-    │       └── body[43] > return: unit : void
+    │       └── body[24] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
     │   ├── params[0]: local #1 : ptr
@@ -1237,7 +954,7 @@
     │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
-    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda18
+    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda13
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
     │   └── body[0] > return > binary:
@@ -1814,7 +1531,7 @@
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global comptimeCalls$summed.value
     ├── funcs[19] > func:
-    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda18.adapter
+    │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda13.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
     │   ├── params[1]: local #1 : ptr
@@ -1838,7 +1555,7 @@
     │   │   ├── address: local #1 : ptr
     │   │   └── value > call:
     │   │       ├── type: i64
-    │   │       ├── fn: comptimeCalls$locals(this comptimeCalls$Out)$lambda18
+    │   │       ├── fn: comptimeCalls$locals(this comptimeCalls$Out)$lambda13
     │   │       └── args[0] > deref:
     │   │           ├── type: i64
     │   │           └── ptr > deref:

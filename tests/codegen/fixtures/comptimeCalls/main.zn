@@ -212,54 +212,6 @@ Unit locals(this Out) mut {
 		this!check(@operators$equal(comptime double(k), Int(14)));
 	}
 
-	// A local a loop's body assigns whole before the call has the same value
-	// on every run, though the body writes it again after the call.
-	fixed Int(0);
-	runs Int(0);
-	m Int(1);
-	m!to(Int(3)) {
-		fixed = Int(5);
-		this!check(@operators$equal(comptime double(fixed), Int(10)));
-		fixed = @operators$add(fixed, m);
-		runs = @operators$add(runs, Int(1));
-	}
-	this!check(@operators$equal(runs, Int(3)));
-	this!check(@operators$equal(fixed, Int(8)));
-
-	// One reset on each run, then added to by a loop inside the body.
-	sum Int(100);
-	o Int(1);
-	o!to(Int(2)) {
-		sum = Int(0);
-		p Int(1);
-		p!to(Int(4)) {
-			sum = @operators$add(sum, p);
-		}
-		this!check(@operators$equal(comptime double(sum), Int(20)));
-	}
-
-	// One the outer loop's body assigns, read in a loop inside it.
-	outer Int(0);
-	q Int(1);
-	q!to(Int(2)) {
-		outer = Int(9);
-		r Int(1);
-		r!to(Int(2)) {
-			this!check(@operators$equal(comptime double(outer), Int(18)));
-		}
-		outer = q;
-	}
-
-	// The value a whole assignment replaces is not computed, unless a
-	// statement before the assignment names it.
-	late Int = m;
-	late = Int(3);
-	this!check(@operators$equal(comptime double(late), Int(6)));
-	first Int(2);
-	copy Int = first;
-	first = Int(4);
-	this!check(@operators$equal(comptime double(@operators$add(first, copy)), Int(12)));
-
 	// A lambda-variable in the body, which the marked call is given.
 	triple Int(n Int) { return @operators$multiply(n, Int(3)); }
 	this!check(@operators$equal(comptime twice(triple, Int(2)), Int(18)));

@@ -1508,18 +1508,14 @@ only through the binder.
 [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md) §5.3, §5.6). A call marked `comptime` may name a
 local of its body when the statements before the call fix the local's
 value from literals, constants, capability parameters and other marked calls. For each marked call, the
-analysis finds the path from the body to the call and walks backward from the
-call through the statements before it in each block on the path. It
-takes every statement that writes a local the call depends
+analysis walks the path from the body to the call and, in each block on it,
+takes every statement before the call that writes a local the call depends
 on, whole, except a `!` call on a capability, which writes state
 outside the program; each local a statement taken names joins those the
-call depends on, except a local only a marked call in it
-names, which that call computes itself. A declaration or an assignment to the
-whole local ends the call's dependence on what the local held before. The
-analysis reports a local that is a parameter or a binder
-around the call, one whose type is not a value type, one whose value comes
-from before a block around the call that can run more than once (`Repeats`)
-and that the block writes, and one
+call depends on, to a fixed point, except a local only a marked call in it
+names, which that call computes itself. It reports a local that is a parameter or a binder
+around the call, one whose type is not a value type, one written again in a
+block around the call that can run more than once (`Repeats`), and one
 written by the statement that holds the call outside the blocks the call is
 in. A statement taken may not give a value that reaches a capability to a
 call that is not marked, though a marked call in it may read; nor may it

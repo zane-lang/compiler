@@ -5,8 +5,8 @@
 > ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md)
 > §5.6, [`syntax.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/syntax.md)
 > §4.10). Each decision is numbered (**ct-K1**…). Where the compiler accepts less
-> than the spec, [`spec-divergences.md`](../spec-divergences.md) §16 and §17
-> record the difference.
+> than the spec, [`spec-divergences.md`](../spec-divergences.md) §16
+> records the difference.
 
 Stage 5 ([`optimization.md`](optimization.md)) evaluates every expression
 it can at compile time, within budgets, and only in an optimized build: an implicit
@@ -54,18 +54,11 @@ to track a local's value, so the compiler computes each local the call
 names itself, from the verb's own code.
 `Comptime_locals` (`lib/tst/analyses/comptime_locals.ml`) finds, for
 each marked call, the statements before it that compute those locals. It
-follows the path from the body to the call, and walks backward from the call
-through the statements before it in each block on the path, taking every
-statement that writes a local the call depends on: its declaration, an
-assignment, a `!` call on it. A statement is taken whole, so each local it
-names joins those the call depends on. A declaration, or an assignment to the
-whole local (`x = e;`), sets the local whatever it held before, so the
-analysis takes no statement for the local before that one, unless `e` or
-another statement taken before the assignment names the local. An
-assignment does not do so for a local whose type is not a value type, which stays
-refused. When the
-local's declaration is not taken, the assignment declares the local in the
-lifted function. Lowering runs the
+follows the path from the body to the call, and in each block on the path
+takes every statement that comes before the statement holding the call
+and writes a local the call depends on: its declaration, an assignment, a `!` call on
+it. A statement is taken whole, so each local it names joins those the
+call depends on, until no more statements are taken. Lowering runs the
 statements taken in the function the call is lifted into (ct-K3), and the
 run computes each local's value as the program would. C that keeps state
 of its own behind a foreign verb that declares no capability is the
@@ -82,18 +75,6 @@ loop(Int(4)) {
 twice Int = comptime double(total);   // the loop runs at compile time too: 20
 ```
 
-A block around the call that can run more than once may assign the whole
-local before the call, since the call then sees that value on every run:
-
-```zane
-x Int(0);
-loop(Int(3)) {
-    x = Int(5);
-    y Int = comptime double(x);   // 10 on every run
-    x = x + y;
-}
-```
-
 A local is refused when the statements taken do not fix its value at the
 call:
 
@@ -102,7 +83,7 @@ call:
 | A parameter, or a local computed from one | The verb's caller passes its value |
 | A binder of a `match` arm, a handler or a block around the call | Its value is known only when the verb runs |
 | A local whose type is not a value type | Other storage can change it through a reference |
-| A local that a block around the call writes, when the block can run more than once (`Repeats`) and does not set the whole local before the call | Each run of the call could see another value; a write that fixes the value in parts or in branches is refused too (divergence §17) |
+| A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value. The local is illegal wherever in the block the write stands ([`effects.md`](https://github.com/zane-lang/spec/blob/6e0b75d/spec/effects.md#56-explicit-compile-time-evaluation) §5.6) |
 | A local written by the statement that holds the call, outside the blocks on the path, other than by the statement's own assignment or `!` call | The callee decides where that write falls relative to the call |
 
 A local declared in a block on the path is declared again on each run of
