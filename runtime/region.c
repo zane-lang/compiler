@@ -550,50 +550,99 @@ void zane_regions_start(void) {
 
 #else
 
-/* The lowest address of this thread's machine stack, and the stack the
-   handler runs on, since a fault from a full machine stack leaves none to
-   run on. Each thread that runs the program's code sets both before it
-   does, keeping the alternate stack it had, which C may have set. */
-static _Thread_local char *zane_stack_low;
-static _Thread_local void *zane_signal_stack;
-static _Thread_local stack_t zane_prior_stack;
-
 enum { ZANE_SIGNAL_STACK = 64 * 1024 };
 
+/* What the fault handler needs of a thread that runs the program's code: the
+   lowest address of its machine stack, and the stack the handler runs on,
+   since a fault from a full machine stack leaves none to run on. Each thread
+   takes a record before it runs the code, keeping the alternate stack it had,
+   which C may have set. No record is freed: another thread takes one that a
+   thread gave back.
+
+   A thread finds its record in the list by its own identity, not through a
+   thread-local variable. The first read of one of a dynamic library's may
+   allocate (docs/design/ffi.md ffi-F21), and the handler also runs for faults
+   of a host's threads that never ran the library's code: one inside `malloc`
+   would then wait forever for the lock its own thread holds. */
+typedef struct zane_signal_record {
+	struct zane_signal_record *next;
+	int state; /* free, claimed by a thread that fills it in, or that thread's */
+	pthread_t thread;
+	char *low;
+	stack_t prior;
+	char stack[ZANE_SIGNAL_STACK];
+} zane_signal_record;
+
+enum { ZANE_RECORD_FREE, ZANE_RECORD_CLAIMED, ZANE_RECORD_HELD };
+
+static zane_signal_record *zane_signal_records;
+
+/* This thread's record, or NULL while it runs none of the program's code. A
+   record held by this thread cannot change here, and one that another thread
+   claims meanwhile never names this one. */
+static zane_signal_record *zane_own_record(void) {
+	pthread_t self = pthread_self();
+	zane_signal_record *r = __atomic_load_n(&zane_signal_records, __ATOMIC_ACQUIRE);
+	for (; r; r = r->next)
+		if (__atomic_load_n(&r->state, __ATOMIC_ACQUIRE) == ZANE_RECORD_HELD &&
+		    pthread_equal(__atomic_load_n(&r->thread, __ATOMIC_RELAXED), self))
+			return r;
+	return NULL;
+}
+
+static zane_signal_record *zane_claim_record(void) {
+	zane_signal_record *r = __atomic_load_n(&zane_signal_records, __ATOMIC_ACQUIRE);
+	for (; r; r = r->next) {
+		int state = ZANE_RECORD_FREE;
+		if (__atomic_compare_exchange_n(&r->state, &state, ZANE_RECORD_CLAIMED, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+			return r;
+	}
+	r = malloc(sizeof *r);
+	if (!r) zane_broken("no stack for the fault handler");
+	r->state = ZANE_RECORD_CLAIMED;
+	r->next = __atomic_load_n(&zane_signal_records, __ATOMIC_RELAXED);
+	while (!__atomic_compare_exchange_n(&zane_signal_records, &r->next, r, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {}
+	return r;
+}
+
 void zane_thread_start(void) {
-	stack_t alternate = { .ss_sp = malloc(ZANE_SIGNAL_STACK), .ss_size = ZANE_SIGNAL_STACK, .ss_flags = 0 };
-	if (!alternate.ss_sp || sigaltstack(&alternate, &zane_prior_stack) != 0) zane_broken("no stack for the fault handler");
-	zane_signal_stack = alternate.ss_sp;
+	zane_signal_record *r = zane_claim_record();
+	r->low = NULL;
 #ifdef __APPLE__
 	pthread_t self = pthread_self();
-	zane_stack_low = (char *)pthread_get_stackaddr_np(self) - pthread_get_stacksize_np(self);
+	r->low = (char *)pthread_get_stackaddr_np(self) - pthread_get_stacksize_np(self);
 #else
 	pthread_attr_t attributes;
 	void *low;
 	size_t size;
 	if (pthread_getattr_np(pthread_self(), &attributes) == 0) {
-		if (pthread_attr_getstack(&attributes, &low, &size) == 0) zane_stack_low = low;
+		if (pthread_attr_getstack(&attributes, &low, &size) == 0) r->low = low;
 		pthread_attr_destroy(&attributes);
 	}
 #endif
+	stack_t alternate = { .ss_sp = r->stack, .ss_size = ZANE_SIGNAL_STACK, .ss_flags = 0 };
+	if (sigaltstack(&alternate, &r->prior) != 0) zane_broken("no stack for the fault handler");
+	__atomic_store_n(&r->thread, pthread_self(), __ATOMIC_RELAXED);
+	__atomic_store_n(&r->state, ZANE_RECORD_HELD, __ATOMIC_RELEASE);
 }
 
 /* A thread that stops running the program's code, a pool worker past the
    pool's target or a thread C made returning from a function value, gives
-   back the handler's stack and gets its earlier signal stack back. */
+   back its record and gets its earlier signal stack back. */
 void zane_thread_stop(void) {
-	stack_t prior = zane_prior_stack;
+	zane_signal_record *r = zane_own_record();
+	if (!r) zane_broken("a thread stopped that did not start");
+	stack_t prior = r->prior;
 	prior.ss_flags &= SS_DISABLE;
 	sigaltstack(&prior, NULL);
-	free(zane_signal_stack);
-	zane_signal_stack = NULL;
+	__atomic_store_n(&r->state, ZANE_RECORD_FREE, __ATOMIC_RELEASE);
 }
 
 /* Whether a fault at `at` is past the end of this thread's machine stack:
    in the guard below it, or the last few pages above. */
 static int zane_stack_fault(char *at) {
-	char *low = zane_stack_low;
-	return low && at < low + 64 * 1024 && at + ZANE_CHUNK >= low;
+	zane_signal_record *r = zane_own_record();
+	return r && r->low && at < r->low + 64 * 1024 && at + ZANE_CHUNK >= r->low;
 }
 
 /* The handlers that were there before, for the faults that are not the
@@ -623,8 +672,9 @@ static void zane_fault(int signal, siginfo_t *info, void *context) {
    to run, and the system would stop the child with SIGILL. The child takes
    the forking thread's again, which fork copied with the rest of memory. */
 static void zane_after_fork(void) {
-	if (!zane_signal_stack) return;
-	stack_t alternate = { .ss_sp = zane_signal_stack, .ss_size = ZANE_SIGNAL_STACK, .ss_flags = 0 };
+	zane_signal_record *r = zane_own_record();
+	if (!r) return;
+	stack_t alternate = { .ss_sp = r->stack, .ss_size = ZANE_SIGNAL_STACK, .ss_flags = 0 };
 	sigaltstack(&alternate, NULL);
 }
 

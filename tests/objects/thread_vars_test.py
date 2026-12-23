@@ -3,6 +3,7 @@
 process, and each thread of it has its own variables of each library.
 """
 
+import os
 import pathlib
 import shutil
 import subprocess
@@ -78,7 +79,9 @@ for step in steps:
 def call():
     for time in range(3):
         for i, step in enumerate(steps):
-            assert step(i) == 2 * i + 100 * time + 7 + time, (i, time)
+            got, expected = step(i), 2 * i + 100 * time + 7 + time
+            if got != expected:
+                raise ValueError((i, time, got, expected))
 call()
 thread = threading.Thread(target=call)
 failed = []
@@ -88,9 +91,60 @@ thread.join()
 print(len(steps) if not failed else failed[0].exc_value)
 """
 
+# A thread that never calls a plugin faults, and the plugins' handlers pass the
+# fault on to the host's own. None may allocate on the way: the fault may be
+# one inside `malloc`, whose lock the thread then holds.
+FAULT = """#include <dlfcn.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
-def run(*args):
-    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+extern void *__libc_malloc(size_t size);
+extern void *__libc_calloc(size_t count, size_t size);
+static volatile int faulting, allocations;
+
+void *malloc(size_t size) {
+	allocations += faulting;
+	return __libc_malloc(size);
+}
+
+void *calloc(size_t count, size_t size) {
+	allocations += faulting;
+	return __libc_calloc(count, size);
+}
+
+static void crashed(int signal) {
+	(void)signal;
+	_exit(allocations ? 2 : 0);
+}
+
+static void *fault(void *address) {
+	faulting = 1;
+	*(volatile int *)address = 1;
+	return NULL;
+}
+
+int main(int argc, char **argv) {
+	signal(SIGSEGV, crashed);
+	for (int i = 1; i < argc; i++) {
+		if (dlopen(argv[i], RTLD_NOW)) continue;
+		fprintf(stderr, "%s\\n", dlerror());
+		return 3;
+	}
+	pthread_t thread;
+	pthread_create(&thread, NULL, fault, (void *)16);
+	pthread_join(thread, NULL);
+	return 4;
+}
+"""
+
+
+def run(*args, check=None):
+    environment = os.environ if check is None else {**os.environ, "ZANE_CHECK": check}
+    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT,
+                            env=environment)
     if result.returncode:
         raise AssertionError(f"{args}\n{result.stdout}{result.stderr}")
     return result.stdout
@@ -116,7 +170,13 @@ class ThreadVariableTests(unittest.TestCase):
                     copies = [out / f"{mode}{i}.dll" for i in range(COPIES)]
                     for copy in copies:
                         shutil.copyfile(library, copy)
-                    self.assertEqual(run(sys.executable, "-c", HOST, *copies), f"{COPIES}\n")
+                    for check in "1", "0":
+                        self.assertEqual(run(sys.executable, "-c", HOST, *copies, check=check), f"{COPIES}\n")
+                    if sys.platform == "linux":
+                        (out / "fault.c").write_text(FAULT, encoding="utf-8")
+                        cc = os.environ.get("ZANE_CC") or "clang"
+                        run(cc, "-rdynamic", "-o", out / "fault", out / "fault.c", "-ldl", "-lpthread")
+                        run(out / "fault", *copies)
 
 
 if __name__ == "__main__":

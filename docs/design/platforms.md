@@ -144,7 +144,9 @@ the main thread and workers. A full stack stops the program with
 
 On POSIX systems the runtime's fault handler runs on a stack of its own,
 since one that overflowed leaves none, and finds the thread's stack with
-`pthread_getattr_np`, or `pthread_get_stackaddr_np` on macOS. A protection
+`pthread_getattr_np`, or `pthread_get_stackaddr_np` on macOS. Each thread
+records both in a list before it runs the program's code, where the handler
+finds them without a thread-local variable ([`ffi.md`](ffi.md) ffi-F21). A protection
 fault is SIGSEGV on Linux and SIGBUS on macOS, so both are handled. A
 child that C forks takes the forking thread's handler stack again, since
 macOS gives a forked child none.

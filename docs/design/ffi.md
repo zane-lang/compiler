@@ -1587,10 +1587,10 @@ since the library defines them itself, so LLVM looks the library's block up
 once for several reads. An archive that a package's `c.coda` names keeps the
 model it was compiled with, and may still take from the reserve.
 
-The lookup made the gain plugin of clap 0.04 to 0.2 microseconds slower for a
-block of 64 samples on x86-64, by the median of 257 runs: 1.83 microseconds
-instead of 1.79 without events, and 3.18 instead of 3.00 with eight. Such a
-block lasts 1333 microseconds at 48 kHz. x86-64's other way to look
+The lookup made the gain plugin of clap about 0.1 microseconds slower for a
+block of 64 samples with eight events on x86-64, by the median of 323 runs:
+2.73 microseconds instead of 2.65. A block without events took the same time,
+1.5 microseconds. Such a block lasts 1333 microseconds at 48 kHz. x86-64's other way to look
 a variable up, TLS descriptors (`-mtls-dialect=gnu2`), took the same time.
 A glibc without the fix for its
 [bug 31372](https://sourceware.org/bugzilla/show_bug.cgi?id=31372) can lose
@@ -1598,10 +1598,18 @@ the vector registers of the caller there, which hold samples, so the library
 uses none. On ARM64 descriptors are the C compiler's default, and LLVM's.
 
 The C library may allocate the library's block when a thread first reads a
-variable of it. A new thread's first block of samples took 5.7 microseconds,
-and 4.9 with a fixed offset. The runtime itself allocates in that call too, for
+variable of it. A new thread's first block of samples took 7.4 microseconds,
+and 5.5 with a fixed offset. The runtime itself allocates in that call too, for
 the thread's context, so a host's audio thread may allocate in its first call
 of each library, and the compiler does nothing about it.
+
+The runtime's fault handler reads no thread-local variable for that reason.
+It runs for every fault in the process, also on threads that never called the
+library, before it passes the fault on to the handler that was there before.
+A host's thread that faults inside `malloc` holds the lock an allocation would
+wait for, and the host would hang instead of ending with its own report of the
+crash. The handler finds what it needs of its thread in a list instead, by
+`pthread_self` (`zane_own_record`, `runtime/region.c`).
 
 A C module is emitted without the "PIE Level" flag clang sets for an
 executable, in a library's object and a source holding assembly too, since a
