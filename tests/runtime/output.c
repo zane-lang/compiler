@@ -1,9 +1,9 @@
 /* The program's output buffer, tested in C on its own
-   (docs/design/lowering.md §9): what a print writes reaches stdout at the
-   points stdio's buffer would send it, and a stop from the fault handler
-   flushes it with nothing that can deadlock or block. Each case runs in a
-   child (system.h), which is stopped if it hangs, and prints `yes` when it
-   held. */
+   (docs/design/lowering.md §9): what a print writes reaches a terminal
+   at once, and a pipe when the buffer fills or the program ends, and a stop
+   from the fault handler flushes it with nothing that can deadlock or block.
+   Each case runs in a child (system.h), which is stopped if it hangs, and
+   prints `yes` when it held. */
 
 #ifdef _WIN32
 /* The pseudo-console a terminal case runs on, from Windows 10 on. */
@@ -86,6 +86,8 @@ static void run_child(void) {
 #endif
 		if (child_case("line")) {
 			say("a line\n");
+		} else if (child_case("prompt")) {
+			say("a line");
 		} else {
 			char *text = malloc(size + 1);
 			memset(text, 'y', size);
@@ -199,9 +201,10 @@ static int on_pipe(const char *mode, int full_buffer) {
 	return ok;
 }
 
-/* A case run on a terminal: a line arrives while the child waits. */
+/* A case run on a terminal: what is printed arrives while the child waits,
+   with a line break or without. */
 #ifdef _WIN32
-static int on_terminal(void) {
+static int on_terminal(const char *mode) {
 	HANDLE in_read, in_write, out_read, out_write;
 	if (!CreatePipe(&in_read, &in_write, NULL, 0)) return 0;
 	if (!CreatePipe(&out_read, &out_write, NULL, 0)) return 0;
@@ -222,18 +225,19 @@ static int on_terminal(void) {
 	         UpdateProcThreadAttribute(start.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, console,
 	                                   sizeof console, NULL, NULL);
 	char line[8192];
-	snprintf(line, sizeof line, "\"%s\" --child line", test_self());
+	snprintf(line, sizeof line, "\"%s\" --child %s", test_self(), mode);
 	PROCESS_INFORMATION info;
 	ok = ok && CreateProcessA(test_self(), line, NULL, NULL, FALSE, EXTENDED_STARTUPINFO_PRESENT, NULL, NULL,
 	                          &start.StartupInfo, &info);
 	if (ok) {
 		CloseHandle(info.hThread);
-		/* The console draws its screen around the line, so the line is
+		/* The console draws its screen around the text, so the text is
 		   looked for in what arrives. A console's stdin gives a byte once
 		   its line ends. */
 		test_child c = { .process = info.hProcess, .release = in_write, .err = NULL };
 		size_t got = 0;
 		static char text[1 << 16];
+		text[0] = 0; /* What an earlier case drew is not this one's. */
 		long n;
 		while (!strstr(text, "a line") && (n = test_read(out_read, text + got, sizeof text - 1 - got, 5000)) > 0) {
 			got += (size_t)n;
@@ -245,8 +249,8 @@ static int on_terminal(void) {
 		int ended = WaitForSingleObject(c.process, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(c.process, &code);
 		ok = seen && released && ended && code == 0;
 		if (!ok) {
-			fprintf(stderr, "on_terminal: line %s, released %d, ended %d with %lu; the console wrote %zu bytes:", seen ? "seen" : "not seen",
-			        released, ended, (unsigned long)code, got);
+			fprintf(stderr, "on_terminal %s: text %s, released %d, ended %d with %lu; the console wrote %zu bytes:", mode,
+			        seen ? "seen" : "not seen", released, ended, (unsigned long)code, got);
 			for (size_t i = 0; i < got && i < 200; i++)
 				fprintf(stderr, text[i] >= 32 && text[i] < 127 ? "%c" : "\\x%02x", (unsigned char)text[i]);
 			fputc('\n', stderr);
@@ -261,16 +265,16 @@ static int on_terminal(void) {
 	return ok;
 }
 #else
-static int on_terminal(void) {
+static int on_terminal(const char *mode) {
 	int master = posix_openpt(O_RDWR | O_NOCTTY);
 	if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0) return 0;
 	int slave = open(ptsname(master), O_RDWR | O_NOCTTY);
 	if (slave < 0) return 0;
 	test_child c;
-	int started = child_start(&c, "line", "", CHILD_TO, slave);
+	int started = child_start(&c, mode, "", CHILD_TO, slave);
 	close(slave);
-	/* "a line\n", with the terminal's carriage return. */
-	int ok = started && arrived(&c, master, 8, NULL);
+	/* "a line", then the terminal's carriage return and line feed. */
+	int ok = started && arrived(&c, master, strcmp(mode, "line") == 0 ? 8 : 6, NULL);
 	close(master);
 	return ok;
 }
@@ -284,7 +288,8 @@ void zane_main(void) {
 	check(overflow_into_full_pipe());
 	check(overflow_after_fork());
 	check(child_stops("closed", "", CHILD_CLOSED, TEST_NO_FD, 1, ""));
-	check(on_terminal());
+	check(on_terminal("line"));
+	check(on_terminal("prompt"));
 	check(on_pipe("small", 0));
 	check(on_pipe("full", 1));
 }
