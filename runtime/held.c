@@ -138,11 +138,14 @@ void zane_c_held_leave(char *object, int64_t index) {
    which a call that borrowed the object mutably worked on, replaces it in
    one publishing store (zane_publish), which a snapshot taken meanwhile
    retries. The copy's blocks move into the object's scope first, and the
-   value it replaces is kept until no reader can follow its blocks. */
+   value it replaces is kept until no reader can follow its blocks. The
+   copy is a slot of the call's scope, whose checked drain ends what the
+   slot holds, so the slot is zeroed, which leaves it holding nothing. */
 void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *type) {
 	zane_c_held *h = zane_c_held_of(object);
 	if (type) zane_move(copy, type, &h->mark, 0);
 	zane_epoch_replace(&h->epochs, object, copy, size, type);
+	if (zane_checking) memset(copy, 0, (size_t)size);
 }
 
 /* A call on objects that own foreign handles begins. `pairs` holds `n`

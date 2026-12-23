@@ -2,6 +2,7 @@ total a: 830, b: 105, sum: 935
 b seen: 5
 b seen again: 5 6
 a seen 40, last 40
+replaced: a 7, b 8 beside 1000 others
 ended at 111
 ended at 830
 raced: checked yes, broken 0, shrank 0, final 3000
@@ -10,6 +11,7 @@ total a: 830, b: 105, sum: 935
 b seen: 5
 b seen again: 5 6
 a seen 40, last 40
+replaced: a 7, b 8 beside 1000 others
 ended at 111
 ended at 830
 raced: checked yes, broken 0, shrank 0, final 3000

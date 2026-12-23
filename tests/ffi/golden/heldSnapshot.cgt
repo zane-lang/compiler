@@ -185,34 +185,38 @@
     │   │   ├── type: void
     │   │   ├── fn: zane_c_held_renew
     │   │   └── args[0]: local #4 : ptr
-    │   ├── body[4] > let:
-    │   │   ├── local: #5
-    │   │   └── value > copy:
-    │   │       ├── type: {handle16}
-    │   │       ├── value > deref:
-    │   │       │   ├── type: {handle16}
-    │   │       │   └── ptr: local #4 : ptr
-    │   │       └── layout: heldSnapshot$Log
-    │   ├── body[5] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: heldSnapshot$push
-    │   │   ├── args[0]: address of #5 : ptr
-    │   │   └── args[1] > deref:
-    │   │       ├── type: i64
-    │   │       └── ptr > deref:
-    │   │           ├── type: ptr
-    │   │           └── ptr > offset:
-    │   │               ├── within: {ptr, ptr}
-    │   │               ├── path: 1
-    │   │               └── base: local #0 : ptr
-    │   ├── body[6] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_c_held_write
-    │   │   ├── args[0]: local #4 : ptr
-    │   │   ├── args[1]: address of #5 : ptr
-    │   │   ├── args[2]: 16 : i64
-    │   │   └── args[3]: layout heldSnapshot$Log
-    │   └── body[7] > if:
+    │   ├── body[4] > scope:
+    │   │   ├── id: %3
+    │   │   ├── body[0] > hold:
+    │   │   │   ├── local: #5
+    │   │   │   ├── scope: %3
+    │   │   │   ├── value > copy:
+    │   │   │   │   ├── type: {handle16}
+    │   │   │   │   ├── value > deref:
+    │   │   │   │   │   ├── type: {handle16}
+    │   │   │   │   │   └── ptr: local #4 : ptr
+    │   │   │   │   └── layout: heldSnapshot$Log
+    │   │   │   └── layout: heldSnapshot$Log
+    │   │   ├── body[1] > eval > call:
+    │   │   │   ├── type: void
+    │   │   │   ├── fn: heldSnapshot$push
+    │   │   │   ├── args[0]: address of #5 : ptr
+    │   │   │   └── args[1] > deref:
+    │   │   │       ├── type: i64
+    │   │   │       └── ptr > deref:
+    │   │   │           ├── type: ptr
+    │   │   │           └── ptr > offset:
+    │   │   │               ├── within: {ptr, ptr}
+    │   │   │               ├── path: 1
+    │   │   │               └── base: local #0 : ptr
+    │   │   └── body[2] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_c_held_write
+    │   │       ├── args[0]: local #4 : ptr
+    │   │       ├── args[1]: address of #5 : ptr
+    │   │       ├── args[2]: 16 : i64
+    │   │       └── args[3]: layout heldSnapshot$Log
+    │   └── body[5] > if:
     │       ├── cond: local #2 : i1
     │       └── body[0] > eval > runtime:
     │           ├── type: void
