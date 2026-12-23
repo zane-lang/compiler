@@ -667,13 +667,13 @@ where it is declared.
   §2.6,
   [`dependencies.md`](https://github.com/zane-lang/spec/blob/0ae2095/spec/dependencies.md#61-placeholder-prefix-rewriting)
   §6.1). The compiler checked each instance alone, with its arguments in
-  place of the parameters. So it accepted a body that uses a value of a
-  parameter's type in a way the parameter's kind does not allow, whenever
-  every instance's argument allowed that use, and it checked nothing of a
+  place of the parameters. So it accepted a body that applies to a value of
+  type `App` a verb that `AppKind` does not require, whenever every
+  instance's argument declared that verb, and it checked nothing of a
   package that no import instantiates. It filed a kind once for each
   instance, and it emitted an instance's code as symbols local to each
   object. The checker now checks the package itself, with each parameter
-  veiled, and files its kinds once
+  veiled, and files each kind it declares once
   ([`design/semantics.md`](design/semantics.md) sem-D15). Each object that
   needs an instance now emits it under one name, as a copy the linker
   merges ([`design/separate-compilation.md`](design/separate-compilation.md)

@@ -31,7 +31,7 @@ let path_span library (package : N.Name.t) =
 (* A kind and its requirements name none of their package's parameters, so
    they are the same in every instance of a parameterized package
    (packages.md §2.6): the package itself files them once, and its
-   instances find the kind there ([share_kinds]). *)
+   instances reach that declaration ([share_kinds]). *)
 let same_in_every_instance = function
   | Kind_decl _ | Constant_requirement _ | Alias_requirement _ -> true
   | Verb v -> v.N.Verb_decl.required
@@ -134,18 +134,18 @@ let file_under_names env (pkg : package) (decl : decl) =
   (* A requirement `K.name T;` is filed under `K` in pass 4. *)
   | Verb _ | Enum_map _ | Constant_requirement _ | Alias_requirement _ -> ()
 
-(* Files the kinds [home] declares under their names in its instance [pkg]:
+(* Files each kind that [home] declares under its name in the instance [pkg]:
    one kind, whichever instance names it. A declaration of the instance
    that reuses a kind's name is reported where [home] is filed. A kind's
    requirements need no name in [pkg]: the later passes read them among the
-   declarations of the kind's own package. *)
+   declarations of [home]. *)
 let share_kinds (home : package) (pkg : package) =
   List.iter
     (fun (d : decl) ->
       match d.kind with
       | Kind_decl { name; _ } -> Hashtbl.replace pkg.types (name_of name) d
       (* Default: an instance files its own copy of any other declaration that
-         a file reaches by a name. *)
+         a file reaches by an identifier. *)
       | _ -> ())
     home.decls
 
@@ -712,7 +712,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
           List.map (fun (f : Assembly.file) -> (new_file ~bound ~package:p.id f.path, f)) p.files
         in
         (* Every file repeats the header (packages.md §2.4), so the first
-           one's stands for all. *)
+           file's header stands for all. *)
         (match files with
         | (file, _) :: _ ->
             List.iter2
@@ -752,7 +752,8 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   (* The instance of [home] at [args], made the first time an import names
      it: a package of its own, whose files are its home's with each
      parameter bound to its argument, filed and imported as any package's
-     are but for the kinds, which stay its home's (packages.md §2.6). [None] on a cycle. *)
+     are, except that a kind stays its home's (packages.md §2.6). [None] on a
+     cycle. *)
   let rec instantiate ~from ~home args =
     let id = Package_instances.identity ~home args in
     let chain = chain_of from in

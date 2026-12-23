@@ -269,8 +269,8 @@ type names = {
 
 (* A type parameter that pass 1 made for a package's header, or for an
    associated alias reached through one, `App.Params` in `import
-   gui[App.Params] as g;`. [kind_written] is the kind its header or the
-   alias's requirement writes, in the file that writes it, which pass 3
+   gui[App.Params] as g;`. [kind_written] holds the `AppKind` that its
+   header or the alias's requirement writes, and the file that writes it, which pass 3
    resolves; [reached] is the parameter and the alias's bare name. *)
 and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
 
@@ -409,8 +409,8 @@ type requests = {
 type chosen_form = Construction | Operation | Flipped
 type chosen = Declared_verb of Signature.owner | Requirement of Signature.t
 
-(* What a call chose, with the parameters in scope of the body that chose it,
-   each by its name and its id: the body's own type and number parameters, and
+(* What pass 5 resolved a call to, with the parameters in scope of the
+   body that holds the call, each by its name and its id: the body's own type and number parameters, and
    those of its parameterized package. *)
 type choice = { chosen_verb : chosen; chosen_params : (string * int) list }
 

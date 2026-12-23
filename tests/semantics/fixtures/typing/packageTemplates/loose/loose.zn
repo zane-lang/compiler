@@ -1,5 +1,5 @@
 /// `App` is only ever filled with `Synth`, which allows every use below, and
-/// `AppKind` requires none of the marked ones.
+/// `AppKind` requires none of those uses.
 package loose[App AppKind];
 
 alias Int = @primitives$I64;

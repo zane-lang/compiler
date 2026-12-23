@@ -1,5 +1,5 @@
 /// A parameterized package whose foreign verb takes a struct that holds the
-/// package's parameter: each instance compares the struct with the C one,
+/// package's parameter: each instance compares its struct with the C struct,
 /// since the parameter alone has no C type.
 package celled[T Type];
 

@@ -15,8 +15,8 @@
 
    A parameterized package's own files import instances with its parameters
    themselves, `import gui[App] as g;` in `package clap[App AppKind];`. There
-   the argument is the veiled `App`, or for `App.Params` a veiled parameter of
-   the kind that `AppKind` requires of the alias.
+   the argument is the veiled `App`, or for `App.Params` a veiled parameter
+   held to what `AppKind` requires of the alias.
    See docs/design/semantics.md sem-D15. *)
 
 module Cite = Diagnostic.Cite
@@ -50,7 +50,7 @@ let binding (file : file) names args = { file with bound = List.combine names ar
 (* What a reading of arguments carries: [visiting] holds the aliases being
    read, so a cycle among them ends here and pass 3 reports it at the alias,
    and [reach] makes the veiled parameter that `App.Params` stands for, given
-   `App`, the alias's bare name and the kind its requirement writes. Pass 1
+   `App`, the alias's bare name and the [N.Kind.t] its requirement writes. Pass 1
    makes each once; a later pass finds the parameters pass 1 made, and
    passes no [reach]. *)
 type reading = { visiting : int list; reach : (Ty.param -> string -> file * N.Kind.t -> Ty.param) option }
@@ -106,8 +106,8 @@ let misfit (params : N.Generic_param.t list) (args : Ty.arg list) =
       | _ -> None)
     (List.combine params args)
 
-(* The kind a name declares, for the kinds this module follows: `AppKind` and
-   the kinds it is made of. *)
+(* The `kind` declaration that the type name [name] reaches from [file], for
+   `AppKind` and each kind that `AppKind` combines. *)
 let declared_kind env (file : file) (name : N.Name_type.t) =
   let found =
     match name.N.Name_type.node with
@@ -221,8 +221,8 @@ and head env ~reading (file : file) (name : N.Name_type.t) (args : Ty.arg list) 
       | _ -> unsupported span (Printf.sprintf "an associated alias of %s" (quote (Ty.to_string owner_ty))))
 
 (* What `App.Params` stands for, where `App` is a parameter of the importing
-   package: a parameter of its own, of the kind the requirement of the
-   alias names, or exactly the type the requirement names (generics.md
+   package: a parameter of its own, when the requirement of the
+   alias names a kind, or exactly the type the requirement names (generics.md
    §3.8). *)
 and reached env ~reading span (p : Ty.param) member =
   let made = Names.header_params (Env.names env) in

@@ -2,7 +2,7 @@
 /// a value whose type is a package's parameter is veiled whatever fills the
 /// parameter, a package that no import instantiates is checked too, and a
 /// kind that a package declares is one kind in every instance. The two
-/// verbs below are accepted: `level` takes a parameter of the kind through one
+/// verbs below are accepted: `level` takes an `AppKind` parameter through one
 /// instance of `shared`, and passes it on to `shared`'s own verb in another.
 package app;
 

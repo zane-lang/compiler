@@ -384,7 +384,7 @@ let templates_in_order env =
 (* Every parameterized package checked as it is declared, with its
    parameters standing for themselves (packages.md §2.6): a value whose type
    is one of them is veiled, as a value of a type parameter is in a generic
-   body, so a use of it that its kind does not allow is reported whatever
+   body, so a use of it that no requirement allows is reported whatever
    the instances' arguments allow. The check comes before that of any
    instance, which runs the verbs the package's calls resolve to ([Chosen]).
    Nothing it types enters the program. For a package with an instance in

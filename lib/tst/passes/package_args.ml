@@ -4,7 +4,7 @@
    the import, which records what each name resolves to, and each is held
    to its parameter: a type must satisfy a type parameter, under the
    requirements pass 4 has built, and a number fills a number parameter.
-   Pass 3 has resolved the header's kinds ([Type_decls.resolve_headers]). *)
+   Pass 3 has resolved each kind the header writes ([Type_decls.resolve_headers]). *)
 
 module Cite = Diagnostic.Cite
 

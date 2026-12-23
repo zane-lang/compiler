@@ -1350,21 +1350,21 @@ home it passed through is a cycle, reported once among the parameterized
 packages by the ordinary import-cycle check.
 
 The parameterized package's own files go through every pass too, under the
-home's key, with `bound` mapping each parameter to itself: a type parameter
-to `Ty.Veiled`, and a number parameter to `Ty.Number_param`
-(`Collect.own_params`). `Type_decls.resolve_headers` gives each parameter
-the kind the header writes. So sem-D12's rules for a veiled value hold for a
-value of type `App` in every declaration of the package, as they do for a
-value of a generic verb's parameter. An import in the package that passes
-its parameter on, `import plugingui[App];`, makes the instance
-`plugingui[App]`, whose argument is veiled; `App.Params` as an argument is a
-parameter of its own, of the kind that `AppKind`'s requirement names
-(`Package_instances.reached`). `Env.is_template` holds for the package
-itself and for every instance with a veiled argument. No declaration of
-either enters the program, which lists the package itself without
-declarations, so that a library may be built from a parameterized package
-alone. The passes after the check read `Env.program_packages`, which leaves
-both out.
+home's key, with `bound` mapping each parameter to itself: a type parameter to
+`Ty.Veiled`, and a number parameter to `Ty.Number_param`
+(`Collect.own_params`). `Type_decls.resolve_headers` resolves `AppKind` and
+every other kind that a header writes for a parameter. So sem-D12's rules for
+a veiled value hold for a value of type `App` in every declaration of the
+package, as they do for a value of a generic verb's parameter. An import in
+the package that passes its parameter on, `import plugingui[App];`, makes the
+instance `plugingui[App]`, whose argument is veiled; `App.Params` as an
+argument is a parameter of its own, held to the `ParamsKind` that `AppKind`'s
+requirement `alias AppKind.Params = ParamsKind;` names
+(`Package_instances.reached`). `Env.is_template` holds for the package itself
+and for every instance with a veiled argument. No declaration of either enters
+the program, which lists the package itself without declarations, so that a
+library may be built from a parameterized package alone. The passes after the
+check read `Env.program_packages`, which leaves both out.
 
 `Program.check_templates` checks the bodies and constants of each
 parameterized package before pass 5 checks any instance. For a package with
@@ -1377,16 +1377,16 @@ holds a parameter crosses into C depends on the argument, so the check of a
 foreign verb or an exported lambda leaves such a type to the instances
 (`Foreign_decls.left_to_instances`).
 
-`Chosen` records which verb each call in the package's bodies resolves to,
-and an instance's call runs that verb, so an overload that only the
-argument's type would select is never chosen.
+Pass 5 records in the `Chosen` table which verb each call in the package's
+bodies resolves to, and an instance's call runs that verb, never an overload
+that only the argument's type would select.
 
-A kind that the package declares, and each of the kind's requirements, is
-filed once, in the home, and every instance's names hold that one
+A kind that the package declares, such as `AppKind`, is filed once with its
+requirements, in the home, and every instance's names hold that one
 declaration (`Collect.share_kinds`). So `clap[synth$Synth]$AppKind` and
-`clap[drum$Drum]$AppKind` are one kind, and a value whose type parameter has
-that kind passes to a verb of either instance. A requirement that names a
-parameter of the package, or a type the package declares, would differ
+`clap[drum$Drum]$AppKind` are one kind, and a value whose type parameter is
+held to `AppKind` passes to a verb of either instance. A requirement that
+names a parameter of the package, or a type the package declares, would differ
 between instances, and is an error
 (`Verb_signatures.check_same_in_every_instance`).
 
