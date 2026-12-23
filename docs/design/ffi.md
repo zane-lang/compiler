@@ -1804,7 +1804,8 @@ scope:
   (`lowering.md` low-L6), and the object's bytes are that place. A write
   through a `this T mut` subject is an ordinary `mut` method's write, and
   the blocks it makes arrive in the object's scope, which is the region
-  of the slot they are written to.
+  of the slot they are written to. The subject of a *shared* type, below,
+  is a copy instead.
 - For a `^T` parameter, the adapter passes the value read through C's
   pointer, which the lambda holds in its body's arena as any `^T`
   parameter, so the body's drain ends it. Once the adapter's scope has
@@ -1964,8 +1965,9 @@ running program makes.
   its export line names, but no export of a library no line names and no
   symbol of the runtime. `fixtures/pluginHeld`'s host makes two C-held
   objects (ffi-F22), writes and reads them through subjects and parameters,
-  reads the list one of them lends as a view across a later write, and
-  ends both, the second-made first, in both libraries, with drains checked
+  reads the list one of them lends as a view across a later write, has
+  each store a new list, one from its lambda's body and one from a block
+  nested in it, and ends both, the second-made first, in both libraries, with drains checked
   and not; then one thread adds to a third object while another checks,
   through a read-only export, that the list it reads is always a whole
   earlier value, which a block freed under a reader would break.
