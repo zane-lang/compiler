@@ -678,5 +678,5 @@ last, which was §17, when the spec forbade what the compiler had refused.
   local depends on each statement before the call that binds or assigns it,
   so a local first bound to a parameter is refused whatever replaces its
   value, as the compiler refuses it
-  ([`effects.md`](https://github.com/zane-lang/spec/blob/6e0b75d/spec/effects.md#56-explicit-compile-time-evaluation)
+  ([`effects.md`](https://github.com/zane-lang/spec/blob/0ae2095/spec/effects.md#56-explicit-compile-time-evaluation)
   §5.6, [`design/comptime.md`](design/comptime.md) ct-K2).
