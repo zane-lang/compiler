@@ -5353,6 +5353,20 @@
   (diff golden/reject.genericContexts.err reject.genericContexts.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/glueDirective))
+ (action
+  (with-stderr-to
+   reject.glueDirective.ll.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --ll "--target" "x86_64-pc-windows-msvc" --package fixtures/reject/glueDirective)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.glueDirective.ll.err reject.glueDirective.ll.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/handleC))
  (action
   (with-stderr-to

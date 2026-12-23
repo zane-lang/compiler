@@ -1,0 +1,4 @@
+File "fixtures/reject/glueDirective/exported.c":
+Error: this C names `inlined` in a linker directive, such as the export `__declspec(dllexport)` writes, which renaming the package's symbols cannot reach, so the link would ask for the old name (docs/design/ffi.md ffi-F9)
+File "fixtures/reject/glueDirective/exported.h":
+Error: this C names `exported` in a linker directive, such as the export `__declspec(dllexport)` writes, which renaming the package's symbols cannot reach, so the link would ask for the old name (docs/design/ffi.md ffi-F9)

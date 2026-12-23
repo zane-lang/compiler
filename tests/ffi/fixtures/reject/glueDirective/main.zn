@@ -1,0 +1,16 @@
+/// An interface header and a C source for Windows, each naming in a linker
+/// pragma a function that the other defines. The compiler finds both when it
+/// compiles the header with the glue, since no source includes the header.
+package glueDirective;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+I64 exported() foreign "exported";
+I64 inlined() foreign "inlined";
+
+Unit main() {
+	exported();
+	inlined();
+	return Unit();
+}
