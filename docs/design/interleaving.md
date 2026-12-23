@@ -442,14 +442,15 @@ it. Where it differs from il-I1 to il-I6:
   one is a slot of this function and the other the list a parameter
   points at, which was there before the slot; anything else is taken to
   overlap.
-- **Copies are replaced first.** A container's `[]` verb, such as `core`'s
-  `List` has, is written out in the walk and binds the list and the index
-  to locals of its own, so `nodes[c]` reads the list at a copy of `c`. The
-  pass replaces each local that only copies another local, a slot's address
-  or an address at an offset from either with what it copies (`without_copies`) before it looks for the walk, so
-  the walk test, the prefetches and the gate see the cursor and the list's
-  slot. A copy stays when the program assigns its source while the copy is
-  still in use, as `old = c; c = next; use(old)` does.
+- **Copies are replaced first.** A loop writes out a container's `[]` verb,
+  as it does for `core`'s `List`, and the verb binds the list's address and
+  the index to locals of its own. So `nodes[c]` reads the list at a copy of
+  `c`. Before the pass looks for the walk, it replaces each such copy with
+  its source (`without_copies`): a local that only copies another local, a
+  slot's address, or an address at an offset from either. The walk test, the
+  prefetches and the gate then see the cursor and the list's slot. A copy
+  stays when the program assigns its source while the copy is still in use,
+  as `old = c; c = next; use(old)` does.
 - **The gate** is in the CGT: at least 2W iterations, and walked lists
   whose count times stride add up to 512 KiB (il-I5), or, for a loop that
   retires in any order, a walk whose count is a constant of 32 or more.
