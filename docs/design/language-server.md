@@ -86,6 +86,13 @@ a completion wrote its placeholder (lsp-D8). `Index` turns the record into what
 the server reads: a description of each declaration, the type of each field, and the
 members and names a completion offers.
 
+An identifier before the `.` of a declaration, `Box` in `Box.label
+String("box");` or `Shape` in `Shape.label String;`, is a use of the type or
+kind it names. A requirement also writes its kind where a type stands, as in
+`Int area(this Shape);`. There the checker makes a parameter that stands for
+the type satisfying the kind, and `Uses.stands_for_kind` makes each use of
+that parameter a use of the kind's declaration.
+
 **lsp-D6. A generic body that nothing instantiates is still answered.**
 Semantics types every generic verb's body once where it is declared, with
 each type parameter as a veiled type, and once per instance (semantics.md

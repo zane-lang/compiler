@@ -1658,7 +1658,7 @@ let check_alias_owners env () =
       match d.kind with
       | Type_decl { owner = Some o; _ } -> (
           match package_types env d.package o.N.Name.text with
-          | [ { kind = Type_decl { alias = false; _ }; _ } ] -> ()
+          | [ { kind = Type_decl { alias = false; _ }; id; _ } ] -> Uses.add (Env.uses env) o.N.Name.span (Uses.Decl id)
           (* Default: an alias, a kind, or no type of that name. *)
           | _ ->
               error env o.N.Name.span

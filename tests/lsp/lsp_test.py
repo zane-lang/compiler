@@ -901,9 +901,9 @@ Unit main() { r$name(); return Unit(); }
             with self.subTest(library=library), self.rack(self.USES_TWO, library) as rack:
                 self.check_parameters(*rack)
 
-    def check_kind(self, client, texts, name, new_name):
-        """Diagnostics, definition, references and rename of the kind `name`,
-        from each place that writes it."""
+    def check_type_name(self, client, texts, name, new_name, keyword="kind"):
+        """Diagnostics, definition, references and rename of the kind or type
+        `name`, from each place that writes it."""
         for path in texts:
             client.open(path)
         for path in texts:
@@ -911,7 +911,7 @@ Unit main() { r$name(); return Unit(); }
         word = re.compile(rf"\b{name}\b")
         written = {p: [position_of(t, t[m.start() :], 0) for m in word.finditer(t)] for p, t in texts.items()}
         every = sorted((uri(p), *at) for p in texts for at in written[p])
-        [declared] = [(uri(p), *position_of(t, f"kind {name}", offset=len("kind "))) for p, t in texts.items() if f"kind {name}" in t]
+        [declared] = [(uri(p), *position_of(t, f"{keyword} {name}", offset=len(keyword) + 1)) for p, t in texts.items() if f"{keyword} {name}" in t]
         places = lambda found: sorted((f["uri"], f["range"]["start"]["line"], f["range"]["start"]["character"]) for f in found)
         for path in texts:
             for at in written[path]:
@@ -925,13 +925,63 @@ Unit main() { r$name(); return Unit(); }
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_the_kind_of_a_parameter_is_used_in_every_header(self):
-        header = "package rack[App AppKind, slots @concepts$Int];\n\n"
-        one = header + "kind AppKind = Type;\nalias AppKind.Params = Type;\n\nApp keep(app App) => app;\n"
-        two = header + "@primitives$Unit name() => @primitives$Unit();\nT again(x T AppKind) => x;\n"
         for app in (None, self.USES_ONE, self.USES_TWO):
             for library in (True, False) if app else (True,):
-                with self.subTest(app=app, library=library), self.rack(app, library, rack=one, verbs=two) as (client, texts, _, _):
-                    self.check_kind(client, texts, "AppKind", "ProgramKind")
+                with self.subTest(app=app, library=library), self.rack(app, library) as (client, texts, _, _):
+                    self.check_type_name(client, texts, "AppKind", "ProgramKind")
+
+    # Every declaration form that writes a kind of its package, or a type,
+    # before a `.` or where a type stands.
+    MEMBERS = """package rack[App Shape, slots @concepts$Int];
+
+alias Int = @primitives$I64;
+
+kind Shape = Type;
+Shape.label @primitives$String;
+Shape.twin Shape;
+alias Shape.Unit = Type;
+Int area(this Shape);
+Shape(n Int);
+Shape Shape.make(n Int);
+Shape +(a Shape, b Shape);
+T same(x T Shape) => x;
+
+type Box = struct { n Int; }
+Box(n Int) => init{ n; }
+Box.label @primitives$String("box");
+Box.twin Box(@primitives$I64(1));
+alias Box.Unit = Int;
+Int area(this Box) => this.n;
+Box Box.make(n Int) => Box(n);
+Box +(a Box, b Box) => a;
+Box again(b Box) => same(b);
+"""
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_member_or_requirement_uses_its_type_or_kind(self):
+        plain = self.MEMBERS.replace("[App Shape, slots @concepts$Int]", "")
+        verbs = "package rack;\n\nBox made() => Box.make(Box.twin.n);\n"
+        header = self.MEMBERS.split("\n")[0]
+        for one, two in ((plain, verbs), (self.MEMBERS, verbs.replace("package rack;", header))):
+            for name, keyword in (("Shape", "kind"), ("Box", "type")):
+                with self.subTest(header=two.split("\n")[0], name=name), self.rack(rack=one, verbs=two) as (client, texts, _, _):
+                    self.check_type_name(client, texts, name, "Renamed", keyword)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_member_in_an_instance_uses_its_type(self):
+        header = self.MEMBERS.split("\n")[0]
+        verbs = header + "\n\nBox made() => Box.make(Box.twin.n);\n"
+        app = (
+            "package app;\n\nimport rack[Dot, 4] as r;\n\nalias Int = @primitives$I64;\n\n"
+            "type Dot = struct { n Int; }\nDot(n Int) => init{ n; }\nDot.label @primitives$String(\"dot\");\n"
+            "Dot.twin Dot(@primitives$I64(1));\nalias Dot.Unit = Int;\nInt area(this Dot) => this.n;\n"
+            "Dot Dot.make(n Int) => Dot(n);\nDot +(a Dot, b Dot) => a;\n\n"
+            "@primitives$Unit main() { r$made(); return @primitives$Unit(); }\n"
+        )
+        for library in (True, False):
+            for name, keyword in (("Shape", "kind"), ("Box", "type"), ("Dot", "type")):
+                with self.subTest(library=library, name=name), self.rack(app, library, rack=self.MEMBERS, verbs=verbs) as (client, texts, _, _):
+                    self.check_type_name(client, texts, name, "Renamed", keyword)
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_header_repeats_a_kind_that_its_file_does_not_import(self):
@@ -941,7 +991,7 @@ Unit main() { r$name(); return Unit(); }
         one = header + "import shelf[App, slots]$Sized;\n\nApp keep(app App) => app;\n"
         two = header + "App again(app App) => app;\n"
         with self.rack(rack=one, verbs=two) as (client, texts, _, _):
-            self.check_kind(client, texts, "Sized", "Measured")
+            self.check_type_name(client, texts, "Sized", "Measured")
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_an_unknown_kind_is_reported_in_the_first_header_alone(self):
