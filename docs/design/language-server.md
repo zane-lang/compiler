@@ -112,6 +112,14 @@ rename edits them all. Pass 1 records those declarations for the package
 itself and not for its instances. Several instances record the same use at the
 same span, and the server answers it once (`Features.uses_of_key`).
 
+The kind that a header names, `AppKind` above, is a use in every file too.
+The first file's header determines the parameter's kind, and
+`Assembly.package_params` compares the other files' headers with it by text,
+so a file may repeat `AppKind` without importing it. Pass 3 therefore resolves each repeated kind
+in the first file's scope (`Type_decls.resolve_headers`), which records the
+use and reports nothing: a rename of the kind edits every header, and the
+headers stay equal.
+
 **lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last
 text that parsed, so every other file keeps its answers, and the document

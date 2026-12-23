@@ -128,7 +128,12 @@ type names = {
   header_params : header_param list ref;
 }
 
-and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
+and header_param = {
+  header_param : Ty.param;
+  kind_written : file * N.Kind.t;
+  kind_repeated : N.Kind.t list;
+  reached : (Ty.param * string) option;
+}
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of

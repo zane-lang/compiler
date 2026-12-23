@@ -810,6 +810,7 @@ Unit work(app App) {
 type Shelf = struct { item Item; }
 Shelf(item Item) => init{ item; }
 @primitives$I64 width(this Shelf) => @primitives$I64(count);
+kind Sized = Type;
 """
     SYNTHS = """package synths;
 
@@ -899,6 +900,58 @@ Unit main() { r$name(); return Unit(); }
         for library in (False, True):
             with self.subTest(library=library), self.rack(self.USES_TWO, library) as rack:
                 self.check_parameters(*rack)
+
+    def check_kind(self, client, texts, name, new_name):
+        """Diagnostics, definition, references and rename of the kind `name`,
+        from each place that writes it."""
+        for path in texts:
+            client.open(path)
+        for path in texts:
+            self.assertFalse(client.diagnostics(path), path)
+        word = re.compile(rf"\b{name}\b")
+        written = {p: [position_of(t, t[m.start() :], 0) for m in word.finditer(t)] for p, t in texts.items()}
+        every = sorted((uri(p), *at) for p in texts for at in written[p])
+        [declared] = [(uri(p), *position_of(t, f"kind {name}", offset=len("kind "))) for p, t in texts.items() if f"kind {name}" in t]
+        places = lambda found: sorted((f["uri"], f["range"]["start"]["line"], f["range"]["start"]["character"]) for f in found)
+        for path in texts:
+            for at in written[path]:
+                with self.subTest(path=path.name, at=at):
+                    self.assertEqual(places(client.at("textDocument/definition", path, *at)), [declared])
+                    found = client.at("textDocument/references", path, *at, context={"includeDeclaration": True})
+                    self.assertEqual(places(found), every)
+                    changes = client.at("textDocument/rename", path, *at, newName=new_name)["changes"]
+                    edited = {p: apply_edits(t, changes.get(uri(p), [])) for p, t in texts.items()}
+                    self.assertEqual(edited, {p: word.sub(new_name, t) for p, t in texts.items()})
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_the_kind_of_a_parameter_is_used_in_every_header(self):
+        header = "package rack[App AppKind, slots @concepts$Int];\n\n"
+        one = header + "kind AppKind = Type;\nalias AppKind.Params = Type;\n\nApp keep(app App) => app;\n"
+        two = header + "@primitives$Unit name() => @primitives$Unit();\nT again(x T AppKind) => x;\n"
+        for app in (None, self.USES_ONE, self.USES_TWO):
+            for library in (True, False) if app else (True,):
+                with self.subTest(app=app, library=library), self.rack(app, library, rack=one, verbs=two) as (client, texts, _, _):
+                    self.check_kind(client, texts, "AppKind", "ProgramKind")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_header_repeats_a_kind_that_its_file_does_not_import(self):
+        # Headers are compared by text, so the second file needs
+        # no import of `Sized`, and a rename still has to keep them equal.
+        header = "package rack[App Sized, slots @concepts$Int];\n\n"
+        one = header + "import shelf[App, slots]$Sized;\n\nApp keep(app App) => app;\n"
+        two = header + "App again(app App) => app;\n"
+        with self.rack(rack=one, verbs=two) as (client, texts, _, _):
+            self.check_kind(client, texts, "Sized", "Measured")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_unknown_kind_is_reported_in_the_first_header_alone(self):
+        one, two = (t.replace("[App AppKind,", "[App Missing,") for t in (self.RACK, self.RACK_VERBS))
+        with self.rack(rack=one, verbs=two) as (client, _, first, second):
+            client.open(first)
+            client.open(second)
+            unknown = lambda path: [d for d in client.diagnostics(path) or [] if "Missing" in d["message"]]
+            self.assertEqual(len(unknown(first)), 1)
+            self.assertEqual(unknown(second), [])
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_parameter_of_a_package_with_a_problem_is_not_renamed(self):

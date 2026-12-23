@@ -987,7 +987,16 @@ let resolve_headers env () =
       h.header_param.Ty.of_kind <-
         (match h.reached with
         | None -> written_kind env (scope_of file) k
-        | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k)))
+        | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k));
+      (* Another file's copy of the kind names what the first file's does,
+         whatever that other file imports, so it resolves in the first
+         file's scope, for the uses it records alone. A copy with a problem
+         records none, since the first file's header reported the problem. *)
+      let resolve env copy = ignore (kind_expr env (scope_of file) copy) in
+      List.iter
+        (fun copy ->
+          if Env.quietly env (fun quiet -> resolve quiet copy; Env.diagnostics quiet = []) then resolve env copy)
+        h.kind_repeated)
     (Names.header_params (Env.names env))
 
 let register env (tables : types) =

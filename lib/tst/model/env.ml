@@ -272,8 +272,14 @@ type names = {
    associated alias reached through one, `App.Params` in `import
    gui[App.Params] as g;`. [kind_written] holds the `AppKind` that its
    header or the alias's requirement writes, and the file that writes it, which pass 3
-   resolves; [reached] is the parameter and the alias's bare name. *)
-and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
+   resolves; [kind_repeated] holds the copies of that kind in the headers of
+   the package's other files; [reached] is the parameter and the alias's bare name. *)
+and header_param = {
+  header_param : Ty.param;
+  kind_written : file * N.Kind.t;
+  kind_repeated : N.Kind.t list;
+  reached : (Ty.param * string) option;
+}
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of
