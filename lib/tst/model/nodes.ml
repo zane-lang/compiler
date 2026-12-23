@@ -374,7 +374,8 @@ module Program = struct
     (* For each call marked `comptime` that names a local of the body it is
        in, by the marked expression (the [Comptime] node's call): the
        statements of that body, in order, that compute the locals the call
-       depends on (Comptime_locals). Lowering runs them before the call,
+       depends on (Comptime_locals), where an assignment to a whole local is
+       a declaration when the local's own is not among them. Lowering runs them before the call,
        in the function the call is lifted into. *)
     comptime : (Expr.t * Stat.t list) list;
     (* The declared types and their classification ([Types]), as the
