@@ -244,10 +244,10 @@ of waits is broken.
 **Compiler** — an access made in a callback does not wait for the foreign call
 that runs the callback, whose C is suspended meanwhile
 (`docs/design/ffi.md` ffi-F23). When C runs the callback on a thread it made
-itself, nothing tells the runtime which call that is, so the access waits for
+itself, the runtime does not know which call that is, so the access waits for
 no running call that passed C a function value (`adrift`, `zane_within`,
 `runtime/access.c`). While two such calls run at once, the access may
-therefore overlap the one it does not belong to, whose C may be reading or
+therefore overlap the call it does not belong to, whose C may be reading or
 writing the same state.
 
 To reconcile the two, each function value given to C would have to carry the

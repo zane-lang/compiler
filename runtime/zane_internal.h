@@ -194,8 +194,8 @@ typedef struct {
 /* What a context's accesses run within: the innermost access whose C code
    called back into it, the worker pool whose work it runs, a step's or a
    funnel's call or a call spawned from one, so that a publish reaches that
-   pool too (workers.c), and whether a thread C made called it, which C
-   does not say the call of. */
+   pool too (workers.c), and whether a thread C made called it, for
+   which the runtime does not know the call. */
 typedef struct {
 	struct zane_access *access;
 	struct zane_workers *workers;
@@ -428,6 +428,11 @@ void zane_region_checked(zane_mark *r) __attribute__((cold, noinline));
 /* The context of the call this thread joins, done, while its result comes
    home: its regions are reached from here then, and from nowhere else. */
 extern _Thread_local zane_context *zane_joining;
+
+/* The context whose work this thread does: a finished call's while its
+   result comes home and its scope ends, and otherwise its own. A thread
+   may have neither. */
+zane_context *zane_working(void);
 /* The region a package constant's blocks move into: never drained, and
    changed only under `zane_constants` (value.c). */
 extern zane_mark *zane_constants_region;

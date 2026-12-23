@@ -33,7 +33,7 @@ static void look(const zane_reach *s) {
 	__atomic_add_fetch(&writes[i], 1, __ATOMIC_RELAXED);
 }
 
-/* What a call does inside another: `ordered` accesses never wait on a
+/* A call made inside another: `ordered` accesses never wait on a
    cycle, since each is to a state after its outer access's own. */
 typedef struct {
 	uint64_t seed;

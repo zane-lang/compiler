@@ -1,4 +1,4 @@
-/// Foreign calls that call back into the program while other calls want
+/// Foreign calls that call back into the program while other calls reach
 /// the same capability (ffi.md §3.6, §3.8, concurrency.md §4.5,
 /// docs/design/ffi.md ffi-F23). A loop's call is one access from its start
 /// to its end, so a call from elsewhere waits for all of it, and the

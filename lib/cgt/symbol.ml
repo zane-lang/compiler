@@ -24,8 +24,7 @@ let verb_name = String.map (function '@' -> '%' | c -> c)
    library give an instance of the same generic two names. *)
 type stamp = string -> string
 
-(* A 64-bit FNV-1a hash of a symbol, which names what it does in every
-   object alike. *)
+(* A 64-bit FNV-1a hash of a symbol, the same in every object. *)
 let identity symbol =
   let h = ref 0xcbf29ce484222325L in
   String.iter (fun c -> h := Int64.mul (Int64.logxor !h (Int64.of_int (Char.code c))) 0x100000001b3L) symbol;

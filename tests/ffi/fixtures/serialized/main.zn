@@ -1,6 +1,6 @@
 /// Conflicting accesses to one foreign capability, or to one outside
 /// handle, that a program may run at once (concurrency.md §4.5, ffi.md
-/// §5.6, docs/design/ffi.md ffi-F23). `api.c` counts the ones that overlap:
+/// §5.6, docs/design/ffi.md ffi-F23). `api.c` counts the accesses that overlap:
 /// every line's count is 0, since each foreign call is serialized against
 /// those it conflicts with. Two reads, and writes to two capabilities, do
 /// not conflict, and the last lines are `1` because they run together:
@@ -61,7 +61,7 @@ String text(this Left) foreign "cell_text";
 Unit letter(this Left) mut foreign "cell_letter";
 I64 mixedLetters(text String) foreign "mixed_letters";
 
-/// How many of `n` texts are mixed from two writes.
+/// Counts, among `n` texts, those that mix two writes.
 I64 mixed(left Left, n I64) {
 	found I64(0);
 	@controlflow$repeat(n, {

@@ -1,6 +1,6 @@
 #include <zane_ffi.h>
 
-/* Outside state that notices conflicting accesses to it that overlap. */
+/* Outside state whose functions count conflicting accesses that overlap. */
 typedef struct cell_t {
 	int64_t inside, overlaps;
 } cell_t;

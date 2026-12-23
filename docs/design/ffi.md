@@ -1152,7 +1152,7 @@ one module. The path has no release stamp, so two versions of a package in
 one program share their capabilities' identities: their calls wait for each
 other more often than they must, and never less.
 
-*What one access is.* One foreign call, from its start until the string or
+*An access* is one foreign call, from its start until the string or
 the value C returned is copied, or one of the filesystem's functions. The
 spec's rule is "One access is one call" (`concurrency.md` §4.5). So a Zane
 method that makes two foreign calls makes two accesses, and another may fall
@@ -1180,7 +1180,7 @@ under one mutex held only while the table is read or changed:
 - Those waiting are served in the order they came: an access waits for an
   earlier one it conflicts with, even one that waits too. So reads that
   keep arriving never hold back a write, nor writes a read. Only an access
-  within another passes those that wait, since the outer one, which they
+  within another passes those that wait, since the outer access, which they
   may wait for, cannot end before it.
 - A pool thread that waits has a stand-in (`zane_block_begin`), as in every
   other wait, so waiting accesses never use up the thread pool.
@@ -1201,8 +1201,8 @@ binding has to keep to. An access runs within another when it is made
 - by the work of a worker pool that such code waits for: while a context
   waits for a pool, the pool's steps and funnel run within whatever the
   context runs within (`zane_umbrella`);
-- by a function value C called on a thread of C's own, for which C does not
-  say which call it belongs to. It counts as within every running call that
+- by a function value C called on a thread of C's own, for which the runtime
+  does not know which call it belongs to. It counts as within every running call that
   passed C a function value. `ffi.md` §3.6 has C call the function values
   that touch a capability one at a time, and none after the call returns.
 
@@ -1218,8 +1218,8 @@ waits for such a thread before it returns may so wait forever, which a
 binding has to avoid.
 
 *An event loop* (`ffi.md` §3.8) is one call, so its state is its own until
-it returns, and an access from outside waits that long. What its callbacks
-do is within it and does not wait.
+it returns, and an access from outside waits that long. The accesses
+its callbacks make are within it and do not wait.
 
 *Waits that would never end.* A callback of a loop on one capability may
 write a second, whose own loop's callback writes the first. Each write is
@@ -1268,7 +1268,7 @@ foreign calls pay nothing.
 the same table, as one more state that a host's call takes for its whole
 run, so that a circle through both kinds is found too. There the overlapped
 call may be suspended in an exported lambda that waits for an object. An
-object's lock is never the one let through.
+object's lock is never let through.
 
 A string C returns may be bytes that the next write changes. A call that
 took its states so copies the string into a block of `zane_bytes_alloc`
@@ -1281,9 +1281,9 @@ through one of them, `zane_access_always`, since a fold runs a program's
 constructors and would stop at an atomic write.
 
 A lock for each capability, a `pthread_rwlock_t` beside the global, was
-the other candidate. It cannot tell a callback's access from a stranger's:
+the other candidate. It does not separate a callback's access from an unrelated one:
 a write inside a write waits for itself, and a spawned call's thread is
-not the one that holds the lock. A recursive lock solves the first and not
+not the thread that holds the lock. A recursive lock solves the first and not
 the second. Refusing such programs at compile time was not one, since the
 spec allows them.
 

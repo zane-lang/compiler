@@ -97,10 +97,13 @@ void zane_run(zane_task *t) {
 	c->in = (zane_origin){ t->within, t->owner->in.workers, t->owner->in.adrift };
 	/* A joiner following its wait reads the context from here (value.c). */
 	__atomic_store_n(&t->context, c, __ATOMIC_RELEASE);
+	zane_context *joining = zane_joining;
+	zane_joining = NULL;
 	zane_self = c;
 	zane_scope_enter(0);
 	t->run(t->frame);
 	zane_self = outer;
+	zane_joining = joining;
 	zane_reopen();
 	pthread_mutex_lock(&zane_pool);
 	zane_set_state(t, ZANE_DONE);
@@ -487,7 +490,9 @@ void zane_spawn(char *frame, void (*run)(char *), char *dest, const zane_type *t
 	t->type = type;
 	t->size = size;
 	t->owner = c;
-	t->within = c->in.access;
+	/* A handle's free function may call back in while a finished call's
+	   scope ends. */
+	t->within = zane_working()->in.access;
 	__atomic_store_n(&t->context, NULL, __ATOMIC_RELAXED);
 	t->next = m->tasks;
 	m->tasks = t;

@@ -35,7 +35,7 @@ static pthread_mutex_t zane_accesses = PTHREAD_MUTEX_INITIALIZER;
 static zane_access *zane_running, *zane_waiting_first, *zane_waiting_last;
 /* Whether an access may wait on a cycle that no search has broken: one
    began to wait since the last search, or that found one that waits for
-   something else too. */
+   an access off its circle too. */
 static int zane_cycles;
 
 /* The address of the filesystem's state. */
@@ -65,8 +65,9 @@ static int zane_within(zane_origin in, const zane_access *a) {
 }
 
 /* The accesses that what ran within `in` goes back to as it ends, whose C
-   it had suspended: the innermost one, or for a function value that C
-   called on a thread of its own every one that passed C a function value. */
+   it had suspended: the innermost access, or for a function value
+   that C called on a thread of its own every access that passed C a function
+   value. */
 static int zane_goes_back(zane_origin in, const zane_access *a) {
 	for (;;) {
 		if (in.access) return in.access == a;
@@ -78,9 +79,9 @@ static int zane_goes_back(zane_origin in, const zane_access *a) {
 }
 
 /* Whether `r`, which runs, overlaps an access that `w`, which has ended,
-   goes back to. The one that ran last did not wait for the other, which
+   goes back to. The access that ran last did not wait for the other, which
    was suspended and must stay so until it ends. The running accesses are
-   in the opposite order to the one they started to run in. */
+   in the reverse of the order they started to run in. */
 static int zane_holds_back(const zane_access *w, const zane_access *r) {
 	if (zane_within(w->in, r)) return 0;
 	for (const zane_access *p = r->next; p; p = p->next)
@@ -252,15 +253,10 @@ static void zane_wait_turn(zane_access *a) {
 	pthread_cond_destroy(&turn);
 }
 
-/* The context whose work this thread does: a finished call's while its
-   result comes home and its scope ends, and otherwise its own. A thread
-   may have neither. */
-static zane_context *zane_working(void) { return zane_joining ? zane_joining : zane_self; }
-
 void zane_access_begin(zane_access *a, const zane_reach *states, int64_t count, int flags) {
 	zane_context *c = zane_working();
-	/* C may call the function values on threads of its own, so what this
-	   thread does next may have company. */
+	/* C may call the function values on threads of its own, so this
+	   thread's next accesses may run beside others. */
 	if (flags & ZANE_ACCESS_CALLS_BACK) __atomic_add_fetch(&zane_concurrent, 1, __ATOMIC_RELAXED);
 	a->states = states;
 	a->count = count;

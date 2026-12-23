@@ -2,7 +2,7 @@
    forever, so one callback's access overlaps the other call, which its own
    callback suspends (docs/design/ffi.md ffi-F23). It overlaps nothing else:
    not a call whose C runs, and the suspended call does not go on before the
-   access ends. Each step here waits for the one before, so the order of the
+   access ends. Each step here waits for the step before it, so the order of the
    accesses does not depend on the scheduler. Each check prints `yes` when
    it holds and `no` when it does not. */
 
@@ -51,8 +51,8 @@ static void spawn(zane_mark *scope, held *h) {
 }
 
 /* `one` reads the left state and `two` the right; beside each, a plain call
-   reads the same state. Then a callback in `one` writes the right one, and
-   a callback in `two` the left one. */
+   reads the same state. Then a callback in `one` writes the right state,
+   and a callback in `two` the left state. */
 static held one, two, beside_left, beside_right, in_one, in_two, also_in_one;
 static int go, go_also;
 
@@ -123,8 +123,62 @@ static void beside_overlap(void) {
 	check(get(&in_two.gone) && get(&also_in_one.gone) && get(&one.gone) && get(&two.gone));
 }
 
+/* A handle whose free function writes the left state and meanwhile calls
+   back in, where a spawned call writes that state too. */
+static held in_free;
+
+static void free_handle(void *const *args, void *result) {
+	(void)args;
+	(void)result;
+	in_free = (held){ .state = &left, .write = 1, .leave = 1 };
+	zane_reach state = { &left, 1 };
+	zane_access a;
+	zane_access_begin(&a, &state, 1, 0);
+	zane_mark *scope = zane_scope_enter(0);
+	spawn(scope, &in_free);
+	/* Another thread takes the call, since this one does not join it yet. */
+	int within = soon(&in_free.gone, 20000);
+	check(within);
+	if (within) zane_scope_drain(scope);
+	zane_access_end(&a);
+	if (!within) zane_scope_drain(scope);
+}
+
+static void end_handle(char *at, char *with, int64_t extra, zane_work *w, int64_t depth) {
+	(void)with;
+	(void)extra;
+	(void)w;
+	(void)depth;
+	zane_handle_end(at, free_handle);
+}
+
+static const zane_type handle_type = { NULL, end_handle, NULL, NULL, NULL };
+
+/* The call's outermost scope, which ends as the call is joined, holds the
+   handle. */
+static void make_handle(char *frame) {
+	(void)frame;
+	static char object;
+	char *slot = test_slot(zane_self->top, 16, 8, NULL);
+	void *made = &object;
+	int64_t stamp = zane_handle_made(made);
+	memcpy(slot, &made, 8);
+	memcpy(slot + 8, &stamp, 8);
+	zane_hold(slot, &handle_type);
+}
+
+/* The accesses of a call spawned from a free function are within the release,
+   also while the release runs for a finished call. */
+static void inside_release(void) {
+	zane_mark *scope = zane_scope_enter(0);
+	zane_spawn(test_frame(scope, 8), make_handle, NULL, NULL, 0);
+	zane_scope_drain(scope);
+	check(get(&in_free.gone));
+}
+
 void zane_main(void) {
 	check(zane_set_threads(12) == 1);
 	beside_running();
 	beside_overlap();
+	inside_release();
 }

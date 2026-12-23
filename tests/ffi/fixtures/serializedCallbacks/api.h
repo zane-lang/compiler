@@ -17,7 +17,7 @@ int64_t cell_write_inside(cell_t *cell);
 int64_t cell_overlaps(const cell_t *cell);
 
 /* Each calls `step` with the context `app` three times: a loop over the
-   left cell or the right one, writing it, the loop with its steps on a
+   left cell or the right cell, writing it, the loop with its steps on a
    thread C starts, and a loop that only reads the left cell. */
 void left_loop(void *app, void (*step)(void *app));
 void right_loop(void *app, void (*step)(void *app));

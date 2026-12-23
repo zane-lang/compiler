@@ -1,6 +1,6 @@
 #include <zane_ffi.h>
 
-/* Outside state that notices conflicting accesses to it that overlap. Each
+/* Outside state whose functions count conflicting accesses that overlap. Each
    access stays inside until a conflicting one joins it, or for a fixed time
    when none does, so accesses that nothing serializes overlap every time,
    whatever the scheduler does. */
@@ -12,7 +12,7 @@ extern cell_t zane_left, zane_right;
 int64_t cell_read(const cell_t *cell);
 int64_t cell_write(cell_t *cell);
 
-/* A read and a write that wait for an access of the same kind, to this cell
+/* A read and a write that wait for another read or another write, to this cell
    or to the other, that the program may run beside it: two that never meet
    are counted as apart. */
 int64_t cell_read_together(const cell_t *cell);

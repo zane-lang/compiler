@@ -1,7 +1,7 @@
 /* The program's filesystem is one capability's state (effects.md §6.7), so
    a write of it waits for every other access to it and every other access
    waits for a write, while reads run together (concurrency.md §4.5,
-   docs/design/ffi.md ffi-F23). A pipe with a name stands for a file that takes
+   docs/design/ffi.md ffi-F23). A named pipe stands for a file that takes
    long: an access to it is inside its call until this test takes the
    other end, so whether another access ran meanwhile does not depend on
    how fast either is. Each check prints `yes` when it holds and `no` when
@@ -31,8 +31,8 @@ static int is(const char *path, const char *bytes) {
 	return status == 0 && zane_text_equal(&out, &b);
 }
 
-/* One access made by a spawned call: it says when it is about to call and
-   when the call has returned. */
+/* One access made by a spawned call: it records that it is about to call
+   and that the call has returned. */
 typedef struct {
 	int kind;
 	int64_t begun, done, right;
@@ -132,7 +132,8 @@ void zane_main(void) {
 	check(is(FILE_ONE, "new"));
 	unlink(PIPE);
 #else
-	for (int i = 0; i < 17; i++) check(1);
+	check(zane_file_write(&two, &old, 0) == 0);
+	for (int i = 0; i < 16; i++) check(1);
 #endif
 	/* Many at once, of every kind, all end. */
 	check(zane_file_write(&one, &old, 0) == 0);
