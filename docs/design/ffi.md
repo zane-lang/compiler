@@ -1139,7 +1139,7 @@ overwrite calls `zane_overwrite`, which collects nothing.
 
 **ffi-F23. Calls that reach the same outside state take turns.** Two
 concurrent accesses to one state may overlap only when both read it
-([`concurrency.md`](https://github.com/zane-lang/spec/blob/main/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+([`concurrency.md`](https://github.com/zane-lang/spec/blob/4ae54c0/spec/concurrency.md#45-effect-conflicts-on-external-resources)
 §4.5). The states are one for each foreign capability and one for each
 outside handle's object (spec `ffi.md` §5.6), and the filesystem's. Each is
 named by one word. For a handle it is its C object's address, and for the
@@ -1154,10 +1154,9 @@ other more often than they must, and never less.
 
 *What one access is.* One foreign call, from its start until the string or
 the value C returned is copied, or one of the filesystem's functions. The
-spec orders "the foreign call as a whole" (`ffi.md` §3.6), and lets the
-prints of two writers interleave, "ordered … only per call"
-(`concurrency.md` §6.5). So a Zane method that makes two foreign calls
-makes two accesses, and another may fall between them.
+spec's rule is "One access is one call" (`concurrency.md` §4.5). So a Zane
+method that makes two foreign calls makes two accesses, and another may fall
+between them.
 
 *Which states a call reaches* follows from its signature (`ffi.md` §5.2),
 and lowering records them on its thunk (`Foreign.states`): the capability
@@ -1248,8 +1247,8 @@ circle leads to nothing outside itself, and an access on it waits for that
 circle alone. A circle has an access that is not ending, since one that
 overlaps a call always began after it, and that order has no circle.
 
-The overlap itself the spec does not allow yet. It is kept because the
-alternative is a program that hangs (`docs/spec-divergences.md`).
+The spec has the same rule: a circle of waits is broken by letting one of
+its accesses run (`concurrency.md` §4.5).
 
 For an access on a thread that C made, the runtime cannot tell which call it
 belongs to, so every running call that passed C a function value counts as
@@ -1268,8 +1267,8 @@ foreign calls pay nothing.
 *An object C holds that owns a foreign handle* (ffi-F22) is locked through
 the same table, as one more state that a host's call takes for its whole
 run, so that a circle through both kinds is found too. There the overlapped
-call may be suspended in an exported lambda that waits for an object. An object's lock is
-never the one let through.
+call may be suspended in an exported lambda that waits for an object. An
+object's lock is never the one let through.
 
 A string C returns may be bytes that the next write changes. A call that
 took its states so copies the string into a block of `zane_bytes_alloc`

@@ -233,38 +233,13 @@ To reconcile the two, the compiler lends such an array as it lends a list
 of structs: in place when C lays the elements out as Zane does, and
 otherwise converted by a plan into a block of C's layout.
 
-## 28. An access from a callback may overlap another when both would wait forever
-
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
-§4.5: of two concurrent accesses to the same capability-backed state,
-"read/write: serialized" and "write/write: serialized". `ffi.md` §3.6 adds
-that what a function value reads and writes counts toward the foreign call
-it is passed to.
-
-**Compiler** — each foreign call and each filesystem call is one access, and
-those that conflict take turns (`docs/design/ffi.md` ffi-F23). A call holds
-the states its own signature names until it returns. A state that only its
-callback reaches is held while the callback's own access to it runs, not
-for the whole outer call. Two calls may therefore each hold a state that
-the other's callback needs, as two event loops whose steps each write the
-other's capability do. Neither would end, so the runtime lets one of the
-accesses run at once, and it overlaps the call it conflicts with, which
-stays suspended in its callback meanwhile (`zane_stuck`, `runtime/access.c`,
-`tests/ffi/fixtures/serializedCallbacks`).
-
-To reconcile the two, a call would also hold, from its start, every state
-its function values may reach. Nothing would then overlap or wait forever,
-but an event loop whose callback prints would hold back every other print
-until the loop ends, and a function value whose effects are not known would
-hold back every access. The spec does not say which of the two it means.
-
----
-
 ## 29. An access from a thread C made may overlap a call that is not suspended
 
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
-§4.5: of two concurrent accesses to the same capability-backed state,
-"read/write: serialized" and "write/write: serialized".
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/4ae54c0/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+§4.5: "Two conflicting accesses therefore overlap only while at least one of
+them is suspended in a callback." An access never waits for a foreign call it
+is within, and waits for every other call it conflicts with, unless a circle
+of waits is broken.
 
 **Compiler** — an access made in a callback does not wait for the foreign call
 that runs the callback, whose C is suspended meanwhile
