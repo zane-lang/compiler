@@ -1805,7 +1805,7 @@ scope:
   through a `this T mut` subject is an ordinary `mut` method's write, and
   the blocks it makes arrive in the object's scope, which is the region
   of the slot they are written to. The subject of a *shared* type, below,
-  is a copy instead.
+  is a copy instead when the type owns no foreign handle.
 - For a `^T` parameter, the adapter passes the value read through C's
   pointer, which the lambda holds in its body's arena as any `^T`
   parameter, so the body's drain ends it. Once the adapter's scope has
