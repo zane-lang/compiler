@@ -990,12 +990,12 @@ let resolve_headers env () =
         | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k));
       (* Another file's copy of `AppKind` names what the first file's does,
          whatever that other file imports, so it resolves in the first
-         file's scope, for the uses it records alone. A copy with a problem
-         records none, since the first file's header reported the problem. *)
-      let resolve env copy = ignore (kind_expr env (scope_of file) copy) in
+         file's scope, for the uses it records alone. It records them even
+         where it has a problem, as the first file's header does, which
+         reported the problem: a rename then edits every header alike. *)
       List.iter
         (fun copy ->
-          if Env.quietly env (fun quiet -> resolve quiet copy; Env.diagnostics quiet = []) then resolve env copy)
+          Env.quietly ~uses:(Env.uses env) env (fun quiet -> ignore (kind_expr quiet (scope_of file) copy)))
         h.kind_repeated)
     (Names.header_params (Env.names env))
 

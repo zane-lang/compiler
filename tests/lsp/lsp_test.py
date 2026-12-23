@@ -1004,6 +1004,22 @@ Box again(b Box) => same(b);
             self.assertEqual(unknown(second), [])
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_rename_of_a_type_that_a_header_misuses_edits_every_header(self):
+        # `Box` is a type, not a kind, so the checker reports the first
+        # header. Each header still names `Box`, and a rename keeps them equal.
+        header = "package rack[App Box, slots @concepts$Int];\n\n"
+        one = header + "type Box = struct { n @primitives$I64; }\n"
+        two = header + "Box same(b Box) => b;\n"
+        with self.rack(rack=one, verbs=two) as (client, texts, first, second):
+            client.open(first)
+            client.open(second)
+            self.assertEqual(len(client.diagnostics(first)), 1)
+            self.assertFalse(client.diagnostics(second))
+            changes = client.at("textDocument/rename", second, *position_of(two, "Box"), newName="Crate")["changes"]
+            for path in (first, second):
+                self.assertEqual(apply_edits(texts[path], changes[uri(path)]), re.sub(r"\bBox\b", "Crate", texts[path]))
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_parameter_of_a_package_with_a_problem_is_not_renamed(self):
         # The checker reports the unknown package `nope`, and may record no
         # use of `App` in that call.

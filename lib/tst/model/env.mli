@@ -444,7 +444,7 @@ module Core : sig
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
-  val quietly : 'c t -> ('c t -> 'a) -> 'a
+  val quietly : ?uses:Uses.t -> 'c t -> ('c t -> 'a) -> 'a
   val outermost : 'c t -> 'c t
 end
 
@@ -480,7 +480,7 @@ val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int
 val interface : [> `Interfaces ] t -> string -> C_interface.t option
 val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
-val quietly : 'c t -> ('c t -> 'a) -> 'a
+val quietly : ?uses:Uses.t -> 'c t -> ('c t -> 'a) -> 'a
 val outermost : 'c t -> 'c t
 val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
