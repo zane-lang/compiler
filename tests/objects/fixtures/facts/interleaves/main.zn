@@ -4,7 +4,9 @@
 /// which retires in any order, and a push, a float sum, a store to `out[i]`,
 /// an overwrite and a sum capped by its own running value, which retire in
 /// iteration order. `chained`, `grows` and
-/// `early` are not independent and are left alone. Arguments: the nodes, the lookups, and
+/// `early` are not independent and are left alone. `wrapped` and `lagged` read
+/// their nodes through the `[]` verb of a container declared here, as a
+/// program reads `core`'s `List`. Arguments: the nodes, the lookups, and
 /// whether to walk a chain with a link out of range, which stops the program.
 package interleaves;
 
@@ -251,6 +253,66 @@ Int capped(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	return sum;
 }
 
+/// A list behind a type of its own, whose `[]` verb binds the list and the
+/// index it is given to locals of its own once a loop writes it out.
+type Links = struct {
+	_value @primitives$List[Link];
+}
+
+Links(value @primitives$List[Link]) => init{ _value = value; }
+
+(this Links)[index Int] => this._value[index];
+
+/// `walk`, reading through `Links`.
+Int follow(links Links, head Int) {
+	s Int(0);
+	c Int = head;
+	d Int(1);
+	d!to(Int(32)) {
+		@controlflow$branch(same(c, Int(0)), {
+			return s;
+		});
+		s = plus(s, links[c].value);
+		c = links[c].next;
+	}
+	return s;
+}
+
+Int wrapped(links Links, heads ListRef[Int]) {
+	sum Int(0);
+	i Int(1);
+	i!to(heads:size()) {
+		sum = plus(sum, follow(links, heads[i]));
+	}
+	return sum;
+}
+
+/// The chain's links, each weighed by the link before it: `old` keeps the
+/// place the walk was at after `c` has moved on.
+Int trail(links Links, head Int) {
+	s Int(0);
+	c Int = head;
+	d Int(1);
+	d!to(Int(32)) {
+		@controlflow$branch(same(c, Int(0)), {
+			return s;
+		});
+		old Int = c;
+		c = links[c].next;
+		s = plus(s, @operators$multiply(links[old].value, plus(c, Int(1))));
+	}
+	return s;
+}
+
+Int lagged(links Links, heads ListRef[Int]) {
+	sum Int(0);
+	i Int(1);
+	i!to(heads:size()) {
+		sum = plus(sum, trail(links, heads[i]));
+	}
+	return sum;
+}
+
 type Out = #struct {
 	console &@capabilities$Console;
 }
@@ -279,6 +341,7 @@ Unit main(out Out, runtime @capabilities$Arguments) {
 		keys!push(@math$bitAnd(@operators$multiply(q, Int(7919)), Int(1023)));
 	}
 	links ListRef[Link] = @primitives$ListRef(Link);
+	owned @primitives$List[Link] = @primitives$List(Link);
 	heads ListRef[Int] = @primitives$ListRef(Int);
 	l Int(1);
 	l!to(m) {
@@ -292,6 +355,7 @@ Unit main(out Out, runtime @capabilities$Arguments) {
 			});
 		});
 		links!push(Link(l, next));
+		owned!push(Link(l, next));
 		heads!push(l);
 	}
 	out!say(String(count(nodes, root, keys, m)));
@@ -305,5 +369,8 @@ Unit main(out Out, runtime @capabilities$Arguments) {
 	out!say(String(latest(links, heads)));
 	out!say(String(skips(links, heads)));
 	out!say(String(capped(nodes, root, keys, m)));
+	wrap Links(owned);
+	out!say(String(wrapped(wrap, heads)));
+	out!say(String(lagged(wrap, heads)));
 	return Unit();
 }

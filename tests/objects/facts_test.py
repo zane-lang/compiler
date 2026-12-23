@@ -770,7 +770,9 @@ class FactsTests(unittest.TestCase):
         # iteration order for a push, a float sum, a store to `out[i]` and a
         # walk's result written over a local
         # (lib/codegen/interleave.ml); the loops whose iterations depend on
-        # each other are left alone. ZANE_INTERLEAVE=0 interleaves nothing.
+        # each other are left alone. A walk that reads its nodes through a
+        # container's `[]` verb is found as one that reads a primitive list
+        # is. ZANE_INTERLEAVE=0 interleaves nothing.
         def report(env):
             result = subprocess.run([ZANEC, "--ll", "--optimize", *packages("interleaves")], capture_output=True,
                                     text=True, timeout=60, env={**os.environ, "ZANE_INTERLEAVE": "1", "ZANE_INTERLEAVE_REPORT": "1", **env})
@@ -793,6 +795,8 @@ class FactsTests(unittest.TestCase):
             "interleaves$latest": "interleaved in order",
             "interleaves$skips": "interleaved",
             "interleaves$capped": "interleaved in order",
+            "interleaves$wrapped": "interleaved",
+            "interleaves$lagged": "interleaved",
         })
         self.assertEqual(report({"ZANE_INTERLEAVE": "0"}), {})
 
@@ -827,7 +831,7 @@ class FactsTests(unittest.TestCase):
                 self.assertEqual(failed["off", m], failed["plain", m])
             self.assertEqual(outputs["optimized"], outputs["plain"])
             self.assertEqual(outputs["off"], outputs["plain"])
-            self.assertEqual(outputs["plain"][3], "8321\n848507\n33.2463888889926\n848507\n2\n0\n20922\n8321\n200\n678\n8321\n")
+            self.assertEqual(outputs["plain"][3], "8321\n848507\n33.2463888889926\n848507\n2\n0\n20922\n8321\n200\n678\n8321\n20922\n90988\n")
 
     def test_programs_run(self):
         with tempfile.TemporaryDirectory() as temp:

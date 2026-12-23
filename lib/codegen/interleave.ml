@@ -92,6 +92,75 @@ let zero (t : Ty.t) =
   (* Default: a slot of any other type has no zero to start from, so the loop is left alone. *)
   | _ -> refuse __LOC__
 
+(* [stats] with each local that only copies another local or an address
+   replaced by what it copies, and its [let] dropped. A container's `[]`
+   verb, written out, binds the list and the index it is given to locals of
+   its own: the read `nodes[c]` of a walk becomes
+   `let l = address of nodes; let i = c; zane_list_at(l, i, stride)`. The
+   walk test, the prefetches and the size gate below need the read to name
+   the cursor `c` and the list's slot themselves: `i` is bound anew on
+   each trip, and at the end of a trip still holds the cursor's old value.
+
+   A copy is replaced when it holds the same value as its source at every
+   use: nothing assigns the copy or takes its address, and nothing after the
+   [let] in its statement list, which holds every use of it, assigns the
+   source. `old = c; c = next; use(old)` keeps `old`. *)
+let without_copies stats =
+  let assigned = Hashtbl.create 16 and addressed = Hashtbl.create 16 and results = Hashtbl.create 16 in
+  Cgt.Traverse.walk_stats
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Address y -> Hashtbl.replace addressed y ()
+      | Expr.Expand { result = Some r; _ } -> Hashtbl.replace results r ()
+      (* Default: only an address and an expansion's result can give a local a value apart from
+         an assignment; any other expression gives none. *)
+      | _ -> ())
+    (function
+      | Stat.Assign { place; _ } -> Hashtbl.replace assigned place.Expr.local ()
+      | Stat.Spawn { dest = Some y; _ } -> Hashtbl.replace assigned y ()
+      (* Default: only an assignment and a spawn write a local by name; any other statement writes
+         none. *)
+      | _ -> ())
+    stats;
+  let written y = List.exists (fun t -> Hashtbl.mem t y) [ assigned; addressed; results ] in
+  let assigns y rest =
+    Cgt.Traverse.exists_in rest ~expr:(fun _ -> false) ~stat:(function
+      | Stat.Assign { place; _ } -> place.Expr.local = y
+      | Stat.Spawn { dest; _ } -> dest = Some y
+      (* Default: only an assignment and a spawn write a local by name; any other statement writes
+         none. *)
+      | _ -> false)
+  in
+  (* Whether [e] computes the same value anywhere in [rest]. A slot's
+     address never changes, whatever the slot holds. *)
+  let rec steady rest (e : Expr.t) =
+    match e.Expr.node with
+    | Expr.Address _ -> true
+    | Expr.Local y ->
+        (not (Hashtbl.mem addressed y)) && (not (Hashtbl.mem results y)) && not (Hashtbl.mem assigned y && assigns y rest)
+    | Expr.Offset { base; _ } -> steady rest base
+    (* Default: only a local, an address and an offset from one are copies; any other expression
+       computes or reads something, and keeps its local. *)
+    | _ -> false
+  in
+  let copies = Hashtbl.create 16 in
+  let rec all = function
+    | [] -> []
+    | s :: rest -> (
+        match Cgt.Traverse.map_stat_parts expr all s with
+        | Stat.Let { id; value } when (not (written id)) && steady rest value ->
+            Hashtbl.replace copies id value;
+            all rest
+        (* Default: only the [let] of a copy is dropped; any other statement stays. *)
+        | s -> s :: all rest)
+  and expr (e : Expr.t) =
+    match e.Expr.node with
+    | Expr.Local y when Hashtbl.mem copies y -> Hashtbl.find copies y
+    (* Default: only a copy's local is replaced; any other expression keeps its form. *)
+    | _ -> Cgt.Traverse.map_expr_parts expr all e
+  in
+  all stats
+
 (* Whether [e] reads a list's element, itself or through the [let]s in
    [lets] of the locals it names. *)
 let reads_element lets e =
@@ -116,7 +185,8 @@ let mentions x e =
 
 (* Whether [count] and [body] are a walk: a loop with no loop inside it
    that assigns a local from an element it reads and reads an element at
-   an index made of that local. *)
+   an index made of that local. [body] is one [without_copies] gives, so an
+   index that is a copy of the local names the local itself. *)
 let is_walk body =
   (* Default: only [Repeat] and [While] are loops; any other statement is not. *)
   (not (Cgt.Traverse.exists_in body ~expr:(fun _ -> false) ~stat:(function Stat.Repeat _ | Stat.While _ -> true | _ -> false)))
@@ -274,9 +344,10 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let w = ways () in
   (* The copies give each local its own storage statement by statement, so
      they work on the body with each push, new list and pass counter
-     written out (Cgt.Traverse.expanded); the loop that runs as written
-     keeps [original]. *)
-  let body = Cgt.Traverse.expanded ~fresh (List.rev (List.tl (List.rev original))) in
+     written out (Cgt.Traverse.expanded) and each copy of a local replaced
+     by the local ([without_copies]); the loop that runs as written keeps
+     [original]. *)
+  let body = without_copies (Cgt.Traverse.expanded ~fresh (List.rev (List.tl (List.rev original)))) in
   let p = path_of body in
   let n = List.length p.opened in
   (* The locals the body binds, each with its type, and which of them are
@@ -767,7 +838,7 @@ let attempt (f : Func.t) ~fresh count body =
   | Some counter, Stat.Assign { value; _ } :: _ when value.Expr.ty = Ty.I64 -> (
       try Some (plan ~symbol:f.Func.symbol ~params:f.Func.params ~fresh ~counter ~x_ty:value.Expr.ty ~count body)
       with Refused at ->
-        if Switches.get Switches.interleave_report && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
+        if Switches.get Switches.interleave_report && holds_walk (without_copies body) then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
         None)
   (* Default: only a loop whose last statement steps a counter of [I64] is interleaved. *)
   | _ -> None
