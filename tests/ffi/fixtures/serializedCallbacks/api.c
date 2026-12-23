@@ -92,6 +92,16 @@ void left_loop_elsewhere(void *app, void (*step)(void *app)) {
 	pthread_join(thread, NULL);
 }
 
+int64_t callbacks_write_inside(void);
+
+static void export_step(void *returned) { *(int64_t *)returned += callbacks_write_inside(); }
+
+int64_t left_loop_export(cell_t *left) {
+	int64_t returned = 0;
+	loop(left, 1, &returned, export_step);
+	return returned;
+}
+
 int64_t both_loops(int64_t loop) {
 	static int64_t arrived;
 	pthread_mutex_lock(&lock);

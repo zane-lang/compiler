@@ -24,5 +24,9 @@ void right_loop(void *app, void (*step)(void *app));
 void left_loop_elsewhere(void *app, void (*step)(void *app));
 void left_scan(const void *app, void (*step)(const void *app));
 
+/* The loop over the left cell whose steps call an export of the program that
+   writes the cell. Gives how often the export has returned. */
+int64_t left_loop_export(cell_t *left);
+
 /* Waits until both loops have called it, at most 20 s. */
 int64_t both_loops(int64_t loop);

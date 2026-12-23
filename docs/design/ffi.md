@@ -1186,12 +1186,17 @@ under one mutex held only while the table is read or changed:
 - A pool thread that waits has a stand-in (`zane_block_begin`), as in every
   other wait, so waiting accesses never use up the thread pool.
 
-*A callback* runs while the call that passed it holds its states. If it
-waited for them, it would wait for itself. So an access never waits for one
-it runs **within**, and overlaps only that one, whose C code is suspended in
-the callback meanwhile. An access runs within another when it is made
+*A callback* of a foreign call is a function value the call was passed, or an
+exported lambda that C calls before the call returns, on the thread that
+made it. It runs while the call holds its states. If it waited for them, it
+would wait for itself. So an access never waits for one it runs **within**,
+which is suspended in the callback meanwhile. The runtime sees only that the
+callback has not returned. It relies on the C code of the call to read and
+write none of the states the call holds until then, on any thread, which a
+binding has to keep to. An access runs within another when it is made
 
-- by a function value that C called, on the same thread, during the other;
+- by a function value or an exported lambda that C called, on the same
+  thread, during the other;
 - by a call spawned there, which carries the access it was spawned within
   (`zane_task.within`);
 - by the work of a worker pool that such code waits for: while a context
@@ -1202,8 +1207,16 @@ the callback meanwhile. An access runs within another when it is made
   passed C a function value. `ffi.md` §3.6 has C call the function values
   that touch a capability one at a time, and none after the call returns.
 
-Accesses within one call still take turns with each other: a step's own
-write and the write of a call the step spawned conflict as anywhere else.
+An access within a call that is itself within another is within both. Two
+accesses within one call still take turns with each other unless one is
+within the other: a step's own write and the write of a call the step
+spawned conflict as anywhere else.
+
+An exported lambda that C calls on any other thread is no callback, though a
+foreign call may run meanwhile. It comes with a context of its own that is
+within nothing (`zane_host_call`), so its accesses wait for that call. C that
+waits for such a thread before it returns may so wait forever, which a
+binding has to avoid.
 
 *An event loop* (`ffi.md` §3.8) is one call, so its state is its own until
 it returns, and an access from outside waits that long. What its callbacks
@@ -1254,7 +1267,8 @@ foreign calls pay nothing.
 
 *An object C holds that owns a foreign handle* (ffi-F22) is locked through
 the same table, as one more state that a host's call takes for its whole
-run, so that a cycle through both kinds is found too. An object's lock is
+run, so that a circle through both kinds is found too. There the overlapped
+call may be suspended in an exported lambda that waits for an object. An object's lock is
 never the one let through.
 
 A string C returns may be bytes that the next write changes. A call that

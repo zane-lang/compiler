@@ -22,6 +22,7 @@ I64 write(this Left) mut foreign "cell_write";
 I64 write(this Right) mut foreign "cell_write";
 I64 readInside(this Left) foreign "cell_read_inside";
 I64 writeInside(this Left) mut foreign "cell_write_inside";
+I64 loopExport(this Left) mut foreign "left_loop_export";
 I64 overlaps(this Left) foreign "cell_overlaps";
 I64 overlaps(this Right) foreign "cell_overlaps";
 I64 bothLoops(loop I64) foreign "both_loops";
@@ -64,6 +65,7 @@ Unit loop(this RightFirst, step [Unit|this RightFirst] mut) mut foreign "right_l
 I64 look(left Left) => left:read();
 I64 lookInside(left Left) => left:readInside();
 writeLeft I64(left Left) => left!write() export "callbacks_write";
+writeInside I64(left Left) => left!writeInside() export "callbacks_write_inside";
 writeRight I64(right Right) => right!write() export "callbacks_write_right";
 
 /// Runs its right loop, whose steps write the left cell.
@@ -132,6 +134,15 @@ Unit main(out Out, left Left, right Right) {
 		@controlflow$branch(@operators$equal(seen, I64(0)), {});
 	});
 	out!show(String.escaped("steps on C's thread "), left:overlaps());
+
+	// Steps that are an export C calls on the loop's own thread, beside a
+	// read from elsewhere.
+	@controlflow$branch(true, {
+		seen I64 = spawn look(left);
+		out!show(String.escaped("exports returned "), left!loopExport());
+		@controlflow$branch(@operators$equal(seen, I64(0)), {});
+	});
+	out!show(String.escaped("steps that are an export "), left:overlaps());
 
 	// A write waits for the scan, and the scan's reads do not wait for it.
 	@controlflow$branch(true, {
