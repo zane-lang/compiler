@@ -658,9 +658,9 @@ and settles label r = function
   (* Default: any other statement, a new one included, may do more. *)
   | _ -> false
 
-(* How often [body] reads the local [x] for something. A read that only
-   goes into a [let] of an [inert] value counts when [body] reads that
-   [let]'s local for something, and not otherwise. `core`'s `loop` binds the
+(* The number of live reads of the local [x] in [body]. A read inside a [let]
+   of an [inert] value is live when a live read of that [let]'s local
+   exists, and any other read is live. `core`'s `loop` binds the
    block's parameter this way, to the counter or to a sum of it, whether or
    not the block reads its parameter. *)
 let live_reads x body =
@@ -739,8 +739,8 @@ let loads_index f body =
       | _ -> false)
     ~stat:(fun _ -> false)
 
-(* Whether nothing in [body] reads the loop's counter for something
-   ([live_reads]) but the counter's own step, and [body] reads or writes an
+(* Whether the counter's own step is the only live read ([live_reads]) of
+   the loop's counter in [body], and [body] reads or writes an
    element at an index it loads from a field: a `loop` that stands for a
    `while`, as `loop(bound) { (i); ... }` whose exit is a `return` on what
    it reads and whose `i` nothing reads. A method the
