@@ -102,9 +102,10 @@ let zero (t : Ty.t) =
    each trip, and at the end of a trip still holds the cursor's old value.
 
    A copy is replaced when it holds the same value as its source at every
-   use: nothing assigns the copy or takes its address, and nothing after the
-   [let] in its statement list, which holds every use of it, assigns the
-   source. `old = c; c = next; use(old)` keeps `old`. *)
+   use: nothing assigns the copy, nothing after the [let] in its statement
+   list, which holds every use of it, assigns the source, neither local's
+   address is taken, and neither is an expansion's result. An address is a
+   slot's own or one at an offset from an address or a local. `old = c; c = next; use(old)` keeps `old`. *)
 let without_copies stats =
   let assigned = Hashtbl.create 16 and addressed = Hashtbl.create 16 and results = Hashtbl.create 16 in
   Cgt.Traverse.walk_stats

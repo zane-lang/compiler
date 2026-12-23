@@ -445,8 +445,8 @@ it. Where it differs from il-I1 to il-I6:
 - **Copies are replaced first.** A container's `[]` verb, such as `core`'s
   `List` has, is written out in the walk and binds the list and the index
   to locals of its own, so `nodes[c]` reads the list at a copy of `c`. The
-  pass replaces each local that only copies another local or an address
-  with what it copies (`without_copies`) before it looks for the walk, so
+  pass replaces each local that only copies another local, a slot's address
+  or an address at an offset from either with what it copies (`without_copies`) before it looks for the walk, so
   the walk test, the prefetches and the gate see the cursor and the list's
   slot. A copy stays when the program assigns its source while the copy is
   still in use, as `old = c; c = next; use(old)` does.
