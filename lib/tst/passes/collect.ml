@@ -732,10 +732,10 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
           List.map (fun (f : Assembly.file) -> (new_file ~bound ~header ~package:p.id f.path, f)) p.files
         in
         (* Every file repeats the header (packages.md §2.4), so the first
-           file's header determines each parameter's kind. *)
+           file's scope determines what every copy of a header names. *)
         (match files with
         | (file, _) :: others ->
-            let other_headers = List.map (fun (_, f) -> Assembly.params_of f) others in
+            let other_headers = List.map (fun (_, f) -> Array.of_list (Assembly.params_of f)) others in
             List.iteri
               (fun i ((g : N.Generic_param.t), (_, bound)) ->
                 match (g.N.Generic_param.type_.N.Concept.node, bound) with
@@ -743,7 +743,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
                     let kind_repeated =
                       List.filter_map
                         (fun header ->
-                          match (List.nth header i).N.Generic_param.type_.N.Concept.node with
+                          match header.(i).N.Generic_param.type_.N.Concept.node with
                           | N.Concept.Kind k -> Some k
                           | N.Concept.Named _ -> None)
                         other_headers

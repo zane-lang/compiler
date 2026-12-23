@@ -88,10 +88,10 @@ members and names a completion offers.
 
 An identifier before the `.` of a declaration, `Box` in `Box.label
 String("box");` or `Shape` in `Shape.label String;`, is a use of the type or
-kind it names. A requirement also writes its kind where a type stands, as in
-`Int area(this Shape);`. There the checker makes a parameter that stands for
-the type satisfying the kind, and `Uses.stands_for_kind` makes each use of
-that parameter a use of the kind's declaration.
+kind it names. The requirement `Int area(this Shape);` also writes `Shape`,
+where a type stands. There the checker makes a parameter that stands for the
+type satisfying `Shape`, and `Uses.stands_for_kind` makes each use of that
+parameter a use of `Shape`'s declaration.
 
 **lsp-D6. A generic body that nothing instantiates is still answered.**
 Semantics types every generic verb's body once where it is declared, with
@@ -119,13 +119,13 @@ rename edits them all. Pass 1 records those declarations for the package
 itself and not for its instances. Several instances record the same use at the
 same span, and the server answers it once (`Features.uses_of_key`).
 
-The kind that a header names, `AppKind` above, is a use in every file too.
-The first file's header determines the parameter's kind, and
-`Assembly.package_params` compares the other files' headers with it by text,
-so a file may repeat `AppKind` without importing it. Pass 3 therefore resolves each repeated kind
-in the first file's scope (`Type_decls.resolve_headers`), which records the
-use and reports nothing: a rename of the kind edits every header, and the
-headers stay equal.
+`AppKind` in each file's header is a use of the kind `AppKind` too. The
+scope of the first file determines what `AppKind` names, and
+`Assembly.package_params` compares the other files' headers with the first by
+text, so a file may repeat `AppKind` without importing it. Pass 3 therefore
+resolves each repeated `AppKind` in the first file's scope
+(`Type_decls.resolve_headers`), which records the use and reports nothing: a
+rename of `AppKind` edits every header, and the headers stay equal.
 
 **lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last

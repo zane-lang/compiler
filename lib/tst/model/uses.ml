@@ -59,7 +59,7 @@ type t = {
   (* Every type and number parameter a use names. *)
   params : (int, Ty.param) Hashtbl.t;
   (* The parameters that stand for a declared kind in its requirements, by
-     id, each with the id of the kind's declaration. *)
+     id, each with the id of the `kind` declaration. *)
   kinds : (int, int) Hashtbl.t;
   (* The placeholder name a completion wrote, and what the check found
      where it was written. *)
@@ -84,9 +84,9 @@ let local t ?declaration ?(parameter = false) ?span (l : Nodes.Local.t) =
     add t ?declaration (Option.value span ~default:l.Nodes.Local.span) (Local l.Nodes.Local.id)
   end
 
-(* In a requirement, `this Shooter` names the kind `Shooter`, and the checker
-   makes a parameter for the type that satisfies the kind (generics.md
-   §3.11). A use of [p] is then a use of the kind's declaration, [decl]. *)
+(* In a requirement, `this Shooter` names a declared kind, and the checker
+   makes the parameter [p] for the type that satisfies `Shooter` (generics.md
+   §3.11). A use of [p] is then a use of [decl], which declares `Shooter`. *)
 let stands_for_kind t (p : Ty.param) decl = if t.recording then Hashtbl.replace t.kinds p.Ty.id decl
 
 let param t ?declaration span (p : Ty.param) =

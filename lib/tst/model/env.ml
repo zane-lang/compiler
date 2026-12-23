@@ -272,7 +272,7 @@ type names = {
    associated alias reached through one, `App.Params` in `import
    gui[App.Params] as g;`. [kind_written] holds the `AppKind` that its
    header or the alias's requirement writes, and the file that writes it, which pass 3
-   resolves; [kind_repeated] holds the copies of that kind in the headers of
+   resolves; [kind_repeated] holds the copies of `AppKind` in the headers of
    the package's other files; [reached] is the parameter and the alias's bare name. *)
 and header_param = {
   header_param : Ty.param;
