@@ -7,7 +7,8 @@
 /// `early` are not independent and are left alone. `wrapped` and `lagged` read
 /// their nodes through the `[]` verb of a container declared here, as a
 /// program reads `core`'s `List`. Arguments: the nodes, the lookups, and
-/// whether to walk a chain with a link out of range, which stops the program.
+/// which list has a link out of range, which stops the program: 0 for none, 1
+/// for the primitive list and 2 for the container.
 package interleaves;
 
 alias Int = @primitives$I64;
@@ -349,13 +350,17 @@ Unit main(out Out, runtime @capabilities$Arguments) {
 		@controlflow$branch(@operators$not(below(next, l)), {
 			next = Int(0);
 		});
-		@controlflow$branch(@operators$not(below(broken, Int(1))), {
-			@controlflow$branch(same(l, @operators$add(m, @operators$negate(Int(3)))), {
+		wrappedNext Int = next;
+		@controlflow$branch(same(l, @operators$add(m, @operators$negate(Int(3)))), {
+			@controlflow$branch(same(broken, Int(1)), {
 				next = @operators$add(m, Int(5));
+			});
+			@controlflow$branch(same(broken, Int(2)), {
+				wrappedNext = @operators$add(m, Int(5));
 			});
 		});
 		links!push(Link(l, next));
-		owned!push(Link(l, next));
+		owned!push(Link(l, wrappedNext));
 		heads!push(l);
 	}
 	out!say(String(count(nodes, root, keys, m)));

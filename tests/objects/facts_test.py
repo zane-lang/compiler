@@ -2,6 +2,7 @@
 (docs/design/lowering.md §9, "What LLVM is told")."""
 
 from pathlib import Path
+import itertools
 import os
 import platform
 import re
@@ -821,14 +822,17 @@ class FactsTests(unittest.TestCase):
                 outputs[name] += [run_program(exe, 33000, m, 0) for m in (63, 64, 3000)]
                 # No nodes: every walk has no trips; one or two: a trip or two.
                 outputs[name] += [run_program(exe, n, 1000, 0) for n in (0, 1, 2)]
-                for m in (30, 200):
-                    result = subprocess.run([str(exe), "300", str(m), "1"], capture_output=True, text=True, timeout=60)
-                    self.assertEqual((result.returncode, len(result.stdout.splitlines()), result.stderr),
-                                     (1, 6, "index out of range\n"), (name, m))
-                    failed[name, m] = result.stdout
-            for m in (30, 200):
-                self.assertEqual(failed["optimized", m], failed["plain", m])
-                self.assertEqual(failed["off", m], failed["plain", m])
+                # The bad link is in the primitive list, which the seventh
+                # loop walks first, or in the container, the twelfth.
+                for broken, lines in ((1, 6), (2, 11)):
+                    for m in (30, 200):
+                        result = subprocess.run([str(exe), "300", str(m), str(broken)], capture_output=True, text=True, timeout=60)
+                        self.assertEqual((result.returncode, len(result.stdout.splitlines()), result.stderr),
+                                         (1, lines, "index out of range\n"), (name, broken, m))
+                        failed[name, broken, m] = result.stdout
+            for broken, m in itertools.product((1, 2), (30, 200)):
+                self.assertEqual(failed["optimized", broken, m], failed["plain", broken, m])
+                self.assertEqual(failed["off", broken, m], failed["plain", broken, m])
             self.assertEqual(outputs["optimized"], outputs["plain"])
             self.assertEqual(outputs["off"], outputs["plain"])
             self.assertEqual(outputs["plain"][3], "8321\n848507\n33.2463888889926\n848507\n2\n0\n20922\n8321\n200\n678\n8321\n20922\n90988\n")
