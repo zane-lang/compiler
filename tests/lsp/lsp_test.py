@@ -810,6 +810,7 @@ Unit work(app App) {
 type Shelf = struct { item Item; }
 Shelf(item Item) => init{ item; }
 @primitives$I64 width(this Shelf) => @primitives$I64(count);
+kind Sized = Type;
 """
     SYNTHS = """package synths;
 
@@ -899,6 +900,124 @@ Unit main() { r$name(); return Unit(); }
         for library in (False, True):
             with self.subTest(library=library), self.rack(self.USES_TWO, library) as rack:
                 self.check_parameters(*rack)
+
+    def check_type_name(self, client, texts, name, new_name, keyword="kind"):
+        """Diagnostics, definition, references and rename of the kind or type
+        `name`, from each place that writes it."""
+        for path in texts:
+            client.open(path)
+        for path in texts:
+            self.assertFalse(client.diagnostics(path), path)
+        word = re.compile(rf"\b{name}\b")
+        written = {p: [position_of(t, t[m.start() :], 0) for m in word.finditer(t)] for p, t in texts.items()}
+        every = sorted((uri(p), *at) for p in texts for at in written[p])
+        [declared] = [(uri(p), *position_of(t, f"{keyword} {name}", offset=len(keyword) + 1)) for p, t in texts.items() if f"{keyword} {name}" in t]
+        places = lambda found: sorted((f["uri"], f["range"]["start"]["line"], f["range"]["start"]["character"]) for f in found)
+        for path in texts:
+            for at in written[path]:
+                with self.subTest(path=path.name, at=at):
+                    self.assertEqual(places(client.at("textDocument/definition", path, *at)), [declared])
+                    found = client.at("textDocument/references", path, *at, context={"includeDeclaration": True})
+                    self.assertEqual(places(found), every)
+                    changes = client.at("textDocument/rename", path, *at, newName=new_name)["changes"]
+                    edited = {p: apply_edits(t, changes.get(uri(p), [])) for p, t in texts.items()}
+                    self.assertEqual(edited, {p: word.sub(new_name, t) for p, t in texts.items()})
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_the_kind_of_a_parameter_is_used_in_every_header(self):
+        for app in (None, self.USES_ONE, self.USES_TWO):
+            for library in (True, False) if app else (True,):
+                with self.subTest(app=app, library=library), self.rack(app, library) as (client, texts, _, _):
+                    self.check_type_name(client, texts, "AppKind", "ProgramKind")
+
+    # Every declaration form that writes a kind of its package, or a type,
+    # before a `.` or where a type stands.
+    MEMBERS = """package rack[App Shape, slots @concepts$Int];
+
+alias Int = @primitives$I64;
+
+kind Shape = Type;
+Shape.label @primitives$String;
+Shape.twin Shape;
+alias Shape.Unit = Type;
+Int area(this Shape);
+Shape(n Int);
+Shape Shape.make(n Int);
+Shape +(a Shape, b Shape);
+T same(x T Shape) => x;
+
+type Box = struct { n Int; }
+Box(n Int) => init{ n; }
+Box.label @primitives$String("box");
+Box.twin Box(@primitives$I64(1));
+alias Box.Unit = Int;
+Int area(this Box) => this.n;
+Box Box.make(n Int) => Box(n);
+Box +(a Box, b Box) => a;
+Box again(b Box) => same(b);
+"""
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_member_or_requirement_uses_its_type_or_kind(self):
+        plain = self.MEMBERS.replace("[App Shape, slots @concepts$Int]", "")
+        verbs = "package rack;\n\nBox made() => Box.make(Box.twin.n);\n"
+        header = self.MEMBERS.split("\n")[0]
+        for one, two in ((plain, verbs), (self.MEMBERS, verbs.replace("package rack;", header))):
+            for name, keyword in (("Shape", "kind"), ("Box", "type")):
+                with self.subTest(header=two.split("\n")[0], name=name), self.rack(rack=one, verbs=two) as (client, texts, _, _):
+                    self.check_type_name(client, texts, name, "Renamed", keyword)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_member_in_an_instance_uses_its_type(self):
+        header = self.MEMBERS.split("\n")[0]
+        verbs = header + "\n\nBox made() => Box.make(Box.twin.n);\n"
+        app = (
+            "package app;\n\nimport rack[Dot, 4] as r;\n\nalias Int = @primitives$I64;\n\n"
+            "type Dot = struct { n Int; }\nDot(n Int) => init{ n; }\nDot.label @primitives$String(\"dot\");\n"
+            "Dot.twin Dot(@primitives$I64(1));\nalias Dot.Unit = Int;\nInt area(this Dot) => this.n;\n"
+            "Dot Dot.make(n Int) => Dot(n);\nDot +(a Dot, b Dot) => a;\n\n"
+            "@primitives$Unit main() { r$made(); return @primitives$Unit(); }\n"
+        )
+        for library in (True, False):
+            for name, keyword in (("Shape", "kind"), ("Box", "type"), ("Dot", "type")):
+                with self.subTest(library=library, name=name), self.rack(app, library, rack=self.MEMBERS, verbs=verbs) as (client, texts, _, _):
+                    self.check_type_name(client, texts, name, "Renamed", keyword)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_header_repeats_a_kind_that_its_file_does_not_import(self):
+        # Headers are compared by text, so the second file needs
+        # no import of `Sized`, and a rename still has to keep them equal.
+        header = "package rack[App Sized, slots @concepts$Int];\n\n"
+        one = header + "import shelf[App, slots]$Sized;\n\nApp keep(app App) => app;\n"
+        two = header + "App again(app App) => app;\n"
+        with self.rack(rack=one, verbs=two) as (client, texts, _, _):
+            self.check_type_name(client, texts, "Sized", "Measured")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_unknown_kind_is_reported_in_the_first_header_alone(self):
+        one, two = (t.replace("[App AppKind,", "[App Missing,") for t in (self.RACK, self.RACK_VERBS))
+        with self.rack(rack=one, verbs=two) as (client, _, first, second):
+            client.open(first)
+            client.open(second)
+            unknown = lambda path: [d for d in client.diagnostics(path) or [] if "Missing" in d["message"]]
+            self.assertEqual(len(unknown(first)), 1)
+            self.assertEqual(unknown(second), [])
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_rename_of_a_type_that_a_header_misuses_edits_every_header(self):
+        # `Box` is a type, not a kind, so the checker reports the first
+        # header. Each header still names `Box`, and a rename keeps them equal.
+        header = "package rack[App Box, slots @concepts$Int];\n\n"
+        one = header + "type Box = struct { n @primitives$I64; }\n"
+        two = header + "Box same(b Box) => b;\n"
+        with self.rack(rack=one, verbs=two) as (client, texts, first, second):
+            client.open(first)
+            client.open(second)
+            self.assertEqual(len(client.diagnostics(first)), 1)
+            self.assertFalse(client.diagnostics(second))
+            changes = client.at("textDocument/rename", second, *position_of(two, "Box"), newName="Crate")["changes"]
+            for path in (first, second):
+                self.assertEqual(apply_edits(texts[path], changes[uri(path)]), re.sub(r"\bBox\b", "Crate", texts[path]))
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_parameter_of_a_package_with_a_problem_is_not_renamed(self):

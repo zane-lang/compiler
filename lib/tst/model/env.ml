@@ -272,8 +272,14 @@ type names = {
    associated alias reached through one, `App.Params` in `import
    gui[App.Params] as g;`. [kind_written] holds the `AppKind` that its
    header or the alias's requirement writes, and the file that writes it, which pass 3
-   resolves; [reached] is the parameter and the alias's bare name. *)
-and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
+   resolves; [kind_repeated] holds the copies of `AppKind` in the headers of
+   the package's other files; [reached] is the parameter and the alias's bare name. *)
+and header_param = {
+  header_param : Ty.param;
+  kind_written : file * N.Kind.t;
+  kind_repeated : N.Kind.t list;
+  reached : (Ty.param * string) option;
+}
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of
@@ -777,7 +783,7 @@ module Core : sig
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
-  val quietly : 'c t -> ('c t -> 'a) -> 'a
+  val quietly : ?uses:Uses.t -> 'c t -> ('c t -> 'a) -> 'a
 
   (* The environment of the check that every fork and every check without
      requests around [env] was made from: what a package constant's value is
@@ -905,7 +911,9 @@ end = struct
      the outer fork's [per_check] as it was. Two forks of one [env] on two
      domains at once keep their own [per_check] too. A caller that keeps
      part of the fork's [per_check] reads it from the fork [f] is given
-     (Program passes on the uses of veiled values).
+     (Program passes on the uses of veiled values). A caller that wants the
+     names [f] resolves, without its diagnostics, passes its own [uses], and
+     the fork records them there ([Type_decls.resolve_headers]).
 
      The fork shares the rest of [env], each for its own reason:
      - [provenance] is where [f] runs, not what it produces: an error [f]
@@ -923,7 +931,7 @@ end = struct
        [without_requests]. A constant's value is typed in the [outermost]
        environment, so its diagnostics and the instances it requests are
        kept even when a fork reads the constant first. *)
-  let quietly env f = f { env with per_check = fresh_per_check (); outer = Some (outermost env) }
+  let quietly ?uses env f = f { env with per_check = fresh_per_check ?uses (); outer = Some (outermost env) }
 end
 
 include Core

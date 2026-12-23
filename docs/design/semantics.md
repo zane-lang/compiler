@@ -293,7 +293,9 @@ more. That group holds everything a check
 produces: its diagnostics, each with the place in a body it is about when
 it is reported at an instance's origin and marked when it is a use of a
 veiled value, the block arguments waiting for their call, and the uses it
-recorded, which a fork never records. A field added to the group
+recorded. A fork records no uses, except where its caller passes the record
+that the fork writes to: pass 3 resolves the copies of a package's header so,
+for their uses without their diagnostics (language-server.md lsp-D6). A field added to the group
 is reset by every speculative check. The fork shares the rest of `Env.t`, each
 part for its own reason:
 

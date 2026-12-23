@@ -58,6 +58,9 @@ type t = {
   parameters : (int, unit) Hashtbl.t;
   (* Every type and number parameter a use names. *)
   params : (int, Ty.param) Hashtbl.t;
+  (* The parameters that stand for a declared kind in its requirements, by
+     id, each with the id of the `kind` declaration. *)
+  kinds : (int, int) Hashtbl.t;
   (* The placeholder name a completion wrote, and what the check found
      where it was written. *)
   placeholder : string option;
@@ -65,7 +68,7 @@ type t = {
 }
 
 let create ?placeholder recording =
-  { recording; uses = []; locals = Hashtbl.create 64; parameters = Hashtbl.create 64; params = Hashtbl.create 16; placeholder; probes = [] }
+  { recording; uses = []; locals = Hashtbl.create 64; parameters = Hashtbl.create 64; params = Hashtbl.create 16; kinds = Hashtbl.create 16; placeholder; probes = [] }
 
 (* No span was written for a node the compiler made up, and nothing can be
    asked about it. *)
@@ -81,11 +84,18 @@ let local t ?declaration ?(parameter = false) ?span (l : Nodes.Local.t) =
     add t ?declaration (Option.value span ~default:l.Nodes.Local.span) (Local l.Nodes.Local.id)
   end
 
+(* In a requirement, `this Shooter` names a declared kind, and the checker
+   makes the parameter [p] for the type that satisfies `Shooter` (generics.md
+   §3.11). A use of [p] is then a use of [decl], which declares `Shooter`. *)
+let stands_for_kind t (p : Ty.param) decl = if t.recording then Hashtbl.replace t.kinds p.Ty.id decl
+
 let param t ?declaration span (p : Ty.param) =
-  if t.recording then begin
-    Hashtbl.replace t.params p.Ty.id p;
-    add t ?declaration span (Param p.Ty.id)
-  end
+  if t.recording then
+    match Hashtbl.find_opt t.kinds p.Ty.id with
+    | Some decl -> add t ?declaration span (Decl decl)
+    | None ->
+        Hashtbl.replace t.params p.Ty.id p;
+        add t ?declaration span (Param p.Ty.id)
 
 (* The use at [span] of a parameter that the checker found under [name] in
    a scope, standing for [arg] there. [generics] holds the generic parameters

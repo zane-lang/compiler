@@ -732,17 +732,27 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
           List.map (fun (f : Assembly.file) -> (new_file ~bound ~header ~package:p.id f.path, f)) p.files
         in
         (* Every file repeats the header (packages.md §2.4), so the first
-           file's header stands for all. *)
+           file's scope determines what every copy of a header names. *)
         (match files with
-        | (file, _) :: _ ->
-            List.iter2
-              (fun (g : N.Generic_param.t) (_, bound) ->
+        | (file, _) :: others ->
+            let other_headers = List.map (fun (_, f) -> Array.of_list (Assembly.params_of f)) others in
+            List.iteri
+              (fun i ((g : N.Generic_param.t), (_, bound)) ->
                 match (g.N.Generic_param.type_.N.Concept.node, bound) with
                 | N.Concept.Kind k, Ty.Type (Ty.Veiled header_param) ->
-                    tables.header_params := !(tables.header_params) @ [ { header_param; kind_written = (file, k); reached = None } ]
+                    let kind_repeated =
+                      List.filter_map
+                        (fun header ->
+                          match header.(i).N.Generic_param.type_.N.Concept.node with
+                          | N.Concept.Kind k -> Some k
+                          | N.Concept.Named _ -> None)
+                        other_headers
+                    in
+                    tables.header_params :=
+                      !(tables.header_params) @ [ { header_param; kind_written = (file, k); kind_repeated; reached = None } ]
                 (* Default: a number parameter has no kind to resolve. *)
                 | _ -> ())
-              p.params bound
+              (List.combine p.params bound)
         | [] -> ());
         register ~id:p.id ~declared:p.name ~imports:p.imports ~keyed:p.keyed ~is_root:p.is_root
           ~params:p.params ~instance_of:None files)
@@ -758,7 +768,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
       Env.fresh_param env ?of_package:p.Ty.of_package ~name:(p.Ty.name ^ "." ^ member) ~kind:Ty.Type_kind
         ~of_kind:Ty.Error_kind
     in
-    tables.header_params := !(tables.header_params) @ [ { header_param = made; kind_written; reached = Some (p, member) } ];
+    tables.header_params := !(tables.header_params) @ [ { header_param = made; kind_written; kind_repeated = []; reached = Some (p, member) } ];
     made
   in
   let arguments file args = Package_instances.arguments env ~reach file args in

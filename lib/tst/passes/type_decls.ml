@@ -987,7 +987,16 @@ let resolve_headers env () =
       h.header_param.Ty.of_kind <-
         (match h.reached with
         | None -> written_kind env (scope_of file) k
-        | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k)))
+        | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k));
+      (* Another file's copy of `AppKind` names what the first file's does,
+         whatever that other file imports, so it resolves in the first
+         file's scope, for the uses it records alone. It records them even
+         where it has a problem, as the first file's header does, which
+         reported the problem: a rename then edits every header alike. *)
+      List.iter
+        (fun copy ->
+          Env.quietly ~uses:(Env.uses env) env (fun quiet -> ignore (kind_expr quiet (scope_of file) copy)))
+        h.kind_repeated)
     (Names.header_params (Env.names env))
 
 let register env (tables : types) =
@@ -1649,7 +1658,7 @@ let check_alias_owners env () =
       match d.kind with
       | Type_decl { owner = Some o; _ } -> (
           match package_types env d.package o.N.Name.text with
-          | [ { kind = Type_decl { alias = false; _ }; _ } ] -> ()
+          | [ { kind = Type_decl { alias = false; _ }; id; _ } ] -> Uses.add (Env.uses env) o.N.Name.span (Uses.Decl id)
           (* Default: an alias, a kind, or no type of that name. *)
           | _ ->
               error env o.N.Name.span

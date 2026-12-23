@@ -876,6 +876,7 @@ let package_kinds env (d : decl) =
           in
           let tid = { Ty.package = k.package; name = name.N.Name.text } in
           let self = Env.fresh_param env ~name:name.N.Name.text ~kind:Ty.Type_kind ~of_kind:(Ty.Declared_kind (tid, inner)) in
+          Uses.stands_for_kind (Env.uses env) self k.id;
           Some (tid, self)
       (* Default: every other declaration declares no kind. *)
       | Type_decl _ | Constant _ | Constant_requirement _ | Alias_requirement _ | Verb _ | Enum_map _ -> None)
@@ -936,7 +937,9 @@ let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
    constant's own package (types.md §3.4). *)
 let constant_owner env (d : decl) (owner : N.Name.t) =
   match package_types env d.package owner.N.Name.text with
-  | [ { kind = Type_decl { alias = false; _ }; _ } ] -> Some { Ty.package = d.package; name = owner.N.Name.text }
+  | [ { kind = Type_decl { alias = false; _ }; id; _ } ] ->
+      Uses.add (Env.uses env) owner.N.Name.span (Uses.Decl id);
+      Some { Ty.package = d.package; name = owner.N.Name.text }
   (* Default: an alias, a kind, or no type of that name, a new declaration included. *)
   | _ ->
       error env owner.N.Name.span
@@ -982,6 +985,7 @@ let constant_requirement env (tables : verbs) ~required (d : decl) (owner : N.Na
             kind its package declares"
            (quote owner.N.Name.text))
   | Some (tid, self) ->
+      Uses.param (Env.uses env) owner.N.Name.span self;
       let bound = List.map (fun ((k : Ty.type_id), p) -> (k.Ty.name, Ty.Type (Ty.Param p))) kinds in
       let ty = Type_decls.resolve env (Type_decls.scope ~params:bound d.file) type_ in
       let member = name.N.Name.text in

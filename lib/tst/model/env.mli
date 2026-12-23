@@ -128,7 +128,12 @@ type names = {
   header_params : header_param list ref;
 }
 
-and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
+and header_param = {
+  header_param : Ty.param;
+  kind_written : file * N.Kind.t;
+  kind_repeated : N.Kind.t list;
+  reached : (Ty.param * string) option;
+}
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of
@@ -439,7 +444,7 @@ module Core : sig
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
-  val quietly : 'c t -> ('c t -> 'a) -> 'a
+  val quietly : ?uses:Uses.t -> 'c t -> ('c t -> 'a) -> 'a
   val outermost : 'c t -> 'c t
 end
 
@@ -475,7 +480,7 @@ val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int
 val interface : [> `Interfaces ] t -> string -> C_interface.t option
 val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
-val quietly : 'c t -> ('c t -> 'a) -> 'a
+val quietly : ?uses:Uses.t -> 'c t -> ('c t -> 'a) -> 'a
 val outermost : 'c t -> 'c t
 val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
