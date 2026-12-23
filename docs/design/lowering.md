@@ -1260,7 +1260,10 @@ test passing.
   moves into a fresh one. The span it leaves gives its pages back to the
   system a chunk at a time as the elements are copied out, all but its
   first page, which holds its mapping's header, and goes to no stack; its
-  addresses stay with the region until it drains. A span that is returned
+  addresses stay with the region until it drains. On Linux the span is first
+  marked `MADV_NOHUGEPAGE`: `khugepaged` may otherwise make a 2 MiB block
+  that has any page resident into a whole huge page, which brings back pages
+  already given. A span that is returned
   whole, by an end or an overwrite of its list, goes onto its size's stack
   with its pages, and a block past 1 MiB, grown into or copied, first takes
   such a span whose reservation holds the addresses a new one would get:

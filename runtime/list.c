@@ -44,12 +44,14 @@ static void zane_list_grow(zane_list *list, int64_t needed, int64_t stride)
    each of its pages given back to the system once its bytes are copied, and
    the rest of it after the last. Its first page holds its mapping's header,
    which stays until its region drains and gives back its addresses
-   (arena.c). Nothing takes the block again, so its region counts it no
-   longer. */
+   (arena.c). The block is kept out of huge pages first, so the system does
+   not bring back pages already given (zane_unhuge). Nothing takes the block
+   again, so its region counts it no longer. */
 static void zane_list_move_out(zane_mark *region, char *items, char *block, int64_t bytes) {
 	zane_mapping *m = (zane_mapping *)(block - ZANE_LINE);
 	uintptr_t page = zane_page_bytes();
 	char *given = (char *)m + page;
+	zane_unhuge((char *)m, m->size);
 	for (int64_t at = 0; at < bytes; at += ZANE_CHUNK) {
 		int64_t n = bytes - at < ZANE_CHUNK ? bytes - at : ZANE_CHUNK;
 		memcpy(items + at, block + at, (size_t)n);

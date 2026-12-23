@@ -182,10 +182,33 @@ static int given_back(char *at, size_t bytes) {
 	return kept == 0;
 }
 
+/* Whether the system leaves alone the pages given back from `at`, `bytes`
+   long. Linux's khugepaged may fill a 2 MiB block that has any page resident
+   up to a whole huge page, which brings back what was given.
+   `MADV_COLLAPSE` asks for the same at once, and is refused where the
+   runtime keeps the range out of huge pages. One page is touched first, as
+   a block with none is never filled. */
+static int stays_given(char *at, size_t bytes) {
+#ifdef __linux__
+#ifndef MADV_COLLAPSE
+#define MADV_COLLAPSE 25
+#endif
+	size_t huge = (size_t)2 << 20;
+	char *block = (char *)(((uintptr_t)at + huge - 1) & ~(huge - 1));
+	if (block + huge > at + bytes) return 0;
+	*(volatile char *)block = 1;
+	return madvise(block, huge, MADV_COLLAPSE) != 0;
+#else
+	(void)at;
+	(void)bytes;
+	return 1;
+#endif
+}
+
 /* A list that outgrows its block's reservation moves into a new one, and
    the pages of the block it left, all but the first, which holds the
    block's header, are given back at once rather than when its scope
-   drains. */
+   drains, and the system does not bring them back. */
 static void exercise_move_out(void) {
 	zane_mark *scope = zane_scope_enter(0);
 	zane_list *list = new_list(scope);
@@ -197,6 +220,7 @@ static void exercise_move_out(void) {
 	check(list->items != block && intact(list, FULL + 1));
 	/* The whole mapping past its header's page, its rounded tail too. */
 	check(given_back(header + page, ((zane_mapping *)header)->size - page));
+	check(stays_given(header + page, ((zane_mapping *)header)->size - page));
 	zane_scope_drain(scope);
 	check(zane_blocks() == 0);
 }

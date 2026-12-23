@@ -71,8 +71,10 @@ no reservation, so its first doubling moves it and the next does not. A
 list that outgrows its reservation moves into a new one, and every page of
 the block it left but the header's is given back at once, as the system
 reports it: `/proc/self/pagemap` on Linux, `mincore` on macOS, and
-`VirtualQuery` on Windows. On Linux, the one system that caps a process's
-addresses (`RLIMIT_AS`), a child process capped below what a reservation needs checks that
+`VirtualQuery` on Windows. On Linux, the system also refuses to fill a part
+of that block up to a whole huge page (`MADV_COLLAPSE`), as `khugepaged`
+could otherwise do in the background and bring the pages back. On Linux,
+the one system that caps a process's addresses (`RLIMIT_AS`), a child process capped below what a reservation needs checks that
 the list still grows, by moving, and returns every block; AddressSanitizer
 builds skip that child, as they skip `scalar_lists.c`'s budget. A list's
 block past 1 MiB that is ended while its scope is open, as an overwrite
