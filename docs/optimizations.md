@@ -1834,8 +1834,8 @@ again (`zane_reserve`).
   program's output"
 - **Effect:** not measured
 
-Prints go into the runtime's own buffer of stdio's size, flushed when full,
-at exit, and per line only when stdout is a terminal.
+Prints go into the runtime's own buffer of stdio's size, flushed when full
+and at exit, and at every print only when stdout is a terminal.
 
 ### Work-stealing pool and reused contexts
 

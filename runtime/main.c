@@ -29,8 +29,8 @@
    the fault handler can flush it with only async-signal-safe calls. It is
    the size stdio would give stdout: the block size `fstat` reports for it,
    or BUFSIZ. It is flushed when it fills and when the program ends, and,
-   when stdout is a terminal, at every print that writes a newline, as
-   stdio flushes a terminal's lines. Writers take the mutex, and touch the
+   when stdout is a terminal, at every print, so a prompt shows before the
+   program waits for its answer. Writers take the mutex, and touch the
    buffer only once they have claimed `busy`, from 0 (free) to 1. On the
    fault path, `zane_flush_output_in_fault` claims it from 0 to 2 without the
    mutex, so a writer that holds the mutex and has not claimed it yet has not
@@ -106,7 +106,6 @@ static void zane_out_release(void) {
 void zane_output(const char *bytes, size_t n) {
 	pthread_mutex_lock(&zane_out_lock);
 	zane_out_claim();
-	int line = zane_out_terminal && memchr(bytes, '\n', n) != NULL;
 	while (n > 0) {
 		size_t room = zane_out_size - zane_out_used, part = n < room ? n : room;
 		memcpy(zane_out + zane_out_used, bytes, part);
@@ -115,7 +114,8 @@ void zane_output(const char *bytes, size_t n) {
 		n -= part;
 		if (zane_out_used == zane_out_size) zane_out_flush();
 	}
-	if (line) zane_out_flush();
+	/* On a terminal each print shows at once, a prompt without a line break too. */
+	if (zane_out_terminal) zane_out_flush();
 	zane_out_release();
 }
 

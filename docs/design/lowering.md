@@ -1200,14 +1200,15 @@ test passing.
     runtime's own (`runtime/main.c`), never through stdio, so that the
     fault handler can flush it with only async-signal-safe calls. It has
     stdio's size for stdout, the block size `fstat` reports or `BUFSIZ`,
-    and flushes where stdio's would: when it fills and when the program
-    ends, and at every print that writes a newline when stdout is a
-    terminal, which the runtime asks once at startup. A mutex orders
-    ordinary writers, and an atomic `busy` flag grants the buffer: a
-    writer claims it from free to 1 after taking the mutex, and touches the
-    buffer only then. A failed write marks the output failed, and the
-    program then ends with status 1. The exit path, an index out of range,
-    a cycle of constants and `zane_broken` flush it first.
+    and is flushed when it fills, when the program ends, and, when stdout
+    is a terminal, at every print, so that a prompt without a line break
+    shows before the program waits for its answer. The runtime asks once at
+    startup whether stdout is a terminal. A mutex orders ordinary writers,
+    and an atomic `busy` flag grants the buffer: a writer claims it from
+    free to 1 after taking the mutex, and touches the buffer only then. A
+    failed write marks the output failed, and the program then ends with
+    status 1. The exit path, an index out of range, a cycle of constants
+    and `zane_broken` flush it first.
     - **From the fault handler.** A stop for a full machine stack, a
       range full of frames or a failed commit claims `busy` from free to 2
       without the mutex, and flushes only if that succeeds, so it loses at
