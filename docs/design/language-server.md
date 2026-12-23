@@ -102,14 +102,15 @@ placeholder (`Index.build`).
 
 A use of the package's own parameter, `App` in `package clap[App AppKind];`,
 names one target whichever check records it. In an instance's check, `App`
-stands for the concrete argument, so each file also keeps the parameters of its
+stands for the instance's argument, which is concrete or, in `plugingui[App]`,
+another package's parameter. So each file also keeps the parameters of its
 package's header by name (`Env.file.header`), an instance's file those of the
 package it is an instance of, and `Uses.parameter` records the parameter that
 the header declares. Every file of the package repeats the header, so the
 parameter is declared once per file: go to definition lists each header, and a
-rename edits them all. Pass 1 records those declarations for the package itself
-and not for its instances. Several instances record the same use at the same
-span, and the server answers it once (`Features.uses_of_key`).
+rename edits them all. Pass 1 records those declarations for the package
+itself and not for its instances. Several instances record the same use at the
+same span, and the server answers it once (`Features.uses_of_key`).
 
 **lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last
