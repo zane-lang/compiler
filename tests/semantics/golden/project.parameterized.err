@@ -1,0 +1,24 @@
+File "fixtures/project/lib/bridge/bridge.zn", line 10, characters 24-35:
+10 | Int veiled(app App) => app:level();
+   |                        ^^^^^^^^^^^
+Error: this applies the method `level` to a veiled value, whose type is the type parameter `App`, and its kind `Type` requires no method `level`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/project/lib/bridge/bridge.zn", line 11, characters 18-25:
+11 | Int unknown() => missing();
+   |                  ^^^^^^^
+Error: no function named `missing` is in scope
+File "fixtures/project/lib/bridge/bridge.zn", line 12, characters 16-48:
+12 | Int typed() => @primitives$String.escaped("no");
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this returns `@primitives$String`, and the verb returns `@primitives$I64`; `return` is not a coercion site, so a conversion is written out
+File "fixtures/project/lib/bridge/bridge.zn", line 14, characters 23-30:
+14 | type Gap = struct { v Missing; }
+   |                       ^^^^^^^
+Error: no type named `Missing` is in scope
+File "fixtures/project/lib/bridge/bridge.zn", line 17, characters 30-36:
+17 | type Boxed = struct { holder Holder; }
+   |                              ^^^^^^
+Error: the field `holder` of the value type `Boxed` has the type parameter `Holder`, whose kind `#Type` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
+File "fixtures/project/lib/header/header.zn", line 2, characters 20-25:
+2 | package header[App Thing];
+  |                    ^^^^^
+Error: `Thing` is not a kind: a type parameter's concept is `Type`, `#Type`, `@kinds$Either`, `@kinds$Equal` or a declared kind (generics.md §3.3)

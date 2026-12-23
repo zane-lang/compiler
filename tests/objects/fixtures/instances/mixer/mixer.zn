@@ -1,0 +1,16 @@
+/// A library that makes an instance of `rack` at a type of `tone`, and one
+/// at a type of its own.
+package mixer;
+
+import tone$Tone;
+import rack[Tone, 2] as tones;
+import rack[Knob, 2] as knobs;
+
+alias I64 = @primitives$I64;
+
+type Knob = struct { turn I64; }
+Knob(turn I64) => init{ turn; }
+I64 loudness(this Knob) => this.turn;
+
+I64 mixed() => @operators$add(tones$Pair(Tone(I64(1)), Tone(I64(2))):sum(I64(3)), tones$shelved());
+I64 turned() => @operators$add(knobs$Pair(Knob(I64(4)), Knob(I64(5))):sum(I64(2)), knobs$shelved());

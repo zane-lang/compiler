@@ -32,6 +32,21 @@ symbol as the start of a symbol version (`name@VERSION`), so a name holding
 one could not be exported from a shared library. `%` has no meaning to a
 linker, and no package name starts with it.
 
+An instance of a parameterized package (`packages.md` §2.6) is called by its
+home package with the instance's arguments, spelled as a type's are, and each
+declaration of the instance follows that name:
+
+```text
+clap[synth$Synth]$describe(%primitives$I64)
+store[%primitives$I64, 16]$capacity()
+```
+
+A version prefix stands before every package a symbol names, those among an
+instance's arguments included (`Symbol.package`), so in the object of a
+library `drum` that depends on `clap`, `drum`'s instance is called
+`v1.0%3f9a1c02b7e4d6a8%clap[!drum$Drum]`
+([`separate-compilation.md`](separate-compilation.md) sep-C5, sep-C6).
+
 ## Verbs
 
 A verb is called by its package, its name, and its parameter types. A
@@ -164,7 +179,9 @@ program value such as the console an entry point receives holds
 - A package constant's function and variables are named as "Variables and
   lambdas" describes. They are
   local to a program's object, and shared by every object of a library or a
-  stamped dependency that reads them
+  stamped dependency that reads them. So are the verbs, constants and
+  lambda-variables of an instance of a library's or a stamped dependency's
+  parameterized package
   ([`separate-compilation.md`](separate-compilation.md) sep-C4).
 - A program builds into one module ([`lowering.md`](lowering.md) low-L15), so
   every verb but `zane_main` is local to it: a verb's symbol is in the

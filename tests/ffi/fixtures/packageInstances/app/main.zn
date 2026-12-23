@@ -2,7 +2,9 @@
 /// bare argument, and the instances they import in turn (packages.md §2.6,
 /// §3.10). `clap[Drum]` and `gui[synth$Synth]` are imported plainly, so
 /// their members follow their full names, in values and in types. Each
-/// check prints its line when it holds.
+/// check prints its line when it holds. `voicesOf` below names `AppKind`
+/// through one instance and passes its value to the other's verb, since both
+/// instances share the one kind.
 package app;
 
 import synth;
@@ -24,6 +26,8 @@ Unit line(this Out, text String) mut {
 	return Unit();
 }
 
+Int voicesOf(app T s$AppKind) => clap[Drum]$voicesOf(app);
+
 Unit main(out Out) {
 	out!line(s$name());
 	out!line(clap[Drum]$name());
@@ -34,5 +38,6 @@ Unit main(out Out) {
 	w gui[synth$Synth]$Window = s$window();
 	@controlflow$branch(@operators$equal(w.width, Int(320)), { out!line(String.escaped("320 wide")); });
 	@controlflow$branch(@operators$equal(clap[Drum]$slots(), Int(16)), { out!line(String.escaped("16 slots")); });
+	@controlflow$branch(@operators$equal(voicesOf(synth$Synth(Int(1))), Int(8)), { out!line(String.escaped("8 voices again")); });
 	return Unit();
 }

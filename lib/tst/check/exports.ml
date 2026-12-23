@@ -88,6 +88,10 @@ let param env (t : Ty.t) =
    §4.7). *)
 let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
   let at = symbol.N.Name.span in
+  (* Where a parameterized package is checked as it is declared, a type that
+     holds one of its parameters crosses to C or not by the argument, so
+     each instance checks it (packages.md §8.2). *)
+  let known t = not (Foreign_decls.left_to_instances env t) in
   if not (is_c_identifier symbol.N.Name.text) then
     error env at
       (Cite.spec "packages.md" [ "8.2" ] @@ Printf.sprintf "%s is not a C identifier, and an exported lambda becomes the C function it names"
@@ -98,7 +102,7 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
         (Cite.spec "packages.md" [ "8.2" ] "an exported lambda declares no abort type: a host calls it, and no Zane caller handles its abort")
   | Ty.Verb f ->
       (match f.Ty.this_ with
-      | Some t when not (Foreign_decls.c_held env t) ->
+      | Some t when known t && not (Foreign_decls.c_held env t) ->
           error env at
             (Cite.spec "packages.md" [ "8.5" ] @@ Printf.sprintf
                "an exported lambda's subject is a C-held object, a reference struct or variant, and %s is not one"
@@ -107,12 +111,12 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
       List.iter
         (fun (p : Ty.t) ->
           match param env p with
-          | Refused ->
+          | Refused when known p ->
               error env at
                 (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
                    "an exported lambda takes what C passes a function value or a C-held object, and C passes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list of C-compatible elements, an array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T`"
                    (quote (Ty.to_string p)))
-          | Crossing | Borrowed | Ended -> ())
+          | Refused | Crossing | Borrowed | Ended -> ())
         f.Ty.params;
       let mut_subject = match f.Ty.this_ with Some t when f.Ty.is_mut -> Some (Ty.strip_mode t) | _ -> None in
       let viewed = Foreign_decls.holds_list env (Ty.strip_mode f.Ty.ret) in
@@ -122,7 +126,7 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
       if viewed && mut_subject = None then
         error env at
           (Cite.spec "packages.md" [ "8.2"; "8.5" ] "an exported lambda returns a value whose lists cross as views only when its subject is `this T mut`, whose top-level scope the value lives in")
-      else if not (owner || viewed || Foreign_decls.function_result env f.Ty.ret) then
+      else if not (owner || viewed || Foreign_decls.function_result env f.Ty.ret) && known f.Ty.ret then
         error env at
           (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
              "an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a value whose lists C reads as views, and C takes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, a list, or a C-compatible value type that holds one"

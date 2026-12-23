@@ -1,0 +1,4 @@
+/// A header entry that is no kind, in a package nothing imports.
+package header[App Thing];
+
+type Thing = struct { n @primitives$I64; }

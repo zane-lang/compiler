@@ -1,0 +1,5 @@
+/// A package that `outer` passes an associated alias of its parameter to.
+package pairs[Item Type];
+
+type Pair = struct { left Item; right Item; }
+Pair(left Item, right Item) => init{ left; right; }

@@ -201,6 +201,16 @@ has one copy of each, and the constant is made once whichever object reads it
 first. The library needs no initializer of its own: the program that links
 it makes the constant before `main`, or when it is first read.
 
+An instance of a parameterized package (`packages.md` §2.6) is shared the
+same way, whole: each of its verbs, its lambda-variables and its constants is
+emitted in every object that needs it, under the instance's name
+([`symbols.md`](symbols.md)). The object of the library that declares the
+package holds only the instances the library makes itself. A program's object
+keeps an instance local when the program's own project declares the
+parameterized package, since no other object can name that instance.
+`tests/objects/instances_test.py` links a library and a program that make
+the same instances, and counts one copy of each.
+
 On ELF and COFF each copy sits in a COMDAT of its own name. A COFF linker
 keeps one copy of a COMDAT and refuses a second plain definition as a
 duplicate, so without one two objects that make the same instance would not

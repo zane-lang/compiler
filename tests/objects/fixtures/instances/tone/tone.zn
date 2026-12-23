@@ -1,0 +1,6 @@
+/// A library whose type fills the parameter of `rack`.
+package tone;
+
+type Tone = struct { level @primitives$I64; }
+Tone(level @primitives$I64) => init{ level; }
+@primitives$I64 loudness(this Tone) => this.level;

@@ -87,9 +87,10 @@ type file = {
   (* The members an `import pkg$ hide [...]` leaves out, each with the
      package it leaves it out of (packages.md §3.3). *)
   hidden : (string, string) Hashtbl.t;
-  (* In a file of an instance of a parameterized package, each of the
-     package's parameters by name with the argument the instance fills it
-     with (packages.md §2.6); every scope of the file holds them. *)
+  (* In a file of a parameterized package, each of the package's parameters
+     by name, standing for itself: a type parameter as its veiled type
+     (packages.md §2.6). In a file of an instance, each with the argument the
+     instance fills it with. Every scope of the file holds them. *)
   bound : (string * Ty.arg) list;
 }
 
@@ -129,9 +130,11 @@ type package = {
      function is, and an import may bring it (packages.md §3.6). Each
      declaration of the name is bound to it. *)
   any_methods : (string, decl) Hashtbl.t;
-  (* A parameterized package's parameters (packages.md §2.6). Such a
-     package is a template: its declarations are filed and checked once
-     for each of its instances, never for itself. *)
+  (* A parameterized package's parameters (packages.md §2.6), and [] for any
+     other package, an instance included. A parameterized package is checked
+     as it is declared, with each parameter standing for itself, and once
+     more for each of its instances, which hold what the program runs
+     ([is_template]). *)
   params : N.Generic_param.t list;
   (* For an instance of a parameterized package, the package it is an
      instance of and its arguments. *)
@@ -258,7 +261,18 @@ type names = {
   packages : (string, package) Hashtbl.t;
   package_order : string list ref;
   decls : (int, decl) Hashtbl.t;
+  (* The type parameters of the parameterized packages' headers, and the
+     associated aliases that imports reach through them, in the order pass 1
+     made them. *)
+  header_params : header_param list ref;
 }
+
+(* A type parameter that pass 1 made for a package's header, or for an
+   associated alias reached through one, `App.Params` in `import
+   gui[App.Params] as g;`. [kind_written] is the kind its header or the
+   alias's requirement writes, in the file that writes it, which pass 3
+   resolves; [reached] is the parameter and the alias's bare name. *)
+and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of
@@ -395,6 +409,11 @@ type requests = {
 type chosen_form = Construction | Operation | Flipped
 type chosen = Declared_verb of Signature.owner | Requirement of Signature.t
 
+(* What a call chose, with the parameters in scope of the body that chose it,
+   each by its name and its id: the body's own type and number parameters, and
+   those of its parameterized package. *)
+type choice = { chosen_verb : chosen; chosen_params : (string * int) list }
+
 (* Pass 5 ([Program] and [Check]): the instance requests, while instances may
    be requested -- a generic verb that nothing instantiates is checked where
    it is declared without requests, and requests no instances -- and the
@@ -411,11 +430,12 @@ type instances = {
   defaults : Nodes.Defaults.t list ref;
   (* The spans of the `==` operators a generic body applies through
      `@kinds$Equal`'s requirement, what each call to a constructor, an
-     associated function or an operator chose in a generic body, by the
-     body's package and the call's form and span ([Chosen]), and the generic
-     declarations whose body was read for them ([Program.read_ahead]). *)
+     associated function or an operator chose in a generic body or in a
+     parameterized package, by the home package and the call's form and span
+     ([Chosen]), and the generic declarations whose body was read for them
+     ([Program.read_ahead]). *)
   equal_operators : (Span.t, unit) Hashtbl.t;
-  chosen : (string * chosen_form * Span.t, chosen) Hashtbl.t;
+  chosen : (string * chosen_form * Span.t, choice) Hashtbl.t;
   read_ahead : (int, unit) Hashtbl.t;
 }
 
@@ -450,6 +470,7 @@ module Names : sig
   val package_order : t -> string list
   val decl : t -> int -> decl
   val fold_decls : (int -> decl -> 'a -> 'a) -> t -> 'a -> 'a
+  val header_params : t -> header_param list
 end = struct
   type t = names
 
@@ -458,6 +479,7 @@ end = struct
   let package_order t = !(t.package_order)
   let decl t id = Hashtbl.find t.decls id
   let fold_decls f t acc = Hashtbl.fold f t.decls acc
+  let header_params t = !(t.header_params)
 end
 
 (* Pass 3 has run exactly when the view no longer holds the checks pass 3
@@ -570,7 +592,8 @@ let fresh_per_check ?(uses = Uses.create false) () =
 
 (* Each group's tables, empty except for the entries the intrinsic namespaces
    supply. *)
-let empty_names () = { packages = Hashtbl.create 16; package_order = ref []; decls = Hashtbl.create 256 }
+let empty_names () =
+  { packages = Hashtbl.create 16; package_order = ref []; decls = Hashtbl.create 256; header_params = ref [] }
 
 let empty_types () =
   let type_infos_by_id = Hashtbl.create 64 in
@@ -698,6 +721,10 @@ type typed = [ named | `Types ]
 type signed = [ typed | `Verbs | `Set_constant_types ]
 type all = [ signed | `Instances ]
 
+(* The identity of the home package of an instance, `clap` for
+   `clap[synth$Synth]`, or of the package itself when it is no instance. *)
+let home_of id = match String.index_opt id '[' with Some i -> String.sub id 0 i | None -> id
+
 module Core : sig
   type -'caps t
 
@@ -716,8 +743,9 @@ module Core : sig
   val set_constant_type : [> `Set_constant_types ] t -> int -> Ty.t -> unit
   val instances : [> `Instances ] t -> instances
 
-  (* Pass 5 closes its queue of instance requests before it checks the
-     generic verbs nothing instantiates. *)
+  (* [env] for a check whose result no program holds, as the check of a
+     generic body or a parameterized package where it is declared is: it
+     requests no instances, and what it types stays in tables of its own. *)
   val without_requests : ([> `Instances ] as 'c) t -> 'c t
   val reports : [> `Diagnostics ] t -> report list ref
 
@@ -740,7 +768,7 @@ module Core : sig
   val error_here : [> `Provenance | `Diagnostics ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
   val fresh_param :
-    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
+    ?of_package:string -> [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
 
@@ -749,6 +777,11 @@ module Core : sig
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
   val quietly : 'c t -> ('c t -> 'a) -> 'a
+
+  (* The environment of the check that every fork and every check without
+     requests around [env] was made from: what a package constant's value is
+     typed in, whichever check reads the constant first ([Constants]). *)
+  val outermost : 'c t -> 'c t
 end = struct
   (* The group slots are [None] until a [with_] function installs them, and
      the type parameter shows which are installed, so [group] never finds
@@ -773,8 +806,11 @@ end = struct
     types : Type_table.t option;
     verbs : verbs option;
     instances : instances option;
+    (* [None] in an environment no fork made. *)
+    outer : 'caps t option;
   }
 
+  let outermost env = Option.value ~default:env env.outer
   let group what = function
     | Some g -> g
     | None -> Diagnostic.bug ("the environment's " ^ what ^ " group is read before the pass that fills it")
@@ -796,19 +832,36 @@ end = struct
       types = None;
       verbs = None;
       instances = None;
+      outer = None;
     }
 
-  let with_names env names = { env with names = Some names }
-  let with_types env types = { env with types = Some types }
-  let with_verbs env verbs = { env with verbs = Some verbs }
-  let with_instances env instances = { env with instances = Some instances }
+  (* An environment gains a group, and a fork is never made of one that is
+     still to gain one, so each starts with no [outer]. *)
+  let with_names env names = { env with names = Some names; outer = None }
+  let with_types env types = { env with types = Some types; outer = None }
+  let with_verbs env verbs = { env with verbs = Some verbs; outer = None }
+  let with_instances env instances = { env with instances = Some instances; outer = None }
   let names env = Names.view (group "names" env.names)
   let types env = group "types" env.types
-  let types_defined env = { env with types = Some (Type_table.defined (types env)) }
+  let types_defined env = { env with types = Some (Type_table.defined (types env)); outer = None }
   let verbs env = Verbs.view (group "verbs" env.verbs)
   let set_constant_type env id ty = Hashtbl.replace (group "verbs" env.verbs).constant_types id ty
   let instances env = group "instances" env.instances
-  let without_requests env = { env with instances = Some { (instances env) with requests = None } }
+  (* The results of the subscripts such a check types record no instance, so
+     they stay out of the program's: a call the program makes types the
+     subscript again. *)
+  let without_requests env =
+    let shared = instances env in
+    let own =
+      {
+        shared with
+        requests = None;
+        checked = ref [];
+        defaults = ref [];
+        subscript_results = Hashtbl.copy shared.subscript_results;
+      }
+    in
+    { env with instances = Some own; outer = Some (outermost env) }
   let reports env = env.per_check.reports
   let diagnostics env = List.map (fun r -> r.diagnostic) !(env.per_check.reports)
   let uses env = env.per_check.uses
@@ -832,16 +885,14 @@ end = struct
   let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
   let fresh_decl_id env = Fresh.next env.counters.decl_ids
-  let fresh_param env ~name ~kind ~of_kind =
-    Ty.fresh_param env.counters.param_ids ~name ~kind ~of_kind
+  let fresh_param ?of_package env ~name ~kind ~of_kind =
+    Ty.fresh_param ?of_package env.counters.param_ids ~name ~kind ~of_kind
   let fresh_local_id env = Fresh.next env.counters.local_ids
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids
   (* An instance, `clap[synth$Synth]`, reads its home package's C
      interface, since it shares its home's files (packages.md §2.6). *)
-  let interface env pkg =
-    let home = match String.index_opt pkg '[' with Some i -> String.sub pkg 0 i | None -> pkg in
-    Hashtbl.find_opt env.interfaces home
+  let interface env pkg = Hashtbl.find_opt env.interfaces (home_of pkg)
   let constant_values env = env.constant_values
 
   (* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]
@@ -868,8 +919,10 @@ end = struct
        facts about the program, the same whichever check computes them: a
        constant [f] types keeps its type. In particular a fork requests
        instances when [env] does; a check that must request none runs with
-       [without_requests]. *)
-  let quietly env f = f { env with per_check = fresh_per_check () }
+       [without_requests]. A constant's value is typed in the [outermost]
+       environment, so its diagnostics and the instances it requests are
+       kept even when a fork reads the constant first. *)
+  let quietly env f = f { env with per_check = fresh_per_check (); outer = Some (outermost env) }
 end
 
 include Core
@@ -892,6 +945,18 @@ let create ?uses () =
 let in_instance env (i : Nodes.Instance.t) = within env i.Nodes.Instance.provenance
 
 let package env name = Names.package (names env) name
+
+(* Whether the package [name] is checked for its declarations alone, and
+   holds nothing the program runs: a parameterized package, whose
+   parameters stand for themselves, or an instance that such a package's
+   files import with parameters of their own, `gui[App]` in the files of
+   `clap` (packages.md §2.6). *)
+let is_template env name =
+  let p = package env name in
+  p.params <> [] || match p.instance_of with Some i -> List.exists Ty.arg_veiled i.args | None -> false
+
+(* The build's packages without its templates, in order. *)
+let program_packages env = List.filter (fun name -> not (is_template env name)) (Names.package_order (names env))
 
 (* The span of the parameter [name] of [pkg], or of its home when [pkg] is an
    instance: a name in scope in every file of the package (packages.md
@@ -1003,9 +1068,12 @@ let key_message key = function
 (* ---------------------------------------------------------------------- *)
 
 (* Whether another package may reach a declaration: every declaration except
-   those named with a leading `_` (packages.md §4.1). *)
+   those named with a leading `_` (packages.md §4.1). A kind a parameterized
+   package declares is one declaration of the package, which its instances
+   share, so each of them reaches it. *)
 let accessible ~from (d : decl) =
-  String.equal d.package from || not (is_private (decl_name d))
+  let home = match d.kind with Kind_decl _ -> home_of from | _ -> from in
+  String.equal d.package from || String.equal d.package home || not (is_private (decl_name d))
 
 let package_types env pkg name =
   Option.to_list (Hashtbl.find_opt (package env pkg).types name)

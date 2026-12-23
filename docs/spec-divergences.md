@@ -103,30 +103,6 @@ time has come up, so the spec may drop the rule instead.
 
 ---
 
-## 20. A parameterized package is checked only through its instances
-
-**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
-§2.6: a value whose type is a package parameter is a veiled value, reached
-only through the requirements of `AppKind` in `package clap[App
-AppKind];`, and a kind the package declares
-names none of its parameters, so it is the same in every instance. A build
-links one copy of each instance.
-
-**Compiler** — each instance is a package of its own, checked with its
-arguments in place of the parameters
-([`design/semantics.md`](design/semantics.md) sem-D15), so:
-
-- The package's own files are never checked under the veiled-value rules:
-  a body that calls a verb on a value of type `App` that `AppKind` does not
-  require is accepted when every instance's argument allows it, and a package that
-  no build imports is not checked at all.
-- A kind the package declares is filed once per instance, so
-  `clap[synth$Synth]$AppKind` and `clap[drum$Drum]$AppKind` are two kinds.
-- Each compilation that reaches an instance emits its code as local symbols,
-  so a program whose packages compile separately can hold more than one copy.
-
----
-
 ## 22. `core`'s range operations and sorts run on integers only
 
 **Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
@@ -269,8 +245,10 @@ a requirement of `B` that `A` declares under its own name, the next,
 which was §18, when the checker stopped accepting a veiled value where
 another type is expected, the next, which was §19, when the compiler
 implemented associated aliases, the next, which was §25, when the spec
-stated which output a stop inside a dynamic library writes out, and the
-last, which was §17, when the spec forbade what the compiler had refused.
+stated which output a stop inside a dynamic library writes out, the next,
+which was §17, when the spec forbade what the compiler had refused, and the
+last, which was §20, when the checker began checking a parameterized package
+where it is declared.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -680,3 +658,23 @@ last, which was §17, when the spec forbade what the compiler had refused.
   value, as the compiler refuses it
   ([`effects.md`](https://github.com/zane-lang/spec/blob/6e0b75d/spec/effects.md#56-explicit-compile-time-evaluation)
   §5.6, [`design/comptime.md`](design/comptime.md) ct-K2).
+
+- **A parameterized package was checked only through its instances.** The
+  spec makes a value whose type is a package's parameter a veiled value,
+  makes a kind the package declares the same in every instance, and has a
+  build link one copy of each instance
+  ([`packages.md`](https://github.com/zane-lang/spec/blob/0ae2095/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
+  §2.6,
+  [`dependencies.md`](https://github.com/zane-lang/spec/blob/0ae2095/spec/dependencies.md#61-placeholder-prefix-rewriting)
+  §6.1). The compiler checked each instance alone, with its arguments in
+  place of the parameters. So it accepted a body that uses a value of a
+  parameter's type in a way the parameter's kind does not allow, whenever
+  every instance's argument allowed that use, and it checked nothing of a
+  package that no import instantiates. It filed a kind once for each
+  instance, and it emitted an instance's code as symbols local to each
+  object. The checker now checks the package itself, with each parameter
+  veiled, and files its kinds once
+  ([`design/semantics.md`](design/semantics.md) sem-D15). Each object that
+  needs an instance now emits it under one name, as a copy the linker
+  merges ([`design/separate-compilation.md`](design/separate-compilation.md)
+  sep-C4).

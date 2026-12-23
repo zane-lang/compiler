@@ -47,8 +47,12 @@ type kind_expr =
    marked occurrence in a verb signature (generics.md §3.2). [id] is unique
    across the build, so the parameters of two verbs that both call their
    parameter `T` are never confused. [of_kind] is a type parameter's kind;
-   a number parameter's is [Value_kind] and is never read. *)
-type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
+   a number parameter's is [Value_kind] and is never read. [of_package] is
+   the parameterized package whose header declares the parameter
+   (packages.md §2.6), and [None] for every other parameter. Pass 1 makes a
+   package's parameters before any kind resolves, so pass 3 sets their
+   [of_kind] ([Type_decls.resolve_headers]) before it reads one. *)
+type param = { id : int; name : string; kind : kind; mutable of_kind : kind_expr; of_package : string option }
 
 type t =
   | Named of type_id * arg list
@@ -113,7 +117,7 @@ and verb = {
 (* A type parameter with the next id of [counter]. The intrinsic
    namespaces number theirs as Intrinsics loads, and a check numbers its
    own after [Intrinsics.last_param], through [Env.fresh_param]. *)
-let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind }
+let fresh_param ?of_package counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind; of_package }
 
 (* The namespace of `@kinds$Either` and `@kinds$Equal`, which the
    compiler provides beside `Type` and `#Type` (syntax.md §2.7, generics.md §3.3). *)
@@ -409,6 +413,21 @@ let arg_contains ~veiled = function Type t -> contains ~veiled t | Number _ -> f
 
 let contains_error = contains ~veiled:true
 let arg_contains_error = arg_contains ~veiled:true
+
+(* Whether [a] holds a veiled type or a number parameter: an argument that a
+   parameterized package's own check writes, where its parameters stand for
+   themselves (packages.md §2.6). *)
+let arg_veiled = function
+  | Type t ->
+      exists
+        (fun t ->
+          List.exists (function Number_param _ -> true | Known _ -> false) (numbers t)
+          || match t with
+             | Veiled _ -> true
+             | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Error -> false)
+        t
+  | Number (Number_param _) -> true
+  | Number (Known _) -> false
 
 (* Whether [t] holds the type of an expression that failed to type. A veiled
    parameter is not such a failure: a call can still resolve with it. *)

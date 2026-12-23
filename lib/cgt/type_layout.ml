@@ -272,7 +272,7 @@ let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
    ffi-F9), declared as a global another object defines. Its address is
    the capability's place (spec ffi.md §5.1). *)
 let capability_global st ~package symbol =
-  let global = st.stamp package ^ package ^ "$%c$" ^ symbol in
+  let global = Symbol.package st.stamp package ^ "$%c$" ^ symbol in
   if not (List.exists (fun (g : Global.t) -> g.Global.symbol = global) st.globals) then
     st.globals <-
       { Global.symbol = global; linkage = Linkage.Imported; ty = Nodes.Ty.I64; per_thread = false } :: st.globals;

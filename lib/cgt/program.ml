@@ -25,6 +25,13 @@ let rec laid_out (t : Tty.t) =
      type has a known layout only as a text or a list. *)
   | _ -> Types.is_text t || Types.is_list t
 
+(* Whether [p] is an instance of a parameterized package (packages.md §2.6).
+   Each object that needs an instance makes it, as each makes a generic
+   instance (separate-compilation.md sep-C4): no object exports it, and a
+   stamped dependency's objects may lack it, since they may be older than
+   its arguments. *)
+let is_instance p = not (String.equal (Tst.Assembly.home_of p) p)
+
 let func st (v : verb) : Func.t =
   let span = v.body.T.Block.span in
   st.next <- 0;
@@ -93,8 +100,10 @@ let func st (v : verb) : Func.t =
         if v.instance = [] then Linkage.Exported else Linkage.Shared
     | S.Package p when st.stamped p ->
         if v.instance = [] then Linkage.Imported else Linkage.Shared
+    | S.Package p when is_instance p && st.merges p -> Linkage.Shared
     | _ ->
-        if Hashtbl.mem st.exported v.key then Linkage.Exported
+        if Hashtbl.mem st.merged v.key then Linkage.Shared
+        else if Hashtbl.mem st.exported v.key then Linkage.Exported
         else if Hashtbl.mem st.imported v.key then Linkage.Imported
         else Linkage.Local
   in
@@ -143,15 +152,14 @@ let func st (v : verb) : Func.t =
    making the constant waits for it. A program's constants live as long as
    the program, as that region does, so nothing ends them. The constant is
    local to a program's object, and shared by every object of a library or a
-   stamped dependency that reads it, as a generic instance is. *)
+   stamped dependency that reads it, as a generic instance is, and so is a
+   constant of an instance of a library's or a dependency's package. *)
 let made st decl : Func.t =
   let c = Hashtbl.find st.constants decl in
   let span = c.value.T.Expr.span in
   st.next <- 0;
   st.current <- c.symbol;
-  let linkage =
-    if (not st.library) && not (st.stamped c.package) then Linkage.Local else Linkage.Shared
-  in
+  let linkage = if st.merges c.package then Linkage.Shared else Linkage.Local in
   let lowered = ty st span c.ty in
   let value = c.symbol ^ ".value" and state = c.symbol ^ ".state" in
   st.globals <-
@@ -510,18 +518,7 @@ let start_function st main span entry makes (funcs : Func.t list) =
    their own: a dependency's, and with [alone] every package of the project
    but the first (docs/design/separate-compilation.md sep-C3). *)
 let prepare ?(plugin = false) ?(alone = false) ~library ~import_bodies ~fixed_region ~program_write_backs (p : T.Program.t) =
-  (* A package's stamp is its home's: an instance of a parameterized
-     package carries its arguments after its home's identity, and they may
-     hold a `%` of their own (packages.md §2.6). *)
-  let stamp_of id =
-    let home = Tst.Assembly.home_of id in
-    match String.rindex_opt home '%' with Some i -> String.sub home 0 (i + 1) | None -> ""
-  in
-  (* An instance is made by each object that needs it, as a generic
-     instance is (separate-compilation.md sep-C4): no object exports it,
-     and no stamped dependency's objects hold it, since it was built before
-     its arguments existed. *)
-  let instance p = not (String.equal (Tst.Assembly.home_of p) p) in
+  let stamp_of = Tst.Assembly.stamp_of in
   let root = match p.T.Program.packages with r :: _ -> stamp_of r.T.Package.name | [] -> "" in
   let project p = String.equal (stamp_of p) root in
   let own =
@@ -529,9 +526,11 @@ let prepare ?(plugin = false) ?(alone = false) ~library ~import_bodies ~fixed_re
     | first :: _ when alone -> fun p -> String.equal (Tst.Assembly.home_of p) first.T.Package.name
     | _ -> project
   in
-  let exports p = library && own p && not (instance p) in
+  let elsewhere p = (not (own p)) && (stamp_of p <> "" || (alone && project p)) in
+  let exports p = library && own p && not (is_instance p) in
   let stamp p = if library && project p && root = "" then "!" else "" in
-  let stamped p = (not (own p)) && (stamp_of p <> "" || (alone && project p)) && not (instance p) in
+  let stamped p = elsewhere p && not (is_instance p) in
+  let merges p = library || elsewhere p in
   (* A program none of whose code spawns or makes a worker pool runs on one
      thread, so nothing writes back while the program reads (lowering.md
      §9). A library's code may run in a program that spawns. *)
@@ -540,7 +539,7 @@ let prepare ?(plugin = false) ?(alone = false) ~library ~import_bodies ~fixed_re
      (concurrency.md §4.7): a dynamic library's host, or a test package's C
      playing one. *)
   let exclusive = (not library) && (not plugin) && calls = [] && p.T.Program.exports = [] in
-  let st = create ~region:fixed_region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped in
+  let st = create ~region:fixed_region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped ~merges in
   st.places <- Some (Tst.States.of_program p);
   st.types <- p.T.Program.types;
   st.computes <- p.T.Program.comptime;
@@ -579,11 +578,13 @@ let prepare ?(plugin = false) ?(alone = false) ~library ~import_bodies ~fixed_re
         Hashtbl.replace st.maps decl (enum, entries);
         name_lambdas st (Symbol.ty ~stamp:st.stamp enum ^ "." ^ property) (Tst.Bodies.Entries entries)
     | Tst.Bodies.Constant { name; value; ty; export = _ } -> (
-        let owner = st.stamp pkg.T.Package.name ^ pkg.T.Package.name ^ "$" ^ name in
+        let package = pkg.T.Package.name in
+        let owner = Symbol.package st.stamp package ^ "$" ^ name in
         Hashtbl.replace st.constants decl { symbol = owner; package = pkg.T.Package.name; ty; value };
         match value.T.Expr.node with
         | T.Expr.Lambda { body; _ } ->
-            if st.stamped pkg.T.Package.name then Hashtbl.replace st.imported ("lambda " ^ owner) ();
+            if st.stamped package then Hashtbl.replace st.imported ("lambda " ^ owner) ();
+            if is_instance package && st.merges package then Hashtbl.replace st.merged ("lambda " ^ owner) ();
             st.lambdas <- (body, owner) :: st.lambdas;
             name_lambdas st owner (Tst.Bodies.Block body)
         (* Default: a constant other than a lambda names the lambdas in its value. *)

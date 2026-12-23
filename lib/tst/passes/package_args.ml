@@ -4,8 +4,7 @@
    the import, which records what each name resolves to, and each is held
    to its parameter: a type must satisfy a type parameter, under the
    requirements pass 4 has built, and a number fills a number parameter.
-   The header is read in the instance, since a header may name a kind its
-   package declares. *)
+   Pass 3 has resolved the header's kinds ([Type_decls.resolve_headers]). *)
 
 module Cite = Diagnostic.Cite
 
@@ -16,16 +15,12 @@ module N = Sst.Nodes
    parameter (generics.md §3.3). *)
 type parameter = Type_parameter of Ty.kind_expr | Number_parameter | Not_a_parameter
 
-let parameter env (file : file) (p : N.Generic_param.t) =
-  match p.N.Generic_param.type_.N.Concept.node with
-  | N.Concept.Kind k -> Type_parameter (Type_decls.written_kind env (Type_decls.scope_of file) k)
-  | N.Concept.Named n when Type_decls.is_integer_concept n -> Number_parameter
-  | N.Concept.Named n ->
-      error env n.N.Name_type.span
-        (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
-           "%s is neither a kind nor `@concepts$Int`; a package's header holds kinds and number parameters"
-           (quote (Type_decls.name_type_text n)));
-      Not_a_parameter
+let parameter (_, (own : Ty.arg)) =
+  match own with
+  | Ty.Type (Ty.Veiled p) -> Type_parameter p.Ty.of_kind
+  | Ty.Number _ -> Number_parameter
+  (* Default: an entry that is neither was reported with the header. *)
+  | Ty.Type _ -> Not_a_parameter
 
 (* Whether the argument fits its parameter; a misfit is reported. *)
 let check_argument env ~home (name, parameter) (written : N.Generic_arg.t) (arg : Ty.arg) =
@@ -57,19 +52,19 @@ let check_argument env ~home (name, parameter) (written : N.Generic_arg.t) (arg 
    fit. *)
 let check_use env (use : instance_use) =
   let instance = package env use.use_instance in
-  match (instance.instance_of, instance.files) with
-  | Some { home; _ }, file :: _ ->
+  match instance.instance_of with
+  | Some { home; _ } ->
       let template = package env home in
-      let names = List.map (fun (p : N.Generic_param.t) -> p.N.Generic_param.name.N.Name.text) template.params in
-      let parameters = List.map (parameter env file) template.params in
+      let own = match template.files with file :: _ -> file.bound | [] -> [] in
+      let names = List.map fst own and parameters = List.map parameter own in
       let args = List.map (Type_decls.generic_arg env (Type_decls.scope use.use_file)) use.written in
       List.for_all Fun.id
         (List.map2
            (fun ((name, parameter), written) arg -> check_argument env ~home:template.declared (name, parameter) written arg)
            (List.combine (List.combine names parameters) use.written)
            args)
-  (* Default: [Collect] records only uses of instances, which have files. *)
-  | _ -> true
+  (* [Collect] records only uses of instances. *)
+  | None -> true
 
 (* What the check reads of the environment (docs/design/semantics.md §3). *)
 type reads =

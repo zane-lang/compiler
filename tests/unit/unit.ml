@@ -281,7 +281,7 @@ let intrinsic_descriptions () =
 (* ---------------------------------------------------------------------- *)
 
 let type_layout () =
-  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
+  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) ~merges:(fun _ -> false) in
   let t = param "T" in
   st.State.types <- types_table [ ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false) ];
   let box = named "Box" ~args:[ Ty.Type float ] in
@@ -328,7 +328,7 @@ let type_layout () =
    semantics rejects, reaches lowering only by a bug; the walks over its
    members then stop at their depth limit instead of running forever. *)
 let growing_types () =
-  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
+  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) ~merges:(fun _ -> false) in
   let t = param "T" in
   let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   st.State.types <-

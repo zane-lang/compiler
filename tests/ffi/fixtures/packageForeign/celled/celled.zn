@@ -1,0 +1,11 @@
+/// A parameterized package whose foreign verb takes a struct that holds the
+/// package's parameter: each instance compares the struct with the C one,
+/// since the parameter alone has no C type.
+package celled[T Type];
+
+alias I64 = @primitives$I64;
+
+type Cell = struct { value T; }
+Cell(value T) => init{ value; }
+
+I64 read(cell Cell) foreign "celled_read";

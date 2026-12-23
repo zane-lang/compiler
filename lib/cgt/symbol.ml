@@ -32,12 +32,47 @@ let identity symbol =
 
 let unstamped : stamp = fun _ -> ""
 
+(* A package's name in a symbol: [id] with its prefix, and for an instance of
+   a parameterized package, `clap[synth$Synth]`, each package that its
+   arguments name with a prefix of its own (dependencies.md §6.1). So an
+   instance has one name in every object that emits it, once fetching has
+   rewritten the `!` of each. [id] is an instance's identity
+   (Tst.Package_instances.identity), where a package's name starts the
+   identity, or follows a `[` or a `, `, and ends before a `$` or a `[`. An
+   intrinsic namespace starts with `%`, and a number ends before a `,` or a
+   `]`; neither takes a prefix. *)
+let package (stamp : stamp) id =
+  let n = String.length id in
+  let buffer = Buffer.create (n + 32) in
+  let rec word i =
+    let rec ending j = if j < n && not (String.contains "$[], " id.[j]) then ending (j + 1) else j in
+    let j = ending i in
+    let name = String.sub id i (j - i) in
+    let named = name <> "" && name.[0] <> '%' && (j = n || id.[j] = '$' || id.[j] = '[') in
+    if named then Buffer.add_string buffer (stamp name);
+    Buffer.add_string buffer name;
+    rest j
+  and rest i =
+    if i < n then begin
+      Buffer.add_char buffer id.[i];
+      match id.[i] with
+      | '[' -> word (i + 1)
+      | ',' when i + 1 < n && id.[i + 1] = ' ' ->
+          Buffer.add_char buffer ' ';
+          word (i + 2)
+      (* Default: any other character continues a type's name or closes its arguments. *)
+      | _ -> rest (i + 1)
+    end
+  in
+  word 0;
+  Buffer.contents buffer
+
 (* A type's name: its package or namespace, its name, and its arguments,
    `geometry$List[%primitives$Int]`. A symbol only ever names a concrete type,
    so a parameter or an ill-typed spot reaching here is a bug in lowering. *)
 let rec ty_ stamp = function
-  | Tty.Named ({ Tty.package; name }, args) ->
-      stamp package ^ package ^ "$" ^ name ^ args_ stamp args
+  | Tty.Named ({ Tty.package = declaring; name }, args) ->
+      package stamp declaring ^ "$" ^ name ^ args_ stamp args
   | Tty.Intrinsic { namespace = ns; name; args } -> namespace ns ^ "$" ^ name ^ args_ stamp args
   | Tty.Reference t -> "&" ^ ty_ stamp t
   | Tty.Roaming t -> "^" ^ ty_ stamp t
@@ -114,7 +149,7 @@ let verb ?(stamp = unstamped) (s : S.t) (instance : (Tty.param * Tty.arg) list) 
         "{" ^ String.concat "; " (List.map entry s.S.params) ^ "}"
     | _ -> "(" ^ String.concat ", " (List.map param s.S.params) ^ ")"
   in
-  (match s.S.home with S.Package p -> stamp p ^ p | S.Namespace n -> namespace n)
+  (match s.S.home with S.Package p -> package stamp p | S.Namespace n -> namespace n)
   ^ "$" ^ verb_name s.S.name
   ^ args_ stamp (List.map snd instance)
   ^ params

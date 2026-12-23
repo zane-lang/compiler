@@ -1,0 +1,9 @@
+/// What `outer` passes its parameter on to.
+package inner[Item Loud];
+
+alias Int = @primitives$I64;
+
+kind Loud = Type;
+Int level(this Loud);
+
+Int read(item Item) => item:level();

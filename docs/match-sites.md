@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (173)
+### With a default arm (177)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -246,6 +246,7 @@ file against the code.
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `at_declaration` in `lib/tst/check/chosen.ml`
+- `record` in `lib/tst/check/chosen.ml`
 - `capabilities` in `lib/tst/check/constants.ml`
 - `without_capabilities` in `lib/tst/check/constants.ml`
 - `constructor_call` in `lib/tst/check/constructor_calls.ml`
@@ -311,6 +312,7 @@ file against the code.
 - `zip` in `lib/tst/model/ty.ml`
 - `distinct_step` in `lib/tst/model/types.ml`
 - `unroamed` in `lib/tst/model/types.ml`
+- `run` in `lib/tst/passes/collect.ml`
 - `instance` in `lib/tst/passes/entry_points.ml`
 - `resolve` in `lib/tst/passes/entry_points.ml`
 - `taken` in `lib/tst/passes/entry_points.ml`
@@ -321,6 +323,7 @@ file against the code.
 - `function_param` in `lib/tst/passes/foreign_decls.ml`
 - `handle_of` in `lib/tst/passes/foreign_decls.ml`
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
+- `parameter` in `lib/tst/passes/package_args.ml`
 - `head` in `lib/tst/passes/package_instances.ml`
 - `spell_ty` in `lib/tst/passes/package_instances.ml`
 - `at_instance` in `lib/tst/passes/requirements.ml`
@@ -360,6 +363,7 @@ file against the code.
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
 - `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
+- `check_same_in_every_instance` in `lib/tst/passes/verb_signatures.ml`
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
 - `opposite_sides` in `lib/tst/passes/verb_signatures.ml`
 - `requirement` in `lib/tst/passes/verb_signatures.ml`
@@ -367,7 +371,7 @@ file against the code.
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (36)
+### Without a default arm (37)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -378,6 +382,7 @@ file against the code.
 - `written_handles` in `lib/tst/check/places.ml`
 - `fits` in `lib/tst/index.ml`
 - `block_params` in `lib/tst/model/signature.ml`
+- `arg_veiled` in `lib/tst/model/ty.ml`
 - `canonical` in `lib/tst/model/ty.ml`
 - `compare_with` in `lib/tst/model/ty.ml`
 - `components` in `lib/tst/model/ty.ml`

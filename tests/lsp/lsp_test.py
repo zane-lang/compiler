@@ -684,6 +684,32 @@ class ParameterizedPackageTest(unittest.TestCase):
             finally:
                 client.close()
 
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_package_that_no_import_instantiates_answers_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            box, seed = root / "lib" / "box" / "box.zn", root / "lib" / "seed" / "seed.zn"
+            calling = self.BOX + "@primitives$I64 grown() => sprout();\n"
+            for path, text in ((box, calling), (seed, self.SEED)):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            flags = ["--no-root", "--package", f"box={box.parent}", "--package", f"seed={seed.parent}"]
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "lib/box/", "flags": flags}])
+                client.open(box)
+                self.assertFalse(client.diagnostics(box))
+                line, character = position_of(calling, "sprout()")
+                found = client.at("textDocument/definition", box, line, character)
+                self.assertTrue(found and found[0]["uri"] == uri(seed))
+                text = calling.replace("=> x;", "=> |")
+                line, character = position_of(text, "|")
+                client.change(box, text.replace("|", ""), version=5)
+                items = labels(client.at("textDocument/completion", box, line, character)["items"])
+                self.assertTrue({"keep", "sprout", "grown", "x"} <= items, items)
+            finally:
+                client.close()
+
     HELPERS = "package helpers[P Type];\n\nP tag(this T Type, p P) => p;\n"
     PAIRED = "package paired[U Type];\n\nimport helpers[U]$tag;\n\nU keep(x U) => x;\n"
     TWO = (

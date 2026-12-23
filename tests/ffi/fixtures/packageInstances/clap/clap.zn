@@ -16,6 +16,7 @@ alias AppKind.Params = Type;
 
 String name() => App.name;
 Int voices() => App.voiceCount;
+Int voicesOf(app T AppKind) => T.voiceCount;
 Int width() => g$open(Int(640)).width;
 Int slots() => store[App.Params, 16]$capacity();
 g$Window window() => g$open(Int(320));

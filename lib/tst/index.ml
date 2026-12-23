@@ -194,10 +194,18 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
       | None -> Option.iter (fun (kind, detail) -> add kind detail) (describe env d))
     (Env.names env) ();
   let files () = List.concat_map (fun name -> (package env name).files) (Names.package_order (Env.names env)) in
-  (* The file at [path]. A parameterized package and its instances share
-     their files; an instance's copy holds the filed declarations and the
-     read imports, and the template's holds neither. *)
-  let analyzed ~path (f : file) = String.equal f.path path && (package env f.package).params = [] in
+  (* The copy of the file at [path] that answers for it. A parameterized
+     package and each of its instances hold a copy of their own, whose
+     imports and scopes are read with that package's arguments: an
+     instance's copy answers when there is one, since the types it shows
+     are the program's, and otherwise the parameterized package's own. *)
+  let analyzed path =
+    let copies = List.filter (fun (f : file) -> String.equal f.path path) (files ()) in
+    let filled (f : file) = not (Env.is_template env f.package) in
+    match List.find_opt filled copies with
+    | Some f -> Some f
+    | None -> ( match copies with f :: _ -> Some f | [] -> None)
+  in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -244,7 +252,7 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     let imported =
       (* Each instance holds its own copy of the file, with the imports
          its arguments read: the probe's package picks the copy. *)
-      let mine (f : file) = analyzed ~path f && String.equal f.package package in
+      let mine (f : file) = String.equal f.path path && String.equal f.package package in
       match List.find_opt mine (files ()) with
       | None -> []
       | Some file ->
@@ -271,7 +279,7 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     | _ -> []
   in
   let in_scope ~path =
-    match List.find_opt (analyzed ~path) (files ()) with
+    match analyzed path with
     | None -> ([], [])
     | Some file ->
         let entry (d : decl) =

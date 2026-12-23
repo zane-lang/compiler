@@ -1,0 +1,27 @@
+/// `App` is only ever filled with `Synth`, which allows every use below, and
+/// `AppKind` requires none of the marked ones.
+package loose[App AppKind];
+
+alias Int = @primitives$I64;
+
+kind AppKind = Type;
+AppKind.level Int;
+Int level(this AppKind);
+
+type Kept = struct { app App; }
+Kept(app App) => init{ app; }
+
+/// Allowed: the constant and the method that `AppKind` requires.
+Int allowed(app App) => @operators$add(App.level, app:level());
+Int stored(this Kept) => this.app:level();
+
+Int method(app App) => app:hidden();
+Int field(app App) => app.volume;
+Int throughField(this Kept) => this.app.volume;
+Int constant() => App.secret;
+App built() => App(Int(1));
+App named() => App.quiet();
+App sum(a App, b App) => a + b;
+Int generic(x T Type, app App) => app:hidden();
+
+kept App = App.quiet();

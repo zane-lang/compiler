@@ -241,7 +241,7 @@ tags:
 
 | Pass | `reads` type | Tags |
 |---|---|---|
-| 1 and 2, Collect | `Collect.reads` | `Decl_ids`, `Diagnostics`, `Names`, `Uses` |
+| 1 and 2, Collect | `Collect.reads` | `Decl_ids`, `Diagnostics`, `Names`, `Param_ids`, `Uses` |
 | 3, Types | `Type_decls.reads` | `Diagnostics`, `Names`, `Param_ids`, `Types`, `Uses` |
 | 4, Signatures | `Verb_signatures.reads` | `Diagnostics`, `Interfaces`, `Names`, `Param_ids`, `Types`, `Uses`, `Verbs` |
 | 4, the C interface's declarations | `Foreign_decls.reads` | `Diagnostics`, `Interfaces`, `Names`, `Types`, `Verbs` |
@@ -1326,14 +1326,14 @@ The fourth question, what `core` declares, turned out not to be one. `core` is
 an ordinary package, so the compiler has no more need to know its declarations
 than any other package's, as sem-D3 states.
 
-**sem-D15. Each package instance is a package of its own, made in pass 2.**
-`packages.md` §2.6 makes every distinct argument list on a parameterized
-package name a package instance, and §3.10 has every import of one write the
-arguments in full. `Collect` files no declaration of a parameterized package
-itself. An import or export line whose arguments it can read creates the
-instance: `Package_instances.arguments` resolves each argument in the
+**sem-D15. A parameterized package is checked once where it is declared, and
+each of its instances is a package of its own, made in pass 2.** `packages.md`
+§2.6 makes every distinct argument list on a parameterized package name a
+package instance, and §3.10 has every import of one write the arguments in
+full. An import or export line whose arguments the compiler can read creates
+the instance: `Package_instances.arguments` resolves each argument in the
 importing file's scope, syntactically, so `synth$Synth`, a `@primitives$`
-type, a number, a parameter of the importing instance or an associated alias
+type, a number, a parameter of the importing package or an associated alias
 reached through one becomes a `Ty.arg`. The instance's id is the home's key
 followed by its arguments' spelling, `clap[synth$Synth]`, and two imports
 that spell the same arguments reach one instance. `Collect.instantiate`
@@ -1344,8 +1344,49 @@ scope, so the instance's declarations are filed and checked with the
 arguments in place of the parameters. Its imports are read afresh in the
 instance, which is how `import plugingui[App];` inside `clap[synth$Synth]`
 reaches `plugingui[synth$Synth]`. A chain of instances that returns to a
-home it passed through is a cycle, reported once among the templates by
-the ordinary import-cycle check.
+home it passed through is a cycle, reported once among the parameterized
+packages by the ordinary import-cycle check.
+
+The parameterized package's own files go through every pass too, under the
+home's key, with `bound` mapping each parameter to itself: a type parameter
+to `Ty.Veiled`, and a number parameter to `Ty.Number_param`
+(`Collect.own_params`). `Type_decls.resolve_headers` gives each parameter
+the kind the header writes. So sem-D12's rules for a veiled value hold for a
+value of type `App` in every declaration of the package, as they do for a
+value of a generic verb's parameter. An import in the package that passes
+its parameter on, `import plugingui[App];`, makes the instance
+`plugingui[App]`, whose argument is veiled; `App.Params` as an argument is a
+parameter of its own, of the kind that `AppKind`'s requirement names
+(`Package_instances.reached`). `Env.is_template` holds for the package
+itself and for every instance with a veiled argument. No declaration of
+either enters the program, which lists the package itself without
+declarations, so that a library may be built from a parameterized package
+alone. The passes after the check read `Env.program_packages`, which leaves
+both out.
+
+`Program.check_templates` checks the bodies and constants of each
+parameterized package before pass 5 checks any instance. For a package with
+an instance in the build, it reports only the uses of veiled values, and the
+instances report the rest, as sem-D12 has it for a generic verb; for any
+other package it reports every error. Passes 1 to 4 report the first error
+at each place in a parameterized package's files, which is the package's
+own, and leave out what the instances report there. Whether a struct that
+holds a parameter crosses into C depends on the argument, so the check of a
+foreign verb or an exported lambda leaves such a type to the instances
+(`Foreign_decls.left_to_instances`).
+
+`Chosen` records which verb each call in the package's bodies resolves to,
+and an instance's call runs that verb, so an overload that only the
+argument's type would select is never chosen.
+
+A kind that the package declares, and each of the kind's requirements, is
+filed once, in the home, and every instance's names hold that one
+declaration (`Collect.share_kinds`). So `clap[synth$Synth]$AppKind` and
+`clap[drum$Drum]$AppKind` are one kind, and a value whose type parameter has
+that kind passes to a verb of either instance. A requirement that names a
+parameter of the package, or a type the package declares, would differ
+between instances, and is an error
+(`Verb_signatures.check_same_in_every_instance`).
 
 The lines that write arguments wait in a queue until the other imports of
 every file are read. An argument may name a package another queued line
@@ -1369,19 +1410,21 @@ home's header: their number, a type for a kind and an integer for an
 argument keeps no declarations, and passes 3 and 4 run again, on fresh
 tables, without it: a report does not record which instance made it, and
 the misfit's reports in the files it shares with its home restate the
-misfit, while another instance's stand. A report in a template file is
-made once per instance that reaches it, so the checker keeps one per
-location and message: two instances' identical reports are one, and two
-different reports at one place both stand.
+misfit, while another instance's stand. In pass 5 and the analyses, a report
+in those files is made once per instance that reaches it, so the checker
+keeps one per location and message: two instances' identical reports are
+one, and two different reports at one place both stand.
 
 An instance belongs to its home: `Tst.Assembly.home_of` strips the
 arguments, so the stamp, the library and the C are the home's (`Env.interface`
 reads the home's interface, and the driver gives the home's C the glue of
 every instance's foreign verbs), and its symbols read
-`clap[synth$Synth]$describe(...)`. A compilation emits the code of every
-instance it reaches, a stamped dependency's included, since an instance
-is never in a dependency's object (`separate-compilation.md` sep-C1).
-For the same reason the dependency's object holds no glue for an
+`clap[synth$Synth]$describe(...)`, with a stamp before each package's name
+([`symbols.md`](symbols.md)). A compilation emits the code of every
+instance it reaches, a stamped dependency's included, since the dependency's
+object was built before the arguments were known, and the linker merges the
+copies (`separate-compilation.md` sep-C4).
+For the same reason the dependency's object may lack the glue for an
 instance's foreign verbs: the driver writes that glue in the consuming
 build, against the C names the object defines under the home's prefix,
 and keeps no retained module of the home's C while it does. Every build
@@ -1390,10 +1433,6 @@ COMDAT of its own where the target has COMDATs, as a generic instance is
 (`separate-compilation.md` sep-C4), and the linker keeps one copy. A header
 whose glue would hold a copy of private state the object's sources hold
 is refused instead, as for a source assembled apart (`ffi.md` ffi-F9).
-
-The template is checked only through its instances, which see concrete
-types, so the divergences file lists what this leaves out
-(`spec-divergences.md` §20).
 
 ---
 

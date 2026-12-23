@@ -300,10 +300,16 @@ type state = {
   exports : string -> bool;
   stamp : string -> string;
   stamped : string -> bool;
-  (* The lambda-variables other objects link against, and those a stamped
-     dependency's objects define, by verb key. *)
+  (* Whether another object may emit an instance of a package, or a package
+     constant, that this object emits too, so that the linker keeps one
+     copy of the two (sep-C4). *)
+  merges : string -> bool;
+  (* The lambda-variables other objects link against, those a stamped
+     dependency's objects define, and those of an instance that [merges],
+     by verb key. *)
   exported : (string, unit) Hashtbl.t;
   imported : (string, unit) Hashtbl.t;
+  merged : (string, unit) Hashtbl.t;
   (* The size of the main context's range of frames, which no value may
      outgrow (`--fixed-region`), and each layout whose size has been
      checked against it (Type_layout.ty). *)
@@ -351,7 +357,7 @@ type walk = {
 }
 
 (* A state that has reached nothing yet. *)
-let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
+let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped ~merges =
   {
     verbs = Hashtbl.create 64;
     types = Tst.Types.create (Hashtbl.create 1);
@@ -393,8 +399,10 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     exports;
     stamp;
     stamped;
+    merges;
     exported = Hashtbl.create 8;
     imported = Hashtbl.create 8;
+    merged = Hashtbl.create 8;
     region;
     sized = Hashtbl.create 64;
     orders = Hashtbl.create 64;
