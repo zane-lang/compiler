@@ -5521,6 +5521,20 @@
   (diff golden/reject.sharedState.ll.err reject.sharedState.ll.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/sourceExport))
+ (action
+  (with-stderr-to
+   reject.sourceExport.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check "--target" "x86_64-pc-windows-msvc" --package fixtures/reject/sourceExport)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.sourceExport.err reject.sourceExport.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/structSpans))
  (action
   (with-stderr-to

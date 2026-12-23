@@ -39,6 +39,10 @@ external definitions : string -> string list * bool = "zane_bitcode_definitions"
 
 (* What [bitcode]'s module uses without defining it. *)
 external declarations : string -> string list = "zane_bitcode_declarations"
+
+(* The COFF linker directives [bitcode]'s module gives its object, as an
+   object's `.drectve` section holds them. *)
+external directives : string -> string = "zane_bitcode_directives"
 external host_triple : unit -> string = "zane_host_triple"
 external triple_parts : string -> string * string * string * string = "zane_triple_parts"
 
