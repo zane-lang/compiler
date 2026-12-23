@@ -1340,7 +1340,8 @@ reached through one becomes a `Ty.arg`. The instance's id is the home's key
 followed by its arguments' spelling, `clap[synth$Synth]`, and two imports
 that spell the same arguments reach one instance. `Collect.instantiate`
 then makes a new `Env.file` for each of the home's files, sharing its SST,
-with `bound` mapping each header parameter to its argument;
+with `bound` mapping each header parameter to its argument, and `header`
+to the parameter itself, which the language server names (lsp-D6);
 `Type_decls.scope` and every body context add `bound` to the parameters in
 scope, so the instance's declarations are filed and checked with the
 arguments in place of the parameters. Its imports are read afresh in the

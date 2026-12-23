@@ -47,8 +47,17 @@ let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
     end
   in
   match d.N.Decl.node with
-  | N.Decl.Package { name; _ } ->
-      Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name)
+  | N.Decl.Package { name; params } ->
+      Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name);
+      (* Every file repeats the header (packages.md §2.4), so each file's
+         declares the parameters. An instance shares its home's files and
+         parameters, which the home declares. *)
+      if Option.is_none pkg.instance_of then
+        List.iter
+          (fun (g : N.Generic_param.t) ->
+            let name = g.N.Generic_param.name in
+            Option.iter (Uses.param (Env.uses env) ~declaration:true name.N.Name.span) (List.assoc_opt name.N.Name.text file.header))
+          params
   | N.Decl.Import _ -> ()
   | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None; owner = None })
   | N.Decl.ExportedVar { name; type_; value; symbol } ->
@@ -168,8 +177,18 @@ let own_params env ~package (params : N.Generic_param.t list) =
      not promise. *)
   List.rev (List.fold_left (fun made g -> own g :: made) [] params)
 
-let new_file ?(bound = []) ~package path =
-  { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16; hidden = Hashtbl.create 4; bound }
+(* The parameters that [bound], made by [own_params], binds. *)
+let header_of bound =
+  List.filter_map
+    (fun (name, (own : Ty.arg)) ->
+      match own with
+      | Ty.Type (Ty.Veiled p) | Ty.Number (Ty.Number_param p) -> Some (name, p)
+      (* Default: an entry that is neither a kind nor `@concepts$Int` made no parameter. *)
+      | _ -> None)
+    bound
+
+let new_file ~bound ~header ~package path =
+  { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16; hidden = Hashtbl.create 4; bound; header }
 
 (* ---------------------------------------------------------------------- *)
 (* Pass 2                                                                 *)
@@ -708,8 +727,9 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     List.map
       (fun (p : Assembly.package) ->
         let bound = own_params env ~package:p.id p.params in
+        let header = header_of bound in
         let files =
-          List.map (fun (f : Assembly.file) -> (new_file ~bound ~package:p.id f.path, f)) p.files
+          List.map (fun (f : Assembly.file) -> (new_file ~bound ~header ~package:p.id f.path, f)) p.files
         in
         (* Every file repeats the header (packages.md §2.4), so the first
            file's header stands for all. *)
@@ -764,9 +784,10 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
       let bound =
         List.combine (List.map (fun (p : N.Generic_param.t) -> p.N.Generic_param.name.N.Name.text) template.params) args
       in
+      let header = match template.files with file :: _ -> file.header | [] -> [] in
       let sources = List.find_map (fun (p : Assembly.package) -> if p.id = home then Some p.files else None) assembled in
       let files =
-        List.map (fun (f : Assembly.file) -> (new_file ~bound ~package:id f.path, f)) (Option.value ~default:[] sources)
+        List.map (fun (f : Assembly.file) -> (new_file ~bound ~header ~package:id f.path, f)) (Option.value ~default:[] sources)
       in
       let made =
         register ~id ~declared:template.declared ~imports:template.imports ~keyed:template.keyed ~is_root:false

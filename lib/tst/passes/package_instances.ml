@@ -10,6 +10,8 @@
    intrinsic type; an alias, read through to what it names; an associated
    alias reached through a type; a parameter of the importing package; a
    compile-time integer. Two spellings of one argument name one instance.
+   Each reading records the names it resolves ([Uses]), which is the only
+   record of the arguments a use site writes, `clap[Synth]$describe()`.
    Pass 4 resolves each argument again with the resolver, at the import, and
    checks whether it satisfies its parameter ([Package_args]).
 
@@ -91,9 +93,11 @@ let number span text =
   | Some n -> Ok (Ty.Number (Ty.Known n))
   | None -> Error (span, Printf.sprintf "%s is not a number this compiler can represent" (quote text))
 
-let number_ref span (file : file) (n : N.Name.t) =
+let number_ref env span (file : file) (n : N.Name.t) =
   match List.assoc_opt n.N.Name.text file.bound with
-  | Some (Ty.Number _ as number) -> Ok number
+  | Some (Ty.Number _ as number) ->
+      Uses.parameter (Env.uses env) ~header:file.header n.N.Name.span n.N.Name.text number;
+      Ok number
   | Some (Ty.Type _) -> Error (span, Printf.sprintf "%s is a type parameter, not a number" (quote n.N.Name.text))
   | None -> unsupported span (quote n.N.Name.text)
 
@@ -179,10 +183,13 @@ let rec declared env ~reading span (d : decl) (args : Ty.arg list) : (Ty.t, prob
   (* Default: a kind, a constant or a verb, a new declaration included, is no type. *)
   | _ -> Error (span, Printf.sprintf "%s is not a type" (quote (decl_name d)))
 
-(* The one accessible type [found] holds, as [what] spells it. *)
-and found_type env ~reading span what (found : decl list) args =
+(* The one accessible type [found] holds, as [what] spells it and [id]
+   names it. *)
+and found_type env ~reading span what (id : N.Name.t) (found : decl list) args =
   match found with
-  | d :: _ -> declared env ~reading span d args
+  | d :: _ ->
+      Uses.add (Env.uses env) id.N.Name.span (Uses.Decl d.id);
+      declared env ~reading span d args
   | [] -> Error (span, Printf.sprintf "no type named %s is in scope" (quote what))
 
 and head env ~reading (file : file) (name : N.Name_type.t) (args : Ty.arg list) : (Ty.t, problem) result =
@@ -191,17 +198,23 @@ and head env ~reading (file : file) (name : N.Name_type.t) (args : Ty.arg list) 
   | N.Name_type.Ident id -> (
       let text = id.N.Name.text in
       match (List.assoc_opt text file.bound, args) with
-      | Some (Ty.Type t), [] -> Ok t
+      | Some (Ty.Type t as arg), [] ->
+          Uses.parameter (Env.uses env) ~header:file.header id.N.Name.span text arg;
+          Ok t
       | Some (Ty.Type _), _ :: _ -> Error (span, Printf.sprintf "the parameter %s takes no type arguments" (quote text))
       | Some (Ty.Number _), _ -> Error (span, Printf.sprintf "%s is a number parameter, not a type" (quote text))
-      | None, _ -> found_type env ~reading span text (lookup_types env file text) args)
+      | None, _ -> found_type env ~reading span text id (lookup_types env file text) args)
   | N.Name_type.Qualified { package = q; args = written; ident } -> (
       let* found = qualified_in env ~reading file q written ident.N.Name.text ~members:(package_types env) in
-      match found with (pkg, _, reachable) -> found_type env ~reading span (pkg ^ "$" ^ ident.N.Name.text) reachable args)
+      let pkg, _, reachable = found in
+      Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);
+      found_type env ~reading span (pkg ^ "$" ^ ident.N.Name.text) ident reachable args)
   | N.Name_type.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in
       match (Intrinsic.concept_of ns text, Intrinsics.find_type ns text) with
-      | None, Some _ -> Ok (Ty.Intrinsic { namespace = ns; name = text; args })
+      | None, Some _ ->
+          Uses.add (Env.uses env) span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
+          Ok (Ty.Intrinsic { namespace = ns; name = text; args })
       | Some _, _ -> unsupported span (Printf.sprintf "the concept type %s" (quote ("@" ^ ns ^ "$" ^ text)))
       | None, None -> Error (span, Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text))))
   | N.Name_type.Member { owner; member } -> (
@@ -212,7 +225,9 @@ and head env ~reading (file : file) (name : N.Name_type.t) (args : Ty.arg list) 
       | Ty.Named (tid, _) -> (
           let qualified = tid.Ty.name ^ "." ^ member.N.Name.text in
           match package_types env tid.Ty.package qualified with
-          | d :: _ -> declared env ~reading span d args
+          | d :: _ ->
+              Uses.add (Env.uses env) member.N.Name.span (Uses.Decl d.id);
+              declared env ~reading span d args
           | [] ->
               Error
                 ( span,
@@ -280,7 +295,7 @@ and arg env ~reading (file : file) (a : N.Generic_arg.t) : (Ty.arg, problem) res
       let* t = type_ env ~reading file t in
       Ok (Ty.Type t)
   | N.Generic_arg.Number text -> number span text
-  | N.Generic_arg.NumberRef n -> number_ref span file n
+  | N.Generic_arg.NumberRef n -> number_ref env span file n
   | N.Generic_arg.Inferred _ | N.Generic_arg.Moded _ -> unsupported span "an introduction"
 
 (* An argument of an instance's full name, `clap[synth$Synth]$Instance`,
@@ -293,7 +308,7 @@ and instance_arg env ~reading (file : file) (a : N.Name_type.instance_arg) : (Ty
       let* t = head env ~reading file name args in
       Ok (Ty.Type t)
   | N.Name_type.Arg_number text -> number span text
-  | N.Name_type.Arg_number_ref n -> number_ref span file n
+  | N.Name_type.Arg_number_ref n -> number_ref env span file n
 
 (* The qualifier `q[args]` stands for in [file]: [q] with the arguments
    spelled as an instance's identity spells them, the key [Collect] files a

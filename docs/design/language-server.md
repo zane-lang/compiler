@@ -93,10 +93,23 @@ sem-D12). For a body that nothing instantiates, the declaration-site check
 records the uses, which are the server's for that body. For an instantiated
 body, the instances record the uses, and the declaration-site check records
 none, so no use is counted twice. The same holds for a parameterized
-package (sem-D15): its own check records the uses in its files when the build
-holds no instance of it, and the instances record them otherwise. A
+package (sem-D15). Passes 1 to 4 record the uses in its declarations for the
+package itself and for each instance. In pass 5 its own check records the uses
+in its bodies and constants when the build holds no instance of it, and the
+instances record them otherwise. A
 completion in such a file reads the names of the copy whose check met the
 placeholder (`Index.build`).
+
+A use of the package's own parameter, `App` in `package clap[App AppKind];`,
+names one target whichever check records it. In an instance's check, `App`
+stands for the concrete argument, so each file also keeps the parameters of its
+package's header by name (`Env.file.header`), an instance's file those of the
+package it is an instance of, and `Uses.parameter` records the parameter that
+the header declares. Every file of the package repeats the header, so the
+parameter is declared once per file: go to definition lists each header, and a
+rename edits them all. Pass 1 records those declarations for the package itself
+and not for its instances. Several instances record the same use at the same
+span, and the server answers it once (`Features.uses_of_key`).
 
 **lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last
@@ -168,7 +181,11 @@ another spelling keeps that spelling. The server refuses to rename:
 - to a name of the other case, since an identifier's case marks a type or a
   value (spec `lexical.md` §3);
 - while a build's last check failed, or while a use in a file that does not
-  parse has no place in the current text, since the edits could miss a use.
+  parse has no place in the current text, since the edits could miss a use;
+- a parameter of a parameterized package while a file of the package does not
+  parse, or while every build that holds the package reports a problem in its
+  files. Every file of the package may use the parameter, and where the
+  checker reports a construct, it may record none of the identifiers inside.
 
 A new name that clashes with another declaration is the next check's to
 report.

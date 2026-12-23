@@ -92,6 +92,7 @@ type file = {
      (packages.md §2.6). In a file of an instance, each with the argument the
      instance fills it with. Every scope of the file holds them. *)
   bound : (string * Ty.arg) list;
+  header : (string * Ty.param) list;
 }
 
 and bare = { from : string; member : string; at : Span.t }

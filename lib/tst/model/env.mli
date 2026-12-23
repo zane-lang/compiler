@@ -48,6 +48,11 @@ type file = {
   bare : (string, bare) Hashtbl.t;
   hidden : (string, string) Hashtbl.t;
   bound : (string * Ty.arg) list;
+  (* The parameters of the package's header, by name: in a file of an instance
+     too, where [bound] holds the arguments, these are the parameters of the
+     package it is an instance of, which the language server's index names
+     ([Uses.parameter]). *)
+  header : (string * Ty.param) list;
 }
 
 and bare = { from : string; member : string; at : Span.t }
