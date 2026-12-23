@@ -156,8 +156,8 @@ void zane_huge(char *base, size_t reserved, size_t from, size_t to) {
    whole huge page, zeros where pages were given back (`max_ptes_none`), so
    what one call gives back returns before the next. It leaves the huge pages
    already there as they are. Asked whatever `ZANE_HUGE` says, since a system
-   set to use huge pages everywhere refills ranges that never asked. A kernel
-   without huge pages refuses, and has nothing to refill. */
+   set to use huge pages everywhere refills ranges the runtime never marked.
+   A kernel without huge pages refuses, and has nothing to refill. */
 void zane_unhuge(char *base, size_t bytes) {
 #if defined(__linux__) && defined(MADV_NOHUGEPAGE)
 	madvise(base, bytes, MADV_NOHUGEPAGE);
