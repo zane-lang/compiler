@@ -563,6 +563,42 @@ let ranged_accesses body lists names =
 let ranged body lists names =
   if (not (Switches.get Switches.loop_ranges)) || lists = [] then [] else ranged_accesses body lists names
 
+(* [e] followed through the locals a loop's body binds ([facts]): one bound once by a [let],
+   or an expansion's result, stands for its value. Each step follows one
+   local, never both sides of a sum, so this takes time in proportion to
+   the chain; and it stops after [16] steps. *)
+let rec atom ?(depth = 0) f (e : Expr.t) =
+  if depth = 16 then e
+  else
+    match e.Expr.node with
+    | Expr.Local y -> (
+        match (Hashtbl.find_all f.assigns y, Hashtbl.find_opt f.lets y) with
+        | [], Some v -> atom ~depth:(depth + 1) f v
+        | [ _ ], None when Hashtbl.mem f.results y -> atom ~depth:(depth + 1) f (Hashtbl.find f.results y)
+        | _ -> e)
+    | Expr.Expand { result = Some r; _ } -> atom ~depth:(depth + 1) f { e with Expr.node = Expr.Local r }
+    (* Default: only a local and an expansion's result stand for another value; any other
+       expression is itself. *)
+    | _ -> e
+
+(* Whether [e] is a constant, bare or negated. *)
+let constant f (e : Expr.t) =
+  match (atom f e).Expr.node with
+  | Expr.Int _ -> true
+  (* Default: only a constant, bare or negated, is constant; any other expression is not. *)
+  | Expr.Flip v -> ( match (atom f v).Expr.node with Expr.Int _ -> true | _ -> false)
+  (* Default: only a constant, bare or negated, is constant; any other expression, a new node
+     included, is not. *)
+  | _ -> false
+
+(* [e] with a constant added on either side, as the other side. *)
+let past f (e : Expr.t) =
+  match (atom f e).Expr.node with
+  | Expr.Binary { op = Expr.Add; left; right } when constant f right -> Some (atom f left)
+  | Expr.Binary { op = Expr.Add; left; right } when constant f left -> Some (atom f right)
+  (* Default: only a sum with a constant side has a past value; any other expression has none. *)
+  | _ -> None
+
 (* Whether a loop's [body] reads or writes an element at an index it steps
    itself, apart from the loop's counter: a local the body assigns once, to
    itself plus a constant, with a constant added or not. Such an index
@@ -575,41 +611,6 @@ let ranged body lists names =
 let scans body =
   let f = facts body in
   let counter = Option.map fst (counter f body) in
-  (* [e] followed through the locals it names: one bound once by a [let],
-     or an expansion's result, stands for its value. Each step follows one
-     local, never both sides of a sum, so this takes time in proportion to
-     the chain; and it stops after [16] steps. *)
-  let rec atom depth (e : Expr.t) =
-    if depth = 16 then e
-    else
-      match e.Expr.node with
-      | Expr.Local y -> (
-          match (Hashtbl.find_all f.assigns y, Hashtbl.find_opt f.lets y) with
-          | [], Some v -> atom (depth + 1) v
-          | [ _ ], None when Hashtbl.mem f.results y -> atom (depth + 1) (Hashtbl.find f.results y)
-          | _ -> e)
-      | Expr.Expand { result = Some r; _ } -> atom (depth + 1) { e with Expr.node = Expr.Local r }
-      (* Default: only a local and an expansion's result stand for another value; any other
-         expression is itself. *)
-      | _ -> e
-  in
-  let constant (e : Expr.t) =
-    match (atom 0 e).Expr.node with
-    | Expr.Int _ -> true
-    (* Default: only a constant, bare or negated, is constant; any other expression is not. *)
-    | Expr.Flip v -> ( match (atom 0 v).Expr.node with Expr.Int _ -> true | _ -> false)
-    (* Default: only a constant, bare or negated, is constant; any other expression, a new node
-       included, is not. *)
-    | _ -> false
-  in
-  (* [e] with a constant added on either side, as the other side. *)
-  let past (e : Expr.t) =
-    match (atom 0 e).Expr.node with
-    | Expr.Binary { op = Expr.Add; left; right } when constant right -> Some (atom 0 left)
-    | Expr.Binary { op = Expr.Add; left; right } when constant left -> Some (atom 0 right)
-    (* Default: only a sum with a constant side has a past value; any other expression has none. *)
-    | _ -> None
-  in
   let steps y =
     Some y <> counter
     &&
@@ -617,16 +618,16 @@ let scans body =
     | [ ({ Expr.path = []; deref = false; _ }, value) ] when not (Hashtbl.mem f.defined y) -> (
         (* Default: only a step from the local's own past value steps the local; any other value
            does not. *)
-        match past value with Some { Expr.node = Expr.Local x; _ } -> x = y | _ -> false)
+        match past f value with Some { Expr.node = Expr.Local x; _ } -> x = y | _ -> false)
     | _ -> false
   in
   (* The index, a constant added to it or not, is a local [steps] holds. *)
   let index (e : Expr.t) =
-    let e = atom 0 e in
+    let e = atom f e in
     match e.Expr.node with
     | Expr.Local y -> steps y
     (* Default: only a local, or a sum of one and a constant, steps; any other index does not. *)
-    | _ -> ( match past e with Some { Expr.node = Expr.Local y; _ } -> steps y | _ -> false)
+    | _ -> ( match past f e with Some { Expr.node = Expr.Local y; _ } -> steps y | _ -> false)
   in
   Cgt.Traverse.exists_in body
     ~expr:(fun e ->
@@ -636,10 +637,134 @@ let scans body =
       | _ -> false)
     ~stat:(fun _ -> false)
 
+(* Whether computing [e] does nothing but give its value: arithmetic that
+   cannot stop the program, over constants, locals and members of them, and
+   a verb of such arithmetic expanded in place. *)
+let rec inert (e : Expr.t) =
+  match e.Expr.node with
+  | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Unit | Expr.Local _ -> true
+  | Expr.Binary { op = Expr.Add | Expr.Mul | Expr.Eq | Expr.Less; left; right } -> inert left && inert right
+  | Expr.Flip v | Expr.Convert v | Expr.Member { value = v; _ } -> inert v
+  | Expr.Record members -> List.for_all (fun (_, v) -> inert v) members
+  | Expr.Expand { label; body; result = Some r } -> List.for_all (settles label r) body
+  (* Default: any other expression, a new node included, may do more than give its value. *)
+  | _ -> false
+
+(* Whether a statement of the expansion [label] only works toward its result [r]. *)
+and settles label r = function
+  | Stat.Let { value; _ } -> inert value
+  | Stat.Assign { place = { Expr.local; deref = false; _ }; value } -> local = r && inert value
+  | Stat.Leave l -> l = label
+  (* Default: any other statement, a new one included, may do more. *)
+  | _ -> false
+
+(* The number of live reads of the local [x] in [body]. A read inside a [let]
+   of an [inert] value is live when a live read of that [let]'s local
+   exists, and any other read is live. `core`'s `loop` binds the
+   block's parameter this way, to the counter or to a sum of it, whether or
+   not the block reads its parameter. *)
+let live_reads x body =
+  (* Each read as its local with the [let] it goes into, if any. *)
+  let reads = ref [] in
+  let rec expr into (e : Expr.t) =
+    (match e.Expr.node with
+    | Expr.Local y | Expr.Address y -> reads := (y, into) :: !reads
+    (* Default: only a local and its address read a local directly; [expr_parts] reaches the
+       parts of any other expression. *)
+    | _ -> ());
+    let es, bodies = Cgt.Traverse.expr_parts e in
+    List.iter (expr into) es;
+    List.iter (List.iter (stat into)) bodies
+  and stat into s =
+    let into =
+      match (into, s) with
+      | None, Stat.Let { id; value } when inert value -> Some id
+      (* Default: only a [let] of an inert value outside another one starts a value that may go
+         unread. *)
+      | _ -> into
+    in
+    (match s with
+    | Stat.Assign { place = { Expr.local; deref = true; _ }; _ } -> reads := (local, into) :: !reads
+    (* Default: only an assignment through a local's address reads a local outside its expressions. *)
+    | _ -> ());
+    let es, bodies = Cgt.Traverse.stat_parts s in
+    List.iter (expr into) es;
+    List.iter (List.iter (stat into)) bodies
+  in
+  List.iter (stat None) body;
+  let into_of = Hashtbl.create 16 in
+  List.iter (fun (y, into) -> Hashtbl.add into_of y into) !reads;
+  (* Each [let] is settled once, so a chain of them takes linear time. *)
+  let known = Hashtbl.create 16 in
+  let rec live = function
+    | None -> true
+    | Some id -> (
+        match Hashtbl.find_opt known id with
+        | Some answer -> answer
+        | None ->
+            Hashtbl.replace known id false;
+            let answer = List.exists live (Hashtbl.find_all into_of id) in
+            Hashtbl.replace known id answer;
+            answer)
+  in
+  List.length (List.filter live (Hashtbl.find_all into_of x))
+
+(* Whether [e] reads or writes a list's or an array's element, whose
+   check IRCE may take out of a loop. *)
+let indexes (e : Expr.t) =
+  match e.Expr.node with
+  | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> true
+  (* Default: only a read of a list's or an array's element has a check IRCE can take out of a loop;
+     any other node, a new one included, has none. *)
+  | _ -> false
+
+(* Whether [body] reads or writes an element at an index it loads from a
+   field, with a constant added or not. An index loaded from another
+   element, as `nodes[queue[mid]]`'s is, moves as that list's values do. *)
+let loads_index f body =
+  let rec loaded (e : Expr.t) =
+    match e.Expr.node with
+    | Expr.Deref p ->
+        not (Cgt.Traverse.exists_in [ Stat.Eval (atom f p) ] ~expr:indexes ~stat:(fun _ -> false))
+    | Expr.Convert v -> loaded (atom f v)
+    (* Default: only a [Deref], converted or not, loads a field; any other expression does not. *)
+    | _ -> false
+  in
+  Cgt.Traverse.exists_in body
+    ~expr:(fun e ->
+      match e.Expr.node with
+      | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; args = _ :: i :: _ } ->
+          loaded (atom f i) || Option.fold ~none:false ~some:loaded (past f i)
+      (* Default: only an element read has an index; any other expression has none. *)
+      | _ -> false)
+    ~stat:(fun _ -> false)
+
+(* Whether the counter's own step is the only live read ([live_reads]) of
+   the loop's counter in [body], and [body] reads or writes an
+   element at an index it loads from a field: a `loop` that stands for a
+   `while`, as `loop(bound) { (i); ... }` whose exit is a `return` on what
+   it reads and whose `i` nothing reads. A method the
+   loop calls steps the index, as a tokenizer's `advance()` does, which [scans]
+   cannot see, and the count is only a ceiling: IRCE's split of the loop
+   costs its setup on every entry for a loop that usually runs once or
+   twice, and makes a small function that holds the loop too large for LLVM
+   to inline. An index the loop keeps in a local is [scans]' to judge: a
+   binary search's middle, a heap's sift and a hash probe that wraps round
+   do not move by a constant, so IRCE leaves their loops whole, and a
+   weight only changes how LLVM lays them out (LangArena's
+   Compress::ArithDecode, whose binary search takes 8 of its 9 passes, was
+   11% slower weighted). *)
+let idle_counter body =
+  let f = facts body in
+  match counter f body with
+  | Some (x, _) -> live_reads x body <= 1 && loads_index f body
+  | None -> false
+
 (* Whether a loop with [body] is a search, which an optimized build weights
    as going round 4 times (Emit.short_trips) so IRCE leaves it whole: it
    can leave early, holds no loop, and reads or writes an element at an
-   index it steps by a constant itself, apart from its counter ([scans]).
+   index it steps by a constant itself, apart from its counter ([scans]), or
+   at one a method it calls steps ([idle_counter]).
    Its count is then only a ceiling, as `core`'s `to` with a `return` or
    `guard` in it has (spec control-flow.md §3.5), and it usually stops long
    before. Unweighted, IRCE split it on LLVM's guess, and the split's
@@ -655,35 +780,6 @@ let scans body =
    around another may go round many times between the inner loop's exits.
    Unlike a versioned loop's short copy, a search still reads ahead
    (Lookahead). *)
-(* Whether the loop's counter is read nowhere in [body] but by its own
-   step, and [body] reads or writes an element, as in a `loop` that stands
-   for a `while` (`loop(start, bound) { (i); ... }` whose exit is a `return`
-   on what it reads). Its index, if any, steps elsewhere (a field a called method
-   moves, as a tokenizer's `advance()` does), which [scans] cannot see, and
-   its count is only a ceiling: IRCE's split of it costs its setup on every
-   entry for a loop that usually runs once or twice. A loop that reads no
-   element has no check to split, and weighting it only moves its layout
-   (`floats`, above). *)
-let idle_counter body =
-  let f = facts body in
-  match counter f body with
-  | Some (x, _) ->
-      let uses = ref 0 in
-      Cgt.Traverse.walk_stats
-        (* Default: only a local and an address of the counter count as uses; any other expression
-           counts none. *)
-        (fun e -> match e.Expr.node with Expr.Local y | Expr.Address y when y = x -> incr uses | _ -> ())
-        ignore body;
-      !uses <= 1
-      && Cgt.Traverse.exists_in body
-           ~expr:(fun e ->
-             match e.Expr.node with
-             | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> true
-             (* Default: only an element read reads an element; any other expression does not. *)
-             | _ -> false)
-           ~stat:(fun _ -> false)
-  | None -> false
-
 let searches body =
   Cgt.Traverse.leaves body
   (* Default: only [Repeat] and [While] are loops; any other statement is not. *)

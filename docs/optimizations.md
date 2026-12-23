@@ -947,7 +947,8 @@ runs only one to four times is unrolled four times for nothing.
 - **Builds:** optimized only (and tier 1)
 - **Where:** `lib/codegen/passes.ml` (`optimized`),
   `lib/llvm/config/discover.ml`, `lib/codegen/loop_copies.ml`
-  (`versioned`), `lib/codegen/emit_runtime.ml` (`count_field`)
+  (`versioned`), `lib/codegen/loop_shapes.ml` (`searches`),
+  `lib/codegen/emit_runtime.ml` (`count_field`)
 - **Design:** [`design/lowering.md`](design/lowering.md) §9, "The passes"
 - **Effect:** the particle simulation of
   [zane-lang/compiler#292](https://github.com/zane-lang/compiler/issues/292):
@@ -974,10 +975,12 @@ is a search whose count is a
 ceiling, so it is weighted as going round 4 times and left whole: a
 quicksort's partition scans stop after an element or two, and IRCE's split
 cost each one about 25 instructions of setup. So is a loop whose counter
-is read nowhere but by its own step and that reads or writes an element, a
-`to` over a ceiling standing for a `while`, whose index a method it calls
-moves (`tests/perf` `cursor`, a whitespace skip, takes 10% more estimated
-cycles optimized split). Any other loop
+nothing uses but the counter's own step and that reads or writes an element
+at an index it loads from a field, a `loop` over a ceiling standing for a
+`while`, whose index a method it calls moves (`tests/perf` `cursor`, a
+whitespace skip, takes 10% more estimated cycles optimized split, and
+`skips`, a parser whose methods LLVM inlines such a skip into, 36% more). A
+block parameter the block never reads does not use the counter. Any other loop
 emitted once has no weights, and IRCE splits it on LLVM's guess; its main
 loop stays a loop rather than a `memmove` call (below, "Element copy loops
 kept as loops"; [`design/lowering.md`](design/lowering.md) §9, "The

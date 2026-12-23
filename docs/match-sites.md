@@ -408,7 +408,7 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (105)
+### With a default arm (110)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
@@ -459,23 +459,28 @@ file against the code.
 - `resolve` in `lib/codegen/lookahead.ml`
 - `targets` in `lib/codegen/lookahead.ml`
 - `count_call_sites` in `lib/codegen/loop_copies.ml`
-- `indexes` in `lib/codegen/loop_copies.ml`
 - `unrolled` in `lib/codegen/loop_copies.ml`
 - `versioned` in `lib/codegen/loop_copies.ml`
 - `affine` in `lib/codegen/loop_shapes.ml`
 - `around` in `lib/codegen/loop_shapes.ml`
+- `atom` in `lib/codegen/loop_shapes.ml`
+- `constant` in `lib/codegen/loop_shapes.ml`
 - `counter` in `lib/codegen/loop_shapes.ml`
 - `depth` in `lib/codegen/loop_shapes.ml`
 - `element` in `lib/codegen/loop_shapes.ml`
 - `facts` in `lib/codegen/loop_shapes.ml`
 - `fresh_list` in `lib/codegen/loop_shapes.ml`
-- `idle_counter` in `lib/codegen/loop_shapes.ml`
+- `indexes` in `lib/codegen/loop_shapes.ml`
+- `inert` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
+- `live_reads` in `lib/codegen/loop_shapes.ml`
+- `loads_index` in `lib/codegen/loop_shapes.ml`
 - `looped_pushes` in `lib/codegen/loop_shapes.ml`
 - `may_grow` in `lib/codegen/loop_shapes.ml`
 - `members_only` in `lib/codegen/loop_shapes.ml`
 - `names` in `lib/codegen/loop_shapes.ml`
 - `own_lists` in `lib/codegen/loop_shapes.ml`
+- `past` in `lib/codegen/loop_shapes.ml`
 - `push_of` in `lib/codegen/loop_shapes.ml`
 - `ranged_accesses` in `lib/codegen/loop_shapes.ml`
 - `scans` in `lib/codegen/loop_shapes.ml`
@@ -536,7 +541,7 @@ file against the code.
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (71)
+### With a default arm (73)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `calls` in `lib/cgt/memo.ml`
@@ -577,6 +582,7 @@ file against the code.
 - `counter` in `lib/codegen/loop_shapes.ml`
 - `facts` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
+- `live_reads` in `lib/codegen/loop_shapes.ml`
 - `looped_pushes` in `lib/codegen/loop_shapes.ml`
 - `may_grow` in `lib/codegen/loop_shapes.ml`
 - `names` in `lib/codegen/loop_shapes.ml`
@@ -584,6 +590,7 @@ file against the code.
 - `push_of` in `lib/codegen/loop_shapes.ml`
 - `runs` in `lib/codegen/loop_shapes.ml`
 - `searches` in `lib/codegen/loop_shapes.ml`
+- `settles` in `lib/codegen/loop_shapes.ml`
 - `pool_locals` in `lib/codegen/pool_cache.ml`
 - `stat` in `lib/optimize/eval.ml`
 - `weigh` in `lib/optimize/eval.ml`

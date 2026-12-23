@@ -197,10 +197,28 @@ let searches () =
     (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; body = [] }; up ]));
   check "nor one whose index jumps while it reads its counter"
     (not (searches [ read (local 5); read (local 7); leave; set 5 (local 6) ]));
-  check "a scan whose counter only steps is a search however its index moves"
-    (searches [ read (local 5); leave; set 5 (local 6) ]);
-  check "but not a loop whose counter only steps and that reads no element"
-    (not (searches [ leave; set 5 (local 6) ]))
+  (* A field of the subject, which a method the loop calls moves. *)
+  let field = e (C.Expr.Deref (local 6)) C.Ty.I64 in
+  check "a loop whose counter only steps and whose index is loaded from a field is a search" (searches [ read field; leave ]);
+  check "with a constant added to the index too" (searches [ read (add field (int 1L)); leave ]);
+  check "but not one whose index is a local that jumps, which IRCE cannot use"
+    (not (searches [ read (local 5); leave; set 5 (local 6) ]));
+  let item = e (C.Expr.Deref (e (C.Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ local 1; local 5; int 8L ] }) C.Ty.Ptr)) C.Ty.I64 in
+  check "nor one whose index is another list's element" (not (searches [ read item; leave; set 5 (local 6) ]));
+  check "nor one that reads no element"
+    (not (searches [ leave; set 5 (local 6) ]));
+  (* `core`'s `loop` binds the block's parameter to the counter, or to a sum
+     of it, before the block runs. *)
+  let bind id value = C.Stat.Let { id; value } in
+  let block binds = binds @ [ read field; leave ] in
+  check "a counter copied into a local nothing reads only steps" (searches (block [ bind 8 (local 7) ]));
+  check "and one copied on from there" (searches (block [ bind 8 (local 7); bind 9 (local 8) ]));
+  let sum = e (C.Expr.Expand { label = 20; body = [ bind 21 (add (local 6) (local 7)); set 22 (local 21); C.Stat.Leave 20 ]; result = Some 22 }) C.Ty.I64 in
+  check "and one summed by an expanded verb into a local nothing reads" (searches (block [ bind 8 sum ]));
+  check "not one whose copy the loop reads" (not (searches (block [ bind 8 (local 7); bind 9 (local 8); read (local 9) ])));
+  check "nor one whose sum the loop reads" (not (searches (block [ bind 8 sum; read (local 8) ])));
+  check "nor one a call receives, though nothing reads the call's result"
+    (not (searches (block [ bind 8 (e (C.Expr.Call { fn = "app$use"; args = [ local 7 ] }) C.Ty.I64) ])))
 
 (* A recursion's base case is made at its self-calls (Leaf_peel) only in a
    function whose frame is small: the leaf inlined there brings its own
