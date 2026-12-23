@@ -657,8 +657,8 @@ where it is declared.
 
 - **`core`'s range operations and sorts ran on integers only.** The spec
   gives `List` the methods `sameRange` over `Equal`, `hashRange` over `Key`,
-  and `sort` and `sortBy` over `Ordered`, each of which applies the element
-  type's own `==`, `hash` or `<`
+  and `sort` and `sortBy` over `Ordered`, each of which applies the own `==`,
+  `hash` or `<` of the element type, or of the key type for `sortBy`
   ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
   §8.6). Each body in `core` called a method of `@primitives$List` that
   reads the elements as integers, so a list of any other type failed to
