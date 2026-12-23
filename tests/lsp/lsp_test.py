@@ -939,8 +939,9 @@ Unit main() { r$name(); return Unit(); }
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_rename_edits_a_file_created_since_the_last_check(self):
-        # The client offers no file watching, so nothing reports the file.
-        with self.rack(self.USES_ONE) as (client, texts, one, _):
+        # The client offers no file watching, so nothing reports the file. The
+        # one build is checked before the file exists.
+        with self.rack() as (client, texts, one, _):
             client.open(one)
             self.assertFalse(client.diagnostics(one))
             added = one.parent / "added.zn"
