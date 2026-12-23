@@ -1,0 +1,15 @@
+/// A C source that exports one function it defines for Windows with
+/// `__declspec(dllexport)`, and names another in a linker pragma. Renaming
+/// cannot reach the directives, so the compiler refuses both when it checks
+/// the package, and names the source and each symbol.
+package sourceExport;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+I64 exported() foreign "exported";
+
+Unit main() {
+	exported();
+	return Unit();
+}

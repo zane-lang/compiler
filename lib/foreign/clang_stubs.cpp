@@ -980,6 +980,33 @@ extern "C" value zane_bitcode_definitions(value bitcode) {
   CAMLreturn(pair);
 }
 
+/* The COFF linker directives [bitcode]'s module gives its object, as a
+   `.drectve` section holds them: an `/EXPORT:` for each definition marked
+   `__declspec(dllexport)`, by its C name as [zane_bitcode_definitions]
+   gives one, and the text of each `#pragma comment(linker, ...)`, which
+   the module keeps in `llvm.linker.options`. */
+extern "C" value zane_bitcode_directives(value bitcode) {
+  CAMLparam1(bitcode);
+  std::string text;
+  {
+    llvm::LLVMContext context;
+    llvm::MemoryBufferRef buffer(llvm::StringRef(String_val(bitcode), caml_string_length(bitcode)), "c");
+    llvm::Expected<std::unique_ptr<llvm::Module>> module = llvm::parseBitcodeFile(buffer, context);
+    if (module) {
+      for (const llvm::GlobalValue &g : (*module)->global_values())
+        if (g.hasDLLExportStorageClass() && !g.isDeclarationForLinker())
+          text += " /EXPORT:\"" + c_name(g) + "\"";
+      if (const llvm::NamedMDNode *options = (*module)->getNamedMetadata("llvm.linker.options"))
+        for (const llvm::MDNode *option : options->operands())
+          for (const llvm::MDOperand &word : option->operands())
+            if (const auto *s = llvm::dyn_cast_or_null<llvm::MDString>(word.get())) text += " " + s->getString().str();
+    } else {
+      llvm::consumeError(module.takeError());
+    }
+  }
+  CAMLreturn(caml_alloc_initialized_string(text.size(), text.data()));
+}
+
 /* What [bitcode]'s module uses from other modules without defining it,
    functions and variables, each its C name as [zane_bitcode_definitions]
    gives one: what a header's constructor may reach in an archive that

@@ -228,12 +228,12 @@ let unreachable_symbols ~file ~what (contents : Objects.contents) =
           sources = [];
         }
 
-(* [assembled] and [archives] refused when a linker directive one of them
-   holds names a symbol of [renamed], the C names the package renames,
+(* [compiled], C sources or glue modules, [assembled] and [archives] refused
+   when a linker directive one of them holds names a symbol of [renamed], the C names the package renames,
    whichever of its modules or objects defines it: renaming rewrites an
    object's symbol table, not its directives, so a directive would still
    request the old name from the link. *)
-let directed_renamed ~renamed assembled archives =
+let directed_renamed ~renamed compiled assembled archives =
   let table = Hashtbl.create 64 in
   List.iter (fun n -> Hashtbl.replace table n ()) renamed;
   let problem file what name =
@@ -247,6 +247,10 @@ let directed_renamed ~renamed assembled archives =
   in
   match
     List.concat_map
+      (fun (file, (s : Compile.source)) ->
+        check file "this C" (Objects.directive_names (Clang.directives s.bitcode)))
+      compiled
+    @ List.concat_map
       (fun a -> check a.source.Compile.path "the object this C is assembled into" a.contents.Objects.directed)
       assembled
     @ List.concat_map
@@ -258,6 +262,13 @@ let directed_renamed ~renamed assembled archives =
   with
   | [] -> Ok ()
   | diagnostics -> Error { diagnostics; sources = [] }
+
+(* The C names [sources], [assembled] and [archives] define, each of which
+   the package renames. *)
+let defined_names (sources : Compile.source list) assembled archives =
+  List.concat_map (fun (s : Compile.source) -> fst (Clang.definitions s.bitcode)) sources
+  @ List.concat_map (fun a -> a.contents.Objects.defined) assembled
+  @ List.concat_map (fun a -> a.held.Objects.defined) archives
 
 let refused file message = Error { diagnostics = [ Diagnostic.in_file file message ]; sources = [] }
 
@@ -431,12 +442,9 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (d
       (List.concat_map (fun a -> a.contents.Objects.data) assembled @ List.concat_map (fun a -> a.held.Objects.data) archives)
   in
   let directed (((sources : Compile.source list), assembled), archives) =
-    let renamed =
-      List.concat_map (fun (s : Compile.source) -> fst (Clang.definitions s.bitcode)) sources
-      @ List.concat_map (fun a -> a.contents.Objects.defined) assembled
-      @ List.concat_map (fun a -> a.held.Objects.defined) archives
-    in
-    Result.map (fun () -> ((sources, assembled), archives)) (directed_renamed ~renamed assembled archives)
+    let renamed = defined_names sources assembled archives in
+    let compiled = List.map (fun (s : Compile.source) -> (s.path, s)) sources in
+    Result.map (fun () -> ((sources, assembled), archives)) (directed_renamed ~renamed compiled assembled archives)
   in
   both tables (Result.bind (both compiled archives) directed)
   |> Result.map (fun (tables, ((sources, assembled), archives)) ->
@@ -768,12 +776,24 @@ let archived_constructors (p : package) compiled =
   | [] -> Ok compiled
   | diagnostics -> Error { diagnostics; sources = [] }
 
-(* The glue [compiled], unless a linker directive of [p]'s objects names
-   what the glue defines and renames, an interface header's own definition
-   no source compiles ([directed_renamed]). *)
+(* The glue [compiled], unless a linker directive of [p]'s sources or
+   objects names what the glue defines and renames, an interface header's
+   own definition no source compiles, or one of the glue's names what the
+   glue or [p] defines ([directed_renamed]). *)
 let directed_glue (p : package) compiled =
-  let renamed = List.concat_map (fun (_, (g : Compile.source)) -> fst (Clang.definitions g.bitcode)) compiled in
-  Result.map (fun () -> compiled) (directed_renamed ~renamed p.assembled p.archives)
+  let glue = List.concat_map (fun (_, (g : Compile.source)) -> fst (Clang.definitions g.bitcode)) compiled in
+  let sources = List.map (fun (s : Compile.source) -> (s.path, s)) p.sources in
+  let named =
+    List.map
+      (fun (header, g) ->
+        let spelled = List.map (Source.Files.in_directory p.dir) p.headers in
+        (Option.value ~default:header (List.find_opt (fun h -> Compile.real h = header) spelled), g))
+      compiled
+  in
+  both
+    (directed_renamed ~renamed:glue sources p.assembled p.archives)
+    (directed_renamed ~renamed:(glue @ defined_names p.sources p.assembled p.archives) named [] [])
+  |> Result.map (fun _ -> compiled)
 
 (* [p]'s glue for [entries] (Glue), each file compiled as its sources
    were, from the cache when it holds it, beside the real path of the

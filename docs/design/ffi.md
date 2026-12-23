@@ -732,6 +732,9 @@ its sources, glue, archive members or assembled objects defines it, such
 as the `/EXPORT:` that `__declspec(dllexport)` writes, or an `/INCLUDE:`
 or `/ALTERNATENAME:`, would ask the link for the old name, so it is an
 error naming the archive and its member, or the source, and the symbol.
+A source linked into the package's module is no object yet, so its module's
+`dllexport` definitions and `#pragma comment(linker, ...)` options are read
+instead (`Clang.directives`).
 So is a Mach-O global symbol without the `_` every C name takes there,
 which an `__asm__` label or assembly can define: it has no C name to
 rename it by, so two versions of the package would both define it.
@@ -1943,8 +1946,8 @@ running program makes.
   `free`, an `#extern` naming a missing global, a `_Thread_local` one, or a
   start-up function no header declares with the right type, a package whose C places a global in a section
   named `plugins`, one whose archive member or file-scope assembly places
-  data in a linker set, an archive member exporting a function it defines
-  through a linker directive, one naming in a directive a function another
+  data in a linker set, an archive member and a source each exporting a
+  function it defines through a linker directive, one naming in a directive a function another
   member defines, one defining a Mach-O symbol no C name
   renames, and a `system` row naming a library the
   linker cannot find.
