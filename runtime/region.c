@@ -150,6 +150,23 @@ void zane_huge(char *base, size_t reserved, size_t from, size_t to) {
 #endif
 }
 
+/* `bytes` of usable memory from `base`, about to be given back a part at a
+   time, kept out of huge pages from here on. Linux's khugepaged may
+   otherwise replace a 2 MiB block that still has one page resident by a
+   whole huge page, zeros where pages were given back (`max_ptes_none`), so
+   what one call gives back returns before the next. It leaves the huge pages
+   already there as they are. Asked whatever `ZANE_HUGE` says, since a system
+   set to use huge pages everywhere refills ranges that never asked. A kernel
+   without huge pages refuses, and has nothing to refill. */
+void zane_unhuge(char *base, size_t bytes) {
+#if defined(__linux__) && defined(MADV_NOHUGEPAGE)
+	madvise(base, bytes, MADV_NOHUGEPAGE);
+#else
+	(void)base;
+	(void)bytes;
+#endif
+}
+
 /* The system's page size, the unit memory is given back in. Any thread
    may be the first to ask, and each finds the same size. */
 size_t zane_system_page;
