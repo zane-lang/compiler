@@ -1,11 +1,11 @@
 /* A host that holds two Zane objects (packages.md §8.5): it makes them,
    writes and reads them, reads the list one of them lends it as a view
-   until its next mutable call, and ends both, the second-made first. Then
-   one thread adds 1, 2, … to a third object while another checks it
-   (concurrency.md §4.7), through a copy of its list and by indexing the
-   list in place: every check must find a whole list, of a size that never
-   shrinks. A library named without a directory is the file of
-   that name beside the host. */
+   until its next mutable call, has each store a new list, and ends both,
+   the second-made first. Then one thread adds 1, 2, … to a third object
+   while another checks it (concurrency.md §4.7), through a copy of its
+   list and by indexing the list in place: every check must find a whole
+   list, of a size that never shrinks. A library named without a directory
+   is the file of that name beside the host. */
 #include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -101,6 +101,9 @@ static int run(const char *host, const char *name) {
 	void (*end)(void *) = (void (*)(void *))find(library, "tally_end");
 	int64_t (*check)(const void *) = (int64_t (*)(const void *))find(library, "tally_check");
 	int64_t (*direct)(const void *) = (int64_t (*)(const void *))find(library, "tally_direct");
+	void (*replace)(void *, int64_t) = (void (*)(void *, int64_t))find(library, "tally_replace");
+	int64_t (*refill)(void *, int64_t) = (int64_t (*)(void *, int64_t))find(library, "tally_refill");
+	int64_t (*first_of)(const void *) = (int64_t (*)(const void *))find(library, "tally_first");
 	void *a = make(10), *b = make(100);
 	for (int64_t i = 1; i <= 40; i++) add(a, i);
 	add(b, 5);
@@ -112,6 +115,9 @@ static int run(const char *host, const char *name) {
 	print_view("b seen again", second);
 	view many = seen(a);
 	printf("a seen %zu, last %lld\n", many.count, (long long)((const int64_t *)many.data)[many.count - 1]);
+	replace(a, 7);
+	int64_t other = refill(b, 8);
+	printf("replaced: a %lld, b %lld beside %lld others\n", (long long)first_of(a), (long long)first_of(b), (long long)other);
 	fflush(stdout);
 	end(b);
 	end(a);

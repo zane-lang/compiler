@@ -537,7 +537,10 @@ calls, passes a borrowed C-held object or a subject as the address of the
 object's bytes in the object's own top-level scope, which is the place low-L6
 passes for a borrowed `T` or a subject, and passes a `^T` parameter as the
 value read through that address, as low-L6 passes a take; the adapter makes,
-settles and drains those scopes around the call
+settles and drains those scopes around the call. When another
+export borrows the subject's type read-only and that type owns no foreign
+handle, a `this T mut` subject is instead a copy of the object, in a slot of
+the adapter's own scope, which the adapter writes back after the call
 ([`ffi.md`](ffi.md) ffi-F22).
 
 ---

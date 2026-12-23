@@ -8,8 +8,11 @@
 /// The host keeps two objects alive at once and ends them in the reverse of
 /// the order it made them in. A `Tally` is both borrowed
 /// read-only and written, so `tally_add` works on a copy that it writes
-/// back, and the readers snapshot what they read (concurrency.md §4.7):
-/// the host then runs `tally_check` on one thread while another adds to the
+/// back, and the readers snapshot what they read (concurrency.md §4.7).
+/// `tally_replace` and `tally_refill` store a new list through that
+/// subject, from the lambda's body and from a block nested in it: the list
+/// must outlive both scopes, for `tally_first` to read it afterwards. Last,
+/// the host runs `tally_check` on one thread while another adds to the
 /// same object, and each check finds the list a whole earlier value, never
 /// a block a write-back freed under it.
 package held;
@@ -48,6 +51,34 @@ add Unit(this Tally, n I64) mut {
 	this.seen!push(n);
 	return Unit();
 } export "tally_add";
+
+/// The list what was added is in becomes a new one of 100 elements, each
+/// `n`, made in the lambda's own scope.
+replace Unit(this Tally, n I64) mut {
+	items List[I64] = @primitives$List(I64);
+	@controlflow$repeat(I64(100), { items!push(n); });
+	this.seen = items;
+	return Unit();
+} export "tally_replace";
+
+/// The same from a block's scope, after which a longer list, in a block of
+/// its own, takes the memory the first block's scope gave back.
+refill I64(this Tally, n I64) mut {
+	size I64(0);
+	if(true, {
+		items List[I64] = @primitives$List(I64);
+		@controlflow$repeat(I64(100), { items!push(n); });
+		this.seen = items;
+	});
+	if(true, {
+		other List[I64] = @primitives$List(I64);
+		@controlflow$repeat(I64(1000), { other!push(I64(99)); });
+		size = other:size();
+	});
+	return size;
+} export "tally_refill";
+
+first I64(this Tally) => this.seen[I64(1)] export "tally_first";
 
 total I64(this Tally) => this.total export "tally_total";
 

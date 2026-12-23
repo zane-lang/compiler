@@ -98,13 +98,17 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
             end;
             at
         (* A shared object's writer works on a copy, which it writes back
-           once the lambda has returned. *)
+           once the lambda has returned. The copy is held in the call's
+           arena, so a block the lambda stores through it arrives in that
+           arena, which outlives the lambda's own: a slot outside every
+           arena is taken to be in the innermost arena (runtime/arena.c). *)
         | Callback.Written when shared && ty <> Ty.Void ->
             subject := Some at;
             before := !before @ [ Stat.Eval (runtime Runtime.C_held_renew [ at ] Ty.Void) ];
             let copy = fresh () in
             made :=
-              !made @ [ Stat.Let { id = copy; value = { Expr.node = Expr.Copy { value = { Expr.node = Expr.Deref at; ty }; layout }; ty } } ];
+              !made
+              @ [ Stat.Hold { id = copy; scope; value = { Expr.node = Expr.Copy { value = { Expr.node = Expr.Deref at; ty }; layout }; ty }; layout } ];
             written :=
               [
                 Stat.Eval
