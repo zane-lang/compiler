@@ -440,7 +440,8 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (d
       @ List.concat_map (fun a -> a.contents.Objects.defined) assembled
       @ List.concat_map (fun a -> a.held.Objects.defined) archives
     in
-    Result.map (fun () -> ((sources, assembled), archives)) (directed_renamed ~renamed (List.map (fun (s : Compile.source) -> (s.path, s)) sources) assembled archives)
+    let compiled = List.map (fun (s : Compile.source) -> (s.path, s)) sources in
+    Result.map (fun () -> ((sources, assembled), archives)) (directed_renamed ~renamed compiled assembled archives)
   in
   both tables (Result.bind (both compiled archives) directed)
   |> Result.map (fun (tables, ((sources, assembled), archives)) ->
