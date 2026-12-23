@@ -222,9 +222,10 @@ which was §18, when the checker stopped accepting a veiled value where
 another type is expected, the next, which was §19, when the compiler
 implemented associated aliases, the next, which was §25, when the spec
 stated which output a stop inside a dynamic library writes out, the next,
-which was §17, when the spec forbade what the compiler had refused, and the
-last, which was §20, when the checker began checking a parameterized package
-where it is declared.
+which was §17, when the spec forbade what the compiler had refused, the
+next, which was §20, when the checker began checking a parameterized package
+where it is declared, and the last, which was §22, when `core` wrote its
+range operations and sorts over the element type's own operators.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -659,11 +660,13 @@ where it is declared.
   gives `List` the methods `sameRange` over `Equal`, `hashRange` over `Key`,
   and `sort` and `sortBy` over `Ordered`, each of which applies the own `==`,
   `hash` or `<` of the element type, or of the key type for `sortBy`
-  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/0ae2095/spec/generics.md#86-operations-on-the-container-primitives)
   §8.6). Each body in `core` called a method of `@primitives$List` that
   reads the elements as integers, so a list of any other type failed to
   build, and a struct around one integer was compared as that integer. The
-  four bodies are now written over `==`, `hash` and `<`. The method of
-  `@primitives$List` stays as the form for lists of integers, bytes and
-  truth values. `sort` and `sortBy` changed in `std` v0.23, and `sameRange`
+  four bodies are now written over `==`, `hash` and `<`. `core` still
+  calls the methods of `@primitives$List` where one pass over the storage
+  gives the same result: `sameRange` for `Int`, `I32`, `U8` and `Bool`,
+  `hashRange` for `Int`, `I32` and `U8`, `sort` for lists of integers, and
+  `sortBy` for `Int` keys. `sort` and `sortBy` changed in `std` v0.23, and `sameRange`
   and `hashRange` in the release after it.
