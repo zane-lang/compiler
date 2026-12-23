@@ -147,6 +147,14 @@ Its `weigher` fixture makes an instance of a generic foreign method of
 `weighed` and calls C of `weighed` at compile time. The program
 `weigheruser` links the objects of both packages and prints `15`.
 
+`thread_vars_test.py` loads 40 plugins into one process, each with a library's
+object and C of its own, and calls them on two threads. It checks that each
+thread has its own variables of each plugin, and, on Linux, that the plugin
+takes nothing from the static thread-local storage that they would share
+(docs/design/ffi.md ffi-F21). On Linux a C host also faults on a thread that
+never called a plugin, and checks that the plugins' fault handlers pass the
+fault on to its own without allocating.
+
 `facts_test.py` checks the facts codegen gives LLVM
 (docs/design/lowering.md §9, "What LLVM is told"). Its `facts` fixtures are
 `cells`, a library whose verbs write list elements through an owner and read

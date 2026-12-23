@@ -132,9 +132,9 @@ let prune ~tiered m rt =
       if not (internal f) then
         if Hashtbl.mem reached f then Llvm.set_linkage Llvm.Linkage.Available_externally f else delete_body f)
     defined;
-  (* A thread's variable is read as the program reads its own, at a fixed
-     offset from the thread's pointer (Walks.zane_open), whatever model the
-     runtime was compiled for. *)
+  (* A thread's variable is read as the emitted code of this program or
+     dynamic library reads it ([Walks.runtime_thread_variable]), whatever
+     model the runtime was compiled for. *)
   Llvm.iter_globals
     (fun g ->
       if not (internal g) then begin
@@ -142,7 +142,7 @@ let prune ~tiered m rt =
           Llvm.remove_initializer g;
           Llvm.set_linkage Llvm.Linkage.External g
         end;
-        if Llvm.is_thread_local g then Llvm.set_thread_local_mode Llvm.ThreadLocalMode.InitialExec g
+        if Llvm.is_thread_local g then Walks.runtime_thread_variable g
       end)
     rt;
   let appending = Llvm.fold_left_globals (fun acc g -> if Llvm.linkage g = Llvm.Linkage.Appending then g :: acc else acc) [] rt in
