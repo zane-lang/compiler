@@ -141,7 +141,7 @@ let without_copies stats =
         (not (Hashtbl.mem addressed y)) && (not (Hashtbl.mem results y)) && not (Hashtbl.mem assigned y && assigns y rest)
     | Expr.Offset { base; _ } -> steady rest base
     (* Default: only a local, an address and an offset from one are copies; any other expression
-       computes or reads something, and keeps its local. *)
+       computes a value or reads memory, and keeps its local. *)
     | _ -> false
   in
   let copies = Hashtbl.create 16 in
