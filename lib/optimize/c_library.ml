@@ -141,6 +141,10 @@ let call ~spend name args =
      memory whichever allocator gave it (C_cross), so it is C memory too,
      never freed, as the running program's region frees it. *)
   | "zane_bytes_alloc", [ n ] -> Some (malloc spend n)
+  (* A call's access to outside state (docs/design/ffi.md ffi-F23): a fold
+     runs one call at a time, so its turn has always come. *)
+  | "zane_access_begin", [ _; _; _; _ ] | "zane_access_end", [ _ ] | "zane_access_always", [] -> Some Poison
+  | "zane_access_text", [ bytes; _ ] -> Some bytes
   | "calloc", [ c; s ] -> Some (calloc spend c s)
   | "realloc", [ p; n ] -> Some (realloc spend p n)
   | "free", [ p ] ->

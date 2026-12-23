@@ -276,9 +276,9 @@ module Decl = struct
     | Foreign of Foreign.t
 
   (* The kind of storage a foreign handle's values refer to (ffi.md §4.1,
-     §4.2): a C global, outside state reached through a capability, or the
-     program's own state. *)
-  type handle_kind = Capability | Outside | Data
+     §4.2): a C global, outside state that is part of the foreign capability
+     named, or the program's own state. *)
+  type handle_kind = Capability | Outside of Ty.type_id | Data
 
   type definition =
     | Struct of (string * Ty.t) list

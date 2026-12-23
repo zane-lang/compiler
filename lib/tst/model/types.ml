@@ -218,16 +218,17 @@ let is_capability t (ty : Ty.t) =
       match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false)
   | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
 
-(* Whether the context type [ty] holds a foreign capability or an outside
-   handle in a field, so that a foreign method on it reaches the state
-   outside the program that the field refers to (ffi.md §5.2). [outside]
+(* The fields of the context type [ty] that hold a foreign capability or an
+   outside handle, so that a foreign method on it reaches the state
+   outside the program that the field refers to (ffi.md §5.2): the struct
+   [ty] stands for, and each such field's slot, name and type. [outside]
    tells which handle types are either, so a primitive capability, such as
    the console, never counts: no C function reaches one. The fields are
    those of the type [ty] stands for, through each distinct type and each `&`
    in turn. Only the type's own fields count: what a field's type holds in
    turn does not. *)
-let holds_outside t ~outside (ty : Ty.t) =
-  let refers (_, field) =
+let outside_fields t ~outside (ty : Ty.t) =
+  let refers (_, (_, field)) =
     match Ty.strip_mode field with
     | Ty.Named (tid, _) -> outside tid
     | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
@@ -237,9 +238,13 @@ let holds_outside t ~outside (ty : Ty.t) =
     let ty = Ty.strip_mode ty in
     match distinct_step t chain ty with Some (chain, u) -> stands_for chain u | None -> ty
   in
-  match definition t (stands_for distinct_start ty) with
-  | Some (Struct fields) -> List.exists refers fields
-  | Some (Variant _ | Distinct _ | Enum _ | Handle _) | None -> false
+  let struct_ = stands_for distinct_start ty in
+  match definition t struct_ with
+  | Some (Struct fields) -> (struct_, List.filter refers (List.mapi (fun slot field -> (slot, field)) fields))
+  | Some (Variant _ | Distinct _ | Enum _ | Handle _) | None -> (struct_, [])
+
+(* Whether [ty] holds one. *)
+let holds_outside t ~outside ty = snd (outside_fields t ~outside ty) <> []
 
 (* ---------------------------------------------------------------------- *)
 (* Storage primitives                                                     *)

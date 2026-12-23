@@ -1953,6 +1953,140 @@
   (diff golden/crowded.out crowded.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/foldedExports))
+ (action
+  (with-stdout-to
+   foldedExports.optimized.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --optimize --package fixtures/foldedExports))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.optimized.cgt foldedExports.optimized.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/foldedExports))
+ (targets foldedExports.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build foldedExports.exe --package fixtures/foldedExports)))
+
+(rule
+ (deps (source_tree fixtures/foldedExports))
+ (targets foldedExports.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build foldedExports.optimized.exe --optimize --package fixtures/foldedExports)))
+
+(rule
+ (deps (source_tree fixtures/foldedExports))
+ (targets foldedExports.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build foldedExports.tiered.exe --tiered --package fixtures/foldedExports)))
+
+(rule
+ (deps (source_tree fixtures/foldedExports))
+ (targets foldedExports.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up foldedExports.tier1 --package fixtures/foldedExports)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    foldedExports.checked.out.actual
+    (run ./foldedExports.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    foldedExports.unchecked.out.actual
+    (run ./foldedExports.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    foldedExports.optimized.checked.out.actual
+    (run ./foldedExports.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    foldedExports.optimized.unchecked.out.actual
+    (run ./foldedExports.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.optimized.unchecked.out.actual)))
+
+(rule
+ (deps foldedExports.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./foldedExports.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    foldedExports.tiered.checked.out.actual
+    (run ./foldedExports.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.tiered.checked.out.actual)))
+
+(rule
+ (deps foldedExports.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./foldedExports.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    foldedExports.tiered.unchecked.out.actual
+    (run ./foldedExports.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/foldedExports.out foldedExports.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/folding))
  (action
   (with-stdout-to
@@ -3733,6 +3867,250 @@
   (diff golden/selfInclude.out selfInclude.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/serialized))
+ (targets serialized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serialized.exe --package fixtures/serialized)))
+
+(rule
+ (deps (source_tree fixtures/serialized))
+ (targets serialized.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serialized.optimized.exe --optimize --package fixtures/serialized)))
+
+(rule
+ (deps (source_tree fixtures/serialized))
+ (targets serialized.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serialized.tiered.exe --tiered --package fixtures/serialized)))
+
+(rule
+ (deps (source_tree fixtures/serialized))
+ (targets serialized.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up serialized.tier1 --package fixtures/serialized)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serialized.checked.out.actual
+    (run ./serialized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serialized.unchecked.out.actual
+    (run ./serialized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serialized.optimized.checked.out.actual
+    (run ./serialized.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serialized.optimized.unchecked.out.actual
+    (run ./serialized.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.optimized.unchecked.out.actual)))
+
+(rule
+ (deps serialized.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./serialized.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serialized.tiered.checked.out.actual
+    (run ./serialized.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.tiered.checked.out.actual)))
+
+(rule
+ (deps serialized.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./serialized.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serialized.tiered.unchecked.out.actual
+    (run ./serialized.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serialized.out serialized.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/serializedCallbacks))
+ (targets serializedCallbacks.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serializedCallbacks.exe --package fixtures/serializedCallbacks)))
+
+(rule
+ (deps (source_tree fixtures/serializedCallbacks))
+ (targets serializedCallbacks.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serializedCallbacks.optimized.exe --optimize --package fixtures/serializedCallbacks)))
+
+(rule
+ (deps (source_tree fixtures/serializedCallbacks))
+ (targets serializedCallbacks.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build serializedCallbacks.tiered.exe --tiered --package fixtures/serializedCallbacks)))
+
+(rule
+ (deps (source_tree fixtures/serializedCallbacks))
+ (targets serializedCallbacks.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up serializedCallbacks.tier1 --package fixtures/serializedCallbacks)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serializedCallbacks.checked.out.actual
+    (run ./serializedCallbacks.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serializedCallbacks.unchecked.out.actual
+    (run ./serializedCallbacks.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serializedCallbacks.optimized.checked.out.actual
+    (run ./serializedCallbacks.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serializedCallbacks.optimized.unchecked.out.actual
+    (run ./serializedCallbacks.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.optimized.unchecked.out.actual)))
+
+(rule
+ (deps serializedCallbacks.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./serializedCallbacks.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    serializedCallbacks.tiered.checked.out.actual
+    (run ./serializedCallbacks.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.tiered.checked.out.actual)))
+
+(rule
+ (deps serializedCallbacks.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./serializedCallbacks.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    serializedCallbacks.tiered.unchecked.out.actual
+    (run ./serializedCallbacks.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/serializedCallbacks.out serializedCallbacks.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/structSpans))
  (targets structSpans.exe)
  (action
@@ -4315,6 +4693,54 @@
  (alias runtest)
  (action
   (diff golden/pluginLocked.plugin.out pluginLocked.plugin.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/pluginSerialized))
+ (targets pluginSerialized.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginSerialized.plugin.library --package fixtures/pluginSerialized/taken)))
+
+(rule
+ (deps (source_tree fixtures/pluginSerialized))
+ (targets pluginSerialized.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginSerialized.plugin.optimized.library --optimize --package fixtures/pluginSerialized/taken)))
+
+(rule
+ (deps fixtures/pluginSerialized/host.c)
+ (targets pluginSerialized.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginSerialized.host.exe fixtures/pluginSerialized/host.c)))
+
+(rule
+ (deps pluginSerialized.plugin.library pluginSerialized.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginSerialized.plugin.checked.out.actual
+    (run ./pluginSerialized.host.exe pluginSerialized.plugin.library pluginSerialized.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginSerialized.plugin.out pluginSerialized.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginSerialized.plugin.library pluginSerialized.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginSerialized.plugin.unchecked.out.actual
+    (run ./pluginSerialized.host.exe pluginSerialized.plugin.optimized.library pluginSerialized.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginSerialized.plugin.out pluginSerialized.plugin.unchecked.out.actual)))
 
 (rule
  (deps (source_tree fixtures/pluginSpans))

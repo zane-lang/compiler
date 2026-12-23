@@ -306,6 +306,20 @@ uint8_t *zane_bytes_alloc(size_t size) {
 	return (uint8_t *)block;
 }
 
+/* The string of `size` bytes at `bytes` that C returned from a call on
+   outside state: the last block C was given as it is, which
+   zane_text_taken takes, and any other bytes copied into one such block,
+   before the call gives the state back (access.c) and another call can
+   write them. */
+const void *zane_access_text(const void *bytes, size_t size) {
+	if (size == 0) return bytes;
+	if (zane_given.count) {
+		zane_given_block last = zane_given.blocks[zane_given.count - 1];
+		if (bytes == last.block && size <= (size_t)last.size) return bytes;
+	}
+	return memcpy(zane_bytes_alloc(size), bytes, size);
+}
+
 /* Before a foreign call that returns a string: the mark its blocks begin
    at. It changes nothing, so a call whose result a fold made a constant
    leaves no state behind. */

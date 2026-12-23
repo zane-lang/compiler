@@ -1,0 +1,116 @@
+└── program:
+    ├── entry: zane.start
+    ├── layouts[0] > layout:
+    │   ├── type: %primitives$String
+    │   └── positions[0]: text @0
+    ├── globals[0]: zane_self : i64, imported
+    ├── thunks[0] > thunk:
+    │   ├── symbol: foldedExports$triple(%primitives$I64).ffi
+    │   ├── package: foldedExports
+    │   ├── calls: triple
+    │   ├── params[0]: i64
+    │   └── result: i64
+    ├── thunks[1] > thunk:
+    │   ├── symbol: foldedExports$back().ffi
+    │   ├── package: foldedExports
+    │   ├── calls: back
+    │   ├── params:
+    │   └── result: i64
+    ├── callbacks[0] > callback:
+    │   ├── symbol: foldedExports$seven
+    │   ├── entry: foldedExports$entry foldedExports$seven
+    │   ├── takes:
+    │   └── gives: i64
+    ├── exports[0]: foldedExports$seven as zane_seven
+    ├── funcs[0] > func:
+    │   ├── symbol: zane.start
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > eval > call:
+    │       ├── type: void
+    │       ├── fn: foldedExports$main()
+    │       └── args:
+    ├── funcs[1] > func:
+    │   ├── symbol: foldedExports$seven
+    │   ├── params:
+    │   ├── ret: i64
+    │   └── body[0] > return: 7 : i64
+    ├── funcs[2] > func:
+    │   ├── symbol: foldedExports$main()
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %2
+    │       ├── body[0] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "42" : handle
+    │       ├── body[1] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "\n" : handle
+    │       ├── body[2] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0] > held:
+    │       │       ├── local: #4
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: foldedExports$back()
+    │       │       │       └── args:
+    │       │       └── layout: %primitives$String
+    │       ├── body[3] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "\n" : handle
+    │       └── body[4] > return: unit : void
+    ├── funcs[3] > func:
+    │   ├── symbol: foldedExports$triple(%primitives$I64)
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: foldedExports$triple(%primitives$I64).ffi
+    │       └── args[0]: local #1 : i64
+    ├── funcs[4] > func:
+    │   ├── symbol: foldedExports$back()
+    │   ├── params:
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: foldedExports$back().ffi
+    │       └── args:
+    └── funcs[5] > func:
+        ├── symbol: foldedExports$seven.adapter
+        ├── linkage: shared
+        ├── params[0]: local #0 : ptr
+        ├── params[1]: local #1 : ptr
+        ├── ret: void
+        ├── body[0] > let:
+        │   ├── local: #2
+        │   └── value > binary:
+        │       ├── type: i1
+        │       ├── op: ==
+        │       ├── left > deref:
+        │       │   ├── type: i64
+        │       │   └── ptr: global zane_self
+        │       └── right: 0 : i64
+        ├── body[1] > if:
+        │   ├── cond: local #2 : i1
+        │   └── body[0] > eval > runtime:
+        │       ├── type: void
+        │       ├── fn: zane_callback_attach
+        │       └── args:
+        ├── body[2] > store:
+        │   ├── address: local #1 : ptr
+        │   └── value: 7 : i64
+        └── body[3] > if:
+            ├── cond: local #2 : i1
+            └── body[0] > eval > runtime:
+                ├── type: void
+                ├── fn: zane_callback_detach
+                └── args:

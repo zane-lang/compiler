@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (172)
+### With a default arm (173)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -213,6 +213,7 @@ file against the code.
 - `context_reached` in `lib/cgt/lower_foreign.ml`
 - `crossing` in `lib/cgt/lower_foreign.ml`
 - `exported` in `lib/cgt/lower_foreign.ml`
+- `states` in `lib/cgt/lower_foreign.ml`
 - `lambda` in `lib/cgt/lower_lambda.ml`
 - `spawn` in `lib/cgt/lower_spawn.ml`
 - `specialized` in `lib/cgt/lower_spawn.ml`
@@ -389,12 +390,12 @@ file against the code.
 - `mentions` in `lib/tst/model/ty.ml`
 - `to_string` in `lib/tst/model/ty.ml`
 - `definition` in `lib/tst/model/types.ml`
-- `holds_outside` in `lib/tst/model/types.ml`
 - `holds_reference` in `lib/tst/model/types.ml`
 - `is_capability` in `lib/tst/model/types.ml`
 - `is_reference` in `lib/tst/model/types.ml`
 - `is_value` in `lib/tst/model/types.ml`
 - `members` in `lib/tst/model/types.ml`
+- `outside_fields` in `lib/tst/model/types.ml`
 - `bare_reference` in `lib/tst/passes/type_kinds.ml`
 - `capability_reference` in `lib/tst/passes/type_kinds.ml`
 - `check_function_types` in `lib/tst/passes/type_kinds.ml`

@@ -548,6 +548,8 @@ let probed_abi () =
     (List.sort compare
        (List.filter (fun (name, _) -> not (List.mem_assoc name probed)) Abi.values |> List.map fst)
     = [ "ZANE_CHUNK"; "ZANE_GUARD"; "ZANE_LINE"; "ZANE_LIST_ALIGN"; "ZANE_LIST_FIRST"; "ZANE_LIST_LEAST"; "ZANE_STRETCH"; "ZANE_STRETCHED" ]);
+  check "lowering and the glue leave room for the runtime's record of an access"
+    (Cgt.Runtime.access_words = Abi.access_words && Foreign.Glue.access_words = Abi.access_words);
   check "lowering lays a handle out as the runtime does"
     (Cgt.Nodes.Ty.size_align Cgt.Nodes.Ty.Handle = (Abi.handle_size, 8))
 

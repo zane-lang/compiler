@@ -31,6 +31,7 @@ date, or when a file cites a label no note defines.
 - **ffi-F10** A foreign call is one CGT node, with its arguments laid out for C.
 - **ffi-F11** A function value of a C-compatible type is the address of a C function.
 - **ffi-F12** A handle is a pointer whose end calls its free thunk.
+- **ffi-F23** Calls that reach the same outside state take turns.
 - **ffi-F13** An optimized build links the C into the Zane module.
 - **ffi-F14** An unoptimized build compiles the C apart.
 - **ffi-F15** A release archive holds a package build's object, C included, and the objects of its sources holding assembly.

@@ -146,6 +146,8 @@ struct zane_workers {
 	int64_t live;
 	/* The workers waiting on their sources, under `zane_ready`. */
 	zane_member *sleeping;
+	/* What the context that waits for the pool runs within (access.c). */
+	zane_umbrella umbrella;
 };
 
 static pthread_mutex_t zane_ready = PTHREAD_MUTEX_INITIALIZER;
@@ -419,7 +421,7 @@ static int zane_pool_finished(zane_workers *p) {
    publish from it, or from a call it spawns, reaches that pool. */
 static zane_context *zane_job_enter(zane_workers *p) {
 	zane_context *c = zane_context_new();
-	c->workers = p;
+	c->in = (zane_origin){ NULL, p, 0 };
 	zane_self = c;
 	zane_scope_enter(0);
 	return c;
@@ -429,7 +431,6 @@ static void zane_job_leave(zane_context *c, zane_context *outer) {
 	zane_self = outer;
 	zane_context *joining = zane_joining;
 	zane_joining = c;
-	c->workers = NULL;
 	zane_context_release(c);
 	zane_joining = joining;
 	zane_reopen();
@@ -600,14 +601,14 @@ static void zane_run_funnel(zane_workers *p) {
 	zane_job_leave(c, outer);
 }
 
-/* A job run on this thread. */
+/* A job run on this thread, which may wait for the pool as it takes a
+   finished call's scope down: that call's context is not the job's. */
 static void zane_run_job(zane_pool_job *j) {
-	zane_workers *p = j->pool;
-	if (j->kind == ZANE_FUNNEL_JOB) {
-		zane_run_funnel(p);
-		return;
-	}
-	zane_run_step((zane_member *)j);
+	zane_context *joining = zane_joining;
+	zane_joining = NULL;
+	if (j->kind == ZANE_FUNNEL_JOB) zane_run_funnel(j->pool);
+	else zane_run_step((zane_member *)j);
+	zane_joining = joining;
 }
 
 /* One job, of pool `only` when it is set, taken and run here. Whether
@@ -731,7 +732,7 @@ void zane_workers_start(char *handle, char *element, int64_t size, const zane_ty
    `id`, so an event made in one object is the pool's when another object
    made the pool; its walks are the pool's own. */
 void zane_workers_publish(char *event, int64_t size, int64_t id) {
-	zane_workers *p = zane_self ? zane_self->workers : NULL;
+	zane_workers *p = zane_self ? zane_self->in.workers : NULL;
 	if (!p || p->event_size != size || p->event_id != id) {
 		zane_stops("a worker pool's publish function was called outside the work of its pool\n");
 	}
@@ -824,6 +825,7 @@ static void zane_workers_wait(zane_workers *p) {
 	int began = 0;
 	if (!zane_pool_finished(p)) {
 		pthread_mutex_unlock(&p->lock);
+		zane_umbrella_open(&p->umbrella);
 		began = zane_block_begin();
 		pthread_mutex_lock(&p->lock);
 	}
@@ -841,7 +843,10 @@ static void zane_workers_wait(zane_workers *p) {
 	}
 	pthread_mutex_unlock(&p->lock);
 	zane_block_end(began);
+	zane_umbrella_close(&p->umbrella);
 }
+
+zane_umbrella *zane_workers_umbrella(zane_workers *p) { return &p->umbrella; }
 
 /* A finished pool's state and regions ended, and its record freed. */
 static void zane_workers_destroy(zane_workers *p) {

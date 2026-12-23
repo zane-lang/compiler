@@ -260,7 +260,7 @@ _Thread_local int zane_host_call;
 __attribute__((cold, noinline)) void zane_callback_attach(void) {
 	zane_thread_start();
 	zane_self = zane_host_call ? zane_host_context_new() : zane_context_new();
-	zane_self->workers = NULL;
+	zane_self->in = (zane_origin){ NULL, NULL, !zane_host_call };
 	zane_scope_enter(0);
 }
 
@@ -306,6 +306,7 @@ static void zane_join_task(zane_task *t) {
 	   result comes home first: what it owns may be in the call's subject
 	   region, such as an element it took from its subject, and moves out
 	   before that region's chunks can be given back. */
+	zane_context *joining = zane_joining;
 	zane_joining = t->context;
 	if (t->size) {
 		memcpy(t->dest, t->frame, (size_t)t->size);
@@ -313,7 +314,7 @@ static void zane_join_task(zane_task *t) {
 	}
 	zane_islands_home(t);
 	zane_context_release(t->context);
-	zane_joining = NULL;
+	zane_joining = joining;
 	t->owner->shared--;
 	zane_reopen();
 }

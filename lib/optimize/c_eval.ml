@@ -505,6 +505,11 @@ and exec t frame regs (i : C_ir.instr) =
       | _ -> stop "an alloca of an unknown count")
   | C_ir.Load { volatile = true; _ } | C_ir.Store { volatile = true; _ } ->
       stop "a volatile access, which the program makes at run time"
+  (* The runtime's count of what may run beside a call (docs/design/ffi.md
+     ffi-F23): nothing does in a fold. *)
+  | C_ir.Load { atomic = true; ptr; _ }
+    when match value ptr with Ptr { alloc = { kind = Extern "zane_concurrent"; _ }; off = 0 } -> true | _ -> false ->
+      set (zero_of i.C_ir.ty)
   | C_ir.Load { atomic = true; _ } | C_ir.Store { atomic = true; _ } ->
       stop "an atomic access, which another thread may see"
   | C_ir.Load { align; ptr; _ } ->

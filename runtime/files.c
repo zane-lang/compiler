@@ -119,17 +119,19 @@ typedef char zane_path_char;
 #define ZANE_FOPEN(p, m) fopen((p), m)
 #endif
 
+static int64_t zane_file_kind_now(const zane_text *path);
+
 /* The code for a failed open of `path` as a file: Windows reports a
    directory as denied, so a denial at a directory gives WRONG_KIND. */
 static int64_t zane_open_code(const zane_text *path, int error) {
-	if (error == EACCES && zane_file_kind(path) == 2) return ZANE_FILE_WRONG_KIND;
+	if (error == EACCES && zane_file_kind_now(path) == 2) return ZANE_FILE_WRONG_KIND;
 	return zane_file_code(error);
 }
 
 /* `readFile`: the file's bytes, or an empty string and the failure's code
    in `status`. The file is read to its end however it reports its size, so
    a file the system makes as it is read is read whole. */
-void zane_file_read(zane_text *out, const zane_text *path, int64_t *status) {
+static void zane_file_read_now(zane_text *out, const zane_text *path, int64_t *status) {
 	*out = (zane_text){ "", 0, 0 };
 	zane_path_char *p = zane_file_path(path);
 	if (!p) {
@@ -173,7 +175,7 @@ void zane_file_read(zane_text *out, const zane_text *path, int64_t *status) {
 
 /* `writeFile` and `appendFile`: the file made to hold `bytes`, or to end
    with them, made when it does not exist. */
-int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t append) {
+static int64_t zane_file_write_now(const zane_text *path, const zane_text *bytes, int64_t append) {
 	zane_path_char *p = zane_file_path(path);
 	if (!p) return ZANE_FILE_FAILED;
 	errno = 0;
@@ -192,7 +194,7 @@ int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t a
 
 /* `kind`: 0 when nothing is at the path, 1 for a file, 2 for a directory,
    and 3 for anything else, or for a path the system cannot look at. */
-int64_t zane_file_kind(const zane_text *path) {
+static int64_t zane_file_kind_now(const zane_text *path) {
 	zane_path_char *p = zane_file_path(path);
 	if (!p) return 3;
 #ifdef _WIN32
@@ -212,7 +214,7 @@ int64_t zane_file_kind(const zane_text *path) {
 
 /* `removeFile` and `removeDirectory`: the file, or the empty directory,
    taken away. */
-int64_t zane_file_remove(const zane_text *path, int64_t directory) {
+static int64_t zane_file_remove_now(const zane_text *path, int64_t directory) {
 	zane_path_char *p = zane_file_path(path);
 	if (!p) return ZANE_FILE_FAILED;
 	errno = 0;
@@ -227,14 +229,14 @@ int64_t zane_file_remove(const zane_text *path, int64_t directory) {
 	/* Systems differ on what removing a directory as a file reports
 	   (Windows' `_wunlink` reports EACCES), and one reports a full
 	   directory as existing. */
-	if (!directory && (error == EACCES || error == EPERM || error == EISDIR) && zane_file_kind(path) == 2)
+	if (!directory && (error == EACCES || error == EPERM || error == EISDIR) && zane_file_kind_now(path) == 2)
 		return ZANE_FILE_WRONG_KIND;
 	if (directory && error == EEXIST) return ZANE_FILE_NOT_EMPTY;
 	return zane_file_code(error);
 }
 
 /* `makeDirectory`: a new, empty directory. */
-int64_t zane_dir_make(const zane_text *path) {
+static int64_t zane_dir_make_now(const zane_text *path) {
 	zane_path_char *p = zane_file_path(path);
 	if (!p) return ZANE_FILE_FAILED;
 	errno = 0;
@@ -250,7 +252,7 @@ int64_t zane_dir_make(const zane_text *path) {
 
 /* `rename`: the file or directory at `from` moved to `to`, replacing a
    file there. */
-int64_t zane_file_rename(const zane_text *from, const zane_text *to) {
+static int64_t zane_file_rename_now(const zane_text *from, const zane_text *to) {
 	zane_path_char *f = zane_file_path(from);
 	zane_path_char *t = zane_file_path(to);
 	int64_t code = ZANE_FILE_OK;
@@ -303,7 +305,7 @@ static int zane_names_order(const void *a, const void *b) {
 /* `listDirectory`: the names in the directory, without `.` and `..`, in
    bytewise order, so a listing is the same on every system and in every
    run. Each name is UTF-8 where the system names files in UTF-16. */
-void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
+static void zane_dir_list_now(zane_list *out, const zane_text *path, int64_t *status) {
 	*out = ZL_MAKE(NULL, 0, 0);
 	zane_names n = { NULL, 0, 0 };
 #ifdef _WIN32
@@ -405,4 +407,53 @@ void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
 	}
 	free(n.names);
 	*status = ZANE_FILE_OK;
+}
+
+/* The filesystem is one state (effects.md §6.7), so each of its functions
+   is one access to it (access.c): a write runs alone, and reads run
+   together. */
+#define ZANE_FILES_ACCESS(write, call) \
+	do { \
+		zane_access access; \
+		int made = zane_files_begin(&access, write); \
+		call; \
+		if (made) zane_access_end(&access); \
+	} while (0)
+
+void zane_file_read(zane_text *out, const zane_text *path, int64_t *status) {
+	ZANE_FILES_ACCESS(0, zane_file_read_now(out, path, status));
+}
+
+int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t append) {
+	int64_t code;
+	ZANE_FILES_ACCESS(1, code = zane_file_write_now(path, bytes, append));
+	return code;
+}
+
+int64_t zane_file_kind(const zane_text *path) {
+	int64_t kind;
+	ZANE_FILES_ACCESS(0, kind = zane_file_kind_now(path));
+	return kind;
+}
+
+int64_t zane_file_remove(const zane_text *path, int64_t directory) {
+	int64_t code;
+	ZANE_FILES_ACCESS(1, code = zane_file_remove_now(path, directory));
+	return code;
+}
+
+int64_t zane_dir_make(const zane_text *path) {
+	int64_t code;
+	ZANE_FILES_ACCESS(1, code = zane_dir_make_now(path));
+	return code;
+}
+
+int64_t zane_file_rename(const zane_text *from, const zane_text *to) {
+	int64_t code;
+	ZANE_FILES_ACCESS(1, code = zane_file_rename_now(from, to));
+	return code;
+}
+
+void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
+	ZANE_FILES_ACCESS(0, zane_dir_list_now(out, path, status));
 }

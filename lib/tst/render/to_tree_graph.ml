@@ -162,7 +162,7 @@ let definition = function
   | Decl.Enum ms -> ("enum", map_seq (fun m -> Leaf m) ms)
   | Decl.Distinct t -> ("distinct", ty t)
   | Decl.Handle ({ Handle.c_type; set; free; extern }, kind) ->
-      let kind = match kind with Decl.Capability -> "capability" | Decl.Outside -> "outside" | Decl.Data -> "data" in
+      let kind = match kind with Decl.Capability -> "capability" | Decl.Outside _ -> "outside" | Decl.Data -> "data" in
       ( "handle",
         fields
           ([ ("kind", Leaf kind); ("cType", Leaf c_type) ]

@@ -8,11 +8,11 @@
 
 (rule
  (deps runtime_driver.c ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h
-  ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)
+  ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
  (targets runtime_driver.exe)
  (action
   (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -pthread -I ../../runtime -o runtime_driver.exe runtime_driver.c
-   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)))
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)))
 
 (test
  (name runtime_corpus)

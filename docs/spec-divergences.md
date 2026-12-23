@@ -233,43 +233,27 @@ To reconcile the two, the compiler lends such an array as it lends a list
 of structs: in place when C lays the elements out as Zane does, and
 otherwise converted by a plan into a block of C's layout.
 
-## 28. Concurrent accesses to one capability are not all serialized
+## 29. An access from a thread C made may overlap a call that is not suspended
 
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bfb2e88/spec/concurrency.md#45-effect-conflicts-on-external-resources)
-§4.5: of two concurrent accesses to the same capability-backed state,
-"read/write: serialized" and "write/write: serialized", and "The compiler
-enforces this from effect signatures; the programmer does not add locks."
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/4ae54c0/spec/concurrency.md#45-effect-conflicts-on-external-resources)
+§4.5: "Two conflicting accesses therefore overlap only while at least one of
+them is suspended in a callback." An access never waits for a foreign call it
+is within, and waits for every other call it conflicts with, unless a circle
+of waits is broken.
 
-**Compiler** — a write through a wrapper beside a spawned read through a
-wrapper is a compile-time error, since the spawn check goes by the type
-each reaches (`lib/tst/analyses/spawns.ml`,
-`tests/ffi/fixtures/reject/capabilityConflict`). Nothing checks or
-serializes these accesses to a foreign capability, which overlap at run
-time:
+**Compiler** — an access made in a callback does not wait for the foreign call
+that runs the callback, whose C is suspended meanwhile
+(`docs/design/ffi.md` ffi-F23). When C runs the callback on a thread it made
+itself, the runtime does not know which call that is, so the access waits for
+no running call that passed C a function value (`adrift`, `zane_within`,
+`runtime/access.c`). While two such calls run at once, the access may
+therefore overlap the call it does not belong to, whose C may be reading or
+writing the same state.
 
-- a write beside a spawned read, when the write, the read or both go
-  through a parameter of the capability type itself rather than a wrapper;
-- two spawned calls of exported lambdas, each of which receives the
-  capability from the start-up code and writes it;
-- a worker pool's funnel that writes a capability the pool's state reaches,
-  beside the body that started the pool.
-
-Each happens with one capability parameter in each entry point, and so does not depend on
-two parameters that reach one capability.
-
-The compiler's own capabilities are affected in part. Each `print` of the
-console holds the output's mutex, and each resize of the thread pool holds
-the pool's, so a single call is whole, though the calls of two writers may
-interleave. The arguments and the clock are only read. The
-filesystem's calls take no lock (`runtime/files.c`), so a read of a file beside a
-write of it may see part of what is written.
-
-To reconcile the two, a foreign call on a capability would hold a
-reader/writer lock of that capability, as the readers and the writer of a
-C-held object with a foreign handle do (`runtime/held.c`). One question is
-open: a C function may call back into Zane, through a function value, while
-its call holds the lock, and Zane code that then reaches the same
-capability would wait for itself.
+To reconcile the two, each function value given to C would have to carry the
+call it was given to. A C function pointer has no room for that, so each call
+would need C functions of its own, made while the program runs. Making the
+access wait instead is no way out: it might wait for its own call, and hang.
 
 ---
 

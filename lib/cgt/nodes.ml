@@ -915,6 +915,12 @@ module Foreign = struct
        once the call returns. *)
     | Converted of Plan.t
 
+  (* A state outside the program that the call reaches, as its thunk names
+     it (docs/design/ffi.md ffi-F23): that of the handle whose pointer the
+     [n]th slot holds, or a foreign capability's own, by an identity that is
+     the same in every object. *)
+  type state = Of_handle of int | Of_capability of int64
+
   type t = {
     thunk : string;
     package : string;
@@ -923,6 +929,9 @@ module Foreign = struct
     result : crossing;
     capability : bool;
     writes : bool;
+    (* The states the call reaches, all written or all read. A call passes
+       a slot after those of [params] for each handle a context holds. *)
+    states : state list;
     (* Whether the thunk is a generic verb's instance, which every build
        that uses the instance makes. *)
     instance : bool;

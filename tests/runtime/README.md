@@ -168,6 +168,30 @@ a read that waited would hold the writer to its two-second timeout. With
 the funnel writing the published state in place instead of a copy, both
 state races and the read during the funnel fail.
 
+`accesses.c` runs many spawned accesses to a few states of plain memory
+(docs/design/ffi.md ffi-F23), each to one or two states in either order: no
+write overlaps another access, also when accesses are made inside others or
+by calls spawned there. Then they nest in any order, so that they wait on
+each other in circles. All end, and none touches its state, before its
+callback or after it, while a conflicting one does. With conflicts ignored,
+every count fails.
+
+`turns.c` makes one such circle step by step, beside a plain call that reads
+each of its states. A write of the circle starts only once that call has
+ended, and the call the write overlaps does not go on before the write ends,
+even when a second circle lets that call's callback finish. Its last case has
+a handle's free function call back in while a finished call's scope ends: a
+call spawned there writes the state the free function holds, and does not
+wait for it.
+
+`filesystem.c` holds the filesystem's calls to taking turns
+(concurrency.md §4.5, docs/design/ffi.md ffi-F23). A read of a named pipe
+stays in its call until the test closes the other end. Meanwhile another
+read returns, and a write and a rename do not; and beside a write of the
+pipe neither a read nor another write returns. Without the turns, each of
+the four returned early in every run. Windows has no named pipe among its
+files, so there these checks print `yes` without running.
+
 `waits.c` checks that a waiting call holds back only its caller
 (concurrency.md §3.4). A `register`'s timer (`zane_tick`) waits until its
 deadline and merges missed ticks. With a pool of one thread, a call spawned

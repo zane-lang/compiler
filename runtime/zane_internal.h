@@ -184,6 +184,62 @@ enum { ZANE_WARM_POOLS = 2 };
 typedef struct zane_task zane_task;
 typedef struct zane_context zane_context;
 
+/* An access to outside state (access.c): each of its states is named by an
+   address and read or written. */
+typedef struct {
+	const void *at;
+	int64_t write;
+} zane_reach;
+
+/* What a context's accesses run within: the innermost access whose C code
+   called back into it, the worker pool whose work it runs, a step's or a
+   funnel's call or a call spawned from one, so that a publish reaches that
+   pool too (workers.c), and whether a thread C made called it, for
+   which the runtime does not know the call. */
+typedef struct {
+	struct zane_access *access;
+	struct zane_workers *workers;
+	int adrift;
+} zane_origin;
+
+typedef struct zane_access {
+	const zane_reach *states;
+	int64_t count;
+	zane_origin in;
+	zane_context *context;
+	pthread_cond_t *turn;
+	struct zane_access *next, *before;
+	/* A search for circles of waits (access.c). */
+	struct zane_access *open;
+	int32_t visit, low, part;
+	/* Whether it passes C a function value, whether it is a host's call on
+	   C-held objects (held.c), whether it waits, and whether its C is over. */
+	int8_t calls_back, object, waits, ended;
+} zane_access;
+
+_Static_assert(sizeof(zane_access) == 8 * ZANE_ACCESS_WORDS, "a frame leaves room for an access's record");
+
+/* What waits for a worker pool to finish runs within, which the pool's work
+   runs within meanwhile. */
+typedef struct {
+	zane_origin in;
+	int up;
+} zane_umbrella;
+
+/* The flags of zane_access_begin, of which the glue writes the first as the
+   number it is (lib/foreign/glue.ml). */
+enum { ZANE_ACCESS_CALLS_BACK = 1, ZANE_ACCESS_OBJECT = 2 };
+extern int zane_concurrent;
+void zane_access_always(void);
+void zane_access_begin(zane_access *a, const zane_reach *states, int64_t count, int flags);
+void zane_access_end(zane_access *a);
+void zane_umbrella_open(zane_umbrella *u);
+void zane_umbrella_close(zane_umbrella *u);
+zane_umbrella *zane_workers_umbrella(struct zane_workers *p);
+int zane_files_begin(zane_access *a, int write);
+/* block.c, called by the glue as the four above it are. */
+const void *zane_access_text(const void *bytes, size_t size);
+
 /* What a value owned before a spawned call wrote it back (§4.4), kept as it
    was for a checked drain to return. */
 typedef struct zane_retired {
@@ -284,10 +340,8 @@ struct zane_context {
 	/* The subject regions of the calls it spawned that are still out, and
 	   those its scopes keep for their locals (spawn.c). */
 	struct zane_island *islands;
-	/* The worker pool whose work it runs: a step's or a funnel's call, or
-	   a call spawned from one, so that a publish reaches that pool
-	   (workers.c); null for any other. */
-	struct zane_workers *workers;
+	/* What it runs within (access.c). */
+	zane_origin in;
 	/* Whether it runs a host's calls of exported lambdas, with a range of
 	   the main context's size (arena.c). */
 	int host;
@@ -309,8 +363,11 @@ struct zane_task {
 	void (*run)(char *frame);
 	char *frame, *dest;
 	const zane_type *type;
-	int64_t size, deque;
+	int64_t size;
 	zane_context *owner, *context;
+	/* The access it was spawned within (access.c), or null. */
+	zane_access *within;
+	int32_t deque;
 	int state;
 };
 
@@ -371,6 +428,11 @@ void zane_region_checked(zane_mark *r) __attribute__((cold, noinline));
 /* The context of the call this thread joins, done, while its result comes
    home: its regions are reached from here then, and from nowhere else. */
 extern _Thread_local zane_context *zane_joining;
+
+/* The context whose work this thread does: a finished call's while its
+   result comes home and its scope ends, and otherwise its own. A thread
+   may have neither. */
+zane_context *zane_working(void);
 /* The region a package constant's blocks move into: never drained, and
    changed only under `zane_constants` (value.c). */
 extern zane_mark *zane_constants_region;

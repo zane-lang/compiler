@@ -143,6 +143,8 @@ zane_mark *zane_constants_region;
 
 _Thread_local zane_context *zane_joining;
 
+zane_context *zane_working(void) { return zane_joining ? zane_joining : zane_self; }
+
 void zane_region_checked(zane_mark *r) {
 	if (r->context != zane_self && r->context != zane_joining && !zane_is_island(r))
 		zane_broken("a region taken from another thread");

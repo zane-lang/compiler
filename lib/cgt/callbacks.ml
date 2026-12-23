@@ -134,16 +134,19 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     | Callback.Scalar _ | Callback.Truth | Callback.Nothing | Callback.Record _ -> { Expr.node = Expr.Deref (slot i); ty = t }
   in
   let args = List.mapi (fun i (p, s) -> arg i p s) (List.combine f.Func.params c.Callback.takes) in
-  (* The locks of the call's serialized objects, taken in one runtime call
-     that orders them, before a writer's earlier lent lists end. *)
+  (* The locks of the call's serialized objects, taken in one runtime call,
+     whose record of them goes after them, before a writer's earlier lent
+     lists end. *)
   let before, after =
     match !locks with
     | [] -> (!before, !after)
     | ls ->
         let pairs = fresh () and n = List.length ls in
-        let table = Ty.Struct (List.concat_map (fun _ -> [ Ty.Ptr; Ty.I64 ]) ls) in
+        let room = List.init Runtime.access_words Fun.id in
+        let table = Ty.Struct (List.concat_map (fun _ -> [ Ty.Ptr; Ty.I64 ]) ls @ List.map (fun _ -> Ty.I64) room) in
         let record =
           List.concat (List.mapi (fun i (at, w) -> [ (2 * i, at); ((2 * i) + 1, int (if w then 1 else 0)) ]) ls)
+          @ List.map (fun i -> ((2 * n) + i, int 0)) room
         in
         let lock fn = Stat.Eval (runtime fn [ ptr (Expr.Address pairs); int n ] Ty.Void) in
         ( !before @ [ Stat.Let { id = pairs; value = { Expr.node = Expr.Record record; ty = table } }; lock Runtime.C_held_lock ] @ !renews,
