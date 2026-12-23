@@ -28,12 +28,15 @@ type problem = Span.t * string
 
 let ( let* ) = Result.bind
 
-let rec all = function
+(* What [read] makes of each element, or the first error. [read] may make a
+   parameter, so it runs from left to right, which [List.map] does not
+   promise. *)
+let rec all read = function
   | [] -> Ok []
-  | r :: rest ->
-      let* x = r in
-      let* xs = all rest in
-      Ok (x :: xs)
+  | x :: rest ->
+      let* y = read x in
+      let* ys = all read rest in
+      Ok (y :: ys)
 
 let unsupported span what =
   Error
@@ -264,7 +267,7 @@ and type_ env ~reading (file : file) (t : N.Type_expr.t) : (Ty.t, problem) resul
   let span = t.N.Type_expr.span in
   match t.N.Type_expr.node with
   | N.Type_expr.Path { name; generics } ->
-      let* args = all (List.map (arg env ~reading file) generics) in
+      let* args = all (arg env ~reading file) generics in
       head env ~reading file name args
   | N.Type_expr.Reference _ -> unsupported span "an `&` type"
   | N.Type_expr.Roaming _ -> unsupported span "a `^` type"
@@ -286,7 +289,7 @@ and instance_arg env ~reading (file : file) (a : N.Name_type.instance_arg) : (Ty
   let span = a.N.Name_type.arg_span in
   match a.N.Name_type.arg with
   | N.Name_type.Arg_type (name, written) ->
-      let* args = all (List.map (instance_arg env ~reading file) written) in
+      let* args = all (instance_arg env ~reading file) written in
       let* t = head env ~reading file name args in
       Ok (Ty.Type t)
   | N.Name_type.Arg_number text -> number span text
@@ -299,7 +302,7 @@ and qualifier_in env ~reading (file : file) (q : N.Name.t) written =
   match written with
   | [] -> Ok q.N.Name.text
   | _ ->
-      let* args = all (List.map (instance_arg env ~reading file) written) in
+      let* args = all (instance_arg env ~reading file) written in
       Ok (q.N.Name.text ^ spell_args args)
 
 (* `q$name` or `q[args]$name`: [Env.qualified], where an instance's
@@ -335,7 +338,7 @@ let at_use = { visiting = []; reach = None }
 
 (* The arguments an import writes, read in [file]'s scope. *)
 let arguments env ~reach (file : file) args =
-  all (List.map (arg env ~reading:{ visiting = []; reach = Some reach } file) args)
+  all (arg env ~reading:{ visiting = []; reach = Some reach } file) args
 
 (* [qualified_in] outside a type being read. *)
 let qualified env file q written name ~members = qualified_in env ~reading:at_use file q written name ~members

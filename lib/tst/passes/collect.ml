@@ -155,18 +155,18 @@ let share_kinds (home : package) (pkg : package) =
    (packages.md §2.6). Pass 3 reports an entry that is neither a kind nor
    `@concepts$Int` ([Type_decls.resolve_headers]). *)
 let own_params env ~package (params : N.Generic_param.t list) =
-  List.map
-    (fun (g : N.Generic_param.t) ->
-      let name = g.N.Generic_param.name.N.Name.text in
-      let param kind = Env.fresh_param env ~of_package:package ~name ~kind ~of_kind:Ty.Error_kind in
-      let bound =
-        match g.N.Generic_param.type_.N.Concept.node with
-        | N.Concept.Kind _ -> Ty.Type (Ty.Veiled (param Ty.Type_kind))
-        | N.Concept.Named n when Introductions.is_integer_concept n -> Ty.Number (Ty.Number_param (param Ty.Number_kind))
-        | N.Concept.Named _ -> Ty.Type Ty.Error
-      in
-      (name, bound))
-    params
+  let own (g : N.Generic_param.t) =
+    let name = g.N.Generic_param.name.N.Name.text in
+    let param kind = Env.fresh_param env ~of_package:package ~name ~kind ~of_kind:Ty.Error_kind in
+    match g.N.Generic_param.type_.N.Concept.node with
+    | N.Concept.Kind _ -> (name, Ty.Type (Ty.Veiled (param Ty.Type_kind)))
+    | N.Concept.Named n when Introductions.is_integer_concept n ->
+        (name, Ty.Number (Ty.Number_param (param Ty.Number_kind)))
+    | N.Concept.Named _ -> (name, Ty.Type Ty.Error)
+  in
+  (* Each parameter is numbered in the order written, which [List.map] does
+     not promise. *)
+  List.rev (List.fold_left (fun made g -> own g :: made) [] params)
 
 let new_file ?(bound = []) ~package path =
   { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16; hidden = Hashtbl.create 4; bound }
