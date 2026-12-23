@@ -103,30 +103,6 @@ time has come up, so the spec may drop the rule instead.
 
 ---
 
-## 22. `core`'s range operations and sorts run on integers only
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
-§8.6: `core`'s `List` declares `sameRange` and `hashRange` over `Key` and
-`sort` over `Ordered`, and `sortBy` sorts a `List[I32]` of positions by keys
-of any `Ordered` type. Each body uses only the requirements of `Key` or
-`Ordered`, so it accepts every element or key type that satisfies them, and
-each call applies that type's own `==`, `hash` or `<`. An implementation may
-compile an instance to one pass over the storage where that gives the same
-result.
-
-**Compiler** — `core` declares those signatures, but each body calls an
-untyped `@primitives$List` method (`sameRange`, `hashRange`, `sort`,
-`sortBy`) that reads the elements as integers. Lowering accepts an integer,
-or a struct around one, as the element of `sort`, `sameRange` and
-`hashRange`, as the positions of `sortBy` when it is 32 bits wide and as its
-keys when it is 64 bits wide, and refuses any other type. A struct around one
-integer is ordered, compared and hashed as that integer, so its own `<`, `==`
-and `hash` are never called, and a `<` that orders it differently gives a
-different sort than the spec's. A program whose type satisfies `Ordered` or
-`Key` with other fields type-checks, then fails to build. Reconciling needs the four bodies written over `==`, `hash`
-and `<` in `core`, with the primitive kept as the one-pass form for the
-integer instances.
-
 ## 23. A map of `&` values passes to any verb whose `V` is `@kinds$Either`
 
 **Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/cf0edc9/spec/generics.md#87-map-literals)
@@ -678,3 +654,16 @@ where it is declared.
   needs an instance of a library's or a dependency's package now emits it
   under one name, as a copy the linker merges ([`design/separate-compilation.md`](design/separate-compilation.md)
   sep-C4).
+
+- **`core`'s range operations and sorts ran on integers only.** The spec
+  gives `List` the methods `sameRange` over `Equal`, `hashRange` over `Key`,
+  and `sort` and `sortBy` over `Ordered`, each of which applies the element
+  type's own `==`, `hash` or `<`
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
+  §8.6). Each body in `core` called a method of `@primitives$List` that
+  reads the elements as integers, so a list of any other type failed to
+  build, and a struct around one integer was compared as that integer. The
+  four bodies are now written over `==`, `hash` and `<`. The method of
+  `@primitives$List` stays as the form for lists of integers, bytes and
+  truth values. `sort` and `sortBy` changed in `std` v0.23, and `sameRange`
+  and `hashRange` in the release after it.
