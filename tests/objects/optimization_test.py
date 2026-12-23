@@ -20,6 +20,14 @@ STAMP = "v1.0%0123456789abcdef%"
 # stops a build that hangs, not a slow one.
 BUILD_TIMEOUT = 300
 
+# Calls the function of one I64 that a dynamic library offers, in a process
+# of its own, since Windows cannot delete a library that is loaded.
+LOAD = """import ctypes, sys
+f = getattr(ctypes.CDLL(sys.argv[1]), sys.argv[2])
+f.argtypes, f.restype = [ctypes.c_int64], ctypes.c_int64
+print(f(int(sys.argv[3])))
+"""
+
 
 def run(*args):
     try:
@@ -295,7 +303,7 @@ class OptimizationTests(unittest.TestCase):
             self.assertEqual(kind.read_text(), expected)
         kind.unlink()
         plain, plain_object = f"{STAMP}plain", self.out / "plugin.plain.o"
-        run(ZANEC, "--no-root", "--object", plain_object, "--package", f"{plain}={FIXTURES / 'reached/plain'}")
+        run(ZANEC, "--no-root", "--object", plain_object, "--for-library", "--package", f"{plain}={FIXTURES / 'reached/plain'}")
         library = self.out / "reached.plugin"
         run(ZANEC, "--library", library, "--root", "--package", FIXTURES / "reached/plugin",
             "--package", f"{plain}={FIXTURES / 'reached/plain'}", "--import", f"plugin:parts.plain={plain}",
@@ -323,7 +331,7 @@ class OptimizationTests(unittest.TestCase):
             (directory / "api.c").write_text(
                 f'#include "api.h"\nint64_t clip_entry(void) {{ return {value}; }}\n', encoding="utf-8")
         clip, clip_object = f"{STAMP}clip", self.out / "twice/clip.o"
-        run(ZANEC, "--no-root", "--object", clip_object, "--package", f"{clip}={self.out / 'twice/clip'}")
+        run(ZANEC, "--no-root", "--object", clip_object, "--for-library", "--package", f"{clip}={self.out / 'twice/clip'}")
         result = subprocess.run(
             [str(a) for a in (ZANEC, "--library", self.out / "twice/amp.plugin", "--root", "--package", self.out / "twice/amp",
                               "--package", f"{clip}={self.out / 'twice/clip'}", "--import", f"amp:clip={clip}",
@@ -338,18 +346,53 @@ class OptimizationTests(unittest.TestCase):
         # the start of a symbol version, so `levels` writes `%` for the `@` of
         # the type its constructor builds.
         levels, stamped = self.out / "levels.o", f"{STAMP}levels"
-        run(ZANEC, "--no-root", "--object", levels, "--package", f"{stamped}={FIXTURES / 'levels'}")
+        run(ZANEC, "--no-root", "--object", levels, "--for-library", "--package", f"{stamped}={FIXTURES / 'levels'}")
         code = levels.read_bytes()
         self.assertIn(b"levels$%primitives$I64(", code)
         self.assertNotIn(b"levels$@", code)
-        # A process of its own loads the library, since Windows cannot delete
-        # a library that is loaded.
-        load = "import ctypes, sys; f = ctypes.CDLL(sys.argv[1]).leveler_raise; f.argtypes = [ctypes.c_int64]; f.restype = ctypes.c_int64; print(f(41))"
         for optimize in ([], ["--optimize"]):
             library = self.out / "leveler.dll"
             run(ZANEC, "--library", library, *optimize, "--root", "--package", f"leveler={FIXTURES / 'leveler'}",
                 "--package", f"{stamped}={FIXTURES / 'levels'}", "--import", f"leveler:levels={stamped}", "--link", levels)
-            self.assertEqual(run(sys.executable, "-c", load, library), "42\n")
+            self.assertEqual(run(sys.executable, "-c", LOAD, library, "leveler_raise", "41"), "42\n")
+
+    def test_a_plugin_links_only_an_object_laid_out_for_a_library(self):
+        # A list's handle is 16 bytes in a program and 24 in a dynamic
+        # library, so `rower` reads the list `rows` made only when the object
+        # of `rows` was laid out for a library, and the compiler refuses
+        # the other object for each kind of build.
+        stamped = f"{STAMP}rows"
+        rows = ["--package", f"{stamped}={FIXTURES / 'rows'}"]
+        rower = ["--root", "--package", f"rower={FIXTURES / 'rower'}", *rows, "--import", f"rower:rows={stamped}"]
+        reader = ["--root", "--package", f"rowreader={FIXTURES / 'rowreader'}", *rows, "--import", f"rowreader:rows={stamped}"]
+        for optimize in ([], ["--optimize"]):
+            with self.subTest(optimize=optimize):
+                plain, laid_out = self.out / "rows.o", self.out / "rows.library.o"
+                run(ZANEC, "--no-root", "--object", plain, *optimize, *rows)
+                run(ZANEC, "--no-root", "--object", laid_out, "--for-library", *optimize, *rows)
+                library, exe = self.out / f"rower{len(optimize)}.dll", self.out / f"rowreader{len(optimize)}"
+                run(ZANEC, "--library", library, *optimize, *rower, "--link", laid_out)
+                self.assertEqual(run(sys.executable, "-c", LOAD, library, "rower_last", "7"), "42\n")
+                run(ZANEC, "--build", exe, *optimize, *reader, "--link", plain)
+                self.assertEqual(run_program(exe), "28\n")
+                for build, other, why in [
+                    (["--library", library, *rower], plain, "was compiled for a program"),
+                    (["--build", exe, *reader], laid_out, "was compiled with `--for-library`"),
+                ]:
+                    result = subprocess.run([str(a) for a in (ZANEC, *build, *optimize, "--link", other)],
+                                            capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(why, result.stderr)
+
+    def test_only_a_library_s_object_is_laid_out_for_a_library(self):
+        rows = ["--package", f"{STAMP}rows={FIXTURES / 'rows'}"]
+        for flags in (["--root", "--object", self.out / "x.o"], ["--object", self.out / "x.o"], ["--no-root", "--check"],
+                      ["--library", self.out / "x.dll"]):
+            with self.subTest(flags=flags):
+                result = subprocess.run([str(a) for a in (ZANEC, *flags, "--for-library", *rows)], capture_output=True, text=True,
+                                        timeout=BUILD_TIMEOUT)
+                self.assertEqual(result.returncode, 2, result.stderr)
+        run(ZANEC, "--no-root", "--ll", "--for-library", *rows)
 
     def test_a_package_folds_the_c_of_another_whose_instance_it_makes(self):
         # `weigher`'s object holds the glue of the instance it makes, and its

@@ -1,0 +1,11 @@
+/// A program that reads a list `rows` made, linked with the object of `rows`.
+package rowreader;
+
+import rows;
+
+@primitives$Unit main(console @capabilities$Console) {
+	table rows$Table = rows$filled(@primitives$I64(7));
+	table!rows$add(@primitives$I64(14));
+	@controlflow$branch(@operators$equal(table.rows[@primitives$I64(10)].twice, @primitives$I64(28)), { console!print(@primitives$String.escaped("28\n")); });
+	return @primitives$Unit();
+}

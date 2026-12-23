@@ -1,0 +1,11 @@
+/// A plugin that reads and grows a list `rows` made, whose dynamic library
+/// takes `rows` from an object of its own.
+package rower;
+
+import rows;
+
+last @primitives$I64(value @primitives$I64) {
+	table rows$Table = rows$filled(value);
+	table!rows$add(@operators$add(value, value));
+	return @operators$add(table.rows[@primitives$I64(9)].twice, table.rows[@primitives$I64(10)].twice);
+} export "rower_last";

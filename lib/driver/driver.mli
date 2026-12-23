@@ -282,7 +282,9 @@ val led_by :
 
 (** The `--link` files without the objects of packages that are not among
     the given packages, which are those the build reaches
-    (docs/design/separate-compilation.md sep-C7). *)
+    (docs/design/separate-compilation.md sep-C7). Refuses one of them that
+    was laid out for a program when the build is a dynamic library's, and
+    the reverse (sep-C3). *)
 val reached_objects : Tst.Assembly.package list -> string list -> (string list, failure) result
 
 (** Writes [rows] beside the object [output] as `STEM.c.hashes`, after

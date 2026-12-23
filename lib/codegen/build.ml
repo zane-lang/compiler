@@ -1249,8 +1249,8 @@ let object_file ?target ?(optimize = false) ?tier ?marker m output =
   in
   Option.iter define marker;
   Result.bind (prepare_whole ?target ~optimize ?tier m) (fun (_, tm, _, (apart : Foreign_c.apart)) ->
-      (* A plugin's dynamic library may link the object (docs/design/ffi.md
-         ffi-F21). *)
+      (* A plugin's dynamic library links the object when it is laid out for
+         one (docs/design/ffi.md ffi-F21, separate-compilation.md sep-C3). *)
       Foreign_c.drop_pie_level m;
       match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile output tm with
       | () -> write_beside output apart.objects

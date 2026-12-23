@@ -1636,8 +1636,8 @@ renamed (ffi-F9), as it keeps its thunks'. The entries the program calls
 itself are hidden; an export is of default visibility, or `dllexport` on
 COFF. An exported lambda of a stamped dependency is defined in that
 dependency's object, whose adapter the root's glue calls, so the export
-works whether the library was compiled from source or linked as a
-release.
+works whether the library is a package of the project or a dependency
+linked as an object.
 
 An exported lambda has entry-point rights in every build (`packages.md`
 §8.4): pass 5 checks its body as it checks `main`'s, with its capability

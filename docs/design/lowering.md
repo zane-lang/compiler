@@ -896,6 +896,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |
 | `--program-write-backs FILE` | with `--no-root` and `--cgt`, `--ll` or `--object`, lowers the library for the one program whose places `FILE` names, reading every other place plainly (§9, "Snapshots") |
+| `--for-library` | with `--no-root` and `--cgt`, `--ll` or `--object`, lays the library out for a dynamic library that links it, which a program refuses to link ([`separate-compilation.md`](separate-compilation.md) sep-C3) |
 | `--stamp PATH=STAMP` | names the symbols of the package at `PATH` with `STAMP`, as `--package STAMPPATH=DIR` does; a dependency given one arrives as objects of its own, so its verbs are declared rather than lowered (sep-C1, sep-C6, sep-C10) |
 | `--import PACKAGE:PATH=PACKAGE` | the package the first imports by the import path `PATH`, `pkg` or `key.pkg`, each package named by its identity (sep-C10) |
 | `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are, unless it holds packages and the build reaches none of them (sep-C7) |
