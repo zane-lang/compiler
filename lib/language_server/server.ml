@@ -315,6 +315,46 @@ let prepare_rename st id params =
           | Some (_, range) -> Transport.respond st.out id (`Assoc [ ("range", range); ("placeholder", `String name) ])
           | None -> Transport.respond st.out id `Null))
 
+(* The reason to refuse a rename of a parameterized package's parameter whose
+   recorded uses could be incomplete. Every file of the package repeats the
+   header and may use the parameter, so the whole package has to parse, and
+   some build has to check it without a problem in its files: where the
+   checker reports a construct, it may record none of the identifiers inside.
+   An error that an instance of a generic verb reports at the call in another
+   package is a problem in the file that holds the verb. A build that finds a problem in an instance does not matter when another
+   build checks the package without one. *)
+let incomplete_parameter st (p : P.project) index (u : Uses.use) =
+  match u.Uses.target with
+  | Uses.Param id when (match Hashtbl.find_opt index.Index.params id with Some q -> Option.is_some q.Ty.of_package | None -> false) -> (
+      let files = List.sort_uniq String.compare (List.map (fun (d : Uses.use) -> F.span_path d.Uses.span) (F.declarations index u.Uses.target)) in
+      let unparsed path =
+        match Hashtbl.find_opt st.project.P.documents path with Some d -> d.P.parse_errors <> [] | None -> false
+      in
+      let in_files (d : Diagnostic.t) =
+        match d.Diagnostic.location with
+        | Diagnostic.Location.Span s -> List.mem (F.span_path s) files
+        | Diagnostic.Location.File path -> List.mem (P.canonical path) files
+        | Diagnostic.Location.Directory _ | Diagnostic.Location.Invocation -> false
+      in
+      let checks_whole (b : P.build) =
+        List.for_all (P.holds b) files
+        &&
+        match P.ensure st.project b with
+        | None -> false
+        | Some a -> (
+            match F.index_of a with
+            | None -> false
+            | Some index ->
+                let in_instance s = List.mem (F.span_path s) files in
+                not (List.exists in_files a.P.problems || List.exists in_instance index.Index.errors_in_instances))
+      in
+      match List.find_opt unparsed files with
+      | Some path -> Some (Printf.sprintf "%s does not parse, and may use this parameter of its package; rename after fixing it" path)
+      | None when List.exists checks_whole p.P.builds -> None
+      | None -> Some "the files of this parameter's package have problems, which could hide a use; rename after fixing them")
+  (* Default: every other target, a verb's or a type's own parameter included, is renamed by its recorded uses. *)
+  | _ -> None
+
 (* An edit of every use of [key] from [old_name] to [new_name], by file:
    only the identifier as written, since an import's alias names the
    declaration under another spelling. The rename is refused when its edits
@@ -367,7 +407,15 @@ let rename_edits st p key ~old_name ~new_name =
           Ok (`Assoc [ ("documentChanges", `List (List.map edit files)) ])
         else Ok (`Assoc [ ("changes", `Assoc (List.map (fun (path, es) -> (Text.uri_of_path path, es)) files)) ])
 
+(* Marks every build to be checked again when the client cannot tell the
+   server about changes on disk, so that a rename reads the files as they
+   are now, a new one included. *)
+let reread_disk st =
+  if not st.can_watch then
+    List.iter (fun (p : P.project) -> List.iter (fun (b : P.build) -> b.P.stale <- true) p.P.builds) (P.all_projects st.project)
+
 let rename st id params =
+  reread_disk st;
   match at st params with
   | None -> Transport.respond st.out id `Null
   | Some (p, _, index, u) -> (
@@ -389,7 +437,12 @@ let rename st id params =
             match F.key_of index u.Uses.target with
             | None -> Transport.respond st.out id `Null
             | Some key -> (
-                match rename_edits st p key ~old_name ~new_name with
+                let edits =
+                  match incomplete_parameter st p index u with
+                  | Some message -> Error message
+                  | None -> rename_edits st p key ~old_name ~new_name
+                in
+                match edits with
                 | Ok edit -> Transport.respond st.out id edit
                 | Error message -> Transport.respond_error st.out id ~code:(-32602) message)))
 

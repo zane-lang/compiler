@@ -270,13 +270,7 @@ let resolve_head env scope (name : N.Name_type.t) : head =
           (Uses.Type_in { params = List.map fst scope.params; package = scope.file.package; path = scope.file.path });
       match List.assoc_opt text scope.params with
       | Some arg ->
-          (match (List.assoc_opt text scope.generics, arg) with
-          (* Default: only a generic or a type or number parameter records a use; any other bound
-             argument, a new type included, has none to record. *)
-          | Some p, _ | None, (Ty.Type (Ty.Param p) | Ty.Number (Ty.Number_param p)) -> Uses.param (Env.uses env) id.N.Name.span p
-          (* Default: any other bound argument with no generic of that name, a new type included,
-             records no use. *)
-          | None, _ -> ());
+          Uses.parameter (Env.uses env) ~generics:scope.generics ~header:scope.file.header id.N.Name.span text arg;
           Bound arg
       | None -> (
           match lookup_types env scope.file text with
@@ -540,11 +534,9 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
   | N.Generic_arg.Number text -> Ty.Number (parse_number env span text)
   | N.Generic_arg.NumberRef n -> (
       match List.assoc_opt n.N.Name.text scope.params with
-      | Some (Ty.Number num) ->
-          (match (List.assoc_opt n.N.Name.text scope.generics, num) with
-          | Some p, _ | None, Ty.Number_param p -> Uses.param (Env.uses env) n.N.Name.span p
-          | None, _ -> ());
-          Ty.Number num
+      | Some (Ty.Number _ as number) ->
+          Uses.parameter (Env.uses env) ~generics:scope.generics ~header:scope.file.header n.N.Name.span n.N.Name.text number;
+          number
       | Some (Ty.Type _) ->
           error env span (Printf.sprintf "%s is a type parameter, not a number" (quote n.N.Name.text));
           Ty.Number (Ty.Known 0)

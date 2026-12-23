@@ -46,20 +46,12 @@ let name_value env ctx (n : N.Name_expr.t) =
           Option.iter (fun l -> Uses.local (Env.uses env) ~span:id.N.Name.span l) parameter;
           { value with T.Expr.span }
       | None, None -> (
-          match List.assoc_opt text ctx.params with
+          let bound = List.assoc_opt text ctx.params in
+          Option.iter (Uses.parameter (Env.uses env) ~generics:ctx.generics ~header:ctx.file.header id.N.Name.span text) bound;
+          match bound with
           | Some (Ty.Number value) ->
-              (match (List.assoc_opt text ctx.generics, value) with
-              | Some p, _ | None, Ty.Number_param p -> Uses.param (Env.uses env) id.N.Name.span p
-              | None, Ty.Known _ -> ());
               mk (T.Expr.Var (T.Name_ref.Number_param { name = text; value })) (Ty.Concept Ty.Integer_lit) span
           | Some (Ty.Type t) ->
-              (match (List.assoc_opt text ctx.generics, t) with
-              (* Default: only a generic or a type parameter records a use; any other type, a new
-                 one included, has none to record. *)
-              | Some p, _ | None, Ty.Param p -> Uses.param (Env.uses env) id.N.Name.span p
-              (* Default: any other type with no generic of that name, a new one included, records
-                 no use. *)
-              | None, _ -> ());
               mk (T.Expr.Type_arg t) (Ty.Concept Ty.Type_value) span
           | None -> (
               match lookup_values env ctx.file text with

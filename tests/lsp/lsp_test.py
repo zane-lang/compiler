@@ -6,6 +6,7 @@ The fixture project has a library package (`lib/geo`) and a program
 options, as an editor without `zane` gives them, so the tests need no `zane`.
 """
 
+import contextlib
 import pathlib
 import re
 import shutil
@@ -34,6 +35,16 @@ def builds(root):
 
 def labels(items):
     return {i["label"] for i in items}
+
+
+def apply_edits(text, edits):
+    """`text`, which is ASCII, with a rename's one-line `edits`, last first."""
+    lines = text.split("\n")
+    for e in edits:
+        start, end = e["range"]["start"], e["range"]["end"]
+        line = lines[start["line"]]
+        lines[start["line"]] = line[: start["character"]] + e["newText"] + line[end["character"] :]
+    return "\n".join(lines)
 
 
 @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
@@ -751,6 +762,220 @@ class ParameterizedPackageTest(unittest.TestCase):
                 self.assertEqual(details, ["@primitives$F32 keep(@primitives$F32)"], items)
             finally:
                 client.close()
+
+    # `rack` is a package of two files that names its parameters in every
+    # position a parameter may stand in. Neither file writes `App` or `slots`
+    # for anything else, so a rename has to change each occurrence.
+    RACK = """package rack[App AppKind, slots @concepts$Int];
+
+import shelf[App.Params, slots] as params;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+kind AppKind = Type;
+AppKind.name String;
+alias AppKind.Params = Type;
+
+alias Same = App;
+alias Row = @primitives$Array[App, slots];
+type Held = struct { app App; }
+Held(app App) => init{ app; }
+
+title String = App.name;
+Int room() => Int(slots);
+"""
+    RACK_VERBS = """package rack[App AppKind, slots @concepts$Int];
+
+import shelf[App, slots];
+
+String name() => App.name;
+App keep(app App) => app;
+App.Params keepParams(value App.Params) => value;
+App unwrap(this Held) => this.app;
+Held both(x T Type, app App) => Held(app);
+Unit unused(x T Type) { kept String = App.name; return Unit(); }
+shelf[App, slots]$Shelf shelved(app App) => shelf[App, slots]$Shelf(app);
+Int width(shelf shelf[App, slots]$Shelf) => shelf:shelf[App, slots]$width();
+Unit work(app App) {
+	again App(x App) => x;
+	copy App = again(app);
+	held Held = both(Int(slots), copy);
+	return Unit();
+}
+"""
+    SHELF = """package shelf[Item Type, count @concepts$Int];
+
+type Shelf = struct { item Item; }
+Shelf(item Item) => init{ item; }
+@primitives$I64 width(this Shelf) => @primitives$I64(count);
+"""
+    SYNTHS = """package synths;
+
+type Synth = struct { gain @primitives$I64; }
+alias Synth.Params = @primitives$F32;
+Synth.name @primitives$String("synth");
+
+type Drum = struct { hits @primitives$I64; }
+alias Drum.Params = @primitives$I64;
+Drum.name @primitives$String("drum");
+"""
+    USES_ONE = """package app;
+
+import synths$;
+import rack[Synth, 4] as r;
+
+alias Unit = @primitives$Unit;
+
+Unit main() { r$name(); return Unit(); }
+"""
+    USES_TWO = USES_ONE.replace("as r;", "as r;\nimport rack[Drum, 8] as d;").replace("r$name();", "r$name(); d$name();")
+
+    @contextlib.contextmanager
+    def rack(self, app=None, library=True, **replaced):
+        """A client over `rack`, checked as a library, in the program `app`,
+        or in both, with the paths of its files and their texts."""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            texts = {"rack/rack.zn": self.RACK, "rack/verbs.zn": self.RACK_VERBS, "shelf/shelf.zn": self.SHELF, "synths/synths.zn": self.SYNTHS}
+            texts.update({"app/main.zn": app} if app else {})
+            texts.update({f"rack/{name}.zn": text for name, text in replaced.items()})
+            for name, text in texts.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text)
+            given = lambda *names: [a for n in names for a in ("--package", f"{n}={root / n}")]
+            builds = [{"label": "library", "flags": ["--no-root", *given("rack", "shelf")]}] if library else []
+            if app:
+                builds.append({"label": "app", "flags": ["--root", *given("app", "rack", "shelf", "synths")]})
+            client = Client()
+            try:
+                client.initialize(root, builds)
+                yield client, {root / n: t for n, t in texts.items()}, root / "rack" / "rack.zn", root / "rack" / "verbs.zn"
+            finally:
+                client.close()
+
+    def check_parameters(self, client, texts, one, two):
+        """Definition, references and rename of both parameters of `rack`,
+        from a header and from a use in each file."""
+        for path in texts:
+            client.open(path)
+        for path in texts:
+            self.assertFalse(client.diagnostics(path), path)
+        for name, new_name in (("App", "Program"), ("slots", "places")):
+            word = re.compile(rf"\b{name}\b")
+            written = {p: [position_of(texts[p], texts[p][m.start() :], 0) for m in word.finditer(texts[p])] for p in (one, two)}
+            every = {(uri(p), *at) for p in (one, two) for at in written[p]}
+            headers = {(uri(p), *written[p][0]) for p in (one, two)}
+            places = lambda found: sorted((f["uri"], f["range"]["start"]["line"], f["range"]["start"]["character"]) for f in found)
+            for path in (one, two):
+                for at in written[path]:
+                    with self.subTest(name=name, path=path.name, at=at):
+                        self.assertEqual(places(client.at("textDocument/definition", path, *at)), sorted(headers))
+                at = written[path][1]
+                found = client.at("textDocument/references", path, *at, context={"includeDeclaration": True})
+                self.assertEqual(places(found), sorted(every))
+                found = client.at("textDocument/references", path, *at, context={"includeDeclaration": False})
+                self.assertEqual(places(found), sorted(every - headers))
+                changes = client.at("textDocument/rename", path, *at, newName=new_name)["changes"]
+                self.assertEqual({k: apply_edits(texts[p], changes[k]) for p in (one, two) for k in [uri(p)]},
+                                 {uri(p): word.sub(new_name, texts[p]) for p in (one, two)})
+                self.assertEqual(set(changes), {uri(one), uri(two)})
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_the_parameters_of_a_package_without_an_instance(self):
+        with self.rack() as rack:
+            self.check_parameters(*rack)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_the_parameters_of_a_package_with_one_instance(self):
+        # Without a library build, only the instance's build records the uses.
+        for library in (False, True):
+            with self.subTest(library=library), self.rack(self.USES_ONE, library) as rack:
+                self.check_parameters(*rack)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_the_parameters_of_a_package_with_two_instances(self):
+        for library in (False, True):
+            with self.subTest(library=library), self.rack(self.USES_TWO, library) as rack:
+                self.check_parameters(*rack)
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_parameter_of_a_package_with_a_problem_is_not_renamed(self):
+        # The checker reports the unknown package `nope`, and may record no
+        # use of `App` in that call.
+        broken = self.RACK_VERBS + "Int wrong() => nope[App]$gone(App.name);\n"
+        for app in (None, self.USES_ONE):
+            with self.subTest(app=app), self.rack(app, app is None, verbs=broken) as (client, texts, one, _):
+                client.open(one)
+                with self.assertRaisesRegex(ResponseError, "have problems"):
+                    client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_problem_in_a_generic_verb_that_its_caller_shows_counts(self):
+        # The instance of `wrong` reports the unknown package at the call in
+        # `app`, and the package's own files show no problem.
+        broken = self.RACK_VERBS + "Unit wrong(x T Type) { nope[App]$gone(App.name); return Unit(); }\n"
+        app = self.USES_ONE.replace("r$name()", "r$wrong(@primitives$I64(1))")
+        with self.rack(app, library=False, verbs=broken) as (client, texts, one, two):
+            client.open(one)
+            client.open(two)
+            self.assertFalse(client.diagnostics(one) or client.diagnostics(two))
+            with self.assertRaisesRegex(ResponseError, "have problems"):
+                client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_parameter_is_not_renamed_while_a_file_of_its_package_does_not_parse(self):
+        # The build reads the file's last text that parsed, which lacks the
+        # `App` just typed.
+        with self.rack(self.USES_ONE) as (client, texts, one, two):
+            client.open(one)
+            client.open(two)
+            client.change(two, texts[two] + "App typed(app App) => \n")
+            with self.assertRaisesRegex(ResponseError, "does not parse"):
+                client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+            client.change(two, texts[two], version=3)
+            client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_rename_edits_a_file_created_since_the_last_check(self):
+        # The client offers no file watching, so nothing reports the file. The
+        # one build is checked before the file exists.
+        with self.rack() as (client, texts, one, _):
+            client.open(one)
+            self.assertFalse(client.diagnostics(one))
+            added = one.parent / "added.zn"
+            text = "package rack[App AppKind, slots @concepts$Int];\n\nApp added(app App) => app;\n"
+            added.write_text(text)
+            changes = client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")["changes"]
+            self.assertEqual(apply_edits(text, changes[uri(added)]), re.sub(r"\bApp\b", "Program", text))
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_alias_that_reuses_a_parameters_name_keeps_its_own(self):
+        # The checker reports the reuse. The alias's body still names the
+        # alias's own parameter, also where an import reads through the alias.
+        verbs = self.RACK_VERBS.replace("import shelf[App, slots];\n", "import shelf[App, slots];\nimport shelf[Same2[App], 3] as odd;\n")
+        verbs += "alias Same2[App Type] = App;\n"
+        with self.rack(verbs=verbs) as (client, texts, one, two):
+            client.open(two)
+            context = {"includeDeclaration": True}
+            found = client.at("textDocument/references", two, *position_of(verbs, "App"), context=context)
+            alias = verbs[: verbs.index("alias Same2")].count("\n")
+            self.assertNotIn((uri(two), alias), [(f["uri"], f["range"]["start"]["line"]) for f in found])
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_argument_of_an_instances_full_name_is_a_use(self):
+        app = self.USES_ONE.replace("as r;", ";").replace("[Synth, 4] ;", "[Synth, 4];").replace("r$name()", "rack[Synth, 4]$name()")
+        with self.rack(app) as (client, texts, one, _):
+            synths = one.parent.parent / "synths" / "synths.zn"
+            main = one.parent.parent / "app" / "main.zn"
+            client.open(main)
+            self.assertFalse(client.diagnostics(main))
+            at = position_of(app, "Synth", 1)
+            found = client.at("textDocument/definition", main, *at)
+            self.assertEqual([f["uri"] for f in found], [uri(synths)])
+            changes = client.at("textDocument/rename", main, *at, newName="Organ")["changes"]
+            self.assertEqual(apply_edits(app, changes[uri(main)]), re.sub(r"\bSynth\b", "Organ", app))
 
 
 class SymlinkTest(unittest.TestCase):

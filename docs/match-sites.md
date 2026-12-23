@@ -270,7 +270,6 @@ file against the code.
 - `type_member` in `lib/tst/check/members.ml`
 - `any_type` in `lib/tst/check/method_calls.ml`
 - `method_call` in `lib/tst/check/method_calls.ml`
-- `name_value` in `lib/tst/check/name_values.ml`
 - `flip` in `lib/tst/check/operator_calls.ml`
 - `bind_explicit` in `lib/tst/check/overloads.ml`
 - `conversions` in `lib/tst/check/overloads.ml`
@@ -312,6 +311,8 @@ file against the code.
 - `zip` in `lib/tst/model/ty.ml`
 - `distinct_step` in `lib/tst/model/types.ml`
 - `unroamed` in `lib/tst/model/types.ml`
+- `parameter` in `lib/tst/model/uses.ml`
+- `header_of` in `lib/tst/passes/collect.ml`
 - `run` in `lib/tst/passes/collect.ml`
 - `instance` in `lib/tst/passes/entry_points.ml`
 - `resolve` in `lib/tst/passes/entry_points.ml`
@@ -344,7 +345,6 @@ file against the code.
 - `reached_by` in `lib/tst/passes/type_decls.ml`
 - `reaches_in` in `lib/tst/passes/type_decls.ml`
 - `report_marks` in `lib/tst/passes/type_decls.ml`
-- `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
 - `written_spelling` in `lib/tst/passes/type_decls.ml`
 - `bare_results` in `lib/tst/passes/type_kinds.ml`

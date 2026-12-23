@@ -87,6 +87,24 @@ let param t ?declaration span (p : Ty.param) =
     add t ?declaration span (Param p.Ty.id)
   end
 
+(* The use at [span] of a parameter that the checker found under [name] in
+   a scope, standing for [arg] there. [generics] holds the generic parameters
+   of the verb around the use, and [header] the parameters of the package
+   around it. Both name the parameter whatever fills it: inside an instance
+   [arg] is the concrete argument, and in a package that another package's
+   parameter fills, [arg] is that other parameter. *)
+let parameter t ?(generics = []) ~header span name (arg : Ty.arg) =
+  let named =
+    match (List.assoc_opt name generics, arg) with
+    (* Default: a verb's generic parameter is the use's target, whatever type fills it. *)
+    | (Some _ as p), _ -> p
+    | None, (Ty.Type (Ty.Param p) | Ty.Number (Ty.Number_param p)) when Option.is_none p.Ty.of_package -> Some p
+    (* Default: any other argument, a new type included, fills a parameter of the package's header,
+       or a parameter that the scope of an alias's own header binds, which pass 3 records. *)
+    | None, _ -> List.assoc_opt name header
+  in
+  Option.iter (param t span) named
+
 (* Whether [name] is the placeholder a completion wrote. *)
 let is_placeholder t name = match t.placeholder with Some p -> String.equal p name | None -> false
 
