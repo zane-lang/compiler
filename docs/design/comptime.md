@@ -61,7 +61,9 @@ assignment, a `!` call on it. A statement is taken whole, so each local it
 names joins those the call depends on. A declaration, or an assignment to the
 whole local (`x = e;`), sets the local whatever it held before, so the
 analysis takes no statement for the local before that one, unless `e` or
-another statement taken before the assignment names the local. When the
+another statement taken before the assignment names the local. An
+assignment does not do so for a local whose type is not a value type, which stays
+refused. When the
 local's declaration is not taken, the assignment declares the local in the
 lifted function. Lowering runs the
 statements taken in the function the call is lifted into (ct-K3), and the

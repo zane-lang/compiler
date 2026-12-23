@@ -303,7 +303,9 @@ let sets (s : T.Stat.t) =
   | T.Stat.Assign _ | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> None
 
 (* Walks back over [s]: takes it when it writes a live local. The local it
-   sets, if any, is live before it only when its own value names the local. *)
+   sets, if any, is live before it only when its own value names the local.
+   A local whose type is not a value type stays live, since other storage can
+   change it after [s], so it is refused wherever it is declared. *)
 let step w (s : T.Stat.t) =
   match List.find_map (Hashtbl.find_opt w.live) (writes w.env s) with
   | None -> ()
@@ -311,10 +313,10 @@ let step w (s : T.Stat.t) =
       w.taken <- (s, d) :: w.taken;
       let named =
         match sets s with
-        | Some (local, value) ->
+        | Some (local, value) when Type_decls.is_value w.env local.T.Local.ty ->
             Hashtbl.remove w.live local.T.Local.id;
             free [] [ value ]
-        | None -> free [ s ] []
+        | Some _ | None -> free [ s ] []
       in
       List.iter (fun (l, _) -> depend w d.via l) named
 

@@ -67,6 +67,13 @@ Int markedParameter(n Int) {
 	return comptime markedSame(n);
 }
 
+/// A subject of a reference type stays refused after an assignment to the
+/// whole of it, since other storage can still change it.
+Int markedReplaced(this MarkedSlot) mut {
+	this = MarkedSlot(Int(2));
+	return comptime markedSame(this.held);
+}
+
 /// An exported lambda, an entry point, so `args` and `clock` name the
 /// instances of their capability types, which a `comptime` call may read
 /// through.
