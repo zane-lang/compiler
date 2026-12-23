@@ -75,7 +75,8 @@
 ; a library's. `project.app` checks a program quietly. The others each fail
 ; for one reason: a root without `main`, a build without a root asked to become an
 ; executable, a file declaring a package other than the package its directory
-; names, and a target unknown to LLVM. `project.plugin` checks a plugin
+; names, and a target unknown to LLVM. `project.parameterized` checks a
+; library's parameterized packages, which none of its packages imports. `project.plugin` checks a plugin
 ; package quietly, and the two after it build a plugin's root into an
 ; executable and a program's into a dynamic library (packages.md §8.1).
 
@@ -134,6 +135,27 @@
  (alias runtest)
  (action
   (diff golden/project.library-build.err project.library-build.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/project))
+ (action
+  (with-outputs-to
+   project.parameterized.err.actual
+   (with-accepted-exit-codes
+    1
+    (run
+     %{exe:../../bin/zanec/zanec.exe}
+     --check
+     --no-root
+     --package
+     bridge=fixtures/project/lib/bridge
+     --package
+     header=fixtures/project/lib/header)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/project.parameterized.err project.parameterized.err.actual)))
 
 (rule
  (deps (source_tree fixtures/project))

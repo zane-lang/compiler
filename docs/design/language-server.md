@@ -92,7 +92,11 @@ each type parameter as a veiled type, and once per instance (semantics.md
 sem-D12). For a body that nothing instantiates, the declaration-site check
 records the uses, which are the server's for that body. For an instantiated
 body, the instances record the uses, and the declaration-site check records
-none, so no use is counted twice.
+none, so no use is counted twice. The same holds for a parameterized
+package (sem-D15): its own check records the uses in its files when the build
+holds no instance of it, and the instances record them otherwise. A
+completion in such a file reads the names of the copy whose check met the
+placeholder (`Index.build`).
 
 **lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last

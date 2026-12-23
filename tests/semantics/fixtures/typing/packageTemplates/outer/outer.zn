@@ -1,0 +1,16 @@
+/// The parameter passed on, in each form an import may pass it: `App` to a
+/// kind that `AppKind` does not carry, though `Synth` satisfies it; the alias
+/// `AppKind` requires; and one it does not require, though `Synth` declares
+/// it.
+package outer[App AppKind];
+
+import inner[App] as i;
+import pairs[App.Params] as p;
+import pairs[App.Extra] as e;
+
+kind AppKind = Type;
+alias AppKind.Params = Type;
+
+p$Pair twice(x App.Params) => p$Pair(x, x);
+App.Params first(pair p$Pair) => pair.left;
+@primitives$I64 gain(pair p$Pair) => pair.left.gain;

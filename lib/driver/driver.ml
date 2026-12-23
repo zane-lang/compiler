@@ -354,8 +354,7 @@ let write_backs packages program ~output =
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
-(* A package's stamp: its id up to and including the last `%`. *)
-let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+let stamp = Assembly.stamp_of
 
 (* The stamp of the first of [packages], which the packages of one project
    share. *)

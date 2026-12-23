@@ -507,7 +507,7 @@ let type_argument ?(call = false) env span (t : Ty.t) =
      owners (generics.md §3.10, syntax.md §2.3), and the storage that
      receives it checks the mark ([check_marks]). Over a type parameter the
      mark is written only on a parameter of a kind within `#Type`. *)
-  | Ty.Roaming (Ty.Param p) when not (Ty.within_reference p.Ty.of_kind) ->
+  | Ty.Roaming (Ty.Param p | Ty.Veiled p) when not (Ty.within_reference p.Ty.of_kind) ->
       error env span
         (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
            "%s marks the type parameter %s, whose kind %s a value type satisfies; `^` in a type \
@@ -576,7 +576,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
       else if Option.is_some scope.signature then begin
         let marked = param_type env scope t in
         (match marked with
-        | (Ty.Reference (Ty.Param p) | Ty.Roaming (Ty.Param p)) when not (Ty.within_reference p.Ty.of_kind) ->
+        | (Ty.Reference (Ty.Param p | Ty.Veiled p) | Ty.Roaming (Ty.Param p | Ty.Veiled p)) when not (Ty.within_reference p.Ty.of_kind) ->
             error env span
               (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
                  "%s marks the type parameter %s, whose kind %s a value type satisfies; a `^` or `&` \
@@ -971,6 +971,33 @@ let check_kind_decls env () =
         pkg.decls)
     (Names.package_order (Env.names env))
 
+(* The kinds of the parameters of each parameterized package's header, which
+   pass 1 made before any kind could resolve ([Collect.own_params]). An entry
+   of a header is a kind or `@concepts$Int` (packages.md §2.6). The kind of
+   an alias reached through a parameter was reported at its requirement. *)
+let resolve_headers env () =
+  List.iter
+    (fun name ->
+      List.iter
+        (fun (p : N.Generic_param.t) ->
+          match p.N.Generic_param.type_.N.Concept.node with
+          | N.Concept.Named n when not (is_integer_concept n) ->
+              error env n.N.Name_type.span
+                (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
+                   "%s is neither a kind nor `@concepts$Int`; a package's header holds kinds and number parameters"
+                   (quote (name_type_text n)))
+          | N.Concept.Named _ | N.Concept.Kind _ -> ())
+        (package env name).params)
+    (Names.package_order (Env.names env));
+  List.iter
+    (fun (h : header_param) ->
+      let file, k = h.kind_written in
+      h.header_param.Ty.of_kind <-
+        (match h.reached with
+        | None -> written_kind env (scope_of file) k
+        | Some _ -> Env.quietly env (fun quiet -> kind_expr quiet (scope_of file) k)))
+    (Names.header_params (Env.names env))
+
 let register env (tables : types) =
   List.iter
     (fun pkg_name ->
@@ -1133,7 +1160,7 @@ let define env (info : type_info) =
         (* A value mould holds only values (memory.md §2.10), so a parameter
            that reaches its field has a kind within `Type` (generics.md
            §3.6), whatever fills it. *)
-        | Ty.Param p when value_mould && not (Ty.within_value p.Ty.of_kind) ->
+        | (Ty.Param p | Ty.Veiled p) when value_mould && not (Ty.within_value p.Ty.of_kind) ->
             error env span
               (Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
                  "the field %s of the value type %s has the type parameter %s, whose kind %s a \
@@ -1580,6 +1607,14 @@ let build_alias_requirements env () =
    [Ty.subst] fills once [T] is filled. *)
 let install_aliases env =
   let derived = Hashtbl.create 8 and parents = Hashtbl.create 8 in
+  let derive (p : Ty.param) m q =
+    Hashtbl.replace derived (p.Ty.id, m) q;
+    Hashtbl.replace parents q.Ty.id (p, m)
+  in
+  (* Pass 1 made the parameters that an import passes on. *)
+  List.iter
+    (fun (h : header_param) -> Option.iter (fun (p, m) -> derive p m h.header_param) h.reached)
+    (Names.header_params (Env.names env));
   let member_param (p : Ty.param) m =
     match List.find_opt (fun r -> r.alias_member = m) (carried_aliases env p.Ty.of_kind) with
     | Some { satisfying = Some k; _ } -> (
@@ -1587,8 +1622,7 @@ let install_aliases env =
         | Some q -> Some (Ty.Param q)
         | None ->
             let q = Env.fresh_param env ~name:(p.Ty.name ^ "." ^ m) ~kind:Ty.Type_kind ~of_kind:k in
-            Hashtbl.replace derived (p.Ty.id, m) q;
-            Hashtbl.replace parents q.Ty.id (p, m);
+            derive p m q;
             Some (Ty.Param q))
     | Some r -> Some (exact_type env r)
     | None -> None
@@ -1649,6 +1683,7 @@ let run (env : reads Env.t) (tables : types) =
   Ty.reference_type := (fun _ -> false);
   Ty.member_of := (fun _ -> None);
   Ty.member_type := member_type env;
+  resolve_headers env ();
   register env tables;
   check_kind_decls env ();
   install_aliases env;

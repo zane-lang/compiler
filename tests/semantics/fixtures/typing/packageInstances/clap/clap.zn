@@ -1,5 +1,5 @@
-/// A parameterized package with mistakes in a body and in a type, which each
-/// instance checks, misfit or not, and which are each reported once, and a
+/// A parameterized package with mistakes in a body and in a type, which the
+/// checker meets in the package and in each instance and reports once, and a
 /// declaration that reuses its parameter's name.
 package clap[App AppKind];
 

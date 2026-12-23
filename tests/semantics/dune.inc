@@ -135,6 +135,20 @@
   (diff golden/typing.packageRoot.err typing.packageRoot.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/typing/packageTemplates))
+ (action
+  (with-stderr-to
+   typing.packageTemplates.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageTemplates/app --package fixtures/typing/packageTemplates/inner --package fixtures/typing/packageTemplates/loose --package fixtures/typing/packageTemplates/outer --package fixtures/typing/packageTemplates/pairs --package fixtures/typing/packageTemplates/shared --package fixtures/typing/packageTemplates/synth)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typing.packageTemplates.err typing.packageTemplates.err.actual)))
+
+(rule
  (deps (source_tree fixtures/typing/reject))
  (action
   (with-stderr-to

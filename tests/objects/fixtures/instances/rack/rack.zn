@@ -1,0 +1,22 @@
+/// A parameterized library: an instance holds functions, a constant that
+/// the program makes once, a constant that is a lambda, and a type.
+package rack[Item Loud, slots @concepts$Int];
+
+alias I64 = @primitives$I64;
+alias Row = @primitives$Array[I64, 2];
+
+kind Loud = Type;
+I64 loudness(this Loud);
+
+type Pair = struct { first Item; second Item; }
+Pair(first Item, second Item) => init{ first; second; }
+
+shelf Row = Row([I64(7), I64(slots)]);
+doubled I64(x I64) => @operators$add(x, x);
+
+/// Recursive, so the function is one of its own in every build.
+I64 sum(this Pair, n I64) {
+	@controlflow$branch(@operators$equal(n, I64(0)), { return I64(0); });
+	return @operators$add(@operators$add(this.first:loudness(), this.second:loudness()), this:sum(@operators$add(n, @operators$negate(I64(1)))));
+}
+I64 shelved() => doubled(shelf[I64(1)]);

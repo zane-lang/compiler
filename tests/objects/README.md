@@ -75,6 +75,12 @@ program linked from several objects wrote.
   is assembled into an object of its own that already runs the
   constructor. The program's build refuses to write glue that would run it
   a second time.
+- `instances` holds the parameterized library `rack`, the library `mixer`,
+  which makes an instance of `rack` at a type of the library `tone` and one
+  at a type of its own, and the program `player`, which makes both
+  instances too. `instances_test.py` checks that each type argument in an
+  instance's symbols carries its own package's prefix, and that the program
+  links one copy of each function and constant of the two instances.
 - `reached` holds two packages of one library, `plain` without C, and
   `native`, whose C calls a function that nothing defines and whose
   `c.coda` names an archive by URL. The program `light` imports `plain`

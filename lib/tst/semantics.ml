@@ -10,22 +10,15 @@ type result = {
   index : Index.t Lazy.t;
 }
 
-(* Every pass, over this check's own tables. [check] installs
-   each group's empty tables in the environment ([Env.with_names] and the
-   others), runs the pass that fills them, and hands the next pass that
-   environment, so a pass runs only after the passes before it. Each pass is
-   handed the environment coerced to its own [reads] list
-   (docs/design/semantics.md §3), so it can read nothing else. *)
-(* [interfaces] gives the declarations and definitions of each package's C
-   code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
-   [interfaces] has no C. With [record], the check records each name it
-   resolves, and what it finds at [placeholder], in a recorder of its own. *)
-(* The paths of the files of the parameterized packages [homes], whose
+(* The paths of the files of the parameterized packages, whose
    declarations each instance checks again (packages.md §2.6). *)
-let template_files env homes =
+let template_files env =
+  let names = Env.names env in
   List.concat_map
-    (fun home -> List.map (fun (f : Env.file) -> f.Env.path) (Env.Names.package (Env.names env) home).Env.files)
-    homes
+    (fun id ->
+      let pkg = Env.Names.package names id in
+      if pkg.Env.params = [] then [] else List.map (fun (f : Env.file) -> f.Env.path) pkg.Env.files)
+    (Env.Names.package_order names)
 
 let in_files paths (r : Env.report) =
   match r.Env.diagnostic.Diagnostic.location with
@@ -33,15 +26,30 @@ let in_files paths (r : Env.report) =
   (* Default: a report about a file, a directory or the invocation is about no declaration. *)
   | _ -> false
 
-(* Every instance checks its home's declarations, so a mistake in a
-   parameterized package's files is reported by each instance at the same
-   place: in those files, a report repeated word for word at one place is
-   made once, while two different reports at a place both stand. *)
+(* Passes 1 to 4 go through a parameterized package's files once for the
+   package itself and once more for each instance, so they report a mistake
+   there each time, in the words of the package's parameters first and of an
+   instance's arguments after. Of the reports about one place in those files
+   the first, the package's own, stands. [reports] holds the newest first. *)
+let declared_once env (reports : Env.report list) =
+  let paths = template_files env in
+  let seen = Hashtbl.create 16 in
+  List.fold_left
+    (fun kept (r : Env.report) ->
+      let at = r.Env.diagnostic.Diagnostic.location in
+      if in_files paths r && Hashtbl.mem seen at then kept
+      else begin
+        Hashtbl.replace seen at ();
+        r :: kept
+      end)
+    [] (List.rev reports)
+
+(* In pass 5 and the analyses, the instances report what does not involve a
+   parameter ([Program.check_templates]), each at the same place: a report
+   repeated word for word there is made once, while two different reports at a
+   place both stand. *)
 let once_per_place env (diagnostics : Diagnostic.t list) =
-  let homes =
-    List.filter (fun id -> (Env.Names.package (Env.names env) id).Env.params <> []) (Env.Names.package_order (Env.names env))
-  in
-  let paths = template_files env homes in
+  let paths = template_files env in
   let seen = Hashtbl.create 16 in
   List.filter
     (fun (d : Diagnostic.t) ->
@@ -53,6 +61,16 @@ let once_per_place env (diagnostics : Diagnostic.t list) =
       end)
     diagnostics
 
+(* Every pass, over this check's own tables. [check] installs
+   each group's empty tables in the environment ([Env.with_names] and the
+   others), runs the pass that fills them, and hands the next pass that
+   environment, so a pass runs only after the passes before it. Each pass is
+   handed the environment coerced to its own [reads] list
+   (docs/design/semantics.md §3), so it can read nothing else. *)
+(* [interfaces] gives the declarations and definitions of each package's C
+   code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
+   [interfaces] has no C. With [record], the check records each name it
+   resolves, and what it finds at [placeholder], in a recorder of its own. *)
 let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly.package list) =
   let start = Env.start ~interfaces ~uses:(Uses.create ?placeholder record) () in
   let names = Env.empty_names () in
@@ -73,8 +91,8 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   in
   let signed = declare () in
   (* Whether each instance's arguments satisfy its parameters, under the
-     requirements pass 4 has just built. An instance whose arguments do not
-     keeps no declarations, and passes 3 and 4 run again without it: their
+     requirements pass 4 has just built. An instance with an argument that
+     does not keeps no declarations, and passes 3 and 4 run again without it: their
      reports in its files follow from the misfit, which is reported at its
      argument, while every other instance's stand. *)
   let earlier = !(Env.reports signed) in
@@ -89,7 +107,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
     end
   in
   let declared = if misfits = [] then earlier else !(Env.reports signed) in
-  Env.reports signed := argued @ declared @ collected;
+  Env.reports signed := declared_once signed (argued @ declared @ collected);
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program = Program.run (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than

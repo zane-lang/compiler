@@ -1,0 +1,19 @@
+/// Parameterized packages checked as they are declared (packages.md §2.6):
+/// a value whose type is a package's parameter is veiled whatever fills the
+/// parameter, a package that no import instantiates is checked too, and a
+/// kind that a package declares is one kind in every instance. The two
+/// verbs below are accepted: `level` takes an `AppKind` parameter through one
+/// instance of `shared`, and passes it on to `shared`'s own verb in another.
+package app;
+
+import synth$[Synth, Drum];
+import loose[Synth] as l;
+import outer[Synth] as o;
+import shared[Synth]$[AppKind, levelOf];
+import shared[Drum] as d;
+
+alias Int = @primitives$I64;
+
+Int level(x T AppKind) => d$levelOf(x);
+Int again(x T d$AppKind) => levelOf(x);
+Int both() => @operators$add(level(Synth(Int(1))), again(Drum(Int(2))));

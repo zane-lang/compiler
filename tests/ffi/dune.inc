@@ -3260,25 +3260,25 @@
  (deps (source_tree fixtures/packageForeign))
  (targets packageForeign.exe)
  (action
-  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.exe --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.exe --package fixtures/packageForeign/app --package fixtures/packageForeign/celled --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
 
 (rule
  (deps (source_tree fixtures/packageForeign))
  (targets packageForeign.optimized.exe)
  (action
-  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.optimized.exe --optimize --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.optimized.exe --optimize --package fixtures/packageForeign/app --package fixtures/packageForeign/celled --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
 
 (rule
  (deps (source_tree fixtures/packageForeign))
  (targets packageForeign.tiered.exe)
  (action
-  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.tiered.exe --tiered --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.tiered.exe --tiered --package fixtures/packageForeign/app --package fixtures/packageForeign/celled --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
 
 (rule
  (deps (source_tree fixtures/packageForeign))
  (targets packageForeign.tier1)
  (action
-  (run %{exe:../../bin/zanec/zanec.exe} --tier-up packageForeign.tier1 --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up packageForeign.tier1 --package fixtures/packageForeign/app --package fixtures/packageForeign/celled --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
 
 (rule
  (action

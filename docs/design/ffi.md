@@ -994,7 +994,8 @@ parameterized package already holds its arguments in its types, so its
 parameters are found in the types as written, through the package's own
 aliases (`Foreign_decls.package_params_in`); a struct of the package that
 holds a parameter is left to the layout check, which each instance
-meets. A verb that places a parameter elsewhere is not checked against
+meets, and the check of the package where it is declared skips
+(`Foreign_decls.left_to_instances`). A verb that places a parameter elsewhere is not checked against
 its header, which would report the same mistake as a type that does not
 cross. Pass 5 checks the generic verb against its header once, with the
 parameters in the context's type, since C sees the context only as a

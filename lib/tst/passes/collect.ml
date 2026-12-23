@@ -28,19 +28,28 @@ let path_span library (package : N.Name.t) =
 (* Pass 1                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
+(* A kind and its requirements name none of their package's parameters, so
+   they are the same in every instance of a parameterized package
+   (packages.md §2.6): the package itself files them once, and its
+   instances reach that declaration ([share_kinds]). *)
+let same_in_every_instance = function
+  | Kind_decl _ | Constant_requirement _ | Alias_requirement _ -> true
+  | Verb v -> v.N.Verb_decl.required
+  | Type_decl _ | Constant _ | Enum_map _ -> false
+
 let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
   let make kind =
-    let decl = { id = Env.fresh_decl_id env; package = pkg.name; file; span = d.N.Decl.span; kind } in
-    Hashtbl.replace tables.decls decl.id decl;
-    pkg.decls <- decl :: pkg.decls;
-    Option.iter (fun span -> Uses.add (Env.uses env) ~declaration:true span (Uses.Decl decl.id)) (name_span decl);
-    Some decl
+    if not (Option.is_some pkg.instance_of && same_in_every_instance kind) then begin
+      let decl = { id = Env.fresh_decl_id env; package = pkg.name; file; span = d.N.Decl.span; kind } in
+      Hashtbl.replace tables.decls decl.id decl;
+      pkg.decls <- decl :: pkg.decls;
+      Option.iter (fun span -> Uses.add (Env.uses env) ~declaration:true span (Uses.Decl decl.id)) (name_span decl)
+    end
   in
   match d.N.Decl.node with
   | N.Decl.Package { name; _ } ->
-      Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name);
-      None
-  | N.Decl.Import _ -> None
+      Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name)
+  | N.Decl.Import _ -> ()
   | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None; owner = None })
   | N.Decl.ExportedVar { name; type_; value; symbol } ->
       make (Constant { name; type_; value; export = Some symbol; owner = None })
@@ -59,11 +68,10 @@ let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
           error env owner.N.Type_expr.span
             (Cite.spec "types.md" [ "3.4" ]
                "an associated member is declared in the home package of its type, after the type's \
-                own name, written bare and without type arguments");
-          None)
+                own name, written bare and without type arguments"))
   (* Pass 2 resolves the package an export line names, as it does an
      import's. *)
-  | N.Decl.ExportLine _ -> None
+  | N.Decl.ExportLine _ -> ()
   | N.Decl.Type { name; params; value } ->
       make (Type_decl { name; params; value; alias = false; owner = None })
   | N.Decl.Alias { name; params; value } ->
@@ -83,8 +91,7 @@ let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
             (Cite.spec "generics.md" [ "3.11" ] @@ Printf.sprintf
                "%s is not a kind of this package, and only a requirement of a kind its package \
                 declares names a kind as an alias's right-hand side; a type's alias names a type"
-               (quote owner.N.Name.text));
-          None)
+               (quote owner.N.Name.text)))
   | N.Decl.Kind { name; value } -> make (Kind_decl { name; value })
   | N.Decl.EnumMap { enum; property; type_; entries } ->
       make (Enum_map { enum; property; type_; entries })
@@ -126,6 +133,40 @@ let file_under_names env (pkg : package) (decl : decl) =
         Hashtbl.add pkg.any_methods (name_of name) decl
   (* A requirement `K.name T;` is filed under `K` in pass 4. *)
   | Verb _ | Enum_map _ | Constant_requirement _ | Alias_requirement _ -> ()
+
+(* Files each kind that [home] declares under its name in the instance [pkg]:
+   one kind, whichever instance names it. A declaration of the instance
+   that reuses a kind's name is reported where [home] is filed. A kind's
+   requirements need no name in [pkg]: the later passes read them among the
+   declarations of [home]. *)
+let share_kinds (home : package) (pkg : package) =
+  List.iter
+    (fun (d : decl) ->
+      match d.kind with
+      | Kind_decl { name; _ } -> Hashtbl.replace pkg.types (name_of name) d
+      (* Default: an instance files its own copy of any other declaration that
+         a file reaches by an identifier. *)
+      | _ -> ())
+    home.decls
+
+(* The parameters a parameterized package declares, each standing for
+   itself: what the package's own files bind their names to, so that the
+   package is checked as it is written, before any argument fills them
+   (packages.md §2.6). Pass 3 reports an entry that is neither a kind nor
+   `@concepts$Int` ([Type_decls.resolve_headers]). *)
+let own_params env ~package (params : N.Generic_param.t list) =
+  let own (g : N.Generic_param.t) =
+    let name = g.N.Generic_param.name.N.Name.text in
+    let param kind = Env.fresh_param env ~of_package:package ~name ~kind ~of_kind:Ty.Error_kind in
+    match g.N.Generic_param.type_.N.Concept.node with
+    | N.Concept.Kind _ -> (name, Ty.Type (Ty.Veiled (param Ty.Type_kind)))
+    | N.Concept.Named n when Introductions.is_integer_concept n ->
+        (name, Ty.Number (Ty.Number_param (param Ty.Number_kind)))
+    | N.Concept.Named _ -> (name, Ty.Type Ty.Error)
+  in
+  (* Each parameter is numbered in the order written, which [List.map] does
+     not promise. *)
+  List.rev (List.fold_left (fun made g -> own g :: made) [] params)
 
 let new_file ?(bound = []) ~package path =
   { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16; hidden = Hashtbl.create 4; bound }
@@ -241,9 +282,17 @@ let forms_of (table : forms_table) (file : file) =
 (* Brings what the import [node] writes from the package [id] into
    [file]. *)
 let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~id (node : N.Import.node) ~args span =
+  (* An instance's files write the imports of its home, which are checked
+     there. Two of them that name one instance only because the arguments
+     coincide, as `import gui[A];` and `import gui[B];` do where one type
+     fills both parameters, are not two spellings that the file writes for
+     one package. *)
+  let written_here = Option.is_none (package env file.package).instance_of in
   (* The spelling rule: each new spelling of a package is checked against
      the spellings already written for it. *)
   let record pkg form at =
+    (not written_here)
+    ||
     match
       List.find_opt (fun (f, _) -> conflicts f form) (Hashtbl.find_all forms pkg)
     with
@@ -338,6 +387,7 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
            (quote (name_of spelling)))
     else
       match Hashtbl.find_opt file.qualifiers key with
+      | Some (other, _) when String.equal other id && not written_here -> ()
       | Some (other, at) when String.equal other id ->
           error env spelling.N.Name.span
             (Printf.sprintf "%s already names the package %s, at %s"
@@ -585,14 +635,14 @@ type reads =
   [ `Decl_ids
   | `Diagnostics
   | `Names
+  | `Param_ids
   | `Uses ]
 
 (* Fills [tables], which [Semantics.check] has already installed as the
    environment's view of this pass's group. *)
 (* A parameter's name is in scope in every file of its package, and no
    declaration of the package introduces a symbol of the same name
-   (packages.md §2.6). Each instance files the package's declarations, and
-   the report is made once per place. *)
+   (packages.md §2.6). *)
 let parameter_reuse env (pkg : package) (params : N.Generic_param.t list) =
   List.iter
     (fun (p : N.Generic_param.t) ->
@@ -629,56 +679,51 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     tables.package_order := !(tables.package_order) @ [ id ];
     (pkg, files)
   in
-  (* Pass 1 for one package. A parameterized package files nothing of its
-     own but its package lines: each of its instances files its
-     declarations ([instantiate]). *)
+  (* Pass 1 for one package. *)
   let file_declarations ((pkg : package), files) =
-    if pkg.params = [] then begin
-      (* The names of the package's `kind` declarations, which own its requirements. *)
-      let kinds =
-        List.concat_map
-          (fun (_, (f : Assembly.file)) ->
-            List.filter_map
-              (fun (d : N.Decl.t) ->
-                match d.N.Decl.node with
-                | N.Decl.Kind { name; _ } -> Some name.N.Name.text
-                (* Default: any other declaration, a new one included, is no kind. *)
-                | _ -> None)
-              f.sst.N.Package.decls)
-          files
-      in
-      List.iter
-        (fun (file, (f : Assembly.file)) ->
-          List.iter
-            (fun d -> ignore (declaration env tables ~kinds pkg file d))
-            f.sst.N.Package.decls)
-        files;
-      pkg.decls <- List.rev pkg.decls;
-      List.iter (file_under_names env pkg) pkg.decls
-    end
-    else
-      (* The package lines alone, which an import of the package by its
-         name navigates to. *)
-      List.iter
+    (* The names of the package's `kind` declarations, which own its requirements. *)
+    let kinds =
+      List.concat_map
         (fun (_, (f : Assembly.file)) ->
-          List.iter
+          List.filter_map
             (fun (d : N.Decl.t) ->
               match d.N.Decl.node with
-              | N.Decl.Package { name; _ } ->
-                  Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name)
-              (* Default: every other declaration is filed by each instance. *)
-              | _ -> ())
+              | N.Decl.Kind { name; _ } -> Some name.N.Name.text
+              (* Default: any other declaration, a new one included, is no kind. *)
+              | _ -> None)
             f.sst.N.Package.decls)
         files
+    in
+    List.iter
+      (fun (file, (f : Assembly.file)) -> List.iter (declaration env tables ~kinds pkg file) f.sst.N.Package.decls)
+      files;
+    pkg.decls <- List.rev pkg.decls;
+    Option.iter (fun (i : instance) -> share_kinds (package env i.home) pkg) pkg.instance_of;
+    List.iter (file_under_names env pkg) pkg.decls;
+    parameter_reuse env pkg pkg.params
   in
   (* Every package is registered before any import is read, so an import may
      name a package given later on the command line. *)
   let loaded =
     List.map
       (fun (p : Assembly.package) ->
+        let bound = own_params env ~package:p.id p.params in
         let files =
-          List.map (fun (f : Assembly.file) -> (new_file ~package:p.id f.path, f)) p.files
+          List.map (fun (f : Assembly.file) -> (new_file ~bound ~package:p.id f.path, f)) p.files
         in
+        (* Every file repeats the header (packages.md §2.4), so the first
+           file's header stands for all. *)
+        (match files with
+        | (file, _) :: _ ->
+            List.iter2
+              (fun (g : N.Generic_param.t) (_, bound) ->
+                match (g.N.Generic_param.type_.N.Concept.node, bound) with
+                | N.Concept.Kind k, Ty.Type (Ty.Veiled header_param) ->
+                    tables.header_params := !(tables.header_params) @ [ { header_param; kind_written = (file, k); reached = None } ]
+                (* Default: a number parameter has no kind to resolve. *)
+                | _ -> ())
+              p.params bound
+        | [] -> ());
         register ~id:p.id ~declared:p.name ~imports:p.imports ~keyed:p.keyed ~is_root:p.is_root
           ~params:p.params ~instance_of:None files)
       assembled
@@ -686,6 +731,17 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   List.iter file_declarations loaded;
   let forms : forms_table = Hashtbl.create 16 in
   let deferred : deferred Queue.t = Queue.create () in
+  (* Makes the parameter that `App.Params` stands for where an import of
+     `App`'s package passes it on ([Package_instances.reached]). *)
+  let reach (p : Ty.param) member kind_written =
+    let made =
+      Env.fresh_param env ?of_package:p.Ty.of_package ~name:(p.Ty.name ^ "." ^ member) ~kind:Ty.Type_kind
+        ~of_kind:Ty.Error_kind
+    in
+    tables.header_params := !(tables.header_params) @ [ { header_param = made; kind_written; reached = Some (p, member) } ];
+    made
+  in
+  let arguments file args = Package_instances.arguments env ~reach file args in
   (* The parameterized packages each instance was reached through, its own
      home included: an instance never makes another instance of one of
      them, which would be a cycle (packages.md §4.3) that
@@ -696,7 +752,8 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   (* The instance of [home] at [args], made the first time an import names
      it: a package of its own, whose files are its home's with each
      parameter bound to its argument, filed and imported as any package's
-     are (packages.md §2.6). [None] on a cycle. *)
+     are, except that a kind stays its home's (packages.md §2.6). [None] on a
+     cycle. *)
   let rec instantiate ~from ~home args =
     let id = Package_instances.identity ~home args in
     let chain = chain_of from in
@@ -717,7 +774,6 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
       in
       Hashtbl.replace chains id (home :: chain);
       file_declarations made;
-      parameter_reuse env (fst made) template.params;
       List.iter (fun (file, (f : Assembly.file)) -> imports_of file f) files;
       Some id
     end
@@ -730,7 +786,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     | `Plain -> Some home
     | `Refused -> None
     | `Instance -> (
-        match Package_instances.arguments env file args with
+        match arguments file args with
         | Error (span, message) ->
             error env span message;
             None
@@ -745,7 +801,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   and imports_of file (f : Assembly.file) =
     import_file env ~forms ~instance ~defer:(fun d -> Queue.push d deferred) file f.sst.N.Package.decls
   in
-  List.iter (fun ((pkg : package), files) -> if pkg.params = [] then List.iter (fun (file, f) -> imports_of file f) files) loaded;
+  List.iter (fun (_, files) -> List.iter (fun (file, f) -> imports_of file f) files) loaded;
   let settle d =
     match d.d_line with
     | `Import ({ N.Import.node; span }, home) -> (
@@ -765,7 +821,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     let waiting = ref [] and settled = ref false in
     while not (Queue.is_empty deferred) do
       let d = Queue.pop deferred in
-      match Package_instances.arguments env d.d_file d.d_args with
+      match arguments d.d_file d.d_args with
       | Error _ -> waiting := d :: !waiting
       | Ok _ ->
           settled := true;

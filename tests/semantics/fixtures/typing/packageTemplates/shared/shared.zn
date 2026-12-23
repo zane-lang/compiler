@@ -1,0 +1,17 @@
+/// A kind that its package's instances share, and requirements that would
+/// differ from one instance to another.
+package shared[App AppKind];
+
+alias Int = @primitives$I64;
+
+type Report = struct { n Int; }
+
+kind AppKind = Type;
+Int level(this AppKind);
+
+Int levelOf(x T AppKind) => x:level();
+Int own(app App) => levelOf(app);
+
+kind Reporting = Type;
+Report report(this Reporting);
+App swap(this Reporting);

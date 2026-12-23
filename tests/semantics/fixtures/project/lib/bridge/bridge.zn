@@ -1,0 +1,20 @@
+/// No import names an instance, so only the check of the package itself
+/// reports its mistakes (packages.md §2.6): the use of a veiled value, those
+/// that involve no parameter, and a value type that would hold a reference
+/// type. Whether the exported lambda's `App` crosses to C depends on the
+/// argument, so it is no mistake here.
+package bridge[App Type, n @concepts$Int, Holder #Type];
+
+alias Int = @primitives$I64;
+
+Int veiled(app App) => app:level();
+Int unknown() => missing();
+Int typed() => @primitives$String.escaped("no");
+Int sized() => Int(n);
+type Gap = struct { v Missing; }
+type Row = struct { items @primitives$Array[App, n]; }
+type Held = #struct { holder Holder; }
+type Boxed = struct { holder Holder; }
+
+gain App(app App) => app export "bridge_gain";
+Int unused(x Any Type) => absent(x);

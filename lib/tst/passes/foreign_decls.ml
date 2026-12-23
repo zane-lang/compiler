@@ -175,6 +175,15 @@ let holds_outside env t =
   in
   Types.holds_outside (Type_decls.types env) ~outside t
 
+(* Whether the C type that [t] crosses as depends on an argument of the
+   parameterized package that declares it: [t], or a member it stores,
+   however deep, is a type or an array length that the package's parameter
+   stands for. Where the package is checked as it is declared (packages.md
+   §2.6), such a type is left to each instance, whose types hold the
+   arguments. *)
+let left_to_instances env t =
+  Types.exists (Type_decls.types env) ~follow:Types.stored (fun t -> Ty.contains_error t || Ty.free_params t <> []) t
+
 let on_holding_context env v = match context_of env v with Some t -> holds_outside env t | None -> false
 
 (* ---------------------------------------------------------------------- *)
@@ -1182,12 +1191,17 @@ let check_against_c env (v : verb) =
           in
           let position i _ = if Call.is_subject s i then Subject else Param in
           let positions = List.mapi position s.S.params in
-          let report span = function Ok () -> () | Error why -> error env span why in
+          let template = Env.is_template env v.decl.package in
+          let report span t = function
+            | Ok () -> ()
+            | Error _ when template && left_to_instances env t -> ()
+            | Error why -> error env span why
+          in
           List.iteri
             (fun i ((p : S.param), c) ->
-              report (List.nth spans i) (corresponds env iface v (List.nth positions i) p.S.ty c))
+              report (List.nth spans i) p.S.ty (corresponds env iface v (List.nth positions i) p.S.ty c))
             (List.combine s.S.params params);
-          report (ret_span v) (corresponds env iface v Result s.S.ret result);
+          report (ret_span v) s.S.ret (corresponds env iface v Result s.S.ret result);
           Some c_function
         end
     | Some { C.ty; _ } ->

@@ -757,6 +757,14 @@
  (action
   (run python3 %{dep:homes_test.py} %{exe:../../bin/zanec/zanec.exe})))
 
+; One copy of each instance of a parameterized package (packages.md §2.6),
+; linked from a library's object and a program that both make the instance.
+(rule
+ (alias runtest)
+ (deps instances_test.py (source_tree fixtures/instances))
+ (action
+  (run python3 %{dep:instances_test.py} %{exe:../../bin/zanec/zanec.exe})))
+
 ; What zanec accepts for the options that name and stamp packages: Unicode
 ; package names, as source spells them, and only a well-formed stamp.
 (rule

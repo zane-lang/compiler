@@ -1,0 +1,56 @@
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 18, characters 24-36:
+18 | Int method(app App) => app:hidden();
+   |                        ^^^^^^^^^^^^
+Error: this applies the method `hidden` to a veiled value, whose type is the type parameter `App`, and its kind `AppKind` requires no method `hidden`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 19, characters 27-33:
+19 | Int field(app App) => app.volume;
+   |                           ^^^^^^
+Error: this reaches `volume` of a veiled value, whose type is the type parameter `App`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 20, characters 41-47:
+20 | Int throughField(this Kept) => this.app.volume;
+   |                                         ^^^^^^
+Error: this reaches `volume` of a veiled value, whose type is the type parameter `App`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 21, characters 19-29:
+21 | Int constant() => App.secret;
+   |                   ^^^^^^^^^^
+Error: `App.secret` names a member through the type parameter `App`, whose kind requires no associated constant `secret`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `App.secret(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 22, characters 16-27:
+22 | App built() => App(Int(1));
+   |                ^^^^^^^^^^^
+Error: this calls `App(...)` on the type parameter `App`, and its kind `AppKind` requires no such constructor; a generic body builds a value of a type parameter only through a constructor the kind of the parameter requires, never one the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 23, characters 16-27:
+23 | App named() => App.quiet();
+   |                ^^^^^^^^^^^
+Error: this calls `App.quiet(...)` on the type parameter `App`, and its kind `AppKind` requires no such constructor; a generic body builds a value of a type parameter only through a constructor the kind of the parameter requires, never one the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 24, characters 26-31:
+24 | App sum(a App, b App) => a + b;
+   |                          ^^^^^
+Error: this applies the operator `+` to a veiled value, whose type is the type parameter `App`, and its kind `AppKind` requires no operator `+`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 25, characters 35-47:
+25 | Int generic(x T Type, app App) => app:hidden();
+   |                                   ^^^^^^^^^^^^
+Error: this applies the method `hidden` to a veiled value, whose type is the type parameter `App`, and its kind `AppKind` requires no method `hidden`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `generic`)
+File "fixtures/typing/packageTemplates/loose/loose.zn", line 27, characters 12-23:
+27 | kept App = App.quiet();
+   |            ^^^^^^^^^^^
+Error: this calls `App.quiet(...)` on the type parameter `App`, and its kind `AppKind` requires no such constructor; a generic body builds a value of a type parameter only through a constructor the kind of the parameter requires, never one the type that fills it declares (generics.md §3.8, §3.11)
+File "fixtures/typing/packageTemplates/outer/outer.zn", line 7, characters 14-17:
+7 | import inner[App] as i;
+  |              ^^^
+Error: `App` does not satisfy the kind `Loud` of the parameter `Item` of `inner`: the type parameter `App` has the kind `AppKind`, which does not carry the requirements of `Loud` (packages.md §2.6, generics.md §3.6)
+File "fixtures/typing/packageTemplates/outer/outer.zn", line 9, characters 14-23:
+9 | import pairs[App.Extra] as e;
+  |              ^^^^^^^^^
+Error: the kind of the parameter `App` requires no associated alias `Extra`, and a package names through its parameter only the aliases its kind requires (packages.md §3.10, generics.md §3.8)
+File "fixtures/typing/packageTemplates/outer/outer.zn", line 16, characters 48-52:
+16 | @primitives$I64 gain(pair p$Pair) => pair.left.gain;
+   |                                                ^^^^
+Error: this reaches `gain` of a veiled value, whose type is the type parameter `App.Params`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8)
+File "fixtures/typing/packageTemplates/shared/shared.zn", line 16, characters 1-30:
+16 | Report report(this Reporting);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: a kind that a parameterized package declares is the same in every instance of the package, and this requirement of one names the type `Report`, which differs from one instance to another (packages.md §2.6)
+File "fixtures/typing/packageTemplates/shared/shared.zn", line 17, characters 1-25:
+17 | App swap(this Reporting);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: a kind that a parameterized package declares is the same in every instance of the package, and this requirement of one names the parameter `App`, which differs from one instance to another (packages.md §2.6)

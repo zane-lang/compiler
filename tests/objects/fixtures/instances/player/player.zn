@@ -1,0 +1,24 @@
+/// A program that makes the same two instances of `rack` as `mixer`.
+package player;
+
+import tone$Tone;
+import mixer;
+import rack[Tone, 2] as tones;
+import rack[mixer$Knob, 2] as knobs;
+
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+I64 mixed() => @operators$add(tones$Pair(Tone(I64(1)), Tone(I64(2))):sum(I64(3)), tones$shelved());
+I64 turned() => @operators$add(knobs$Pair(mixer$Knob(I64(4)), mixer$Knob(I64(5))):sum(I64(2)), knobs$shelved());
+
+Unit main(out Out) {
+	@controlflow$branch(@operators$equal(mixed(), mixer$mixed()), { out.console!print(String.escaped("mixed\n")); });
+	@controlflow$branch(@operators$equal(turned(), mixer$turned()), { out.console!print(String.escaped("turned\n")); });
+	@controlflow$branch(@operators$equal(turned(), I64(32)), { out.console!print(String.escaped("32\n")); });
+	return Unit();
+}

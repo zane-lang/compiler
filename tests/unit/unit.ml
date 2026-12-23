@@ -280,8 +280,23 @@ let intrinsic_descriptions () =
 (* Type layout                                                            *)
 (* ---------------------------------------------------------------------- *)
 
+(* A package's name in a symbol, and its stamp, when an instance's arguments
+   carry stamps of their own (dependencies.md §6.1). *)
+let instance_symbols () =
+  let stamp id = if String.contains id '%' then "" else "!" in
+  let spelled id expected = check ("the symbol of " ^ id) (Cgt__Symbol.package stamp id = expected) in
+  spelled "clap" "!clap";
+  spelled "clap[16]" "!clap[16]";
+  spelled "clap[%primitives$I64, synth$Synth]" "!clap[%primitives$I64, !synth$Synth]";
+  spelled "v1.0%0123456789abcdef%clap[synth$Box[a.b$Item, 2], v2.0%fedcba9876543210%tone$Tone]"
+    "v1.0%0123456789abcdef%clap[!synth$Box[!a.b$Item, 2], v2.0%fedcba9876543210%tone$Tone]";
+  spelled "clap[gui[synth$Synth]$Window]" "!clap[!gui[!synth$Synth]$Window]";
+  let stamped id expected = check ("the stamp of " ^ id) (Tst.Assembly.stamp_of id = expected) in
+  stamped "clap[v2.0%fedcba9876543210%tone$Tone]" "";
+  stamped "v1.0%0123456789abcdef%clap[%primitives$I64]" "v1.0%0123456789abcdef%"
+
 let type_layout () =
-  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
+  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) ~merges:(fun _ -> false) in
   let t = param "T" in
   st.State.types <- types_table [ ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false) ];
   let box = named "Box" ~args:[ Ty.Type float ] in
@@ -328,7 +343,7 @@ let type_layout () =
    semantics rejects, reaches lowering only by a bug; the walks over its
    members then stop at their depth limit instead of running forever. *)
 let growing_types () =
-  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
+  let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) ~merges:(fun _ -> false) in
   let t = param "T" in
   let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   st.State.types <-
@@ -1591,6 +1606,7 @@ let () =
   respelled_labels ();
   rewriting_keeps_others_files ();
   stamps_are_checked ();
+  instance_symbols ();
   disposed_modules ();
   repeated_builds ();
   Loops.looped_pushes ();

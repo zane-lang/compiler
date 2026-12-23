@@ -54,7 +54,7 @@ let main_capabilities env (d : decl) =
    lambdas starts the capability it reads through (§5.4), so its every
    exported lambda counts. *)
 let startups env (exports : T.Export.t list) =
-  let decls = List.concat_map (fun name -> (package env name).decls) (Names.package_order (Env.names env)) in
+  let decls = List.concat_map (fun name -> (package env name).decls) (program_packages env) in
   let library = if Option.is_none (Exports.root env) then List.concat_map (Constants.capabilities env) decls else [] in
   let received =
     List.concat_map
@@ -326,16 +326,99 @@ let check_instance env (p : pending) =
 (* The uses of veiled values the declaration check reported join the other
    diagnostics. An instance's error about the same place in the body is that
    use failing for one type argument, so it is dropped: one mistake, one
-   diagnostic (sem-D4). *)
+   diagnostic (sem-D4). An instance of a parameterized package reports such
+   an error at the use itself, so any other report at the location of a
+   veiled use is dropped too. *)
 let merge_veiled env =
   let reports = !(Env.reports env) in
   let spans =
     List.filter_map (fun (r : Env.report) -> if r.veiled then Some r.diagnostic.Diagnostic.location else None) reports
   in
   let same (r : Env.report) =
-    match r.about with Some body -> List.mem (Diagnostic.Location.Span body) spans | None -> false
+    (not r.veiled)
+    && (List.mem r.diagnostic.Diagnostic.location spans
+       || match r.about with Some body -> List.mem (Diagnostic.Location.Span body) spans | None -> false)
   in
   Env.reports env := List.filter_map (fun (r : Env.report) -> if same r then None else Some { r with veiled = false }) reports
+
+(* Checks the generic verb [d] of signature [s] where it is declared, with
+   each of its type parameters veiled. [instantiated] tells an error's note
+   whether a call reaches the verb. *)
+let check_declared env (d : decl) (s : S.t) ~instantiated =
+  let subst = veiled_subst s in
+  let env = Env.within env (Provenance.Declared { name = s.S.name; instantiated }) in
+  match s.S.kind with
+  | S.Subscript -> ignore (subscript_body env d s subst)
+  | _ -> ignore (check_body env d s subst)
+
+(* Runs [check], a check of code where it is declared. Where instances of the
+   code report the rest, only the uses of veiled values leave the fork. *)
+let keeping_veiled env ~instantiated check =
+  if instantiated then
+    Env.quietly env (fun quiet ->
+        check quiet;
+        Env.reports env := List.filter (fun (r : Env.report) -> r.veiled) !(Env.reports quiet) @ !(Env.reports env))
+  else check env
+
+(* The parameterized packages, each after every one its files reach through
+   their imports, so that a package's check runs after the check of those
+   whose instances it uses. *)
+let templates_in_order env =
+  let seen = Hashtbl.create 16 and order = ref [] in
+  let rec visit name =
+    if not (Hashtbl.mem seen name) then begin
+      Hashtbl.replace seen name ();
+      let pkg = package env name in
+      List.iter
+        (fun (f : file) ->
+          let imported = Hashtbl.fold (fun _ (id, _) acc -> id :: acc) f.qualifiers [] in
+          let imported = Hashtbl.fold (fun _ (b : bare) acc -> b.from :: acc) f.bare imported in
+          List.iter (fun id -> visit (home_of id)) (List.sort_uniq String.compare imported))
+        pkg.files;
+      if pkg.params <> [] then order := name :: !order
+    end
+  in
+  List.iter (fun name -> visit (home_of name)) (Names.package_order (Env.names env));
+  List.rev !order
+
+(* Every parameterized package checked as it is declared, with its
+   parameters standing for themselves (packages.md §2.6): a value whose type
+   is one of them is veiled, as a value of a type parameter is in a generic
+   body, so a use of it that no requirement allows is reported whatever
+   the instances' arguments allow. The check comes before that of any
+   instance, which runs the verbs the package's calls resolve to ([Chosen]).
+   Nothing it types enters the program. For a package with an instance in
+   the build, the instance reports the errors that do not involve a
+   parameter, as for a generic verb below; any other package is reported
+   whole here. *)
+let check_templates env =
+  let instances =
+    List.filter_map
+      (fun name ->
+        let pkg = package env name in
+        (* An instance whose argument does not fit keeps no declarations
+           ([Package_args.run]), and reports nothing. *)
+        if pkg.decls = [] then None else Option.map (fun (i : Env.instance) -> i.home) pkg.instance_of)
+      (program_packages env)
+  in
+  let env = Env.without_requests env in
+  List.iter
+    (fun name ->
+      let decls = (package env name).decls in
+      keeping_veiled env ~instantiated:(List.mem name instances) (fun env ->
+          List.iter (fun d -> ignore (constant_value env d)) decls;
+          List.iter (fun d -> ignore (declaration env d)) decls;
+          List.iter
+            (fun (d : decl) ->
+              match Verbs.signature (Env.verbs env) d.id with
+              | Some s when s.S.generics <> [] ->
+                  (* An instance of the package may instantiate its copy of the
+                     verb; without one, nothing does. *)
+                  check_declared env d s ~instantiated:(List.mem name instances);
+                  Env.quietly env (fun quiet -> ignore (typed_defaults quiet ~report:false d s (veiled_subst s)))
+              | Some _ | None -> ())
+            decls))
+    (templates_in_order env)
 
 let run (env : Context.reads Env.t) : T.Program.t =
   let requests =
@@ -343,15 +426,22 @@ let run (env : Context.reads Env.t) : T.Program.t =
     | Some r -> r
     | None -> Diagnostic.bug "pass 5 starts with its queue of instance requests closed"
   in
+  check_templates env;
   (* Every constant is settled before any body names it ([Constants]). *)
   List.iter
     (fun name -> List.iter (fun d -> ignore (constant_value env d)) (package env name).decls)
-    (Names.package_order (Env.names env));
+    (program_packages env);
+  (* A parameterized package holds no declaration of the program, whose
+     declarations are its instances', but it is one of the packages that the
+     build names: the first of them is the root, or the package that a
+     library's object is written for, and it may be a parameterized one. *)
   let packages =
-    List.map
+    List.filter_map
       (fun name ->
-        let pkg = package env name in
-        { T.Package.name; decls = List.filter_map (declaration env) pkg.decls })
+        if not (is_template env name) then
+          Some { T.Package.name; decls = List.filter_map (declaration env) (package env name).decls }
+        else if String.equal (home_of name) name then Some { T.Package.name; decls = [] }
+        else None)
       (Names.package_order (Env.names env))
   in
   (* The latest instance requested is checked first, so a chain is followed
@@ -384,30 +474,18 @@ let run (env : Context.reads Env.t) : T.Program.t =
     | S.Subscript -> Hashtbl.mem instantiated_subscripts d.id
     | _ -> Hashtbl.mem requests.instantiated d.id
   in
-  let env = Env.without_requests env in
+  let checking = Env.without_requests env in
   List.iter
     (fun name ->
       List.iter
         (fun (d : decl) ->
           match Verbs.signature (Env.verbs env) d.id with
           | Some s when s.S.generics <> [] ->
-              let subst = veiled_subst s in
-              let check env instantiated =
-                let env = Env.within env (Provenance.Declared { name = s.S.name; instantiated }) in
-                match s.S.kind with
-                | S.Subscript -> ignore (subscript_body env d s subst)
-                | _ -> ignore (check_body env d s subst)
-              in
-              if instantiated d s then
-                (* Its instances report the rest, so only the uses of veiled
-                   values leave the fork. *)
-                Env.quietly env (fun quiet ->
-                    check quiet true;
-                    Env.reports env := List.filter (fun (r : Env.report) -> r.veiled) !(Env.reports quiet) @ !(Env.reports env))
-              else check env false
+              let instantiated = instantiated d s in
+              keeping_veiled checking ~instantiated (fun env -> check_declared env d s ~instantiated)
           | _ -> ())
         (package env name).decls)
-    (Names.package_order (Env.names env));
+    (program_packages env);
   merge_veiled env;
   (* Generic subscripts were instantiated as their call sites were typed. *)
   let subscript_bodies =

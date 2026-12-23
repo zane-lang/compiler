@@ -12,7 +12,7 @@ type kind_expr =
   | Or_kind of kind_expr * kind_expr
   | Error_kind
 
-type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
+type param = { id : int; name : string; kind : kind; mutable of_kind : kind_expr; of_package : string option }
 
 type t =
   | Named of type_id * arg list
@@ -53,7 +53,7 @@ val has_error_kind : kind_expr -> bool
 val within_value : kind_expr -> bool
 val within_reference : kind_expr -> bool
 val kind_to_string : kind_expr -> string
-val fresh_param : Fresh.t -> name:string -> kind:kind -> of_kind:kind_expr -> param
+val fresh_param : ?of_package:string -> Fresh.t -> name:string -> kind:kind -> of_kind:kind_expr -> param
 val prim_ty : ?args:arg list -> Intrinsic.prim -> t
 val prim : t -> (Intrinsic.prim * arg list) option
 val is_prim : Intrinsic.prim -> t -> bool
@@ -85,6 +85,7 @@ val contains : veiled:bool -> t -> bool
 val contains_error : t -> bool
 val arg_contains_error : arg -> bool
 val contains_failure : t -> bool
+val arg_veiled : arg -> bool
 val to_string : t -> string
 val arg_to_string : arg -> string
 val number_to_string : number -> string

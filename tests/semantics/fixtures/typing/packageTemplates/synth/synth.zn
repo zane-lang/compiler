@@ -1,0 +1,23 @@
+/// The arguments: `Synth` declares more than any kind here requires.
+package synth;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+type Synth = struct { volume Int; }
+Synth(volume Int) => init{ volume; }
+Synth.quiet() => Synth(Int(0));
+Synth.level Int(3);
+Synth.secret Int(4);
+Int level(this Synth) => this.volume;
+Int hidden(this Synth) => this.volume;
+Synth +(a Synth, b Synth) => Synth(@operators$add(a.volume, b.volume));
+
+type Params = struct { gain Int; }
+alias Synth.Params = Params;
+alias Synth.Extra = Params;
+
+type Drum = struct { volume Int; }
+Drum(volume Int) => init{ volume; }
+Drum.level Int(5);
+Int level(this Drum) => this.volume;

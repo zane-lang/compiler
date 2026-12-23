@@ -58,8 +58,9 @@ type t = {
   type_members_of : Ty.t -> (string * member_kind * string) list;
   (* The names a file can write: the declarations of its own package and the
      members its imports bring bare, each with its [kind] and description,
-     and the qualifiers it may write before `$`. *)
-  in_scope : path:string -> (string * kind * string) list * string list;
+     and the qualifiers it may write before `$`. [of_package] picks among
+     the copies of the file that the instances of a parameterized package hold. *)
+  in_scope : ?of_package:string -> path:string -> unit -> (string * kind * string) list * string list;
   (* The package identities of the build, the root first. *)
   packages : string list;
 }
@@ -194,10 +195,20 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
       | None -> Option.iter (fun (kind, detail) -> add kind detail) (describe env d))
     (Env.names env) ();
   let files () = List.concat_map (fun name -> (package env name).files) (Names.package_order (Env.names env)) in
-  (* The file at [path]. A parameterized package and its instances share
-     their files; an instance's copy holds the filed declarations and the
-     read imports, and the template's holds neither. *)
-  let analyzed ~path (f : file) = String.equal f.path path && (package env f.package).params = [] in
+  (* The copy of the file at [path] that answers for it: the one [of_package]
+     holds, when a check reached the file there. A parameterized
+     package and each of its instances hold a copy of their own, whose
+     imports and scopes are read with that package's arguments. Otherwise an
+     instance's copy answers when there is one, since the types it shows
+     are the program's, and else the parameterized package's own. *)
+  let analyzed ?of_package path =
+    let copies = List.filter (fun (f : file) -> String.equal f.path path) (files ()) in
+    let filled (f : file) = not (Env.is_template env f.package) in
+    let asked (f : file) = Option.equal String.equal of_package (Some f.package) in
+    List.find_opt asked copies
+    |> (function None -> List.find_opt filled copies | found -> found)
+    |> function None -> List.nth_opt copies 0 | found -> found
+  in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -244,7 +255,7 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     let imported =
       (* Each instance holds its own copy of the file, with the imports
          its arguments read: the probe's package picks the copy. *)
-      let mine (f : file) = analyzed ~path f && String.equal f.package package in
+      let mine (f : file) = String.equal f.path path && String.equal f.package package in
       match List.find_opt mine (files ()) with
       | None -> []
       | Some file ->
@@ -270,8 +281,8 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
     | _ -> []
   in
-  let in_scope ~path =
-    match List.find_opt (analyzed ~path) (files ()) with
+  let in_scope ?of_package ~path () =
+    match analyzed ?of_package path with
     | None -> ([], [])
     | Some file ->
         let entry (d : decl) =

@@ -134,7 +134,7 @@ date, or when a file cites a label no note defines.
 - **sem-D12** A generic verb's body is checked once where it is declared and once per instantiation.
 - **sem-D13** A member read takes an abort handler.
 - **sem-D14** No declaration reuses an identifier visible where it appears.
-- **sem-D15** Each package instance is a package of its own, made in pass 2.
+- **sem-D15** A parameterized package is checked once where it is declared, and each of its instances is a package of its own, made in pass 2.
 
 ## [`separate-compilation.md`](design/separate-compilation.md)
 

@@ -6,6 +6,7 @@ alias Int = @primitives$I64;
 alias String = @primitives$String;
 
 type Synth = struct { voices Int; }
+Synth(voices Int) => init{ voices; }
 type Params = struct { volume Int; }
 
 Synth.name String("Synth");

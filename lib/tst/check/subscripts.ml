@@ -74,7 +74,8 @@ let veiled_subst (s : S.t) =
    it or has requirements of its own, or a kind with an associated alias that
    reaches one. A constructor call with arguments and an operator, in any
    generic body or in a field constructor's defaults, are resolved there
-   ([Chosen]). *)
+   ([Chosen]). A generic verb of a package instance was read with the package
+   it is an instance of ([Program.check_templates]). *)
 let unread env (d : decl) (s : S.t) =
   let over_types = List.filter (fun (p : Ty.param) -> p.Ty.kind = Ty.Type_kind) s.S.generics in
   let carries (p : Ty.param) = Requirements.carried p.Ty.of_kind <> [] in
@@ -90,23 +91,15 @@ let unread env (d : decl) (s : S.t) =
       calls
   in
   over_types <> []
+  && (package env d.package).instance_of = None
   && (not (Hashtbl.mem (Env.instances env).read_ahead d.id))
   && (List.exists carries over_types || chooses ())
 
 (* Reads [d]'s body by [read], quietly and without requests, for the verbs its
-   calls resolve to ([unread]). The subscript
-   results that read types are dropped after it: typed without requests,
-   they hold no instance, and the call site that types one for the program
-   must type it again to record its body. *)
+   calls resolve to ([unread]). *)
 let preread env (d : decl) read =
   Hashtbl.replace (Env.instances env).read_ahead d.id ();
-  let results = (Env.instances env).subscript_results in
-  let saved = Hashtbl.copy results in
-  Fun.protect
-    ~finally:(fun () ->
-      Hashtbl.reset results;
-      Hashtbl.iter (Hashtbl.replace results) saved)
-    (fun () -> Env.quietly (Env.without_requests env) read)
+  Env.quietly (Env.without_requests env) read
 
 let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in

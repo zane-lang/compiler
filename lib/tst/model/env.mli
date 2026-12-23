@@ -120,7 +120,10 @@ type names = {
   packages : (string, package) Hashtbl.t;
   package_order : string list ref;
   decls : (int, decl) Hashtbl.t;
+  header_params : header_param list ref;
 }
+
+and header_param = { header_param : Ty.param; kind_written : file * N.Kind.t; reached : (Ty.param * string) option }
 
 (* A declared kind's requirements (generics.md §3.11) are signatures, which
    pass 4 builds after pass 3 has run. Until pass 4 installs the check of
@@ -225,6 +228,7 @@ type requests = {
    requirement of the kind of one of the body's type parameters. *)
 type chosen_form = Construction | Operation | Flipped
 type chosen = Declared_verb of Signature.owner | Requirement of Signature.t
+type choice = { chosen_verb : chosen; chosen_params : (string * int) list }
 
 type instances = {
   requests : requests option;
@@ -241,7 +245,7 @@ type instances = {
      body's package and the call's form and span ([Chosen]), and the generic
      declarations whose body was read for them ([Program.read_ahead]). *)
   equal_operators : (Span.t, unit) Hashtbl.t;
-  chosen : (string * chosen_form * Span.t, chosen) Hashtbl.t;
+  chosen : (string * chosen_form * Span.t, choice) Hashtbl.t;
   read_ahead : (int, unit) Hashtbl.t;
 }
 
@@ -266,6 +270,7 @@ module Names : sig
   val package_order : t -> string list
   val decl : t -> int -> decl
   val fold_decls : (int -> decl -> 'a -> 'a) -> t -> 'a -> 'a
+  val header_params : t -> header_param list
 end
 
 module Type_table : sig
@@ -423,13 +428,14 @@ module Core : sig
   val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
   val fresh_param :
-    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
+    ?of_package:string -> [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
   val quietly : 'c t -> ('c t -> 'a) -> 'a
+  val outermost : 'c t -> 'c t
 end
 
 type 'caps t = 'caps Core.t
@@ -458,16 +464,20 @@ val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
 val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
 val fresh_decl_id : [> `Decl_ids ] t -> int
 val fresh_param :
-    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
+    ?of_package:string -> [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
 val fresh_local_id : [> `Local_ids ] t -> int
 val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int
 val interface : [> `Interfaces ] t -> string -> C_interface.t option
 val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
 val quietly : 'c t -> ('c t -> 'a) -> 'a
+val outermost : 'c t -> 'c t
 val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
+val home_of : string -> string
 val package : [> `Names ] t -> string -> package
+val is_template : [> `Names ] t -> string -> bool
+val program_packages : [> `Names ] t -> string list
 
 (* The span of the parameter [name] of a package, or of its home when the
    package is an instance (packages.md §2.6). *)

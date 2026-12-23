@@ -12,6 +12,11 @@
    compile-time integer. Two spellings of one argument name one instance.
    Pass 4 resolves each argument again with the resolver, at the import, and
    checks whether it satisfies its parameter ([Package_args]).
+
+   A parameterized package's own files import instances with its parameters
+   themselves, `import gui[App] as g;` in `package clap[App AppKind];`. There
+   the argument is the veiled `App`, or for `App.Params` a veiled parameter
+   held to what `AppKind` requires of the alias.
    See docs/design/semantics.md sem-D15. *)
 
 module Cite = Diagnostic.Cite
@@ -23,12 +28,15 @@ type problem = Span.t * string
 
 let ( let* ) = Result.bind
 
-let rec all = function
+(* What [read] makes of each element, or the first error. [read] may make a
+   parameter, so it runs from left to right, which [List.map] does not
+   promise. *)
+let rec all read = function
   | [] -> Ok []
-  | r :: rest ->
-      let* x = r in
-      let* xs = all rest in
-      Ok (x :: xs)
+  | x :: rest ->
+      let* y = read x in
+      let* ys = all read rest in
+      Ok (y :: ys)
 
 let unsupported span what =
   Error
@@ -42,21 +50,37 @@ let unsupported span what =
    parameters, read where the alias is declared. *)
 let binding (file : file) names args = { file with bound = List.combine names args @ file.bound }
 
+(* What a reading of arguments carries: [visiting] holds the aliases being
+   read, so a cycle among them ends here and pass 3 reports it at the alias,
+   and [reach] makes the veiled parameter that `App.Params` stands for, given
+   `App`, the alias's bare name and the [N.Kind.t] its requirement writes. Pass 1
+   makes each once; a later pass finds the parameters pass 1 made, and
+   passes no [reach]. *)
+type reading = { visiting : int list; reach : (Ty.param -> string -> file * N.Kind.t -> Ty.param) option }
+
 (* An argument as an instance's identity spells it: a type by its package's
    identity, stamp included, and its name, an intrinsic type with `%` for
-   its namespace's `@`, as a symbol writes it (docs/design/symbols.md), and
-   a number in decimal. The identity of an instance is its home package's
-   with the arguments after it, `clap[synth$Synth]`
-   (dependencies.md §6.1). *)
+   its namespace's `@`, as a symbol writes it (docs/design/symbols.md), a
+   number in decimal, and a parameter of the importing package, which only a
+   template's identity holds ([Env.is_template]), by its name and package.
+   The identity of an instance is its home package's with the arguments
+   after it, `clap[synth$Synth]` (dependencies.md §6.1). *)
 let rec spell_ty = function
   | Ty.Named (tid, args) -> tid.Ty.package ^ "$" ^ tid.Ty.name ^ spell_args args
   | Ty.Intrinsic { namespace; name; args } -> "%" ^ namespace ^ "$" ^ name ^ spell_args args
+  | Ty.Veiled p -> spell_param p
   (* Default: [arguments] reads every argument as a named or intrinsic type
      or a number. *)
   | t -> Ty.to_string t
 
 and spell_args = function [] -> "" | args -> "[" ^ String.concat ", " (List.map spell_arg args) ^ "]"
-and spell_arg = function Ty.Type t -> spell_ty t | Ty.Number n -> Ty.number_to_string n
+and spell_arg = function
+  | Ty.Type t -> spell_ty t
+  | Ty.Number (Ty.Number_param p) -> spell_param p
+  | Ty.Number (Ty.Known _ as n) -> Ty.number_to_string n
+
+and spell_param (p : Ty.param) =
+  match p.Ty.of_package with Some package -> p.Ty.name ^ " of " ^ package | None -> p.Ty.name
 
 let identity ~home args = home ^ spell_args args
 
@@ -85,10 +109,53 @@ let misfit (params : N.Generic_param.t list) (args : Ty.arg list) =
       | _ -> None)
     (List.combine params args)
 
-(* [d]'s type with [args], following an alias to what it names. [visiting]
-   holds the aliases being read, so a cycle among them ends here; pass 3
-   reports it at the alias. *)
-let rec declared env ~visiting span (d : decl) (args : Ty.arg list) : (Ty.t, problem) result =
+(* The `kind` declaration that the type name [name] reaches from [file], for
+   `AppKind` and each kind that `AppKind` combines. *)
+let declared_kind env (file : file) (name : N.Name_type.t) =
+  let found =
+    match name.N.Name_type.node with
+    | N.Name_type.Ident id -> lookup_types env file id.N.Name.text
+    | N.Name_type.Qualified { package = q; args = []; ident } -> (
+        match qualified env file q.N.Name.text ident.N.Name.text ~members:(package_types env) with
+        | Ok (_, _, reachable) -> reachable
+        | Error _ -> [])
+    (* A kind named through an instance, `clap[Synth]$AppKind`, is not
+       followed, since the arguments of that instance may still wait to be
+       read. An intrinsic kind has no requirement, and no alias is a
+       kind. *)
+    | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ | N.Name_type.Member _ -> []
+  in
+  List.find_map (fun (d : decl) -> match d.kind with Kind_decl { name; value } -> Some (d, name.N.Name.text, value) | _ -> None) found
+
+(* The requirement `alias K.member = ...;` that the kind [k], written in
+   [file], carries, with the file that writes it. Pass 3 determines whether
+   both sides of an `or` carry it alike, and reports the use of an alias
+   that only one does. *)
+let alias_requirement env (file, (k : N.Kind.t)) member =
+  let rec through ~visiting (file : file) (k : N.Kind.t) =
+    match k.N.Kind.node with
+    | N.Kind.Value | N.Kind.Reference -> None
+    | N.Kind.And (a, b) | N.Kind.Or (a, b) -> (
+        match through ~visiting file a with Some r -> Some r | None -> through ~visiting file b)
+    | N.Kind.Named n -> (
+        match declared_kind env file n with
+        | Some (d, kind, value) when not (List.mem d.id visiting) -> (
+            let requires (r : decl) =
+              match r.kind with
+              | Alias_requirement { owner; name; value } when owner.N.Name.text = kind && name.N.Name.text = member ->
+                  Some (r.file, value)
+              (* Default: any other declaration requires no alias of this name. *)
+              | _ -> None
+            in
+            match List.find_map requires (package env d.package).decls with
+            | Some r -> Some r
+            | None -> through ~visiting:(d.id :: visiting) d.file value)
+        | Some _ | None -> None)
+  in
+  through ~visiting:[] file k
+
+(* [d]'s type with [args], following an alias to what it names. *)
+let rec declared env ~reading span (d : decl) (args : Ty.arg list) : (Ty.t, problem) result =
   match d.kind with
   | Type_decl { params; _ } when List.length params <> List.length args ->
       Error
@@ -103,22 +170,22 @@ let rec declared env ~visiting span (d : decl) (args : Ty.arg list) : (Ty.t, pro
             (quote p.N.Generic_param.name.N.Name.text) )
   | Type_decl { alias = false; name; _ } -> Ok (Ty.Named ({ Ty.package = d.package; name = name.N.Name.text }, args))
   | Type_decl { alias = true; params; value; _ } -> (
-      if List.mem d.id visiting then Error (span, Printf.sprintf "the alias %s names itself" (quote (decl_name d)))
+      if List.mem d.id reading.visiting then Error (span, Printf.sprintf "the alias %s names itself" (quote (decl_name d)))
       else
         let names = List.map (fun (p : N.Generic_param.t) -> p.N.Generic_param.name.N.Name.text) params in
         match value.N.Type_or_moulded.node with
-        | N.Type_or_moulded.Raw t -> type_ env ~visiting:(d.id :: visiting) (binding d.file names args) t
+        | N.Type_or_moulded.Raw t -> type_ env ~reading:{ reading with visiting = d.id :: reading.visiting } (binding d.file names args) t
         | N.Type_or_moulded.Moulded _ -> Error (span, Printf.sprintf "%s is not a type an argument names" (quote (decl_name d))))
   (* Default: a kind, a constant or a verb, a new declaration included, is no type. *)
   | _ -> Error (span, Printf.sprintf "%s is not a type" (quote (decl_name d)))
 
 (* The one accessible type [found] holds, as [what] spells it. *)
-and found_type env ~visiting span what (found : decl list) args =
+and found_type env ~reading span what (found : decl list) args =
   match found with
-  | d :: _ -> declared env ~visiting span d args
+  | d :: _ -> declared env ~reading span d args
   | [] -> Error (span, Printf.sprintf "no type named %s is in scope" (quote what))
 
-and head env ~visiting (file : file) (name : N.Name_type.t) (args : Ty.arg list) : (Ty.t, problem) result =
+and head env ~reading (file : file) (name : N.Name_type.t) (args : Ty.arg list) : (Ty.t, problem) result =
   let span = name.N.Name_type.span in
   match name.N.Name_type.node with
   | N.Name_type.Ident id -> (
@@ -127,10 +194,10 @@ and head env ~visiting (file : file) (name : N.Name_type.t) (args : Ty.arg list)
       | Some (Ty.Type t), [] -> Ok t
       | Some (Ty.Type _), _ :: _ -> Error (span, Printf.sprintf "the parameter %s takes no type arguments" (quote text))
       | Some (Ty.Number _), _ -> Error (span, Printf.sprintf "%s is a number parameter, not a type" (quote text))
-      | None, _ -> found_type env ~visiting span text (lookup_types env file text) args)
+      | None, _ -> found_type env ~reading span text (lookup_types env file text) args)
   | N.Name_type.Qualified { package = q; args = written; ident } -> (
-      let* found = qualified_in env ~visiting file q written ident.N.Name.text ~members:(package_types env) in
-      match found with (pkg, _, reachable) -> found_type env ~visiting span (pkg ^ "$" ^ ident.N.Name.text) reachable args)
+      let* found = qualified_in env ~reading file q written ident.N.Name.text ~members:(package_types env) in
+      match found with (pkg, _, reachable) -> found_type env ~reading span (pkg ^ "$" ^ ident.N.Name.text) reachable args)
   | N.Name_type.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in
       match (Intrinsic.concept_of ns text, Intrinsics.find_type ns text) with
@@ -138,37 +205,79 @@ and head env ~visiting (file : file) (name : N.Name_type.t) (args : Ty.arg list)
       | Some _, _ -> unsupported span (Printf.sprintf "the concept type %s" (quote ("@" ^ ns ^ "$" ^ text)))
       | None, None -> Error (span, Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text))))
   | N.Name_type.Member { owner; member } -> (
-      let* owner_ty = head env ~visiting file owner [] in
+      let* owner_ty = head env ~reading file owner [] in
       match owner_ty with
       (* The owner's own arguments leave its associated aliases as they
          are, as [Type_decls.associated_member] reads them. *)
       | Ty.Named (tid, _) -> (
           let qualified = tid.Ty.name ^ "." ^ member.N.Name.text in
           match package_types env tid.Ty.package qualified with
-          | d :: _ -> declared env ~visiting span d args
+          | d :: _ -> declared env ~reading span d args
           | [] ->
               Error
                 ( span,
                   Printf.sprintf "%s declares no associated alias %s" (quote (Ty.to_string owner_ty))
                     (quote member.N.Name.text) ))
-      (* Default: an associated alias is reached through a declared type alone. *)
+      | Ty.Veiled p -> reached env ~reading span p member.N.Name.text
+      (* Default: an associated alias is reached through a declared type or a
+         type parameter alone. *)
       | _ -> unsupported span (Printf.sprintf "an associated alias of %s" (quote (Ty.to_string owner_ty))))
 
-and type_ env ~visiting (file : file) (t : N.Type_expr.t) : (Ty.t, problem) result =
+(* What `App.Params` stands for, where `App` is a parameter of the importing
+   package: a parameter of its own, when the requirement of the
+   alias names a kind, or exactly the type the requirement names (generics.md
+   §3.8). *)
+and reached env ~reading span (p : Ty.param) member =
+  let made = Names.header_params (Env.names env) in
+  let is_reached (h : header_param) =
+    match h.reached with Some (q, m) -> q.Ty.id = p.Ty.id && m = member | None -> false
+  in
+  let unmade () = unsupported span (quote (p.Ty.name ^ "." ^ member)) in
+  match List.find_opt is_reached made with
+  | Some h -> Ok (Ty.Veiled h.header_param)
+  | None -> (
+      match List.find_opt (fun h -> h.header_param.Ty.id = p.Ty.id) made with
+      | None -> unmade ()
+      | Some h -> (
+          let of_kind file k =
+            match reading.reach with Some make -> Ok (Ty.Veiled (make p member (file, k))) | None -> unmade ()
+          in
+          match alias_requirement env h.kind_written member with
+          | None ->
+              Error
+                ( span,
+                  Cite.specs [ ("packages.md", [ "3.10" ]); ("generics.md", [ "3.8" ]) ] @@ Printf.sprintf
+                    "the kind of the parameter %s requires no associated alias %s, and a package names through its \
+                     parameter only the aliases its kind requires"
+                    (quote p.Ty.name) (quote member) )
+          | Some (file, N.Alias_value.Kind k) -> of_kind file k
+          | Some (file, N.Alias_value.Type { N.Type_expr.node = N.Type_expr.Path { name; generics = [] }; span })
+            when names_kind env file name ->
+              of_kind file { N.Kind.node = N.Kind.Named name; span }
+          | Some (file, N.Alias_value.Type t) -> type_ env ~reading file t))
+
+and names_kind env file (n : N.Name_type.t) =
+  match n.N.Name_type.node with
+  | N.Name_type.Intrinsic { package; ident } ->
+      Option.is_some (Ty.intrinsic_kind ~namespace:package.N.Name.text ident.N.Name.text)
+  (* Default: a declared kind, found as any type name is. *)
+  | _ -> Option.is_some (declared_kind env file n)
+
+and type_ env ~reading (file : file) (t : N.Type_expr.t) : (Ty.t, problem) result =
   let span = t.N.Type_expr.span in
   match t.N.Type_expr.node with
   | N.Type_expr.Path { name; generics } ->
-      let* args = all (List.map (arg env ~visiting file) generics) in
-      head env ~visiting file name args
+      let* args = all (arg env ~reading file) generics in
+      head env ~reading file name args
   | N.Type_expr.Reference _ -> unsupported span "an `&` type"
   | N.Type_expr.Roaming _ -> unsupported span "a `^` type"
   | N.Type_expr.Verb _ -> unsupported span "a verb type"
 
-and arg env ~visiting (file : file) (a : N.Generic_arg.t) : (Ty.arg, problem) result =
+and arg env ~reading (file : file) (a : N.Generic_arg.t) : (Ty.arg, problem) result =
   let span = a.N.Generic_arg.span in
   match a.N.Generic_arg.node with
   | N.Generic_arg.Type t ->
-      let* t = type_ env ~visiting file t in
+      let* t = type_ env ~reading file t in
       Ok (Ty.Type t)
   | N.Generic_arg.Number text -> number span text
   | N.Generic_arg.NumberRef n -> number_ref span file n
@@ -176,12 +285,12 @@ and arg env ~visiting (file : file) (a : N.Generic_arg.t) : (Ty.arg, problem) re
 
 (* An argument of an instance's full name, `clap[synth$Synth]$Instance`,
    read as [arg] reads an import's. *)
-and instance_arg env ~visiting (file : file) (a : N.Name_type.instance_arg) : (Ty.arg, problem) result =
+and instance_arg env ~reading (file : file) (a : N.Name_type.instance_arg) : (Ty.arg, problem) result =
   let span = a.N.Name_type.arg_span in
   match a.N.Name_type.arg with
   | N.Name_type.Arg_type (name, written) ->
-      let* args = all (List.map (instance_arg env ~visiting file) written) in
-      let* t = head env ~visiting file name args in
+      let* args = all (instance_arg env ~reading file) written in
+      let* t = head env ~reading file name args in
       Ok (Ty.Type t)
   | N.Name_type.Arg_number text -> number span text
   | N.Name_type.Arg_number_ref n -> number_ref span file n
@@ -189,18 +298,18 @@ and instance_arg env ~visiting (file : file) (a : N.Name_type.instance_arg) : (T
 (* The qualifier `q[args]` stands for in [file]: [q] with the arguments
    spelled as an instance's identity spells them, the key [Collect] files a
    plain import of the instance under. *)
-and qualifier_in env ~visiting (file : file) (q : N.Name.t) written =
+and qualifier_in env ~reading (file : file) (q : N.Name.t) written =
   match written with
   | [] -> Ok q.N.Name.text
   | _ ->
-      let* args = all (List.map (instance_arg env ~visiting file) written) in
+      let* args = all (instance_arg env ~reading file) written in
       Ok (q.N.Name.text ^ spell_args args)
 
 (* `q$name` or `q[args]$name`: [Env.qualified], where an instance's
    arguments, read in [file]'s scope, join [q] in the qualifier the file's
    import registered (packages.md §3.10). *)
-and qualified_in env ~visiting (file : file) (q : N.Name.t) written name ~members =
-  let* key = qualifier_in env ~visiting file q written in
+and qualified_in env ~reading (file : file) (q : N.Name.t) written name ~members =
+  let* key = qualifier_in env ~reading file q written in
   Result.map_error (located file q key) (qualified env file key name ~members)
 
 (* A character of a package's name, which a key ending a longer id may not
@@ -224,14 +333,18 @@ and located (file : file) (q : N.Name.t) key message =
       (q.N.Name.span, Printf.sprintf "this file imports the instance %s as %s, and spells its members %s" (quote key) (quote alias) (quote (alias ^ "$member")))
   | _ -> (q.N.Name.span, message)
 
+(* A use site reads arguments after pass 1 has made every parameter. *)
+let at_use = { visiting = []; reach = None }
+
 (* The arguments an import writes, read in [file]'s scope. *)
-let arguments env (file : file) args = all (List.map (arg env ~visiting:[] file) args)
+let arguments env ~reach (file : file) args =
+  all (arg env ~reading:{ visiting = []; reach = Some reach } file) args
 
 (* [qualified_in] outside a type being read. *)
-let qualified env file q written name ~members = qualified_in env ~visiting:[] file q written name ~members
+let qualified env file q written name ~members = qualified_in env ~reading:at_use file q written name ~members
 
 (* The package `q$` or `q[args]$` names in [file], as [Env.qualified_package]
    finds it. *)
 let qualified_package env file q written =
-  let* key = qualifier_in env ~visiting:[] file q written in
+  let* key = qualifier_in env ~reading:at_use file q written in
   Result.map_error (located file q key) (Env.qualified_package env file key)

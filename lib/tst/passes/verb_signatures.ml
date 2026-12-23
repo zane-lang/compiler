@@ -1025,6 +1025,34 @@ let alias_requirements env (tables : verbs) ~required =
       required := (tid, (d, s)) :: !required)
     (Type_decls.requirements env).Env.alias_requirements
 
+(* A kind that a parameterized package declares is the same in every
+   instance (packages.md §2.6), so a requirement of it names nothing that
+   differs from one instance to another: a parameter of the package, or a
+   type the package declares, which each instance declares anew. *)
+let check_same_in_every_instance env ((_ : Ty.type_id), ((d : decl), (s : S.t))) =
+  let differs = function
+    | Ty.Named (tid, _) when String.equal tid.Ty.package d.package -> Some ("the type " ^ quote tid.Ty.name)
+    | Ty.Veiled p when p.Ty.of_package = Some d.package -> Some ("the parameter " ^ quote p.Ty.name)
+    (* Default: any other type is the same type in every instance, and so are its components unless one is found. *)
+    | _ -> None
+  in
+  let number = function Ty.Number_param p when p.Ty.of_package = Some d.package -> Some ("the parameter " ^ quote p.Ty.name) | _ -> None in
+  let rec found t =
+    match differs t with
+    | Some what -> Some what
+    | None -> (
+        match List.find_map number (Ty.numbers t) with Some what -> Some what | None -> List.find_map found (Ty.children t))
+  in
+  if (package env d.package).params <> [] then
+    match List.find_map found ((s.S.ret :: Option.to_list s.S.abort) @ List.map (fun (p : S.param) -> p.S.ty) s.S.params) with
+    | Some what ->
+        error env d.span
+          (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
+             "a kind that a parameterized package declares is the same in every instance of the package, and this \
+              requirement of one names %s, which differs from one instance to another"
+             what)
+    | None -> ()
+
 (* Within one type, an associated constant's name differs from each set of
    associated functions and named constructors, each variant case and each
    enum member (types.md §3.4). A function declared outside the home package
@@ -1209,6 +1237,7 @@ let run (env : reads Env.t) (tables : verbs) =
         in
         check_overload_set env what group
   in
+  List.iter (check_same_in_every_instance env) (List.rev !required);
   (* Two requirements of one kind with one name follow the overload rules
      of any two verbs (generics.md §3.11). *)
   List.iter

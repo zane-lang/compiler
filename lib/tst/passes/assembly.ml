@@ -77,7 +77,7 @@ let source_extension = ".zn"
    instance of a parameterized package, whose identity carries its
    arguments in `[ ]` after its home's (packages.md §2.6). No package's own
    identity holds a `[`. *)
-let home_of id = match String.index_opt id '[' with Some i -> String.sub id 0 i | None -> id
+let home_of = Env.home_of
 
 (* An empty span at the start of the file, for a report about a declaration
    that was not written at all. *)
@@ -441,8 +441,13 @@ let attach_imports ~ids packages imports =
            packages)
   | problems -> Error problems
 
-(* A package's stamp: its identity up to and including the last `%`. *)
-let stamp_of id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+(* A package's stamp: its identity up to and including the last `%`. The
+   stamp of an instance of a parameterized package is its home's, whose
+   identity its own starts with; its arguments may hold a `%` of their
+   own. *)
+let stamp_of id =
+  let home = home_of id in
+  match String.rindex_opt home '%' with Some i -> String.sub home 0 (i + 1) | None -> ""
 
 (* The import paths that the files of [p] write, in their imports and
    export lines (packages.md §3.1, §8.3). *)

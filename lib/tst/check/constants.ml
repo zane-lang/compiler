@@ -47,6 +47,10 @@ let rec value ~walk env (d : decl) =
   match (d.kind, Hashtbl.find_opt (Env.constant_values env) d.id) with
   | Constant _, Some v -> v
   | Constant { name; type_; value; _ }, None ->
+      (* Whichever check reads the constant first, its value is the
+         program's: its diagnostics are kept and it requests its instances. A
+         template's constant is part of the check of the template alone. *)
+      let env = if is_template env d.package then env else Env.within (Env.outermost env) Provenance.Plain in
       Hashtbl.replace (Env.constant_values env) d.id None;
       let ctx = package_context ~walk env d in
       let declared = if Declarations.bare_generic env ctx type_ then None else Some (constant_type ~walk env d) in
