@@ -1,0 +1,30 @@
+/// A library whose code makes a list, grows it past its first block and gives
+/// it to its caller, so both read one handle's layout.
+package rows;
+
+type Row = struct { value @primitives$I64; twice @primitives$I64; }
+
+Row(value @primitives$I64) => init{ value; twice = @operators$add(value, value); }
+
+type Table = struct { rows @primitives$List[Row]; }
+
+Table() => init{ rows = @primitives$List(Row); }
+
+@primitives$Unit add(this Table, value @primitives$I64) mut {
+	this.rows!push(Row(value));
+	return @primitives$Unit();
+}
+
+Table filled(value @primitives$I64) {
+	table Table();
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	table!add(value);
+	return table;
+}

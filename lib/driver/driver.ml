@@ -506,11 +506,14 @@ let led_by (p : Assembly.package) packages (c : Foreign.package list) (program :
     } )
 
 (* The symbol that a library's object for the package [id] defines to name
-   that package, which no name of a Zane or a C declaration spells. *)
-let object_marker id = id ^ "$%object"
+   that package, which no name of a Zane or a C declaration spells. An
+   object laid out for a dynamic library ([library], Cgt.Ref32.library)
+   defines another symbol, so the marker records the layout. *)
+let object_marker ~library id = id ^ if library then "$%library" else "$%object"
 
-(* The packages that an object of [contents] holds: the package whose marker
-   it defines, or in an object without a marker, which holds an assembled C
+(* The packages that an object of [contents] holds, and whether it was laid
+   out for a dynamic library, when a marker records it: the package whose marker it
+   defines, or in an object without a marker, which holds an assembled C
    source, those that its C names are prefixed with. The names it uses
    count too: a source may define only functions local to it, and a
    package's C uses no other package's. *)
@@ -524,13 +527,17 @@ let packages_held (contents : Foreign.Objects.contents) =
     in
     from 0
   in
-  match List.filter_map (prefix_before (object_marker "")) contents.defined with
-  | [] -> List.filter_map (prefix_before "$%c$") (contents.defined @ contents.used)
-  | marked -> marked
+  let marked library = List.filter_map (prefix_before (object_marker ~library "")) contents.defined in
+  match (marked false, marked true) with
+  | [], [] -> (List.filter_map (prefix_before "$%c$") (contents.defined @ contents.used), None)
+  | held, [] -> (held, Some false)
+  | _, held -> (held, Some true)
 
 (* The files of [link] that hold the objects of [packages], which are those
    the build reaches: an object of any other package is left out, since what
-   it refers to is no part of the build (sep-C7). *)
+   it refers to is no part of the build (sep-C7). An object laid out for
+   the other kind of build is refused: its lists and references have other
+   sizes, so the two would read each other's memory wrong. *)
 let reached_objects packages link =
   let ( let* ) = Result.bind in
   let reached id = List.exists (fun (p : Assembly.package) -> p.Assembly.id = id) packages in
@@ -541,8 +548,20 @@ let reached_objects packages link =
         match Foreign.Objects.read bytes with
         | Error why -> fail [ Diagnostic.about_invocation (Printf.sprintf "`%s` is not an object file: %s" file why) ]
         | Ok c ->
-            let held = packages_held c in
-            Ok (held = [] || List.exists reached held))
+            let held, laid_out = packages_held c in
+            let keep = held = [] || List.exists reached held in
+            let library = !Cgt.Ref32.library in
+            if keep && Option.fold ~none:false ~some:(( <> ) library) laid_out then
+              fail
+                [
+                  Diagnostic.about_invocation
+                    (Printf.sprintf
+                       (if library then
+                          "`%s` was compiled for a program, and a dynamic library links objects compiled with `--for-library`"
+                        else "`%s` was compiled with `--for-library`, for a dynamic library, and this build is a program")
+                       file);
+                ]
+            else Ok keep)
   in
   List.fold_right
     (fun file rest ->
@@ -1096,7 +1115,7 @@ let object_file ?target ?pack ?memoize ?c ?(regions = no_regions) ?(root = true)
   let marker =
     match packages with
     | (p : Assembly.package) :: _ when not root ->
-        Some (object_marker ((if stamp p.Assembly.id = "" then "!" else "") ^ p.Assembly.id))
+        Some (object_marker ~library:!Cgt.Ref32.library ((if stamp p.Assembly.id = "" then "!" else "") ^ p.Assembly.id))
     | _ -> None
   in
   built (emitted ?target ?pack ?memoize ?c ~version:optimize regions cgt (fun m -> Codegen.object_file ?target ?marker ~optimize m output))

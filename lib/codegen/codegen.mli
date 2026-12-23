@@ -123,8 +123,9 @@ type tier = Tiers.tier = Plain | Tier0 | Tier1
 val prepare : ?target:string -> ?optimize:bool -> ?tier:tier -> Llvm.llmodule -> (unit, string) result
 
 (** An object file at the given path, which also defines the symbol
-    [marker], when given. Its "PIE Level" flag is dropped, so a program and
-    a dynamic library can both link it. *)
+    [marker], when given. Its "PIE Level" flag is dropped, so the C
+    compiler links it into a program or a dynamic library, whichever it is
+    laid out for. *)
 val object_file :
   ?target:string -> ?optimize:bool -> ?tier:tier -> ?marker:string -> Llvm.llmodule -> string -> (unit, string) result
 
