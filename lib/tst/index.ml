@@ -63,6 +63,9 @@ type t = {
   in_scope : ?of_package:string -> path:string -> unit -> (string * kind * string) list * string list;
   (* The package identities of the build, the root first. *)
   packages : string list;
+  (* The place of each error in a generic body that the diagnostic reports
+     elsewhere, at the origin of an instance ([Env.report]). *)
+  errors_in_instances : Span.t list;
 }
 
 let params_to_string (ps : Ty.param list) =
@@ -177,7 +180,7 @@ type reads =
   | `Types
   | `Verbs ]
 
-let build (env : reads Env.t) (uses : Uses.t) : t =
+let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
   let decls = Hashtbl.create 256 in
   let fields = Hashtbl.create 64 in
   Names.fold_decls
@@ -320,4 +323,5 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     type_members_of;
     in_scope;
     packages = Names.package_order (Env.names env);
+    errors_in_instances;
   }

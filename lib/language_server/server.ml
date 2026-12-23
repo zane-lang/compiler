@@ -320,7 +320,8 @@ let prepare_rename st id params =
    header and may use the parameter, so the whole package has to parse, and
    some build has to check it without a problem in its files: where the
    checker reports a construct, it may record none of the identifiers inside.
-   A build that finds a problem in an instance does not matter when another
+   An error that an instance of a generic verb reports at the call in another
+   package is a problem in the file that holds the verb. A build that finds a problem in an instance does not matter when another
    build checks the package without one. *)
 let incomplete_parameter st (p : P.project) index (u : Uses.use) =
   match u.Uses.target with
@@ -339,8 +340,13 @@ let incomplete_parameter st (p : P.project) index (u : Uses.use) =
         List.for_all (P.holds b) files
         &&
         match P.ensure st.project b with
-        | Some ({ P.result = Some _; _ } as a) -> not (List.exists in_files a.P.problems)
-        | Some { P.result = None; _ } | None -> false
+        | None -> false
+        | Some a -> (
+            match F.index_of a with
+            | None -> false
+            | Some index ->
+                let in_instance s = List.mem (F.span_path s) files in
+                not (List.exists in_files a.P.problems || List.exists in_instance index.Index.errors_in_instances))
       in
       match List.find_opt unparsed files with
       | Some path -> Some (Printf.sprintf "%s does not parse, and may use this parameter of its package; rename after fixing it" path)
@@ -401,7 +407,15 @@ let rename_edits st p key ~old_name ~new_name =
           Ok (`Assoc [ ("documentChanges", `List (List.map edit files)) ])
         else Ok (`Assoc [ ("changes", `Assoc (List.map (fun (path, es) -> (Text.uri_of_path path, es)) files)) ])
 
+(* Marks every build to be checked again when the client cannot tell the
+   server about changes on disk, so that a rename reads the files as they
+   are now, a new one included. *)
+let reread_disk st =
+  if not st.can_watch then
+    List.iter (fun (p : P.project) -> List.iter (fun (b : P.build) -> b.P.stale <- true) p.P.builds) (P.all_projects st.project)
+
 let rename st id params =
+  reread_disk st;
   match at st params with
   | None -> Transport.respond st.out id `Null
   | Some (p, _, index, u) -> (

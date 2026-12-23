@@ -140,7 +140,8 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         | c -> c)
       (once_per_place env (Env.diagnostics env))
   in
-  { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) (Env.uses env)) }
+  let errors_in_instances = List.filter_map (fun (r : Env.report) -> r.about) !(Env.reports env) in
+  { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

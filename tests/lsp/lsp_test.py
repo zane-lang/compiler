@@ -912,6 +912,19 @@ Unit main() { r$name(); return Unit(); }
                     client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_problem_in_a_generic_verb_that_its_caller_shows_counts(self):
+        # The instance of `wrong` reports the unknown package at the call in
+        # `app`, and the package's own files show no problem.
+        broken = self.RACK_VERBS + "Unit wrong(x T Type) { nope[App]$gone(App.name); return Unit(); }\n"
+        app = self.USES_ONE.replace("r$name()", "r$wrong(@primitives$I64(1))")
+        with self.rack(app, library=False, verbs=broken) as (client, texts, one, two):
+            client.open(one)
+            client.open(two)
+            self.assertFalse(client.diagnostics(one) or client.diagnostics(two))
+            with self.assertRaisesRegex(ResponseError, "have problems"):
+                client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_a_parameter_is_not_renamed_while_a_file_of_its_package_does_not_parse(self):
         # The build reads the file's last text that parsed, which lacks the
         # `App` just typed.
@@ -923,6 +936,31 @@ Unit main() { r$name(); return Unit(); }
                 client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
             client.change(two, texts[two], version=3)
             client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_rename_edits_a_file_created_since_the_last_check(self):
+        # The client offers no file watching, so nothing reports the file.
+        with self.rack(self.USES_ONE) as (client, texts, one, _):
+            client.open(one)
+            self.assertFalse(client.diagnostics(one))
+            added = one.parent / "added.zn"
+            text = "package rack[App AppKind, slots @concepts$Int];\n\nApp added(app App) => app;\n"
+            added.write_text(text)
+            changes = client.at("textDocument/rename", one, *position_of(texts[one], "App"), newName="Program")["changes"]
+            self.assertEqual(apply_edits(text, changes[uri(added)]), re.sub(r"\bApp\b", "Program", text))
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_alias_that_reuses_a_parameters_name_keeps_its_own(self):
+        # The checker reports the reuse. The alias's body still names the
+        # alias's own parameter, also where an import reads through the alias.
+        verbs = self.RACK_VERBS.replace("import shelf[App, slots];\n", "import shelf[App, slots];\nimport shelf[Same2[App], 3] as odd;\n")
+        verbs += "alias Same2[App Type] = App;\n"
+        with self.rack(verbs=verbs) as (client, texts, one, two):
+            client.open(two)
+            context = {"includeDeclaration": True}
+            found = client.at("textDocument/references", two, *position_of(verbs, "App"), context=context)
+            alias = verbs[: verbs.index("alias Same2")].count("\n")
+            self.assertNotIn((uri(two), alias), [(f["uri"], f["range"]["start"]["line"]) for f in found])
 
     @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
     def test_an_argument_of_an_instances_full_name_is_a_use(self):

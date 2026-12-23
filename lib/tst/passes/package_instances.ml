@@ -49,8 +49,11 @@ let unsupported span what =
         what )
 
 (* A file whose scope also binds [names] to [args]: an alias's own header
-   parameters, read where the alias is declared. *)
-let binding (file : file) names args = { file with bound = List.combine names args @ file.bound }
+   parameters, read where the alias is declared. A name that the alias binds
+   no longer names a parameter of the package's header. *)
+let binding (file : file) names args =
+  let header = List.filter (fun (name, _) -> not (List.mem name names)) file.header in
+  { file with bound = List.combine names args @ file.bound; header }
 
 (* What a reading of arguments carries: [visiting] holds the aliases being
    read, so a cycle among them ends here and pass 3 reports it at the alias,

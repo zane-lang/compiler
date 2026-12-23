@@ -188,6 +188,10 @@ another spelling keeps that spelling. The server refuses to rename:
   files. Every file of the package may use the parameter, and where the
   checker reports a construct, it may record none of the identifiers inside.
 
+For an editor that does not report changes on disk, the server checks every
+build again before a rename, so that the edits cover a file created or changed
+outside the editor.
+
 A new name that clashes with another declaration is the next check's to
 report.
 
