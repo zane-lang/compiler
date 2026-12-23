@@ -17,3 +17,4 @@ type Held = #struct { holder Holder; }
 type Boxed = struct { holder Holder; }
 
 gain App(app App) => app export "bridge_gain";
+Int unused(x Any Type) => absent(x);

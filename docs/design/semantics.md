@@ -1368,7 +1368,7 @@ check read `Env.program_packages`, which leaves both out.
 
 `Program.check_templates` checks the bodies and constants of each
 parameterized package before pass 5 checks any instance. For a package with
-an instance in the build, it reports only the uses of veiled values, and the
+an instance in the build whose arguments fit, it reports only the uses of veiled values, and the
 instances report the rest, as sem-D12 has it for a generic verb; for any
 other package it reports every error. Passes 1 to 4 report the first error
 at each place in a parameterized package's files, which is the package's
@@ -1377,9 +1377,11 @@ holds a parameter crosses into C depends on the argument, so the check of a
 foreign verb or an exported lambda leaves such a type to the instances
 (`Foreign_decls.left_to_instances`).
 
-Pass 5 records in the `Chosen` table which verb each call in the package's
-bodies resolves to, and an instance's call runs that verb, never an overload
-that only the argument's type would select.
+Pass 5 records in the `Chosen` table which verb each constructor,
+associated-function and operator call in the package's bodies resolves to,
+when the package has a type parameter, and an instance's call runs that verb,
+as sem-D12 has it for a generic body. A number parameter is not veiled
+(`generics.md` §3.8), so a package with number parameters alone files none.
 
 A kind that the package declares, such as `AppKind`, is filed once with its
 requirements, in the home, and every instance's names hold that one
@@ -1423,7 +1425,8 @@ reads the home's interface, and the driver gives the home's C the glue of
 every instance's foreign verbs), and its symbols read
 `clap[synth$Synth]$describe(...)`, with a stamp before each package's name
 ([`symbols.md`](symbols.md)). A compilation emits the code of every
-instance it reaches, a stamped dependency's included, since the dependency's
+instance whose arguments are concrete that it reaches, a stamped dependency's
+included, since the dependency's
 object was built before the arguments were known, and the linker merges the
 copies (`separate-compilation.md` sep-C4).
 For the same reason the dependency's object may lack the glue for an

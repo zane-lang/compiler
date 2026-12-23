@@ -18,6 +18,10 @@ File "fixtures/project/lib/bridge/bridge.zn", line 17, characters 30-36:
 17 | type Boxed = struct { holder Holder; }
    |                              ^^^^^^
 Error: the field `holder` of the value type `Boxed` has the type parameter `Holder`, whose kind `#Type` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
+File "fixtures/project/lib/bridge/bridge.zn", line 20, characters 27-33:
+20 | Int unused(x Any Type) => absent(x);
+   |                           ^^^^^^
+Error: no function named `absent` is in scope (in `unused`, which nothing instantiates)
 File "fixtures/project/lib/header/header.zn", line 2, characters 20-25:
 2 | package header[App Thing];
   |                    ^^^^^

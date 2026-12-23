@@ -675,6 +675,6 @@ where it is declared.
   object. The checker now checks the package itself, with each parameter
   veiled, and files each kind it declares once
   ([`design/semantics.md`](design/semantics.md) sem-D15). Each object that
-  needs an instance now emits it under one name, as a copy the linker
-  merges ([`design/separate-compilation.md`](design/separate-compilation.md)
+  needs an instance of a library's or a dependency's package now emits it
+  under one name, as a copy the linker merges ([`design/separate-compilation.md`](design/separate-compilation.md)
   sep-C4).

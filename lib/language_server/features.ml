@@ -628,8 +628,8 @@ let completion encoding t (d : P.document) (line, character) =
   in
   let index = Option.bind analysis index_of in
   let fallback = Option.bind (P.build_of t d.P.path) (fun (_, b) -> Option.bind (P.ensure t b) index_of) in
-  let names (index : Index.t) ~types =
-    let entries, qualifiers = index.Index.in_scope ~path:d.P.path in
+  let names ?of_package (index : Index.t) ~types =
+    let entries, qualifiers = index.Index.in_scope ?of_package ~path:d.P.path () in
     let entries =
       List.filter_map
         (fun (name, kind, detail) ->
@@ -666,11 +666,11 @@ let completion encoding t (d : P.document) (line, character) =
         |> List.filter (fun (_, k, _) -> if methods then k = Index.Method_member else k <> Index.Method_member)
         |> List.map member_item
     | None, Some (index, Uses.Type_member_of ty), _ -> List.map member_item (index.Index.type_members_of ty)
-    | None, Some (index, Uses.Name_in { locals; _ }), _ ->
+    | None, Some (index, Uses.Name_in { locals; package; _ }), _ ->
         List.map (fun (l : Tst.Nodes.Local.t) -> item ~detail:(Ty.to_string l.Tst.Nodes.Local.ty) l.Tst.Nodes.Local.name `Variable) locals
-        @ names index ~types:false @ keywords
-    | None, Some (index, Uses.Type_in { params; _ }), _ ->
-        List.map (fun p -> item p `Type_parameter) params @ names index ~types:true
+        @ names ~of_package:package index ~types:false @ keywords
+    | None, Some (index, Uses.Type_in { params; package; _ }), _ ->
+        List.map (fun p -> item p `Type_parameter) params @ names ~of_package:package index ~types:true
     | None, None, Some ('.' | ':' | '!') -> []
     | None, None, _ -> (match fallback with Some index -> names index ~types:upper | None -> []) @ keywords
   in

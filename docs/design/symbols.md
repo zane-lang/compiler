@@ -41,8 +41,10 @@ clap[synth$Synth]$describe(%primitives$I64)
 store[%primitives$I64, 16]$capacity()
 ```
 
-A version prefix stands before every package a symbol names, those among an
-instance's arguments included (`Symbol.package`), so in the object of a
+Every package that a symbol names takes its own prefix, those among an
+instance's arguments included (`Symbol.package`): a dependency's version and
+identity hash, a `!` that fetching replaces with them in a library's object,
+and nothing for a package of the program's own project. So in the object of a
 library `drum` that depends on `clap`, `drum`'s instance is called
 `v1.0%3f9a1c02b7e4d6a8%clap[!drum$Drum]`
 ([`separate-compilation.md`](separate-compilation.md) sep-C5, sep-C6).

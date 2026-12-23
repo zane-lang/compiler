@@ -743,6 +743,12 @@ class ParameterizedPackageTest(unittest.TestCase):
                 items = client.at("textDocument/completion", paired, line, character)["items"]
                 details = [i["detail"] for i in items if i["label"] == "tag"]
                 self.assertEqual(details, ["@primitives$F32 tag(this T, @primitives$F32)"], items)
+                text = self.PAIRED.replace("=> x;", "=> ke|;")
+                line, character = position_of(text, "|")
+                client.change(paired, text.replace("|", ""), version=6)
+                items = client.at("textDocument/completion", paired, line, character)["items"]
+                details = [i["detail"] for i in items if i["label"] == "keep"]
+                self.assertEqual(details, ["@primitives$F32 keep(@primitives$F32)"], items)
             finally:
                 client.close()
 

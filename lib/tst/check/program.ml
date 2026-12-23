@@ -412,9 +412,9 @@ let check_templates env =
             (fun (d : decl) ->
               match Verbs.signature (Env.verbs env) d.id with
               | Some s when s.S.generics <> [] ->
-                  (* A verb of an instance of the package may be instantiated,
-                     so no note reads that nothing instantiates it. *)
-                  check_declared env d s ~instantiated:true;
+                  (* An instance of the package may instantiate its copy of the
+                     verb; without one, nothing does. *)
+                  check_declared env d s ~instantiated:(List.mem name instances);
                   Env.quietly env (fun quiet -> ignore (typed_defaults quiet ~report:false d s (veiled_subst s)))
               | Some _ | None -> ())
             decls))
