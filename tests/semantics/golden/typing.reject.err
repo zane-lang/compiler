@@ -642,28 +642,40 @@ File "fixtures/typing/reject/bad/comptime.zn", line 127, characters 37-42:
 127 |         c Int = comptime markedSame(count);
     |                                     ^^^^^
 Error: a `comptime` call is evaluated at compile time, and `count` is written again inside a block around the call that can run more than once, so each run of the call could see another value
-File "fixtures/typing/reject/bad/comptime.zn", line 131, characters 58-64:
-131 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
+File "fixtures/typing/reject/bad/comptime.zn", line 132, characters 37-42:
+132 |         l Int = comptime markedSame(after);
+    |                                     ^^^^^
+Error: a `comptime` call is evaluated at compile time, and `after` is written again inside a block around the call that can run more than once, so each run of the call could see another value
+File "fixtures/typing/reject/bad/comptime.zn", line 139, characters 37-42:
+139 |         o Int = comptime markedSame(fixed);
+    |                                     ^^^^^
+Error: a `comptime` call is evaluated at compile time, and `fixed` is written again inside a block around the call that can run more than once, so each run of the call could see another value
+File "fixtures/typing/reject/bad/comptime.zn", line 144, characters 33-37:
+144 |     p Int = comptime markedSame(late);
+    |                                 ^^^^
+Error: a `comptime` call is evaluated at compile time, and `late` depends on `n`, which is a parameter of the verb it is in, whose value is known only when the verb runs
+File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 58-64:
+147 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
     |                                                          ^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `marker` is written by the statement that holds the call, outside the blocks the call is in, so its value at the call is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 134, characters 33-37:
-134 |     e Int = comptime markedSame(slot.held);
+File "fixtures/typing/reject/bad/comptime.zn", line 150, characters 33-37:
+150 |     e Int = comptime markedSame(slot.held);
     |                                 ^^^^
 Error: a `comptime` call is evaluated at compile time, and `slot` is a local of type `^bad$MarkedSlot`, which is not a value type, so other storage can change it through a reference
-File "fixtures/typing/reject/bad/comptime.zn", line 137, characters 37-38:
-137 |         resolve comptime markedSame(x);
+File "fixtures/typing/reject/bad/comptime.zn", line 153, characters 37-38:
+153 |         resolve comptime markedSame(x);
     |                                     ^
 Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 145, characters 33-34:
-145 |     h Int = comptime markedSame(g);
+File "fixtures/typing/reject/bad/comptime.zn", line 161, characters 33-34:
+161 |     h Int = comptime markedSame(g);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `g` is computed by a statement that can return from or abort the verb, which a `comptime` call cannot do
-File "fixtures/typing/reject/bad/comptime.zn", line 150, characters 26-33:
-150 |         i Int = comptime stopper:markedPeek();
+File "fixtures/typing/reject/bad/comptime.zn", line 166, characters 26-33:
+166 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
-File "fixtures/typing/reject/bad/comptime.zn", line 156, characters 37-41:
-156 |         k Int = comptime markedSame(sack.n);
+File "fixtures/typing/reject/bad/comptime.zn", line 172, characters 37-41:
+172 |         k Int = comptime markedSame(sack.n);
     |                                     ^^^^
 Error: a `comptime` call is evaluated at compile time, and `sack` is computed by a call to `Bushel`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:

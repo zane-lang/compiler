@@ -103,29 +103,6 @@ time has come up, so the spec may drop the rule instead.
 
 ---
 
-## 17. The compiler refuses a local that a loop around a `comptime` call writes
-
-**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/effects.md#56-explicit-compile-time-evaluation)
-§5.6: "An argument qualifies when everything it depends on is a literal, a
-constant, the result of another marked call, or a computation §5.3 permits
-to be evaluated at compile time". A local that each run of a loop sets to a
-literal before the call qualifies, since the call sees that literal on
-every run.
-
-**Compiler** — a local declared outside a block that can run more than
-once, and written anywhere inside that block, is refused when a marked call
-inside the block names it. `x Int(0); loop(3) { x = Int(5); y Int =
-comptime double(x); }` is refused, though `x` holds 5 at every run of the
-call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
-which gives the call another value on each run.
-[`design/comptime.md`](design/comptime.md) ct-K2 is the decision, and
-`tests/semantics/fixtures/typing/reject/bad/comptime.zn` the case.
-
-Reconciling means taking a write inside the loop as the local's value at
-the call when it fixes the value on every run before the call.
-
----
-
 ## 20. A parameterized package is checked only through its instances
 
 **Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
@@ -291,8 +268,9 @@ alone, the next, which was §21, when a parameter of kind `A` began carrying
 a requirement of `B` that `A` declares under its own name, the next,
 which was §18, when the checker stopped accepting a veiled value where
 another type is expected, the next, which was §19, when the compiler
-implemented associated aliases, and the last, which was §25, when the spec
-stated which output a stop inside a dynamic library writes out.
+implemented associated aliases, the next, which was §25, when the spec
+stated which output a stop inside a dynamic library writes out, and the
+last, which was §17, when the spec forbade what the compiler had refused.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -689,3 +667,16 @@ stated which output a stop inside a dynamic library writes out.
   output the host or another library has not yet written is lost
   ([`packages.md`](https://github.com/zane-lang/spec/blob/4f88107/spec/packages.md#63-a-program-ends-with-an-exit-status)
   §6.3, [`design/ffi.md`](design/ffi.md) ffi-F21).
+
+- **The compiler refused a local that a loop around a `comptime` call
+  writes.** The spec let an argument depend on a local that each run of a
+  loop sets to a literal before the call; the compiler refused every local
+  declared outside a block that can run more than once and written inside
+  it. Spec [#347](https://github.com/zane-lang/spec/pull/347) adopted the
+  refusal: a program that needs the value marks a call that holds the whole
+  loop, as it does for a `match` arm's binder. The spec also states that a
+  local depends on each statement before the call that binds or assigns it,
+  so a local first bound to a parameter is refused whatever replaces its
+  value, as the compiler refuses it
+  ([`effects.md`](https://github.com/zane-lang/spec/blob/6e0b75d/spec/effects.md#56-explicit-compile-time-evaluation)
+  §5.6, [`design/comptime.md`](design/comptime.md) ct-K2).

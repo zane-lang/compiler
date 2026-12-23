@@ -126,6 +126,22 @@ markedLocals Int(args @capabilities$Arguments, n Int) {
 		count = @operators$add(count, Int(1));
 		c Int = comptime markedSame(count);
 	});
+	// A local written again after the call, which the next run sees.
+	after Int(0);
+	markedEach(Int(3), {
+		l Int = comptime markedSame(after);
+		after = Int(5);
+	});
+	// A local each run of the block sets to the same value before the call.
+	fixed Int(0);
+	markedEach(Int(3), {
+		fixed = Int(5);
+		o Int = comptime markedSame(fixed);
+	});
+	// A local first bound to a parameter, whose value an assignment replaces.
+	late Int = n;
+	late = Int(3);
+	p Int = comptime markedSame(late);
 	// A local written by the statement that holds the call.
 	marker MarkedTally(Int(0));
 	d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
