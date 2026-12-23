@@ -126,6 +126,37 @@ markedLocals Int(args @capabilities$Arguments, n Int) {
 		count = @operators$add(count, Int(1));
 		c Int = comptime markedSame(count);
 	});
+	// A local written again after the call, which the next run sees.
+	after Int(0);
+	markedEach(Int(3), {
+		l Int = comptime markedSame(after);
+		after = Int(5);
+	});
+	// A local assigned whole on each run, from one that changes between runs.
+	step Int(0);
+	copied Int(0);
+	markedEach(Int(3), {
+		copied = step;
+		o Int = comptime markedSame(copied);
+		step = @operators$add(step, Int(1));
+	});
+	// A local assigned whole only in a block of its own, which may not run.
+	maybe Int(0);
+	markedEach(Int(3), {
+		markedEach(Int(1), { maybe = Int(5); });
+		p Int = comptime markedSame(maybe);
+		maybe = Int(6);
+	});
+	// A local set only in parts on each run (docs/spec-divergences.md §17).
+	parts MarkedTally(Int(0));
+	markedEach(Int(3), {
+		parts.count = Int(5);
+		s Int = comptime parts:markedPeek();
+	});
+	// A local assigned whole from a parameter.
+	given Int(0);
+	given = n;
+	q Int = comptime markedSame(given);
 	// A local written by the statement that holds the call.
 	marker MarkedTally(Int(0));
 	d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());

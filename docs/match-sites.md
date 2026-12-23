@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (126)
+### With a default arm (127)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -74,6 +74,7 @@ file against the code.
 - `exiting_call` in `lib/tst/analyses/comptime_locals.ml`
 - `free` in `lib/tst/analyses/comptime_locals.ml`
 - `root` in `lib/tst/analyses/comptime_locals.ml`
+- `sets` in `lib/tst/analyses/comptime_locals.ml`
 - `subject` in `lib/tst/analyses/comptime_locals.ml`
 - `call_exits` in `lib/tst/analyses/exits.ml`
 - `declared` in `lib/tst/analyses/exits.ml`
@@ -173,13 +174,14 @@ file against the code.
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
 
-### Without a default arm (13)
+### Without a default arm (14)
 
 - `stat` in `lib/cgt/lower.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
-- `declared_at` in `lib/tst/analyses/comptime_locals.ml`
+- `declared` in `lib/tst/analyses/comptime_locals.ml`
 - `free` in `lib/tst/analyses/comptime_locals.ml`
 - `leaves` in `lib/tst/analyses/comptime_locals.ml`
+- `sets` in `lib/tst/analyses/comptime_locals.ml`
 - `writes` in `lib/tst/analyses/comptime_locals.ml`
 - `stat` in `lib/tst/analyses/flow.ml`
 - `results` in `lib/tst/analyses/pool_elements.ml`

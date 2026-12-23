@@ -103,26 +103,27 @@ time has come up, so the spec may drop the rule instead.
 
 ---
 
-## 17. The compiler refuses a local that a loop around a `comptime` call writes
+## 17. A loop around a `comptime` call must set a local the call names in one assignment
 
 **Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/effects.md#56-explicit-compile-time-evaluation)
 §5.6: "An argument qualifies when everything it depends on is a literal, a
 constant, the result of another marked call, or a computation §5.3 permits
-to be evaluated at compile time". A local that each run of a loop sets to a
-literal before the call qualifies, since the call sees that literal on
-every run.
+to be evaluated at compile time". A local that each run of a loop sets to
+such a value before the call qualifies, however the loop's body sets it.
 
-**Compiler** — a local declared outside a block that can run more than
-once, and written anywhere inside that block, is refused when a marked call
-inside the block names it. `x Int(0); loop(3) { x = Int(5); y Int =
-comptime double(x); }` is refused, though `x` holds 5 at every run of the
-call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
-which gives the call another value on each run.
+**Compiler** — a block that can run more than once may write a local declared
+outside it that a marked call inside names, when a statement before the call,
+in that block or in one inside it that holds the call, assigns the whole
+local: `x Int(0); loop(3) { x = Int(5); y Int = comptime double(x); }` is
+accepted. The compiler refuses the local when the block sets it only in
+parts, as `p.x = Int(1); p.y = Int(2);` sets a struct of two fields, or only
+in each branch of a statement before the call. The compiler does not check
+whether such writes together replace the whole value, so it takes the call to
+depend on the value the previous run left.
 [`design/comptime.md`](design/comptime.md) ct-K2 is the decision, and
 `tests/semantics/fixtures/typing/reject/bad/comptime.zn` the case.
 
-Reconciling means taking a write inside the loop as the local's value at
-the call when it fixes the value on every run before the call.
+Reconciling means finding when several writes together set the whole local.
 
 ---
 
@@ -622,9 +623,10 @@ stated which output a stop inside a dynamic library writes out.
   runs them in the function the call is lifted into, so `x Int(3); y Int =
   comptime f(x);` is accepted in every build. The compiler refuses a local whose value
   those statements do not fix: a parameter, a binder around the call, a
-  local whose type is not a value type, and a local written again in a loop
-  around the call or by a write the statement holding the call makes besides
-  its own assignment or `!` call
+  local whose type is not a value type, a local whose value at the call an
+  earlier run of a loop around the call may have written (§17), and a local
+  written by the statement holding the call, other than by its own
+  assignment or `!` call
   ([`design/comptime.md`](design/comptime.md) ct-K2).
 
 - **Only a local was forbidden to shadow.** The spec forbade an import from
