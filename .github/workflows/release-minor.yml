@@ -1,0 +1,16 @@
+# Releases the minor after the newest one, such as v0.72 after v0.71. On a
+# branch named v1, it releases the next minor of major 1.
+name: Release minor
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: minor

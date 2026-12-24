@@ -1,12 +1,17 @@
+# Builds and publishes a release. release-minor.yml and release-major.yml start it.
 name: Release compiler
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      version:
-        description: 'Compiler version (vMAJOR.MINOR, for example v0.1)'
+      bump:
+        description: Which part of the newest version to raise, `minor` or `major`
         type: string
         required: true
+      confirm:
+        description: The tag of the new major, typed by the person who releases it
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -19,31 +24,35 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      latest: ${{ steps.version.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require the default branch
-        env:
-          RELEASE_REF: ${{ github.ref }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: test "$RELEASE_REF" = "refs/heads/$DEFAULT_BRANCH"
-      - name: Validate version and tag
+      - name: Work out the version
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+          CONFIRM: ${{ inputs.confirm }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           SOURCE_SHA: ${{ github.sha }}
-        run: bash .github/scripts/release-tag check
+        run: |
+          next=$(bash .github/scripts/next-version)
+          VERSION=$(sed -n 's/^version=//p' <<< "$next") bash .github/scripts/release-tag check
+          echo "$next" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
     uses: ./.github/workflows/compiler-dist.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ needs.prepare.outputs.version }}
 
   publish:
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -51,7 +60,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      LATEST: ${{ needs.prepare.outputs.latest }}
       SOURCE_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,4 +85,4 @@ jobs:
           bash .github/scripts/release-tag create
           gh release create "$VERSION" dist/* --verify-tag --title "$VERSION" \
             --generate-notes --draft
-          gh release edit "$VERSION" --draft=false --latest
+          gh release edit "$VERSION" --draft=false --latest="$LATEST"
