@@ -120,3 +120,51 @@ let keep_string ~dir ~kept text =
 
 (* The contents of [path], or [None] when it cannot be read. *)
 let read path = try Some (In_channel.with_open_bin path In_channel.input_all) with Sys_error _ -> None
+
+(* Experimental (docs/experiments/fast-run), on with `ZANE_FAST_RUN=1`:
+   values a compiler run worked out, read back by a later run of the same
+   compiler. Each is written with OCaml's `Marshal`, which records no type, so
+   a file belongs to the compiler that wrote it. *)
+module Values = struct
+  let on () = Switches.get Switches.fast_run
+
+  type stamp = { path : string; size : int; modified : float; inode : int }
+
+  let stamp path =
+    match Unix.stat path with
+    | s -> Some { path; size = s.Unix.st_size; modified = s.Unix.st_mtime; inode = s.Unix.st_ino }
+    | exception Unix.Unix_error _ -> None
+
+  (* The compiler that runs. A released one runs through the toolchain's own
+     loader, which `Sys.executable_name` then names, so the path it was
+     started by is looked at too. *)
+  let compiler = lazy (Digest.string (Marshal.to_string (List.map (fun p -> (p, stamp p)) [ Sys.executable_name; Sys.argv.(0) ]) []))
+
+  let file ~kind key =
+    Option.map
+      (fun cache ->
+        let name = Digest.to_hex (Digest.string (Marshal.to_string (Lazy.force compiler, key) [])) in
+        List.fold_left Filename.concat cache [ "values"; kind; name ])
+      (if on () then dir () else None)
+
+  (* The value [make ()] gives for [slot] from [input], or the one an earlier
+     run kept for [slot] when it was made from the same [input]. A slot holds
+     one value, so a new [input] replaces it, and the cache does not grow with
+     each edit. [make] gives [None] for what is not to be kept. *)
+  let slot ~kind ~slot ~input make =
+    match file ~kind slot with
+    | None -> make ()
+    | Some kept -> (
+        let digest = Digest.string (Marshal.to_string input []) in
+        let decoded text =
+          if String.length text > 16 && String.sub text 0 16 = digest then Some (Marshal.from_string text 16) else None
+        in
+        match Option.bind (read kept) (fun text -> try decoded text with Failure _ -> None) with
+        | Some _ as value -> value
+        | None ->
+            let made = make () in
+            Option.iter
+              (fun value -> keep_string ~dir:(Filename.dirname kept) ~kept (digest ^ Marshal.to_string value []))
+              made;
+            made)
+end

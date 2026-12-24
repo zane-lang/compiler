@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# check-parts ZANEC
+#
+# Builds each program of the codegen and FFI fixtures as tier 0 with
+# ZANE_FAST_RUN off and on, twice with it on so the second build takes what the
+# first kept, runs them, and compares what they print and their exit statuses.
+set -uo pipefail
+(( $# == 1 )) || { sed -n '2,6p' "$0" >&2; exit 2; }
+export ZANEC=$1
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export WORK=$work
+one() {
+	local name
+	name=$(basename "$(dirname "$1")").$(basename "$1")
+	name=$name.$(echo "$1" | cksum | cut -d' ' -f1)
+	local args=()
+	[[ -f $1/arguments ]] && mapfile -t args <"$1/arguments"
+	for how in 0 1 2; do
+		ZANE_FAST_RUN=$((how > 0)) "$ZANEC" --build "$WORK/$name.$how" --tiered --package "$1" \
+			>"$WORK/$name.$how.build" 2>&1 || { echo "refused $((how > 0))" >"$WORK/$name.$how.out"; continue; }
+		(cd "$1" && timeout 20 "$WORK/$name.$how" "${args[@]}" </dev/null >"$WORK/$name.$how.out" 2>&1; echo "status $?" >>"$WORK/$name.$how.out")
+	done
+	if grep -q '^refused 0' "$WORK/$name.0.out"; then
+		grep -q '^refused 1' "$WORK/$name.1.out" && echo "neither builds" || echo "DIFFER $1"
+	elif cmp -s "$WORK/$name.0.out" "$WORK/$name.1.out" && cmp -s "$WORK/$name.0.out" "$WORK/$name.2.out"; then
+		echo "same"
+	else
+		echo "DIFFER $1"
+	fi
+}
+export -f one
+find "$root/tests/codegen/fixtures" "$root/tests/ffi/fixtures" -name main.zn -not -path '*/reject/*' -printf '%h\0' |
+	xargs -0 -P "$(nproc)" -I{} bash -c 'one "$1"' _ {} | sort | uniq -c | tee "$work/summary"
+! grep -q DIFFER "$work/summary"

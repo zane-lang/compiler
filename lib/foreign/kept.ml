@@ -5,21 +5,9 @@
    time and inode are. A header added earlier on the search path than one the
    result was made from is not noticed. *)
 
-let on () = Switches.get Switches.fast_run
+open Cache.Values
 
-type stamp = { path : string; size : int; modified : float; inode : int }
-
-let stamp path =
-  match Unix.stat path with
-  | s -> Some { path; size = s.Unix.st_size; modified = s.Unix.st_mtime; inode = s.Unix.st_ino }
-  | exception Unix.Unix_error _ -> None
-
-(* The compiler that runs. A released one runs through the toolchain's own
-   loader, which `Sys.executable_name` then names, so the path it was started
-   by is looked at too: a kept result is read back by its type's
-   representation, which another compiler may have changed. *)
-let compiler =
-  lazy (List.map (fun path -> (path, stamp path)) [ Sys.executable_name; Sys.argv.(0) ])
+let on = on
 
 let file cache kind key =
   let key = Digest.to_hex (Digest.string (Marshal.to_string (Lazy.force compiler, key) [])) in

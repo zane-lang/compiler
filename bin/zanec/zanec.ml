@@ -258,7 +258,11 @@ let run_packages build =
       | Object output when not root -> generate_objects packages c build program output
       | _ ->
           let* () =
-            match build.link_after with Some output -> Driver.write_backs packages program ~output | None -> Ok ()
+            match build.link_after with
+            | Some output ->
+                let* () = Driver.reached_packages packages (output ^ ".reached") in
+                Driver.write_backs packages program ~output
+            | None -> Ok ()
           in
           let* link =
             match build.link_after with

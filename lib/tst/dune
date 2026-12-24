@@ -44,4 +44,4 @@
 
 (library
  (name tst)
- (libraries c_interface cst diagnostic sst source switches tree_graph))
+ (libraries c_interface cache cst diagnostic sst source switches tree_graph))

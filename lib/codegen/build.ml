@@ -1423,6 +1423,55 @@ let offer_c_names ~library ~triple ~offered ~link m obj dir (c : c_files) =
     let* objects = all 1 objects in
     Ok (obj, { c with objects })
 
+external emit_parts :
+  Llvm.llmodule -> Llvm_target.TargetMachine.t -> string -> string -> int -> (string list, string) result
+  = "zane_emit_parts"
+
+(* How many parts a module is emitted in, and how many objects of parts the
+   cache keeps. *)
+let parts = 32
+let kept_parts = 2048
+
+(* The oldest of [dir]'s files removed until [keep] are left. *)
+let trim dir keep =
+  match Sys.readdir dir with
+  | exception Sys_error _ -> ()
+  | names ->
+      let files =
+        Array.to_list names
+        |> List.filter (fun n -> not (String.starts_with ~prefix:"." n))
+        |> List.filter_map (fun n ->
+               let path = Filename.concat dir n in
+               match Unix.stat path with stat -> Some (stat.Unix.st_mtime, path) | exception Unix.Unix_error _ -> None)
+        |> List.sort (fun (a, _) (b, _) -> compare b a)
+      in
+      List.iteri (fun i (_, path) -> if i >= keep then try Sys.remove path with Sys_error _ -> ()) files
+
+(* Writes the object of [m] to [obj]. Experimental (docs/experiments/fast-run):
+   with ZANE_FAST_RUN=1, tier 0 for an ELF target is emitted in parts kept in
+   [cache] (parts_stubs.cpp), and [obj] is a linker script that names them. *)
+let emit_program ?cache ?tier ~offered ~triple tm m obj =
+  let whole () =
+    Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
+    Ok ()
+  in
+  let elf = List.mem "linux" (String.split_on_char '-' triple) in
+  match cache with
+  | Some cache when Switches.get Switches.fast_run && tier = Some Tiers.Tier0 && elf && offered = [] -> (
+      let dir = Filename.concat cache "parts" in
+      Cache.make_dirs dir;
+      match emit_parts m tm dir (compiler_identity ()) parts with
+      | Ok [] -> whole ()
+      | Ok objects ->
+          if (Unix.stat dir).Unix.st_mtime >= Unix.time () -. 2. && Random.State.(int (make_self_init ()) 16) = 0 then
+            trim dir kept_parts;
+          let quoted o = "\"" ^ o ^ "\"\n" in
+          Out_channel.with_open_bin obj (fun oc ->
+              output_string oc ("INPUT(\n" ^ String.concat "" (List.map quoted objects) ^ ")\n"));
+          Ok ()
+      | Error why -> Error (Printf.sprintf "cannot emit a part of the program: %s" why))
+  | _ -> whole ()
+
 (* [link] is the objects of the program's stamped dependencies, which the C
    compiler links with it (docs/design/separate-compilation.md sep-C7). [cache]
    is where the compiled runtime is kept, [Cache.dir ()] unless given, and
@@ -1456,12 +1505,14 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
       in_work_dir @@ fun dir ->
       let obj = Filename.concat dir "program.o" in
       match
-        Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
-        write_runtime dir
+        let emitted = emit_program ?cache ?tier ~offered ~triple tm m obj in
+        write_runtime dir;
+        emitted
       with
       | exception Llvm_target.Error message -> cannot_write "the object file" message
       | exception Sys_error message -> cannot_write "the runtime's sources" message
-      | () -> (
+      | Error _ as error -> error
+      | Ok () -> (
           (* Tier 1 calls tier 0's runtime (docs/design/tiers.md tier-T5), so tier
              0 links the optimized runtime. *)
           let optimize = optimize || tier = Some Tiers.Tier0 in
@@ -1544,21 +1595,6 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
 (* How many tier-1 libraries the cache keeps: the newest, so an edit loop
    does not fill the disk with every version it built. *)
 let kept_tiers = 32
-
-(* The oldest of [dir]'s files removed until [keep] are left. *)
-let trim dir keep =
-  match Sys.readdir dir with
-  | exception Sys_error _ -> ()
-  | names ->
-      let files =
-        Array.to_list names
-        |> List.filter (fun n -> not (String.starts_with ~prefix:"." n))
-        |> List.filter_map (fun n ->
-               let path = Filename.concat dir n in
-               match Unix.stat path with stat -> Some (stat.Unix.st_mtime, path) | exception Unix.Unix_error _ -> None)
-        |> List.sort (fun (a, _) (b, _) -> compare b a)
-      in
-      List.iteri (fun i (_, path) -> if i >= keep then try Sys.remove path with Sys_error _ -> ()) files
 
 (* [file] put at [output] whole: copied beside it and renamed into place,
    so a reader never sees half of it. *)

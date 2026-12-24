@@ -853,9 +853,15 @@ let glue p (entries : Glue.entry list) =
         (Printf.sprintf "the interface header `%s` cannot be included by its path, which holds a `\"` or a line break"
            header)
   | None ->
-      Result.bind
-        (Result.bind (Result.bind (glue_files p ~dir files) (shared_state p)) (archived_constructors p))
-        (directed_glue p)
+      let made () =
+        Result.bind
+          (Result.bind (Result.bind (glue_files p ~dir files) (shared_state p)) (archived_constructors p))
+          (directed_glue p)
+      in
+      if p.read = [] then made ()
+      else
+        let bare = { p with sources = []; assembled = []; archives = []; interface = C_interface.empty; tables = [] } in
+        Kept.result ?cache:p.cache ~kind:"glue" ~key:(dir, bare, files) ~files:(fun _ -> p.read) made
 
 (* The glue [compiled] for instances that a build of [p]'s dependents
    makes, after [p]'s own object was built (docs/design/semantics.md

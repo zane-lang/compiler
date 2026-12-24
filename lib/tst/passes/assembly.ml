@@ -310,12 +310,22 @@ let load_file ?(buffers = []) ~name ~given path =
   | exception Sys_error message ->
       Error [ (Diagnostic.in_file path (reason ~path message), []) ]
   | source -> (
-      match Cst.parse_recovering path source with
-      | _, (_ :: _ as diagnostics) -> Error (List.map (fun d -> (d, [ (path, source) ])) diagnostics)
-      | cst, [] -> (
-          match check_package_line ~name ~given ~path ~source cst with
-          | [] -> Ok { path; source; sst = Sst.of_cst cst }
-          | problems -> Error problems))
+      let failed = ref [] in
+      let failing problems =
+        failed := problems;
+        None
+      in
+      let parsed () =
+        match Cst.parse_recovering path source with
+        | _, (_ :: _ as diagnostics) -> failing (List.map (fun d -> (d, [ (path, source) ])) diagnostics)
+        | cst, [] -> (
+            match check_package_line ~name ~given ~path ~source cst with
+            | [] -> Some (Sst.of_cst cst)
+            | problems -> failing problems)
+      in
+      match Cache.Values.slot ~kind:"parsed" ~slot:path ~input:(name, given, source) parsed with
+      | Some sst -> Ok { path; source; sst }
+      | None -> Error !failed)
 
 (* The name of the directory a path leads to, which is the package's name.
 

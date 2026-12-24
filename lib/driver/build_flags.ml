@@ -94,8 +94,8 @@ type t = {
   stamps : (string * string) list;
   link : string list;
   (* Experimental (docs/experiments/fast-run): the file `--build` writes the
-     program's write-backs to once it is checked. The objects it links are
-     then read from standard input, a path on each line, so `zane` picks them
+     program's write-backs to once it is checked, after `FILE.reached`, the
+     packages it reaches (`--reached`). The objects it links are then read from standard input, a path on each line, so `zane` picks them
      from that file while the build goes on. *)
   link_after : string option;
   (* Experimental (docs/experiments/fast-run): the file `--build` lists the
