@@ -68,7 +68,7 @@ there; Zig cross-compiles the runtime for any other target.
 ## Publishing a compiler release
 
 Compiler versions have the form `vMAJOR.MINOR`, the same as every Zane
-project's. Nobody types one: the workflow works it out from the tags that exist
+project's. The workflow works out the next version from the tags that exist
 (`.github/scripts/next-version`), so a release cannot skip one.
 
 - **Actions → Release minor → Run workflow**, on `main`, releases the next
@@ -76,11 +76,11 @@ project's. Nobody types one: the workflow works it out from the tags that exist
   the last release.
 - **Actions → Release major → Run workflow**, on `main`, releases the next
   major: `v1.0` after `v0.71`. You type that tag to confirm, and the run fails
-  when the next major has another tag.
+  unless it matches the version that the workflow worked out.
 
 `main` always carries the newest major. To fix a bug in an older one, make
 a branch from its last tag, named after the major, such as `v1` from `v1.8`,
-and push it. **Release minor** on that branch releases `v1.9`, which does not
+commit the fix there and push it. **Release minor** on that branch releases `v1.9`, which does not
 become the latest release. The branch runs the workflows as they were at the
 tag it began from.
 
@@ -97,4 +97,5 @@ run: its original commit and artifacts are retained, and a tag at that commit
 is safe to reuse. A new run on the same commit takes the same tag again. If a
 draft release was already created, finish it manually or delete the draft before
 retrying (keep the tag). Existing releases and tags at another commit are
-always rejected.
+always rejected. No newer version is released while the newest tag has no
+published release.
