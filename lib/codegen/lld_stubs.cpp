@@ -4,13 +4,18 @@
    [zane_lld_link] runs the linker its arguments name first (`ld.lld`,
    `ld64.lld`, `lld-link`, or `ld.lld -m i386pep` for MinGW) and gives back
    its exit code, whether it can run again in this process, and what it
-   wrote. */
+   wrote. `ld64.lld` reads the paths [replaced] names as the texts it holds
+   beside them (sdk_stubs.ml). */
 
 #include "lld/Common/Driver.h"
+#include "llvm/ADT/CachedHashString.h"
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/Support/CrashRecoveryContext.h"
+#include "llvm/Support/MemoryBufferRef.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 extern "C" {
@@ -24,13 +29,30 @@ LLD_HAS_DRIVER(coff)
 LLD_HAS_DRIVER(mingw)
 LLD_HAS_DRIVER(macho)
 
-extern "C" value zane_lld_link(value args) {
-  CAMLparam1(args);
+/* The files the Mach-O linker has read, by path, which it looks in before
+   the disk and empties when a link ends. LLD declares it in MachO/InputFiles.h,
+   which it does not install, so this repeats the declaration. */
+namespace lld::macho {
+extern llvm::DenseMap<llvm::CachedHashStringRef, llvm::MemoryBufferRef> cachedReads;
+}
+
+extern "C" value zane_lld_link(value args, value replaced) {
+  CAMLparam2(args, replaced);
   CAMLlocal2(result, message);
   std::vector<std::string> owned;
   for (mlsize_t i = 0; i < Wosize_val(args); i++) owned.emplace_back(String_val(Field(args, i)));
   std::vector<const char *> argv;
   for (const std::string &arg : owned) argv.push_back(arg.c_str());
+  /* Every text is copied before LLD is given any, since a vector that
+     grows moves its strings. */
+  std::vector<std::pair<std::string, std::string>> files;
+  for (mlsize_t i = 0; i < Wosize_val(replaced); i++) {
+    value file = Field(replaced, i);
+    files.emplace_back(std::string(String_val(Field(file, 0)), caml_string_length(Field(file, 0))),
+                       std::string(String_val(Field(file, 1)), caml_string_length(Field(file, 1))));
+  }
+  for (const auto &[path, contents] : files)
+    lld::macho::cachedReads[llvm::CachedHashStringRef(path)] = llvm::MemoryBufferRef(contents, path);
   std::string text;
   llvm::raw_string_ostream out(text);
   /* Without crash recovery a fatal error in LLD, such as a corrupt input

@@ -1599,6 +1599,7 @@ let () =
   Builds.host_spelling ();
   Builds.released_toolchain ();
   Builds.runtime_bodies ();
+  Builds.unknown_architecture_stubs ();
   Builds.fatal_link ();
   Builds.assembled_beside ();
   Foreign_c.run ();
