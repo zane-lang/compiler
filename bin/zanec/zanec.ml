@@ -55,6 +55,7 @@ let print_usage () =
   prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--for-library] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
+  prerr_endline "             [--link-after FILE] [--inputs FILE]";
   prerr_endline "             [--fixed-region BYTES] [--spawned-fixed-region BYTES] [--pack-aggregates] [--no-memoize]";
   prerr_endline "             [--import PACKAGE:PATH=PACKAGE ...] [--build-argument ARGUMENT ...] [--archives DIR]";
   prerr_endline "             --package [[STAMP]PATH=]DIR [--package [[STAMP]PATH=]DIR ...]";
@@ -118,7 +119,11 @@ let ( let* ) = Result.bind
 (* Lowering and codegen, once semantics has accepted the program. With
    [alone], the object holds the first package of [packages] and no other
    of its project (docs/design/separate-compilation.md sep-C3). *)
-let generate ?(alone = false) ~plugin packages c_code build program =
+let generate ?(alone = false) ?(settle = fun () -> Ok ()) ~plugin ?link packages c_code build program =
+  (* The objects to link, read when they are first needed. A failure to read
+     them is reported where the build links them. *)
+  let linked = match link with Some link -> link | None -> lazy (Ok build.link) in
+  let link = lazy (Result.value (Lazy.force linked) ~default:[]) in
   let* () = match build.view with Object output -> Driver.check_object_output output | _ -> Ok () in
   let root = Option.value build.root ~default:true in
   let target = build.target and optimize = build.optimize and pack = build.pack and memoize = build.memoize in
@@ -136,7 +141,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
-    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code program cgt
+    Driver.c_modules ?target ~link ~hashes ~plugin ~alone ~root packages c_code program cgt
   in
   (* A call marked `comptime` runs in every build, and may call into C, so
      a build with one makes the C before evaluating it. *)
@@ -147,6 +152,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       (fun file -> match build.view with Tier_up _ -> Driver.Replay file | _ -> Driver.Record file)
       build.comptime_readings
   in
+  let* () = if marked then settle () else Ok () in
   let* cgt, read_arguments =
     Driver.comptime ?target ?c:made ?readings ~arguments:build.build_arguments packages cgt
   in
@@ -163,13 +169,16 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       Ok ()
   | Library output ->
       let* c = c () in
-      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
-      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:build.link cgt output
+      let* objects = Lazy.force linked in
+      let* offered = Driver.offered ~plugin ~link packages program c in
+      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:objects cgt output
   | Build output ->
       let* c = c () in
-      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      let* objects = Lazy.force linked in
+      let* offered = Driver.offered ~plugin ~link packages program c in
+      let* () = settle () in
       Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~offered ~optimize
-        ~link:build.link cgt output
+        ~link:objects cgt output
   | Tier_up output ->
       let* c = c () in
       Driver.tier_up ?target ~pack ~memoize ~c ~regions:build.regions cgt output
@@ -239,7 +248,18 @@ let run_packages build =
   | Check | Declarations | Typed | Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _ -> (
       let* packages = assembled () in
       let* c = Driver.c_code ?target:build.target ?archives:build.archives packages in
-      let* program = Driver.check ~c packages in
+      let ahead = build.tiered in
+      let* program, settle = Driver.check_ahead ~ahead ~c packages in
+      (* An error raised before the check has settled may follow from a
+         problem the check has yet to report, so that problem is reported
+         instead. *)
+      let settling run =
+        match run () with
+        | Ok _ as made -> made
+        | Error _ as failed -> Result.bind (settle ()) (fun () -> failed)
+        | exception e -> Result.bind (settle ()) (fun () -> raise e)
+      in
+      settling @@ fun () ->
       let* kind = if needs_entry build then Driver.root_kind program else Ok Driver.Program in
       let* () = Driver.built_as kind (built_into build.view) in
       let plugin = kind = Driver.Plugin in
@@ -251,8 +271,22 @@ let run_packages build =
           Ok ()
       | Object output when not root -> generate_objects packages c build program output
       | _ ->
-          let* link = Driver.reached_objects packages build.link in
-          generate ~plugin packages c { build with link } program)
+          let* () =
+            match build.link_after with
+            | Some output ->
+                let* () = Driver.reached_packages packages (output ^ ".reached") in
+                Driver.write_backs packages program ~output
+            | None -> Ok ()
+          in
+          let* link =
+            match build.link_after with
+            | Some _ -> Ok (lazy (Driver.reached_objects packages (In_channel.input_lines In_channel.stdin)))
+            | None -> Result.map (fun link -> lazy (Ok link)) (Driver.reached_objects packages build.link)
+          in
+          let* () = generate ~settle ~plugin ~link packages c build program in
+          match build.inputs with
+          | Some output -> Driver.list_inputs packages c ~link:(Result.value (Lazy.force link) ~default:[]) ~output
+          | None -> Ok ())
 
 (* The only place the binary exits: 0 when the run did what it was asked,
    1 when the compiler refused the program, 2 for a command it cannot run,

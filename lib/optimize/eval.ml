@@ -395,6 +395,10 @@ let reads run = match run.explicit with Some x -> x.reads | None -> 0
 
 external build_clock : unit -> int64 = "zane_optimize_monotonic_ns"
 
+(* Whether an evaluation in this process called C, or read the clock, a file or
+   a directory, so that its result may differ in a build of the same files. *)
+let read_outside = ref false
+
 (* The build machine's monotonic clock, which a `comptime` run reads as the
    program reads its own (spec effects.md §5.6). A fold that is not marked
    stops at it, since only the running program reads its own time. *)
@@ -402,6 +406,7 @@ let monotonic_ns run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
   | Some x -> (
+      read_outside := true;
       x.reads <- x.reads + 1;
       match x.clock with
       | Live -> VInt (build_clock ())
@@ -461,7 +466,9 @@ let zero_byte path = String.contains path '\000'
 let explicit_read run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
-  | Some x -> x.reads <- x.reads + 1
+  | Some x ->
+      read_outside := true;
+      x.reads <- x.reads + 1
 
 let file_read run path =
   explicit_read run;
@@ -1075,16 +1082,20 @@ and handle_thunk run thunk args = ignore (foreign run thunk (List.map (fun a -> 
 (* A call of the glue's [thunk]: one that reaches a capability is the
    running program's (ffi-F17), and any other runs the C it calls. *)
 and foreign run thunk args ret =
+  let call f =
+    read_outside := true;
+    C_cross.call run.prog.c (c_run run) f args ret
+  in
   match Hashtbl.find_opt run.prog.c.C_cross.thunks thunk with
   | None -> stop "a call into C with no thunk in the program"
   | Some f when f.Foreign.capability && f.Foreign.writes && Option.is_some run.explicit ->
       raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Calls_mut f.Foreign.c_function)))
   | Some f when f.Foreign.capability && Option.is_some run.explicit ->
       Option.iter (fun x -> x.reads <- x.reads + 1) run.explicit;
-      C_cross.call run.prog.c (c_run run) f args ret
+      call f
   | Some f when f.Foreign.capability ->
       stop "a call that reads or writes a capability, which only the running program makes"
-  | Some f -> C_cross.call run.prog.c (c_run run) f args ret
+  | Some f -> call f
 
 (* The run's C memory, made at its first call into C. A function value C
    calls is run here, by its adapter (ffi-F18). *)

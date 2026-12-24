@@ -149,8 +149,8 @@ class Tiers(unittest.TestCase):
         self.assertIn("zane: tier 1 did not take every function", p.stderr)
 
     def test_tier_1_replays_the_clock_readings_of_tier_0(self):
-        # Started first, as the CLI starts it: its `comptime` call waits for
-        # the readings tier 0 records.
+        # Started first, as a caller may start it: its `comptime` call waits
+        # for the readings tier 0 records.
         readings = self.dir / "clocked.readings"
         library = self.dir / "clocked.tier1"
         package = str(FIXTURES / "clocked")

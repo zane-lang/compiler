@@ -120,3 +120,135 @@ let keep_string ~dir ~kept text =
 
 (* The contents of [path], or [None] when it cannot be read. *)
 let read path = try Some (In_channel.with_open_bin path In_channel.input_all) with Sys_error _ -> None
+
+(* The oldest of [dir]'s files removed until [keep] are left, but none used in
+   the last [unused_for] seconds, which another build may be about to read. A
+   file's modification time is when a build last used it ([mark_used]). *)
+let trim ?(unused_for = 0.) dir keep =
+  let before = Unix.time () -. unused_for in
+  match Sys.readdir dir with
+  | exception Sys_error _ -> ()
+  | names ->
+      let files =
+        Array.to_list names
+        |> List.filter (fun n -> not (String.starts_with ~prefix:"." n))
+        |> List.filter_map (fun n ->
+               let path = Filename.concat dir n in
+               match Unix.stat path with
+               | stat -> Some (stat.Unix.st_mtime, path)
+               | exception Unix.Unix_error _ -> None)
+        |> List.sort (fun (a, _) (b, _) -> compare b a)
+      in
+      (* Looked at again, as a build may have marked it since. *)
+      let unused path =
+        match Unix.stat path with stat -> stat.Unix.st_mtime <= before | exception Unix.Unix_error _ -> false
+      in
+      List.iteri (fun i (_, path) -> if i >= keep && unused path then try Sys.remove path with Sys_error _ -> ()) files
+
+(* [trim] in one of 16 builds that add to [dir], so the others need not
+   list it. *)
+let trim_sometimes dir keep =
+  if Random.State.int (Random.State.make_self_init ()) 16 = 0 then trim ~unused_for:3600. dir keep
+
+(* Marks [path] as used now, and gives whether it is still there. *)
+let mark_used path = match Unix.utimes path 0. 0. with () -> true | exception Unix.Unix_error _ -> false
+
+(* Values a compiler run worked out, read back by a later run of the same
+   compiler (docs/design/lowering.md §7). Each is written with OCaml's `Marshal`, which records no type, so a file is named after the
+   compiler that wrote it, and holds a digest of its bytes, so a damaged one is
+   never read. *)
+module Values = struct
+  (* A file as a build found it, or [None] when there was none. The change
+     time shows an edit that kept the size and the modification time. *)
+  type state = { size : int; modified : float; changed : float; inode : int }
+
+  let state path =
+    match Unix.stat path with
+    | s -> Some { size = s.Unix.st_size; modified = s.Unix.st_mtime; changed = s.Unix.st_ctime; inode = s.Unix.st_ino }
+    | exception Unix.Unix_error _ -> None
+
+  (* The compiler that runs. A released one runs through the toolchain's own
+     loader, which `Sys.executable_name` then names, so the path it was
+     started by is looked at too. *)
+  let compiler =
+    lazy (Digest.string (Marshal.to_string (List.map (fun p -> (p, state p)) [ Sys.executable_name; Sys.argv.(0) ]) []))
+
+  (* How many values of one kind the cache keeps. *)
+  let kept_values = 2048
+
+  let file cache ~kind key =
+    let name = Digest.to_hex (Digest.string (Marshal.to_string (Lazy.force compiler, key) [])) in
+    List.fold_left Filename.concat cache [ "values"; kind; name ]
+
+  (* The value in [kept], when [current] accepts the evidence kept with it. *)
+  let read_value kept ~current =
+    match read kept with
+    | Some text when String.length text > 16 && String.sub text 0 16 = Digest.substring text 16 (String.length text - 16) ->
+        let evidence = Marshal.from_string text 16 in
+        if current evidence then begin
+          ignore (mark_used kept);
+          Some (Marshal.from_string text (16 + Marshal.total_size (Bytes.unsafe_of_string text) 16))
+        end
+        else None
+    | Some _ | None -> None
+
+  let write_value kept ~evidence value =
+    let text = Marshal.to_string evidence [] ^ Marshal.to_string value [] in
+    let dir = Filename.dirname kept in
+    keep_string ~dir ~kept (Digest.string text ^ text);
+    trim_sometimes dir kept_values
+
+  (* The value [make ()] gives for [slot] from [input], or the value an earlier
+     run kept for [slot] when it was made from the same [input]. A slot holds
+     one value, so a new [input] replaces it. [make] gives [None] when
+     nothing is to be kept. *)
+  let slot ?(cache = dir ()) ~kind ~slot ~input make =
+    match cache with
+    | None -> make ()
+    | Some cache -> (
+        let kept = file cache ~kind slot in
+        let digest = Digest.string (Marshal.to_string input []) in
+        match read_value kept ~current:(String.equal digest) with
+        | Some _ as value -> value
+        | None ->
+            let made = make () in
+            Option.iter (write_value kept ~evidence:digest) made;
+            made)
+
+  (* Whether a file in state [s] was last changed so long before [started]
+     that a change since would show. A system stamps a file with the time of its
+     last clock tick, and some file systems keep whole seconds, or every other
+     one. *)
+  let settled ~started s =
+    let grain = if Float.is_integer s.modified then 2. else 0.01 in
+    Float.max s.modified s.changed < started -. grain
+
+  (* The result of [make ()] for [key], or the result an earlier run kept when
+     every path [paths] gave of it is as it was then: the same file, or still
+     no file. [paths] gives the files [make] read and the other paths it depends
+     on. An [Error] is not kept, nor a result [paths] gives [None] of, nor one
+     made from a file modified since [make] started, which may have changed
+     after it was read, or from a file that is gone. *)
+  let from_files ?cache ~kind ~key ~paths make =
+    match cache with
+    | None -> make ()
+    | Some cache -> (
+        let kept = file cache ~kind key in
+        let current = List.for_all (fun (path, (was : state option)) -> state path = was) in
+        match read_value kept ~current with
+        | Some value -> Ok value
+        | None ->
+            let started = Unix.gettimeofday () in
+            let made = make () in
+            (match made with
+            | Error _ -> ()
+            | Ok value ->
+                Option.iter
+                  (fun (files, others) ->
+                    let states = List.map (fun p -> (p, state p)) (List.sort_uniq String.compare (files @ others)) in
+                    let settled = function _, None -> true | _, Some s -> settled ~started s in
+                    let gone = List.exists (fun f -> List.assoc f states = None) (List.sort_uniq String.compare files) in
+                    if (not gone) && List.for_all settled states then write_value kept ~evidence:states value)
+                  (paths value));
+            made)
+end

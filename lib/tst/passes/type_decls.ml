@@ -132,6 +132,7 @@ let reached_by env (t : Ty.t) =
   | Ty.Intrinsic _ when is_list_ref t -> [ (0, List_element, []) ]
   | Ty.Named (tid, _) -> (
       match type_info_of_id env tid with
+      | Some { params = []; _ } -> []
       | Some info ->
           List.filter_map
             (fun ((q : Ty.param), r, path) ->

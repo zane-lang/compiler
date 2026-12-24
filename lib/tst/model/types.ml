@@ -50,6 +50,14 @@ type 'decl info = {
 (* The part of an [info] the questions below read. *)
 type declared = { params : Ty.param list; definition : definition option; reference : bool option }
 
+(* A question about one type, or about a pair of types, that a walk down the
+   type's members answers and [asked] keeps the answer to. *)
+type question =
+  | Stray  (** Whether a value reaches an `&` that names no capability (Type_kinds.reaches_stray). *)
+  | Carries  (** Whether storage can hold a reference (Read_only.carries). *)
+  | Right_kinds  (** Whether each type argument matches its type parameter (Type_kinds.report_kinds). *)
+  | Holds of Ty.t  (** Whether a value may hold a value of this type (Spawns.contains). *)
+
 type t = {
   find : Ty.type_id -> declared option;
   (* How often one declaration may grow along a walk's path
@@ -62,6 +70,8 @@ type t = {
   mutable frozen : bool;
   references : (Ty.t, bool) Hashtbl.t;
   boxes : (Ty.t * Ty.t, bool) Hashtbl.t;
+  definitions : (Ty.t, definition option) Hashtbl.t;
+  answers : (question * Ty.t, bool) Hashtbl.t;
 }
 
 (* The table over pass 3's [infos], which pass 3 is filling. *)
@@ -87,7 +97,8 @@ let create (infos : (Ty.type_id, 'decl info) Hashtbl.t) =
            | Some (Enum _ | Handle _) | None -> 0)
          infos Ty.Growth.limit)
   in
-  { find; count_growth; growth = None; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64 }
+  { find; count_growth; growth = None; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64;
+    definitions = Hashtbl.create 64; answers = Hashtbl.create 256 }
 
 let freeze t =
   t.frozen <- true;
@@ -121,13 +132,18 @@ let memo t table key compute =
         Hashtbl.replace table key v;
         v
 
+(* The answer to [question] about [ty], kept once the table is frozen. *)
+let asked t question ty compute = memo t t.answers (question, ty) compute
+
 (* A declared type's definition, with its parameters replaced by the
    arguments [ty] gives them. *)
 let definition t (ty : Ty.t) =
   match ty with
   | Ty.Named (tid, args) -> (
       match t.find tid with
+      | Some { params = []; definition = Some d; _ } when args = [] -> Some d
       | Some { params; definition = Some d; _ } -> (
+          memo t t.definitions ty @@ fun () ->
           let sub = Ty.instantiate params args in
           let members = List.map (fun (n, m) -> (n, sub m)) in
           match d with

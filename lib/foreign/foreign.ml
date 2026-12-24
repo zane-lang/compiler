@@ -24,7 +24,7 @@ type assembled = { source : Compile.source; object_ : string; contents : Objects
 type archive = {
   path : string;
   digest : string;
-  members : (string * string) list;
+  members : (string * string) list Lazy.t;
   held : Objects.contents;
   directed : (string * string list) list;
 }
@@ -67,6 +67,8 @@ type package = {
   flags : string list;
   maps : (string * string) list;
   cache : string option;
+  (* The headers, sources and archives the C was read from. *)
+  read : string list;
 }
 
 type failure = Compile.failure = { diagnostics : Diagnostic.t list; sources : Source.Files.t }
@@ -358,7 +360,7 @@ let archive ?archives ~triple dir (row : Settings.row) =
     {
       path;
       digest = Digest.to_hex (Digest.string bytes);
-      members;
+      members = Lazy.from_val members;
       held =
         {
           Objects.defined = union (fun c -> c.Objects.defined);
@@ -410,7 +412,7 @@ let defined_objects (sources : (string * Clang.defined_variable list) list) obje
   in
   List.map (fun n -> (n, fst (Hashtbl.find kept n))) order
 
-let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
+let compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let maps = Compile.prefix_maps ~dir ~headers in
   (* `-Wall` before the package's own settings: [warnings] shows what it
      finds in the package's own files alone. *)
@@ -466,7 +468,52 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu (d
            flags;
            maps;
            cache;
+           read = [];
          })
+
+(* The paths a build looks at again to take what it kept of [p]'s C, compiled
+   with [flags] (Compile.watched): its headers and sources, and its archives. *)
+let watched ~flags (p : package) =
+  let archives = List.map (fun a -> a.path) p.archives in
+  Compile.watched ~flags (List.filter (fun f -> not (List.mem f archives)) p.read)
+  |> Option.map (fun (files, others) -> (archives @ files, others))
+
+(* [compile_package_read], or what it gave an earlier build that read the
+   same files ([Cache.Values]). An archive's members are read again only when
+   a link needs their bytes. *)
+let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((dir, rows, sources) as package) =
+  let read () = compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu package in
+  let interface_headers = List.map (Source.Files.in_directory dir) (Settings.interface_headers dir) in
+  if not (sources <> [] || interface_headers <> [] || List.exists (fun (r : Settings.row) -> r.setting = Settings.Archive) rows)
+  then read ()
+  else
+    let flags () =
+      let maps = Compile.prefix_maps ~dir ~headers in
+      fixed @ Compile.map_flags ~dir:headers.Compile.root maps @ [ "-Wall" ] @ Compile.package_flags dir rows
+    in
+    let files (p : package) =
+      (* The files each interface header reads, itself included. *)
+      let of_header h =
+        let text = Clang.preprocess (flags () @ [ "-x"; "c"; h ]) in
+        Compile.included text.output
+      in
+      List.concat_map of_header interface_headers
+      @ List.concat_map (fun (s : Compile.source) -> s.includes) (p.sources @ List.map (fun a -> a.source) p.assembled)
+      @ List.map (fun a -> a.path) p.archives
+      |> List.filter (fun f -> not (String.starts_with ~prefix:"<" f))
+    in
+    let without_members (p : package) = { p with archives = List.map (fun a -> { a with members = Lazy.from_val [] }) p.archives } in
+    let members path digest =
+      let unchanged bytes = Digest.to_hex (Digest.string bytes) = digest in
+      lazy
+        (match Option.map Objects.members (Option.bind (Cache.read path) (fun b -> if unchanged b then Some b else None)) with
+        | Some (Ok members) -> members
+        | Some (Error _) | None -> Diagnostic.bug (Printf.sprintf "the archive `%s` changed during the build" path))
+    in
+    let key = (Compile.real dir, package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) in
+    Cache.Values.from_files ?cache ~kind:"package" ~key ~paths:(watched ~flags:(flags ())) (fun () ->
+        Result.map (fun p -> without_members { p with read = files p }) (read ()))
+    |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path a.digest }) p.archives })
 
 (* What the C compiler warned of in [p]'s own files: the `.c` and `.h`
    files directly in its directory, which its author wrote, and not a
@@ -522,6 +569,7 @@ let no_c ~triple (dir, rows, _) =
     flags = [];
     maps = [];
     cache = None;
+    read = [];
   }
 
 let has_c (dir, rows, sources) =
@@ -814,9 +862,15 @@ let glue p (entries : Glue.entry list) =
         (Printf.sprintf "the interface header `%s` cannot be included by its path, which holds a `\"` or a line break"
            header)
   | None ->
-      Result.bind
-        (Result.bind (Result.bind (glue_files p ~dir files) (shared_state p)) (archived_constructors p))
-        (directed_glue p)
+      let made () =
+        Result.bind
+          (Result.bind (Result.bind (glue_files p ~dir files) (shared_state p)) (archived_constructors p))
+          (directed_glue p)
+      in
+      if p.read = [] then made ()
+      else
+        let bare = { p with sources = []; assembled = []; archives = []; interface = C_interface.empty; tables = [] } in
+        Cache.Values.from_files ?cache:p.cache ~kind:"glue" ~key:(dir, bare, files) ~paths:(fun _ -> watched ~flags:p.flags p) made
 
 (* The glue [compiled] for instances that a build of [p]'s dependents
    makes, after [p]'s own object was built (docs/design/semantics.md

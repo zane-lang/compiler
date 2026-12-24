@@ -150,6 +150,7 @@ _compiler-scripts:
 	{{pixi_python}} -m unittest tests.code_map.code_map_test -v
 	{{python}} -m unittest tests.parser.syntax_test -v
 	{{python}} -m unittest tests.tiers.tiers_test -v
+	{{python}} -m unittest tests.tiers.kept_test -v
 	{{python}} -m unittest tests.runtime.valgrind_test -v
 	{{python}} -m unittest tests.dev.wrapper_test -v
 	{{python}} -m unittest tests.lsp.lsp_test -v

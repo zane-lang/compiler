@@ -55,7 +55,9 @@ is here.
 The archive bundles the C runtime compiled by its Zig for x86-64 and AArch64
 Linux, Windows and macOS, optimized and not, with the linker command and
 files that link a program with it, so a build for one of those runs no C
-compiler: `zanec` links it with the LLD built into it. Set `ZANE_CC` to use
+compiler: `zanec` links it with the LLD built into it. A program
+whose packages name one of the system's own libraries is the exception, since only the C
+compiler knows where this machine keeps them. Set `ZANE_CC` to use
 another C compiler wrapper, or `ZIG` to use another Zig executable; either
 way the bundled runtime is not used, and the runtime that compiler compiles
 and the linker command it gives are cached under `~/.cache/zane` (or

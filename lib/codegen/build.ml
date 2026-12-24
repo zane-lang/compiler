@@ -630,7 +630,7 @@ let underscored triple =
    reports that it cannot find one of the `system` [libraries], the error names
    the row that names it, and what *cc* wrote is not repeated. [lld]
    runs the LLD. *)
-let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(libraries = []) ~cc ~triple
+let link_program ?(quick = false) ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(libraries = []) ~cc ~triple
     ~args ~deps ~obj ~runtime ~output dir =
   let through_cc why =
     if verbose () then say (Printf.sprintf "zanec: `%s` links: %s\n" cc why);
@@ -668,6 +668,10 @@ let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(librar
              (String.split_on_char '\000' text))
   in
   let plan =
+    (* A bundled command names no directory that holds this machine's own
+       libraries, so a program that links a `system` library is linked with
+       the command *cc* gives. *)
+    let bundled = if libraries <> [] then None else bundled in
     match Option.bind bundled from_bundle with
     | Some command -> Lld { command; source = Bundled }
     | None -> link_command ?cache ~cc ~triple ~args ~obj ~runtime ~output dir
@@ -718,6 +722,11 @@ let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(librar
   | Cc why -> through_cc why
   | Lld _ when not !lld_usable -> through_cc "the built-in LLD cannot run again in this process"
   | Lld { command; source } -> (
+      (* With [quick], ELF's LLD leaves equal strings of different objects
+         apart, which takes less time than merging them. *)
+      let command =
+        match command with "ld.lld" :: rest when quick -> "ld.lld" :: "-O0" :: rest | _ -> command
+      in
       match lld command with
       | Ok () -> Ok ()
       | Error text -> (
@@ -1419,6 +1428,42 @@ let offer_c_names ~library ~triple ~offered ~link m obj dir (c : c_files) =
     let* objects = all 1 objects in
     Ok (obj, { c with objects })
 
+external emit_parts :
+  Llvm.llmodule -> Llvm_target.TargetMachine.t -> string * string -> string -> int -> (string list, string) result
+  = "zane_emit_parts"
+
+(* How many parts a module is emitted in, and how many objects of parts the
+   cache keeps. *)
+let parts = 32
+let kept_parts = 2048
+
+(* Writes the object of [m] to [obj]. Tier 0 for an ELF target is emitted in
+   parts kept in [cache] (docs/design/tiers.md tier-T13, parts_stubs.cpp), and
+   [obj] is then a linker script that names them. *)
+let emit_program ?cache ?tier ~offered ~triple tm m obj =
+  let whole () =
+    Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
+    Ok ()
+  in
+  let elf = List.mem "linux" (String.split_on_char '-' triple) in
+  (* A linker script cannot quote a path that holds a double quote. *)
+  let named = not (String.contains (Option.value ~default:"" cache ^ obj) '"') in
+  match cache with
+  | Some cache when tier = Some Tiers.Tier0 && elf && offered = [] && named -> (
+      let dir = Filename.concat cache "parts" in
+      (* When [dir] cannot be made, each part goes beside [obj]. *)
+      (try Cache.make_dirs dir with Sys_error _ | Unix.Unix_error _ -> ());
+      match emit_parts m tm (dir, Filename.dirname obj) (compiler_identity ()) parts with
+      | Ok [] -> whole ()
+      | Ok objects ->
+          Cache.trim_sometimes dir kept_parts;
+          let quoted o = "\"" ^ o ^ "\"\n" in
+          Out_channel.with_open_bin obj (fun oc ->
+              output_string oc ("INPUT(\n" ^ String.concat "" (List.map quoted objects) ^ ")\n"));
+          Ok ()
+      | Error why -> Error (Printf.sprintf "cannot emit a part of the program: %s" why))
+  | _ -> whole ()
+
 (* [link] is the objects of the program's stamped dependencies, which the C
    compiler links with it (docs/design/separate-compilation.md sep-C7). [cache]
    is where the compiled runtime is kept, [Cache.dir ()] unless given, and
@@ -1452,12 +1497,14 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
       in_work_dir @@ fun dir ->
       let obj = Filename.concat dir "program.o" in
       match
-        Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
-        write_runtime dir
+        let emitted = emit_program ?cache ?tier ~offered ~triple tm m obj in
+        write_runtime dir;
+        emitted
       with
       | exception Llvm_target.Error message -> cannot_write "the object file" message
       | exception Sys_error message -> cannot_write "the runtime's sources" message
-      | () -> (
+      | Error _ as error -> error
+      | Ok () -> (
           (* Tier 1 calls tier 0's runtime (docs/design/tiers.md tier-T5), so tier
              0 links the optimized runtime. *)
           let optimize = optimize || tier = Some Tiers.Tier0 in
@@ -1475,7 +1522,8 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
           match (runtime, linked) with
           | (Error _ as error), _ | _, (Error _ as error) -> error
           | Ok runtime, Ok (obj, c) ->
-              link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple
+              let quick = tier = Some Tiers.Tier0 in
+              link_program ~quick ?cache ?bundled:bundled_link ~libraries ~cc ~triple
                 ~args:(args c obj runtime) ~deps:(deps c) ~obj ~runtime ~output dir))
 
 (* Every definition of the Zane code in [m] hidden, before its C is linked
@@ -1540,21 +1588,6 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
 (* How many tier-1 libraries the cache keeps: the newest, so an edit loop
    does not fill the disk with every version it built. *)
 let kept_tiers = 32
-
-(* The oldest of [dir]'s files removed until [keep] are left. *)
-let trim dir keep =
-  match Sys.readdir dir with
-  | exception Sys_error _ -> ()
-  | names ->
-      let files =
-        Array.to_list names
-        |> List.filter (fun n -> not (String.starts_with ~prefix:"." n))
-        |> List.filter_map (fun n ->
-               let path = Filename.concat dir n in
-               match Unix.stat path with stat -> Some (stat.Unix.st_mtime, path) | exception Unix.Unix_error _ -> None)
-        |> List.sort (fun (a, _) (b, _) -> compare b a)
-      in
-      List.iteri (fun i (_, path) -> if i >= keep then try Sys.remove path with Sys_error _ -> ()) files
 
 (* [file] put at [output] whole: copied beside it and renamed into place,
    so a reader never sees half of it. *)
@@ -1661,7 +1694,7 @@ let shared_library ?target ?(bundled = bundled_dir ()) ?(cache = Cache.dir ()) m
         Option.iter
           (fun kept ->
             Cache.keep ~random:(Random.State.make_self_init ()) ~object_:library ~kept;
-            trim (Filename.dirname kept) kept_tiers)
+            Cache.trim (Filename.dirname kept) kept_tiers)
           kept;
         install ~file:library ~output
       in

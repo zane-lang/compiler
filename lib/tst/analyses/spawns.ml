@@ -76,7 +76,8 @@ let describe p =
    nonempty array's elements, at any depth. A reference member holds an address, not
    the owner it names, so it is not followed. *)
 let contains env outer inner =
-  Types.exists (Type_decls.types env) ~follow:Types.owning (Ty.same inner) outer
+  Types.asked (Type_decls.types env) (Types.Holds inner) outer (fun () ->
+      Types.exists (Type_decls.types env) ~follow:Types.owning (Ty.same inner) outer)
 
 (* The types a place passes through, from the place itself to its root. *)
 let rec chain (e : T.Expr.t) =

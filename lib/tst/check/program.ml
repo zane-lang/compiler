@@ -420,7 +420,10 @@ let check_templates env =
             decls))
     (templates_in_order env)
 
-let run (env : Context.reads Env.t) : T.Program.t =
+(* With [later], the check of each generic body where it is declared, which
+   gives the program nothing and only reports problems, is left to the
+   caller, as the function beside the program. *)
+let run ?(later = false) (env : Context.reads Env.t) : T.Program.t * (unit -> unit) =
   let requests =
     match (Env.instances env).requests with
     | Some r -> r
@@ -474,19 +477,22 @@ let run (env : Context.reads Env.t) : T.Program.t =
     | S.Subscript -> Hashtbl.mem instantiated_subscripts d.id
     | _ -> Hashtbl.mem requests.instantiated d.id
   in
-  let checking = Env.without_requests env in
-  List.iter
-    (fun name ->
-      List.iter
-        (fun (d : decl) ->
-          match Verbs.signature (Env.verbs env) d.id with
-          | Some s when s.S.generics <> [] ->
-              let instantiated = instantiated d s in
-              keeping_veiled checking ~instantiated (fun env -> check_declared env d s ~instantiated)
-          | _ -> ())
-        (package env name).decls)
-    (program_packages env);
-  merge_veiled env;
+  let declared () =
+    let checking = Env.without_requests env in
+    List.iter
+      (fun name ->
+        List.iter
+          (fun (d : decl) ->
+            match Verbs.signature (Env.verbs env) d.id with
+            | Some s when s.S.generics <> [] ->
+                let instantiated = instantiated d s in
+                keeping_veiled checking ~instantiated (fun env -> check_declared env d s ~instantiated)
+            | _ -> ())
+          (package env name).decls)
+      (program_packages env);
+    merge_veiled env
+  in
+  if not later then declared ();
   (* Generic subscripts were instantiated as their call sites were typed. *)
   let subscript_bodies =
     Hashtbl.fold
@@ -510,7 +516,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
   in
   let all = List.rev !((Env.instances env).checked) @ subscript_bodies in
   let exports = Exports.of_build env in
-  {
+  ( {
     T.Program.packages;
     instances = List.sort (fun a b -> compare (key a) (key b)) all;
     defaults = List.rev !((Env.instances env).defaults);
@@ -519,4 +525,5 @@ let run (env : Context.reads Env.t) : T.Program.t =
     startups = startups env exports;
     comptime = [];
     types = Type_table.table (Env.types env);
-  }
+  },
+    if later then declared else Fun.id )

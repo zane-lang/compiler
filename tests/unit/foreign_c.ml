@@ -241,6 +241,15 @@ let compiled () =
           let stored = Compile.warnings_of_text (In_channel.with_open_bin sidecar In_channel.input_all) in
           write_all sidecar
             (Compile.warnings_text (List.map (fun (p : Clang.problem) -> { p with Clang.message = "from the cache" }) stored));
+          (* Without the values that later builds take before the module. *)
+          let rec remove path =
+            if Sys.is_directory path then begin
+              Array.iter (fun n -> remove (Filename.concat path n)) (Sys.readdir path);
+              Sys.rmdir path
+            end
+            else Sys.remove path
+          in
+          remove (Filename.concat cache "values");
           check "a cached module replays the warnings kept beside it" (warnings () = [ (3, "from the cache") ]);
           write_all sidecar (Compile.warnings_text stored)
       | _ -> check "a cached module is found" false);
@@ -1108,6 +1117,7 @@ let own_hashes () =
         flags = [];
         maps = [];
         cache = None;
+        read = [];
       },
       {
         Codegen.prefix = "!" ^ id ^ "$%c$";

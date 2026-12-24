@@ -210,16 +210,21 @@ let url_archives ?target ?(stamps = []) requests output =
 
 (* Semantics, which reports every problem it finds (docs/design/semantics.md
    sem-D4) and returns no tree when it finds any problem. *)
-let check ?(c = []) packages =
+let check_ahead ?(ahead = true) ?(c = []) packages =
   (* [c] is the result of [c_code] for these packages, in the same order; a
      caller that compiled no C passes no [c]. *)
   let interfaces =
     if c = [] then []
     else List.map2 (fun (p : Assembly.package) (f : Foreign.package) -> (p.Assembly.id, f.Foreign.interface)) packages c
   in
-  match Tst.check ~interfaces packages with
-  | { Tst.Semantics.diagnostics = []; program } -> Ok program
-  | { Tst.Semantics.diagnostics; _ } -> fail ~sources:(Assembly.sources packages) diagnostics
+  let problems diagnostics = fail ~sources:(Assembly.sources packages) diagnostics in
+  match Tst.check ~interfaces ~ahead packages with
+  | { Tst.Semantics.diagnostics = []; program; settle; _ } ->
+      let settled = lazy (match settle () with [] -> Ok () | diagnostics -> problems diagnostics) in
+      Ok (program, fun () -> Lazy.force settled)
+  | { Tst.Semantics.diagnostics; _ } -> problems diagnostics
+
+let check ?c packages = Result.map fst (check_ahead ~ahead:false ?c packages)
 
 (* Semantics as the language server runs it (docs/design/language-server.md):
    the tree, whatever problems it has, with every problem and every name
@@ -236,7 +241,7 @@ let analyze ?(c = []) ?placeholder packages =
     if c = [] then []
     else List.map2 (fun (p : Assembly.package) (f : Foreign.package) -> (p.Assembly.id, f.Foreign.interface)) packages c
   in
-  let { Tst.Semantics.program; diagnostics; index } = Tst.check ~interfaces ~record:true ?placeholder packages in
+  let { Tst.Semantics.program; diagnostics; index; _ } = Tst.check ~interfaces ~record:true ?placeholder packages in
   { program; diagnostics; index }
 
 (* What a build's root is (packages.md §2.1, §8.1): a program, which
@@ -353,6 +358,37 @@ let write_backs packages program ~output =
       match write_replacing ~random ~output text with
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
+
+(* Writes to [output] the paths that the program in [packages] was made from, a
+   line for each: the Zane sources, the C [c] with its headers and archives, the
+   paths where a header added since would be read (Foreign.watched), the objects
+   in [link] and this compiler. [output] is removed instead when the program also
+   depends on the C a `comptime` evaluation called, or on the clock, a file or a
+   directory it read, or when a C source holds a test or a time that
+   `Foreign.watched` cannot follow, or a file read is gone. *)
+let list_inputs packages (c : Foreign.package list) ~link ~output =
+  let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
+  let foreign (f : Foreign.package) =
+    let ( let* ) = Option.bind in
+    let coda = Source.Files.in_directory f.dir Foreign.Settings.file_name in
+    let settings = if Sys.file_exists coda then [ coda ] else [] in
+    if f.read = [] then Some settings
+    else
+      let* files, others = Foreign.watched ~flags:f.flags f in
+      if List.for_all Sys.file_exists files then Some (settings @ files @ others) else None
+  in
+  let foreign = List.map foreign c in
+  if Optimize.read_outside () || List.mem None foreign || not (List.for_all Sys.file_exists sources) then begin
+    (* A list an earlier build wrote is not this program's. *)
+    (try Sys.remove output with Sys_error _ -> ());
+    Ok ()
+  end
+  else
+    let files = (Sys.executable_name :: link) @ sources @ List.concat_map (Option.value ~default:[]) foreign in
+    let text = String.concat "" (List.map (fun f -> f ^ "\n") (List.sort_uniq compare files)) in
+    match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
+    | Ok () -> Ok ()
+    | Error why -> fail [ Diagnostic.about_invocation ("cannot write the files the build read: " ^ why) ]
 
 let stamp = Assembly.stamp_of
 
@@ -642,11 +678,11 @@ let published link =
    C name occurs once among those packages' C definitions and the exported
    lambdas' names (packages.md §8.2), so a second one is an error that
    names the packages of both. *)
-let offered ~plugin ~link packages (program : Tst.Nodes.Program.t) (cs : Codegen.c_package list) =
+let offered ~plugin ~(link : string list Lazy.t) packages (program : Tst.Nodes.Program.t) (cs : Codegen.c_package list) =
   match List.filter (keeps_c_names ~plugin program packages) packages with
   | [] -> Ok []
   | keeping -> (
-      match published link with
+      match published (Lazy.force link) with
       | Error message -> fail [ Diagnostic.about_invocation message ]
       | Ok published ->
           let seen = Hashtbl.create 64 in
@@ -699,7 +735,7 @@ let offered ~plugin ~link packages (program : Tst.Nodes.Program.t) (cs : Codegen
    are renamed after the package's symbols: with `!` before the package
    name in a library's object, which fetching stamps, and with no prefix in
    a program's object. *)
-let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) program (cgt : Cgt.Nodes.Program.t) =
+let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) program (cgt : Cgt.Nodes.Program.t) =
   let module F = Cgt.Nodes.Foreign in
   (* The packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
@@ -778,7 +814,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),
          read the first time a stamped dependency's archives need them. *)
-      let published = lazy (published link) in
+      let published = lazy (published (Lazy.force link)) in
       let one (p : Assembly.package) (f : Foreign.package) =
         (* An instance's foreign verbs call its home package's C (packages.md §2.6). *)
         let entries =

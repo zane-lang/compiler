@@ -342,8 +342,10 @@ let warnings_of_text text =
    file exists at [path]. *)
 let real path = try Unix.realpath path with Unix.Unix_error _ -> path
 
-(* The files [text], preprocessed C, names in its line markers, by their
-   real paths: the source and every header it included. *)
+(* The files [text], preprocessed C, names in its line markers: the source and
+   every header it included, by their real paths, and by the path in the marker
+   too where that goes through a symbolic link, which may later point
+   elsewhere. *)
 let included text =
   let file line =
     if marker line then
@@ -352,7 +354,9 @@ let included text =
       | Some i -> Option.map (fun j -> String.sub line (i + 1) (j - i - 1)) (String.index_from_opt line (i + 1) '"')
     else None
   in
-  List.filter_map file (String.split_on_char '\n' text) |> List.sort_uniq compare |> List.map real |> List.sort_uniq compare
+  List.filter_map file (String.split_on_char '\n' text) |> List.sort_uniq compare
+  |> List.concat_map (fun f -> [ f; real f ])
+  |> List.sort_uniq compare
 
 (* The problems the front end reported, as diagnostics against the files
    they point into, and the text of those files. *)
@@ -403,6 +407,93 @@ let mentions word text =
   let rec from i = i + n <= m && (String.sub text i n = word || from (i + 1)) in
   from 0
 
+(* The macros whose value differs in a later build of the same text. *)
+let times = [ "__DATE__"; "__TIME__"; "__TIMESTAMP__" ]
+
+(* The files [text], C source, tests for with `__has_include` or
+   `__has_embed`. The result is [None] when [text] names one by a macro, writes
+   the test in a form not read here, such as one split over lines or under
+   another name, or holds one of [times]. *)
+let tested_for text =
+  let blank c = c = ' ' || c = '\t' in
+  let char i = if i < String.length text then text.[i] else '\000' in
+  (* Past blanks and comments, which the preprocessor takes for one blank. *)
+  let rec skip i =
+    if blank (char i) then skip (i + 1)
+    else if char i = '/' && char (i + 1) = '*' then closed (i + 2)
+    else i
+  and closed i =
+    match String.index_from_opt text (min i (String.length text)) '*' with
+    | None -> String.length text
+    | Some i -> if char (i + 1) = '/' then skip (i + 2) else closed (i + 1)
+  in
+  let named i =
+    let closing = match char i with '"' -> Some '"' | '<' -> Some '>' | _ -> None in
+    Option.bind closing (fun c -> Option.map (fun j -> String.sub text (i + 1) (j - i - 1)) (String.index_from_opt text (i + 1) c))
+  in
+  let word i w = i + String.length w <= String.length text && String.sub text i (String.length w) = w in
+  (* Whether the word at [i] is itself tested for, as in `#ifdef` or
+     `defined (`. *)
+  let asked_of i =
+    let rec back i = if i > 0 && blank text.[i - 1] then back (i - 1) else i in
+    let i = back i in
+    let i = if i > 0 && text.[i - 1] = '(' then back (i - 1) else i in
+    let ends w = i >= String.length w && word (i - String.length w) w in
+    List.exists ends [ "ifdef"; "ifndef"; "defined" ]
+  in
+  let rec from i found =
+    match String.index_from_opt text i '_' with
+    | None -> Some found
+    | Some i when List.exists (word i) times -> None
+    | Some i -> (
+        match List.find_opt (word i) [ "__has_include_next"; "__has_include"; "__has_embed" ] with
+        | None -> from (i + 1) found
+        | Some w ->
+            let after = skip (i + String.length w) in
+            if asked_of i then from after found
+            else if char after <> '(' then None
+            else Option.bind (named (skip (after + 1))) (fun name -> from after (name :: found)))
+  in
+  from 0 []
+
+(* The paths a build looks at again to take what it kept of C that read
+   [files] under [flags]: the files, and beside them each path where a file added since
+   would be found in its place or by a test for it ([tested_for]), since a
+   directory the front end searches, or that holds a file with a quoted
+   `#include`, comes first. [texts] are sources of the package read beside
+   [files]. [None] when [tested_for] gives it for one of the package's own
+   files, or [flags] hold one of [times]. *)
+let watched ?(texts = []) ~flags files =
+  let rec searched = function
+    | "-I" :: d :: rest -> (d, true) :: searched rest
+    | ("-isystem" | "-iframework" | "-resource-dir") :: d :: rest -> (d, false) :: searched rest
+    | _ :: rest -> searched rest
+    | [] -> []
+  in
+  let searched = List.concat_map (fun (d, own) -> [ (d, own); (real d, own) ]) (searched flags) |> List.sort_uniq compare in
+  let under dir file =
+    let n = String.length dir in
+    String.starts_with ~prefix:dir file && String.length file > n && (file.[n] = '/' || (Sys.win32 && file.[n] = '\\'))
+  in
+  let files = List.filter (fun f -> not (String.starts_with ~prefix:"<" f)) files in
+  let own = List.filter (fun f -> not (List.exists (fun (d, own) -> (not own) && under d f) searched)) files in
+  let tests = List.map (fun f -> Option.bind (Cache.read f) tested_for) own @ List.map tested_for texts in
+  if List.mem None tests || List.exists (fun f -> List.exists (fun t -> mentions t f) times) flags then None
+  else
+    let dirs = List.sort_uniq String.compare (List.map fst searched @ List.map Filename.dirname own) in
+    let names =
+      List.concat_map
+        (fun f ->
+          List.filter_map
+            (fun d ->
+              if under d f then Some (String.sub f (String.length d + 1) (String.length f - String.length d - 1)) else None)
+            dirs)
+        files
+      @ List.concat_map (Option.value ~default:[]) tests
+      |> List.sort_uniq String.compare
+    in
+    Some (files, List.concat_map (fun d -> List.map (Filename.concat d) names) dirs)
+
 (* [path], a C source of the package in [dir], compiled with [flags], from
    the module cache under [cache] when it holds it. The key is the
    preprocessed text, which keeps neither a token's column nor the line of
@@ -411,7 +502,7 @@ let mentions word text =
    instead. The key's tag names the form zanec makes of clang's module
    (its aliases and their linkage, the processor its functions lose), so a
    module kept in another form is compiled again. *)
-let compile_source ?cache ~maps flags path =
+let compile_source_read ?cache ~maps flags path =
   let args = flags @ [ "-c"; path ] in
   let preprocessed = Clang.preprocess args in
   if not preprocessed.ok then
@@ -459,3 +550,25 @@ let compile_source ?cache ~maps flags path =
           let key = if placed then Digest.to_hex (Digest.string compiled.output) else key in
           Ok { path; bitcode = compiled.output; key; includes; warnings = compiled.warnings }
         end
+
+(* [compile_source_read], or the module kept from an earlier build whose source
+   has the same text and which found the same headers ([Cache.Values]), so the
+   source is not even preprocessed. *)
+let compile_source ?cache ~maps flags path =
+  match Cache.read path with
+  | None -> compile_source_read ?cache ~maps flags path
+  | Some text ->
+      let mapped_args = List.map (mapped_arg maps) (without_overlays flags) in
+      let main = real path in
+      (* Two packages may hold the same source text beside different headers,
+         so the key holds the directories that [maps] renames too. Glue is
+         written to a new directory each time and includes its header by an
+         absolute path, so that directory is left out. *)
+      let directories = List.filter (fun (_, name) -> name <> "/zane/glue") maps in
+      let paths (s : source) =
+        let headers = List.filter (fun f -> f <> main && f <> path) s.includes in
+        watched ~texts:[ text ] ~flags:("-I" :: Filename.dirname main :: flags) headers
+      in
+      Cache.Values.from_files ?cache ~kind:"source" ~key:(mapped_args, directories, mapped_path maps path, text) ~paths
+        (fun () -> compile_source_read ?cache ~maps flags path)
+      |> Result.map (fun s -> { s with path; includes = List.sort_uniq compare (main :: s.includes) })

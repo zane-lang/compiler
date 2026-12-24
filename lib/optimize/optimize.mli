@@ -30,3 +30,7 @@ val comptime :
   arguments:string list ->
   Cgt.Nodes.Program.t ->
   (Cgt.Nodes.Program.t * bool, Diagnostic.t list) result
+
+(** Whether an evaluation in this process called C or read the clock, so that
+    its result may differ in a build of the same files. *)
+val read_outside : unit -> bool

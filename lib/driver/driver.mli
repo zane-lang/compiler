@@ -58,6 +58,17 @@ val url_archives :
 (** Semantics, which returns no tree when it finds a problem. *)
 val check : ?c:Foreign.package list -> Tst.Assembly.package list -> (Tst.Nodes.Program.t, failure) result
 
+(** [Check], except that some
+    analyses may still be running when it returns. The function beside the
+    tree waits for them and gives the problems they found. The caller calls
+    it before it reports anything about the program, runs a part of it, or
+    writes what it builds. *)
+val check_ahead :
+  ?ahead:bool ->
+  ?c:Foreign.package list ->
+  Tst.Assembly.package list ->
+  (Tst.Nodes.Program.t * (unit -> (unit, failure) result), failure) result
+
 (** Semantics as the language server runs it: the tree, whatever problems
     it has, with every problem and the index of every name the check
     resolved. [placeholder] is the identifier a completion wrote at the
@@ -137,7 +148,7 @@ val write_backs : Tst.Assembly.package list -> Tst.Nodes.Program.t -> output:str
     optimized build to inline (ffi-F13). *)
 val c_modules :
   ?target:string ->
-  ?link:string list ->
+  ?link:string list Lazy.t ->
   ?hashes:Foreign.Hashes.row list ->
   ?plugin:bool ->
   ?alone:bool ->
@@ -156,11 +167,17 @@ val c_modules :
     name, are an error. *)
 val offered :
   plugin:bool ->
-  link:string list ->
+  link:string list Lazy.t ->
   Tst.Assembly.package list ->
   Tst.Nodes.Program.t ->
   Codegen.c_package list ->
   (string list, failure) result
+
+(** Writes the paths that a program was made from, a line for each, some of
+    them paths where no file is yet, unless the program also depends on what
+    [Optimize.read_outside] or [Foreign.watched] reports. *)
+val list_inputs :
+  Tst.Assembly.package list -> Foreign.package list -> link:string list -> output:string -> (unit, failure) result
 
 (** The handling of the monotonic-clock readings that a tiered build's
     `comptime` calls make (docs/design/tiers.md tier-T12): [Record file], for tier

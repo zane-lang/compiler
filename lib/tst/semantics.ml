@@ -8,7 +8,35 @@ type result = {
   (* The names the check resolved, when [record] asked it to record them
      (docs/design/language-server.md). *)
   index : Index.t Lazy.t;
+  (* Every problem, [diagnostics] included, once the analyses that a check
+     with [ahead] left to other processes are done. *)
+  settle : unit -> Diagnostic.t list;
 }
+
+(* Runs each of [groups], which only report problems, in a process of its own,
+   and returns at once (docs/design/tiers.md tier-T16). The function it returns
+   waits for them and gives whether none reported a problem, as [clean] finds in
+   the process that ran it. [None] when the system cannot fork. *)
+let beside ~clean groups =
+  let start run =
+    match Unix.fork () with
+    | 0 ->
+        let status = try run (); if clean () then 0 else 1 with _ -> 1 in
+        Unix._exit status
+    | pid -> pid
+  in
+  let rec wait pid =
+    match Unix.waitpid [] pid with
+    | _, status -> status = Unix.WEXITED 0
+    | exception Unix.Unix_error (Unix.EINTR, _, _) -> wait pid
+    | exception Unix.Unix_error _ -> false
+  in
+  if Sys.win32 then None
+  else
+    (* A group whose process does not start counts as one that found a
+       problem, so the caller runs the analyses itself. *)
+    let started = List.map (fun run -> try Some (start run) with Unix.Unix_error _ | Failure _ -> None) groups in
+    Some (fun () -> List.for_all Fun.id (List.map (function Some pid -> wait pid | None -> false) started))
 
 (* The paths of the files of the parameterized packages, whose
    declarations each instance checks again (packages.md §2.6). *)
@@ -70,8 +98,11 @@ let once_per_place env (diagnostics : Diagnostic.t list) =
 (* [interfaces] gives the declarations and definitions of each package's C
    code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
    [interfaces] has no C. With [record], the check records each name it
-   resolves, and what it finds at [placeholder], in a recorder of its own. *)
-let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly.package list) =
+   resolves, and what it finds at [placeholder], in a recorder of its own.
+   With [ahead], a check that has found no problem before the analyses that
+   only report problems leaves these to other processes, and [settle]
+   gives the caller whether they found any. *)
+let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (packages : Assembly.package list) =
   let start = Env.start ~interfaces ~uses:(Uses.create ?placeholder record) () in
   let names = Env.empty_names () in
   let named = Env.with_names start names in
@@ -108,31 +139,47 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   in
   let declared = if misfits = [] then earlier else !(Env.reports signed) in
   Env.reports signed := declared_once signed (argued @ declared @ collected);
+  (* Another process's record of the names it resolved would be lost. *)
+  let ahead = ahead && not record in
   let env = Env.with_instances signed (Env.empty_instances ()) in
-  let program = Program.run (env :> Context.reads Env.t) in
+  let program, declared = Program.run ~later:ahead (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
   (* The verbs and the entry defaults that can exit, which the read-only
      analysis and the `comptime` locals read. *)
   let exiting = Exits.run (env :> Exits.reads Env.t) program in
-  Read_only.run (env :> Read_only.reads Env.t) ~multi ~exiting program;
   (* The place states, from the program's one binding table, which the
      reference and move analyses share. *)
   let states = States.of_program program in
-  References.run (env :> References.reads Env.t) states program;
-  Moves.run (env :> Moves.reads Env.t) states program;
-  Scopes.run (env :> Scopes.reads Env.t) program;
-  Expansions.run (env :> Expansions.reads Env.t) program;
-  Literal_ranges.run (env :> Literal_ranges.reads Env.t) program;
-  Spawns.run (env :> Spawns.reads Env.t) ~multi program;
-  Pool_elements.run (env :> Pool_elements.reads Env.t) program;
-  Borrows.run (env :> Borrows.reads Env.t) program;
+  let read_only () = Read_only.run (env :> Read_only.reads Env.t) ~multi ~exiting program in
+  let flows () =
+    References.run (env :> References.reads Env.t) states program;
+    Moves.run (env :> Moves.reads Env.t) states program;
+    Scopes.run (env :> Scopes.reads Env.t) program
+  in
+  let values () =
+    Expansions.run (env :> Expansions.reads Env.t) program;
+    Literal_ranges.run (env :> Literal_ranges.reads Env.t) program
+  in
+  let spawns () = Spawns.run (env :> Spawns.reads Env.t) ~multi program in
+  let elements () =
+    Pool_elements.run (env :> Pool_elements.reads Env.t) program;
+    Borrows.run (env :> Borrows.reads Env.t) program
+  in
+  let clean () = !(Env.reports env) = [] in
+  let running =
+    if ahead && clean () then
+      beside ~clean [ (fun () -> read_only (); values ()); (fun () -> declared (); flows ()); (fun () -> spawns (); elements ()) ]
+    else None
+  in
+  let analyses () = List.iter (fun run -> run ()) [ declared; read_only; flows; values; spawns; elements ] in
+  if Option.is_none running then analyses ();
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)
   let comptime = Comptime_locals.run (env :> Comptime_locals.reads Env.t) ~multi ~exiting program in
   let program = { program with Nodes.Program.comptime } in
-  let diagnostics =
+  let found () =
     List.sort_uniq
       (fun a b ->
         match compare (Diagnostic.position a) (Diagnostic.position b) with
@@ -140,8 +187,22 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         | c -> c)
       (once_per_place env (Env.diagnostics env))
   in
+  let settle =
+    match running with
+    | None -> found
+    | Some clean ->
+        let settled =
+          lazy
+            (if not (clean ()) then analyses ();
+             found ())
+        in
+        fun () -> Lazy.force settled
+  in
+  (* A problem found since the other processes started is reported with
+     theirs. *)
+  let diagnostics = if clean () then found () else settle () in
   let errors_in_instances = List.filter_map (fun (r : Env.report) -> r.about) !(Env.reports env) in
-  { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
+  { program; diagnostics; settle; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

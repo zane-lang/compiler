@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (177)
+### With a default arm (178)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -226,6 +226,7 @@ file against the code.
 - `handle_thunks` in `lib/cgt/type_layout.ml`
 - `positions` in `lib/cgt/type_layout.ml`
 - `shape` in `lib/cgt/type_layout.ml`
+- `shape_of` in `lib/cgt/type_layout.ml`
 - `type_definition` in `lib/language_server/server.ml`
 - `lambda_has_subject` in `lib/tst/analyses/bindings.ml`
 - `bindings` in `lib/tst/analyses/borrows.ml`

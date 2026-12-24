@@ -21,7 +21,9 @@ type tier = Plain | Tier0 | Tier1
 (* The module's fingerprint, taken before anything changes it. Tier 0 and
    tier 1 lower the same tree and emit the same module, so the runtime
    loads tier 1 only into the program whose fingerprint it carries. *)
-let fingerprint m = Digest.to_hex (Digest.string (Llvm.string_of_llmodule m))
+external module_hash : Llvm.llmodule -> string = "zane_module_hash"
+
+let fingerprint = module_hash
 
 let intrinsic v = String.starts_with ~prefix:"llvm." (Llvm.value_name v)
 

@@ -235,7 +235,7 @@ let target_cpu ?target () =
 let c_compiler = Build.cc
 
 type c_module = Foreign_c.c_module = { key : string; bitcode : string; files : string list }
-type c_archive = Foreign_c.archive = { digest : string; members : (string * string) list }
+type c_archive = Foreign_c.archive = { digest : string; members : (string * string) list Lazy.t }
 type c_library = Foreign_c.library = { name : string; framework : bool; row : string }
 
 type c_package = Foreign_c.package = {
