@@ -956,7 +956,8 @@ reference to the package version stamped `FROM` moved to the version stamped
 the command from `FILE`, each ended by a NUL byte. A build with many packages
 has more flags than Windows allows in a command, which is 32,767 characters,
 and `zane` then writes them to a file. An argument in the file is never read as
-another `@FILE`, so a `--build-argument` may start with `@`.
+another `@FILE`, so a `--build-argument` may start with `@`. A single source
+file whose name starts with `@` is given as `./@name`.
 
 `--no-root` refuses `--build` and `--library`, since a build without a root is
 neither an executable nor a dynamic library, and `--write-backs` and
