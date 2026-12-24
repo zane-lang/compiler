@@ -64,6 +64,18 @@ let ref_slot (t : Tty.t) = Ref32.frames () && Tty.is_ref t
 
 let rec shape st span (t : Tty.t) : Nodes.Ty.t =
   match t with
+  | Tty.Named _ -> (
+      match Hashtbl.find_opt st.shapes t with
+      | Some lowered -> lowered
+      | None ->
+          let lowered = shape_of st span t in
+          Hashtbl.replace st.shapes t lowered;
+          lowered)
+  (* Default: only a declared type's layout takes long enough to work out to keep it. *)
+  | _ -> shape_of st span t
+
+and shape_of st span (t : Tty.t) : Nodes.Ty.t =
+  match t with
   | Tty.Roaming t -> shape st span t
   | _ when Types.is_text t -> Nodes.Ty.Handle
   | _ when Types.is_list t -> Nodes.Ty.list_handle ()
@@ -187,6 +199,9 @@ let bytes n =
    range of frames (`--fixed-region`), which could then never hold a value
    of the type (docs/design/lowering.md §9). Each layout is checked once. *)
 let ty st span (t : Tty.t) : Nodes.Ty.t =
+  match Hashtbl.find_opt st.lowered t with
+  | Some lowered -> lowered
+  | None ->
   let lowered = shape st span t in
   if not (Hashtbl.mem st.sized lowered) then begin
     (match Nodes.Ty.size_align lowered with
@@ -201,6 +216,7 @@ let ty st span (t : Tty.t) : Nodes.Ty.t =
              (Tty.to_string t)));
     Hashtbl.replace st.sized lowered ()
   end;
+  Hashtbl.replace st.lowered t lowered;
   lowered
 
 (* A list's elements lie this many bytes apart. *)
@@ -617,7 +633,15 @@ and held_types st t =
 
 (* Whether a value of this type owns a dynamic block (memory.md §3.6), which
    the value returns when it dies and copies when it is copied. *)
-let owns st span t = (not (Tty.is_ref t)) && positions st span t 0 [] <> []
+let owns st span t =
+  (not (Tty.is_ref t))
+  &&
+  match Hashtbl.find_opt st.owning t with
+  | Some owns -> owns
+  | None ->
+      let owns = positions st span t 0 [] <> [] in
+      Hashtbl.replace st.owning t owns;
+      owns
 
 (* Whether a local of this type is held in its scope's arena: an owner, or a
    value that owns a block, whose blocks go when the scope drains (low-L8). *)

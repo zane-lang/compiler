@@ -137,7 +137,7 @@ val write_backs : Tst.Assembly.package list -> Tst.Nodes.Program.t -> output:str
     optimized build to inline (ffi-F13). *)
 val c_modules :
   ?target:string ->
-  ?link:string list ->
+  ?link:string list Lazy.t ->
   ?hashes:Foreign.Hashes.row list ->
   ?plugin:bool ->
   ?alone:bool ->
@@ -156,7 +156,7 @@ val c_modules :
     name, are an error. *)
 val offered :
   plugin:bool ->
-  link:string list ->
+  link:string list Lazy.t ->
   Tst.Assembly.package list ->
   Tst.Nodes.Program.t ->
   Codegen.c_package list ->

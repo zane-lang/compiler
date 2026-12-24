@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# compare-run PROJECT BASE_ZANE BASE_ZANEC FAST_ZANE FAST_ZANEC [ROUNDS]
+#
+# Times `zane run` in PROJECT with a baseline `zane` and `zanec` and with the
+# ones of this experiment under ZANE_FAST_RUN=1, one run of each in turn, and
+# prints the milliseconds of each run. One run of each first fills the caches
+# and is not printed. The time ends when the program ends, so PROJECT's program
+# is one that ends at once, such as a program with a window where there is no
+# display. `EDIT=FILE` appends a line comment to FILE before each run and
+# restores FILE at the end; without it, nothing changes between runs.
+set -euo pipefail
+(( $# >= 5 )) || { sed -n '2,12p' "$0" >&2; exit 2; }
+cd "$1"
+base_zane=$2 base_zanec=$3 fast_zane=$4 fast_zanec=$5 rounds=${6:-4}
+if [[ -n ${EDIT:-} ]]; then
+	saved=$(mktemp)
+	cp -p "$EDIT" "$saved"
+	trap 'cp -p "$saved" "$EDIT"; rm -f "$saved"' EXIT
+fi
+once() {
+	if [[ -n ${EDIT:-} ]]; then echo "// $RANDOM" >>"$EDIT"; fi
+	local start
+	start=$(date +%s%N)
+	env "$@" run >/dev/null 2>&1 || true
+	echo $((($(date +%s%N) - start) / 1000000))
+}
+base() { once ZANE_COMPILER="$base_zanec" "$base_zane"; }
+fast() { once ZANE_COMPILER="$fast_zanec" ZANE_FAST_RUN=1 "$fast_zane"; }
+base >/dev/null
+fast >/dev/null
+for ((i = 0; i < rounds; i++)); do
+	sleep 2
+	b=$(base)
+	sleep 2
+	echo "base $b ms, fast $(fast) ms"
+done

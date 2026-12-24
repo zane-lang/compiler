@@ -41,6 +41,7 @@ val tsan : bool t
 val cc : string option t
 val bitcode_cc : string option t
 val runtime_objects : string option t
+val fast_run : bool t
 val cache_dir : string option t
 val verbose : bool t
 val dump_opt : string option t

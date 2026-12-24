@@ -310,6 +310,9 @@ let stray_reference env (t : Ty.t) =
       | Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
     t
 
+(* Whether a value of [t] reaches such an `&`. *)
+let reaches_stray env t = Types.asked (types env) Types.Stray t (fun () -> Option.is_some (stray_reference env t))
+
 (* The first `&` to a capability a value of [t] reaches, through the fields
    and elements it owns at any depth; [t] itself when it is one. A worker
    pool's element holds none (concurrency.md §6.4). *)
@@ -677,6 +680,9 @@ let describe_unsatisfied env (t : Ty.t) (pname, of_kind, x) =
    brought the rejected type in, or at [span]. [wrong_kind] never looks
    inside a function type, and neither does [Ty.mentions]. *)
 let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
+  let right () = Option.is_none (unsatisfied_argument env t) && Option.is_none (wrong_kind env t) in
+  let right = if (requirements env).Env.ready then Types.asked (types env) Types.Right_kinds t right else right () in
+  if not right then
   let candidates () = List.filter_map (function Ty.Type x, s -> Some (s, [ x ]) | Ty.Number _, _ -> None) args in
   match unsatisfied_argument env t with
   | Some ((_, _, x) as found) ->

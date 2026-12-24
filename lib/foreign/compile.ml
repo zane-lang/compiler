@@ -411,7 +411,7 @@ let mentions word text =
    instead. The key's tag names the form zanec makes of clang's module
    (its aliases and their linkage, the processor its functions lose), so a
    module kept in another form is compiled again. *)
-let compile_source ?cache ~maps flags path =
+let compile_source_read ?cache ~maps flags path =
   let args = flags @ [ "-c"; path ] in
   let preprocessed = Clang.preprocess args in
   if not preprocessed.ok then
@@ -459,3 +459,17 @@ let compile_source ?cache ~maps flags path =
           let key = if placed then Digest.to_hex (Digest.string compiled.output) else key in
           Ok { path; bitcode = compiled.output; key; includes; warnings = compiled.warnings }
         end
+
+(* [compile_source_read], or the module kept from an earlier build whose
+   source has the same text and whose headers are unchanged ([Kept]), so the
+   source is not even preprocessed. *)
+let compile_source ?cache ~maps flags path =
+  match Cache.read path with
+  | None -> compile_source_read ?cache ~maps flags path
+  | Some text ->
+      let mapped_args = List.map (mapped_arg maps) (without_overlays flags) in
+      let main = real path in
+      Kept.result ?cache ~kind:"source" ~key:(mapped_args, mapped_path maps path, text)
+        ~files:(fun (s : source) -> List.filter (fun f -> f <> main && f <> path && not (String.starts_with ~prefix:"<" f)) s.includes)
+        (fun () -> compile_source_read ?cache ~maps flags path)
+      |> Result.map (fun s -> { s with path; includes = List.sort_uniq compare (main :: s.includes) })

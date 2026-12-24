@@ -642,11 +642,11 @@ let published link =
    C name occurs once among those packages' C definitions and the exported
    lambdas' names (packages.md §8.2), so a second one is an error that
    names the packages of both. *)
-let offered ~plugin ~link packages (program : Tst.Nodes.Program.t) (cs : Codegen.c_package list) =
+let offered ~plugin ~(link : string list Lazy.t) packages (program : Tst.Nodes.Program.t) (cs : Codegen.c_package list) =
   match List.filter (keeps_c_names ~plugin program packages) packages with
   | [] -> Ok []
   | keeping -> (
-      match published link with
+      match published (Lazy.force link) with
       | Error message -> fail [ Diagnostic.about_invocation message ]
       | Ok published ->
           let seen = Hashtbl.create 64 in
@@ -699,7 +699,7 @@ let offered ~plugin ~link packages (program : Tst.Nodes.Program.t) (cs : Codegen
    are renamed after the package's symbols: with `!` before the package
    name in a library's object, which fetching stamps, and with no prefix in
    a program's object. *)
-let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) program (cgt : Cgt.Nodes.Program.t) =
+let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone = false) ~root packages (c : Foreign.package list) program (cgt : Cgt.Nodes.Program.t) =
   let module F = Cgt.Nodes.Foreign in
   (* The packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
@@ -778,7 +778,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ?(alone = fa
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),
          read the first time a stamped dependency's archives need them. *)
-      let published = lazy (published link) in
+      let published = lazy (published (Lazy.force link)) in
       let one (p : Assembly.package) (f : Foreign.package) =
         (* An instance's foreign verbs call its home package's C (packages.md §2.6). *)
         let entries =

@@ -82,6 +82,7 @@ let whole s = Taint.map (fun e -> elem e.origin e.src []) s
    value, so a block's value is not followed. *)
 let carries env (t : Ty.t) =
   let follow _ (m : Types.member) = m.held <> Types.Block_value in
+  Types.asked (Type_decls.types env) Types.Carries t @@ fun () ->
   Types.exists (Type_decls.types env) ~follow
     (fun (t : Ty.t) ->
       match t with

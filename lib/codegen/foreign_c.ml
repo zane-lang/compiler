@@ -10,7 +10,7 @@
 
 (* An `archive` row's static library: a hash of its bytes, and its members,
    each its name and its bytes. *)
-type archive = { digest : string; members : (string * string) list }
+type archive = { digest : string; members : (string * string) list Lazy.t }
 
 (* A `system` row's library, by its name, whether it is an Apple target's
    framework (spec ffi.md §2.4), and the row, as an error about it names the
@@ -208,7 +208,7 @@ let renamed_apart ~library ~triple ~global_prefix p names =
   in
   let member (name, bytes) = Result.map (fun b -> (name, b)) (one ("the archive member " ^ name) bytes) in
   let archive (a : archive) =
-    let* members = all member a.members in
+    let* members = all member (Lazy.force a.members) in
     write_archive (archive_kind triple) members
     |> Result.map_error (Diagnostic.cannot_write "a renamed archive")
   in

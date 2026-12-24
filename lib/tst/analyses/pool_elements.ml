@@ -54,7 +54,7 @@ let same a b =
 let meets = List.fold_left meet constant
 
 (* Whether a value of [t] holds an `&` that names no capability. *)
-let reaches env t = Option.is_some (Type_decls.stray_reference env t)
+let reaches env t = Type_decls.reaches_stray env t
 
 type 'env walk = {
   env : 'env;

@@ -315,6 +315,12 @@ type state = {
      checked against it (Type_layout.ty). *)
   region : int;
   sized : (Nodes.Ty.t, unit) Hashtbl.t;
+  (* Each type's layout once worked out: [shapes] of a declared type
+     (Type_layout.shape), [lowered] of any type whose size has been checked
+     (Type_layout.ty), and whether a type owns a block (Type_layout.owns). *)
+  shapes : (Tty.t, Nodes.Ty.t) Hashtbl.t;
+  lowered : (Tty.t, Nodes.Ty.t) Hashtbl.t;
+  owning : (Tty.t, bool) Hashtbl.t;
   (* Where each declared member of a struct goes in its layout, by the
      struct's type (Type_layout.member_index). *)
   orders : (Tty.t, int array) Hashtbl.t;
@@ -405,6 +411,9 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped ~
     merged = Hashtbl.create 8;
     region;
     sized = Hashtbl.create 64;
+    shapes = Hashtbl.create 64;
+    lowered = Hashtbl.create 256;
+    owning = Hashtbl.create 256;
     orders = Hashtbl.create 64;
     sizes = Hashtbl.create 64;
     walks = Hashtbl.create 64;

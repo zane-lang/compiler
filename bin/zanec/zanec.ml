@@ -118,7 +118,11 @@ let ( let* ) = Result.bind
 (* Lowering and codegen, once semantics has accepted the program. With
    [alone], the object holds the first package of [packages] and no other
    of its project (docs/design/separate-compilation.md sep-C3). *)
-let generate ?(alone = false) ~plugin packages c_code build program =
+let generate ?(alone = false) ~plugin ?link packages c_code build program =
+  (* The objects to link, read when they are first needed. A failure to read
+     them is reported where the build links them. *)
+  let linked = match link with Some link -> link | None -> lazy (Ok build.link) in
+  let link = lazy (Result.value (Lazy.force linked) ~default:[]) in
   let* () = match build.view with Object output -> Driver.check_object_output output | _ -> Ok () in
   let root = Option.value build.root ~default:true in
   let target = build.target and optimize = build.optimize and pack = build.pack and memoize = build.memoize in
@@ -136,7 +140,7 @@ let generate ?(alone = false) ~plugin packages c_code build program =
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
-    Driver.c_modules ?target ~link:build.link ~hashes ~plugin ~alone ~root packages c_code program cgt
+    Driver.c_modules ?target ~link ~hashes ~plugin ~alone ~root packages c_code program cgt
   in
   (* A call marked `comptime` runs in every build, and may call into C, so
      a build with one makes the C before evaluating it. *)
@@ -163,13 +167,15 @@ let generate ?(alone = false) ~plugin packages c_code build program =
       Ok ()
   | Library output ->
       let* c = c () in
-      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
-      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:build.link cgt output
+      let* objects = Lazy.force linked in
+      let* offered = Driver.offered ~plugin ~link packages program c in
+      Driver.library ?target ~pack ~memoize ~c ~regions:build.regions ~offered ~optimize ~link:objects cgt output
   | Build output ->
       let* c = c () in
-      let* offered = Driver.offered ~plugin ~link:build.link packages program c in
+      let* objects = Lazy.force linked in
+      let* offered = Driver.offered ~plugin ~link packages program c in
       Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~offered ~optimize
-        ~link:build.link cgt output
+        ~link:objects cgt output
   | Tier_up output ->
       let* c = c () in
       Driver.tier_up ?target ~pack ~memoize ~c ~regions:build.regions cgt output
@@ -251,8 +257,15 @@ let run_packages build =
           Ok ()
       | Object output when not root -> generate_objects packages c build program output
       | _ ->
-          let* link = Driver.reached_objects packages build.link in
-          generate ~plugin packages c { build with link } program)
+          let* () =
+            match build.link_after with Some output -> Driver.write_backs packages program ~output | None -> Ok ()
+          in
+          let* link =
+            match build.link_after with
+            | Some _ -> Ok (lazy (Driver.reached_objects packages (In_channel.input_lines In_channel.stdin)))
+            | None -> Result.map (fun link -> lazy (Ok link)) (Driver.reached_objects packages build.link)
+          in
+          generate ~plugin ~link packages c build program)
 
 (* The only place the binary exits: 0 when the run did what it was asked,
    1 when the compiler refused the program, 2 for a command it cannot run,

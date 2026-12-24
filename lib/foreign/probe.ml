@@ -167,7 +167,14 @@ let search_variables = [ "CPATH"; "C_INCLUDE_PATH"; "SDKROOT" ]
    is part of the key because a bare command such as `gcc` names whichever
    one `PATH` finds first. *)
 let include_dirs ?cache ~dir ~cc ~triple target =
-  let _, version = run ~dir cc [ "--version" ] in
+  let version =
+    match cache with
+    (* The cache keeps the answer under the file *cc* names, which for `zig cc`
+       runs the program `ZIG` names when that is set. *)
+    | Some cache when Switches.get Switches.fast_run && Sys.getenv_opt "ZIG" = None ->
+        Option.value ~default:"" (Cache.identity ~cache cc dir)
+    | _ -> snd (run ~dir cc [ "--version" ])
+  in
   let version = if String.trim version = "" then snd (run ~dir cc [ "/?" ]) else version in
   match kind_of ~name:cc version with
   | Msvc -> msvc_dirs ()
