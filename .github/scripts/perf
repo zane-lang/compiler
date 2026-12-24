@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The perf programs against the `perf-log` branch (tests/perf/README.md),
 # which holds latest.tsv, each program's rows for the newest commit pushed to
-# main, one per build, and stress.tsv and stress-plain.tsv, the stress
-# program's optimized and plain rows for every one of them. Run
+# main, one per build, and the histories, the rows of the stress program's
+# builds and of the compiler's for every one of them. Run
 # inside the pixi environment, with the event in EVENT_NAME: by perf.yml and perf-record.yml, and by
 # `just test-perf`, which names none of the events below.
 #
@@ -18,7 +18,7 @@
 #   builds every program as main does runs none of them.
 # - push to main: measure every build, even one whose key is its row's, so
 #   every row on the branch comes from a run; compare for the record, and
-#   push to the branch GITHUB_SHA's rows of the two histories, each in date
+#   push to the branch GITHUB_SHA's rows of the histories, each in date
 #   order, and its latest.tsv, unless the branch already holds a commit
 #   that comes after it. The commit is made with git's plumbing, on top of
 #   the branch as it is when it is pushed, so nothing is checked out and a
@@ -35,17 +35,17 @@ set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 logged=stress
-histories=("$logged" "$logged-plain" "$logged-tiered")
+histories=("$logged" "$logged-plain" "$logged-tiered" zanec-check zanec-first zanec-edit)
 
 # The branch's files, into $work/log. Returns 1 when there is no branch and
 # exits when it cannot be read; each command carries its own exit, since a
-# function called in a condition runs without `set -e`. The plain and tiered
-# histories are missing until the first push that measures those builds
+# function called in a condition runs without `set -e`. Every history but the
+# first is missing until the first push that measures those builds
 # writes them.
 fetch_log() {
 	rm -rf "$work/log"
 	mkdir -p "$work/log"
-	local found=0
+	local found=0 history
 	git ls-remote --exit-code --heads origin perf-log > /dev/null || found=$?
 	case "$found" in
 	0) ;;
@@ -58,9 +58,9 @@ fetch_log() {
 	git fetch --quiet origin perf-log || exit 1
 	git show FETCH_HEAD:latest.tsv > "$work/log/latest.tsv" || exit 1
 	git show FETCH_HEAD:$logged.tsv > "$work/log/$logged.tsv" || exit 1
-	for build in plain tiered; do
-		if git cat-file -e "FETCH_HEAD:$logged-$build.tsv" 2> /dev/null; then
-			git show "FETCH_HEAD:$logged-$build.tsv" > "$work/log/$logged-$build.tsv" || exit 1
+	for history in "${histories[@]:1}"; do
+		if git cat-file -e "FETCH_HEAD:$history.tsv" 2> /dev/null; then
+			git show "FETCH_HEAD:$history.tsv" > "$work/log/$history.tsv" || exit 1
 		fi
 	done
 }

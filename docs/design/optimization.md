@@ -498,7 +498,9 @@ codegen, to the pipeline LLVM runs, to what plain builds inline (opt-O12) or to
 what LLVM is told shows as a moved number rather than as noise in a timing.
 CI keeps both numbers of each program for the last commit on `main`, and
 one large program's for every commit, and the merge queue fails a pull
-request that makes either build of a program more than 1% slower
+request that makes either build of a program more than 1% slower. The same
+check covers the compiler's own work, counted while it compiles that large
+program
 ([`tests/perf/README.md`](../../tests/perf/README.md)).
 
 `tests/differential/` holds the two differential tests. `runtime_corpus.ml`

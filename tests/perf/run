@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure each perf program's three builds in estimated cycles.
+"""Measure each perf program's three builds, and the compiler, in estimated cycles.
 
 Each directory here is one package, a program that reads its size from the
 `arguments` file beside it, with its library packages, when it has any, in
@@ -28,10 +28,18 @@ mispredicted branches as they were.
     tests/perf/run                            # measure every program, every build
     tests/perf/run flips trees                # measure these
     tests/perf/run --build plain              # measure one build of each
+    tests/perf/run zanec                      # measure the compiler alone
     tests/perf/run --against latest.tsv       # and fail if one is slower than its row there
     tests/perf/run --record DIR --commit SHA  # and write DIR's log as SHA's
     tests/perf/run --against latest.tsv --fresh  # and run even the builds its rows hold
     tests/perf/run --promote                  # write golden/NAME.out from this build
+
+`zanec` names the compiler itself, measured the same way as it compiles the
+`LOGGED` program: `check` is `--check`, `first` is the tier-0 build
+`zane run` makes, with an empty cache directory, and `edit` is that build
+again after `EDIT` changed one line, with what the build before the edit
+kept. The counts of every process the compiler forks are added to its own.
+The program each build makes is run and held to `golden/LOGGED.out`.
 
 A program's library packages are a dependency compiled from source, as
 `zane` compiles one: into objects of their own, unoptimized and with a
@@ -42,7 +50,8 @@ into (docs/design/lowering.md §9, "Snapshots"), and linked with each build.
 `TOLERANCE` above its row; a build with no row passes. `--record` writes
 `DIR/latest.tsv`, one row per program and build, over what was there, and
 appends the `LOGGED` program's rows to its histories, `DIR/LOGGED.tsv` for
-the optimized build and `DIR/LOGGED-BUILD.tsv` for each other one. It records a build
+the optimized build and `DIR/LOGGED-BUILD.tsv` for each other one, and the
+compiler's rows to `DIR/zanec-BUILD.tsv`. It records a build
 that is slower and still fails, and records nothing when a program fails to
 build, to run or to print its golden output. CI keeps both on
 the `perf-log` branch (`.github/scripts/perf`). `--zanec`, or `ZANEC` in the
@@ -51,17 +60,21 @@ environment, measures another build of the compiler.
 Each row also holds its build's key: a hash of the executable built,
 its `arguments`, what it printed, this script, and Valgrind's resolved path
 and version, everything the counts follow from. The path names a hash of
-the patch and of the release it was built from. With `--against`, a build
+the patch and of the release it was built from. The compiler's key hashes
+its executable, `pixi.lock`, which names the LLVM it loads, and the program
+it compiles in place of the first two. With `--against`, a build
 is not run again when it, taken with its golden output, has its row's key:
 the counts are the row's, since the same build run the same way counts the
 same. `--fresh` measures every build anyway.
 """
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,14 +96,32 @@ LATEST = [*COLUMNS, "key", "build"]
 # so the same build counts the same; the plain one is the program
 # unoptimized, as `zane run` built it before tiers.
 BUILDS = {"optimized": ["--optimize"], "plain": [], "tiered": ["--tiered"]}
+# The compiler as a measured program, and the flags of each of its builds,
+# which compile the `LOGGED` program.
+COMPILER = "zanec"
+COMPILES = {"check": ["--check"], "first": ["--tiered"], "edit": ["--tiered"]}
+# The edit, one line in one function: it swaps the operands of an addition,
+# so the function's code changes and the program's output does not.
+EDIT = ("@operators$add(Int(42), round)", "@operators$add(round, Int(42))")
 # The stamp a program's library packages are built with, as `zane` gives a
 # dependency compiled from source one.
 STAMP = "v1.0%0123456789abcdef%"
 
 
-def history(build):
-    """The file the `LOGGED` program's rows for *build* are appended to."""
-    return f"{LOGGED}.tsv" if build == "optimized" else f"{LOGGED}-{build}.tsv"
+def builds_of(name):
+    return COMPILES if name == COMPILER else BUILDS
+
+
+def golden_of(name):
+    """The file that holds what program `name`'s builds print."""
+    return GOLDEN / f"{LOGGED if name == COMPILER else name}.out"
+
+
+def history(name, build):
+    """The file `name`'s rows for *build* are appended to, or `None`."""
+    if name not in (LOGGED, COMPILER):
+        return None
+    return f"{name}.tsv" if build == "optimized" else f"{name}-{build}.tsv"
 
 
 def programs():
@@ -148,6 +179,82 @@ def patched_valgrind():
     return Path(built.stdout.strip())
 
 
+def callgrind(valgrind, profiles, command, env):
+    """Run *command* under *valgrind*, each process writing its profile to a
+    file `profiles.PID`. Gives the finished process and the counts of all of
+    its processes together, `None` when it failed."""
+    ran = subprocess.run(
+        [valgrind, "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
+         f"--callgrind-out-file={profiles}.%p", *command],
+        capture_output=True, text=True, env=env)
+    if ran.returncode:
+        return ran, None
+    e = Counter()
+    for profile in profiles.parent.glob(f"{profiles.name}.*"):
+        e.update(totals(profile))
+    l1 = e["I1mr"] + e["D1mr"] + e["D1mw"]
+    ll = e["ILmr"] + e["DLmr"] + e["DLmw"]
+    mispredicts = e["Bcm"] + e["Bim"]
+    return ran, {
+        "cycles": e["Ir"] + 10 * l1 + 100 * ll + 20 * mispredicts,
+        "instructions": e["Ir"],
+        "l1_misses": l1,
+        "ll_misses": ll,
+        "mispredicts": mispredicts,
+    }
+
+
+def reused(row, key, output):
+    """What `measure` gives for a build whose *key* is its *row*'s."""
+    return {"output": output, **{k: int(row[k]) for k in COUNTS}, "key": key, "reused": row["commit"]}
+
+
+def measure_compiler(zanec, build, work, valgrind, valgrind_key, row):
+    """As `measure`, for the compiler's *build* of the `LOGGED` program."""
+    # The package's directory carries the package's name.
+    directory = work / f"{COMPILER}.{build}"
+    package, source = directory / LOGGED, directory / LOGGED / "main.zn"
+    golden = golden_of(COMPILER).read_text()
+    digest = hashlib.sha256()
+    for part in (Path(zanec).read_bytes(), (ROOT / "pixi.lock").read_bytes(),
+                 *(f.read_bytes() for f in sorted((HERE / LOGGED).iterdir())),
+                 golden.encode(), Path(__file__).read_bytes(), valgrind_key):
+        digest.update(hashlib.sha256(part).digest())
+    key = digest.hexdigest()
+    if row and row.get("key") == key:
+        return COMPILER, build, reused(row, key, golden), None
+    shutil.copytree(HERE / LOGGED, package)
+    # Fixed times, so that every run compiles files of the same age and the
+    # edited source is always newer than the one it replaces.
+    os.utime(source, (10**9, 10**9))
+    # A `ZANE_*` variable of the caller's would measure another compiler.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ZANE_")}
+    env["ZANE_CACHE_DIR"] = str(directory / "cache")
+    exe = directory / "program"
+    output = [] if build == "check" else ["--build", exe]
+    command = [zanec, *output, *COMPILES[build], "--package", package]
+    if build == "edit":
+        before = subprocess.run(command, capture_output=True, text=True, env=env)
+        if before.returncode:
+            return COMPILER, build, None, f"the build before the edit failed:\n{before.stdout}{before.stderr}"
+        text = source.read_text()
+        if text.count(EDIT[0]) != 1:
+            return COMPILER, build, None, f"{LOGGED}/main.zn does not hold {EDIT[0]!r} once; change EDIT"
+        source.write_text(text.replace(*EDIT))
+        os.utime(source, (10**9 + 1, 10**9 + 1))
+    ran, counts = callgrind(valgrind, directory / "callgrind", command, env)
+    if counts is None:
+        return COMPILER, build, None, f"exited with {ran.returncode}:\n{ran.stdout}{ran.stderr}"
+    printed = golden
+    if output:
+        args = (HERE / LOGGED / "arguments").read_text().split()
+        program = subprocess.run([exe, *args], capture_output=True, text=True, env=env)
+        if program.returncode:
+            return COMPILER, build, None, f"its program exited with {program.returncode}:\n{program.stderr}"
+        printed = program.stdout
+    return COMPILER, build, {"output": printed, **counts, "key": key, "reused": None}, None
+
+
 def build_key(name, exe, printed, valgrind, library=None):
     """What the counts of program `name` built as *exe*, with tier 1 at
     *library* for a tiered build, printing *printed*, follow from, hashed."""
@@ -165,6 +272,8 @@ def measure(zanec, name, build, work, valgrind, valgrind_key, row):
     """What program `name`'s *build* printed and its counts under *valgrind*,
     whose identity is *valgrind_key*, or why it has none. A *row* with the
     build's key gives its counts without running it."""
+    if name == COMPILER:
+        return measure_compiler(zanec, build, work, valgrind, valgrind_key, row)
     exe, profile = work / f"{name}.{build}", work / f"{name}.{build}.callgrind"
     link, failed = library_object(zanec, name, work, build)
     if failed:
@@ -185,35 +294,19 @@ def measure(zanec, name, build, work, valgrind, valgrind_key, row):
         env = {**os.environ, "ZANE_TIER_UP": str(library), "ZANE_TIER_WAIT": "1"}
     # A recorded key holds what its program printed, so a row whose key is
     # this build's printing the golden output printed that output too.
-    out = GOLDEN / f"{name}.out"
+    out = golden_of(name)
     if row and out.exists():
         golden = out.read_text()
         key = build_key(name, exe, golden, valgrind_key, library)
         if row.get("key") == key:
-            return name, build, {
-                "output": golden,
-                **{k: int(row[k]) for k in COUNTS},
-                "key": key,
-                "reused": row["commit"],
-            }, None
+            return name, build, reused(row, key, golden), None
     args = (HERE / name / "arguments").read_text().split()
-    ran = subprocess.run(
-        [valgrind, "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
-         f"--callgrind-out-file={profile}", exe, *args],
-        capture_output=True, text=True, env=env)
-    if ran.returncode:
+    ran, counts = callgrind(valgrind, profile, [exe, *args], env)
+    if counts is None:
         return name, build, None, f"exited with {ran.returncode}:\n{ran.stdout}{ran.stderr}"
-    e = totals(profile)
-    l1 = e["I1mr"] + e["D1mr"] + e["D1mw"]
-    ll = e["ILmr"] + e["DLmr"] + e["DLmw"]
-    mispredicts = e["Bcm"] + e["Bim"]
     return name, build, {
         "output": ran.stdout,
-        "cycles": e["Ir"] + 10 * l1 + 100 * ll + 20 * mispredicts,
-        "instructions": e["Ir"],
-        "l1_misses": l1,
-        "ll_misses": ll,
-        "mispredicts": mispredicts,
+        **counts,
         "key": build_key(name, exe, ran.stdout, valgrind_key, library),
         "reused": None,
     }, None
@@ -241,8 +334,8 @@ def write_log(directory, commit, results):
     (directory / "latest.tsv").write_text(
         "\t".join(LATEST) + "\n" + "".join(row(n, r, [r["key"], b]) for n, b, r in results))
     for name, build, result in results:
-        if name == LOGGED:
-            log = directory / history(build)
+        if history(name, build):
+            log = directory / history(name, build)
             if not log.exists():
                 log.write_text("\t".join(COLUMNS) + "\n")
             with log.open("a") as out:
@@ -253,11 +346,11 @@ def problems_of(name, result, row):
     """What is wrong with what a build of `name` printed, and with how long
     it took."""
     problems, slow = [], []
-    out = GOLDEN / f"{name}.out"
+    out = golden_of(name)
     if not out.exists():
-        problems.append(f"no golden/{name}.out")
+        problems.append(f"no golden/{out.name}")
     elif out.read_text() != result["output"]:
-        problems.append(f"printed {result['output']!r}, not golden/{name}.out's {out.read_text()!r}")
+        problems.append(f"printed {result['output']!r}, not golden/{out.name}'s {out.read_text()!r}")
     if row:
         was = int(row["cycles"])
         if result["cycles"] > was * (1 + TOLERANCE):
@@ -275,11 +368,11 @@ def change(row, key, now):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("names", nargs="*", help="programs to run; every one when none is named")
+    parser.add_argument("names", nargs="*", help=f"programs to run, {COMPILER} the compiler; every one when none is named")
     parser.add_argument("--against", type=Path, metavar="LOG", help="fail if slower than LOG's rows")
     parser.add_argument("--record", type=Path, metavar="DIR", help="write DIR's log from this build")
     parser.add_argument("--commit", help="the commit recorded rows are for")
-    parser.add_argument("--build", choices=BUILDS, action="append", dest="builds",
+    parser.add_argument("--build", choices=[*BUILDS, *COMPILES], action="append", dest="builds",
                         help="measure this build only; every one when none is named")
     parser.add_argument("--promote", action="store_true", help="write golden/NAME.out from this build")
     parser.add_argument("--fresh", action="store_true",
@@ -293,11 +386,17 @@ def main():
     if not Path(zanec).exists():
         sys.exit(f"no compiler at {zanec}: dune build bin/zanec/zanec.exe")
     valgrind = patched_valgrind()
-    names = options.names or programs()
-    unknown = [n for n in names if n not in programs()]
+    known = [*programs(), COMPILER]
+    # The compiler's builds print no output of their own to promote.
+    names = options.names or (programs() if options.promote else known)
+    if options.promote and COMPILER in names:
+        sys.exit(f"{COMPILER} has no golden file to promote: its builds print golden/{LOGGED}.out")
+    unknown = [n for n in names if n not in known]
     if unknown:
         sys.exit(f"no perf program named {', '.join(unknown)}")
-    builds = options.builds or list(BUILDS)
+    pairs = [(n, b) for n in names for b in builds_of(n) if not options.builds or b in options.builds]
+    if not pairs:
+        sys.exit(f"{', '.join(names)} has no build {', '.join(options.builds)}")
     if options.record and (options.names or options.builds):
         sys.exit("--record measures every program's builds")
     orphans = [p.name for p in GOLDEN.iterdir() if p.stem not in programs()]
@@ -310,14 +409,13 @@ def main():
     # so a build with another patch changes the key.
     valgrind_key = str(valgrind.resolve()).encode() + subprocess.run(
         [valgrind, "--version"], capture_output=True, check=True).stdout
-    # The longest run, stress's plain build, goes first, so that it does not
-    # start last on a pool already busy with the others.
-    jobs = sorted(((n, b) for n in names for b in builds),
-                  key=lambda j: (j[0] != LOGGED, j[1] != "plain"))
+    # The longest runs, the compiler's and stress's plain build, go first, so
+    # that they do not start last on a pool already busy with the others.
+    jobs = sorted(pairs, key=lambda j: (j[0] != COMPILER, j[0] != LOGGED, j[1] != "plain"))
     with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(os.cpu_count() or 1) as pool:
         measured = {(n, b): (r, e) for n, b, r, e in pool.map(
             lambda j: measure(zanec, *j, Path(work), valgrind, valgrind_key, reusable.get(j)), jobs)}
-    results = [(n, b, *measured[n, b]) for n in names for b in builds]
+    results = [(n, b, *measured[n, b]) for n, b in pairs]
     broken = slower = False
     # A program is promoted only when every build of it ran and printed the
     # same output.

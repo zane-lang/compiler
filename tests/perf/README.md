@@ -1,6 +1,6 @@
 # Perf tests
 
-How fast each program runs, as estimated cycles from Valgrind's simulators
+How fast each program runs, and how fast the compiler compiles, as estimated cycles from Valgrind's simulators
 rather than as a timing, so the number is the same on every run of one
 build. Each program is measured in three builds: `optimized`, built with
 `--optimize`; `tiered`, as `zane run` builds it ([`tiers.md`](../../docs/design/tiers.md)),
@@ -8,7 +8,7 @@ run with tier 1 in place before `main` runs; and `plain`, the program
 unoptimized, as `zane run` built it before tiers. CI keeps every build's
 numbers of every program for the last commit on `main`, and the history of
 one of them, `stress`, for every commit, and the merge queue fails a pull
-request that makes any build of a program slower.
+request that makes any build of a program, or the compiler, slower.
 
 ## The number
 
@@ -45,9 +45,40 @@ object is linked into each build. `automaton` is one: its loop
 reads its table through an owner, in plainly loaded memory only when the
 library is built for the program.
 
+## The compiler
+
+`run` also measures the compiler, as a program named `zanec`, while it
+compiles `stress`. It has three builds of its own:
+
+- `check` is `zanec --check`: reading and checking alone.
+- `first` is the tier-0 build `zane run` makes
+  ([`tiers.md`](../../docs/design/tiers.md)), with an empty cache directory.
+- `edit` is that build again after an edit, with everything the build before
+  the edit kept. The edit swaps the operands of one addition, so one
+  function's code changes and the program still prints
+  `golden/stress.out`. `edit` rises when the compiler stops reusing
+  a result it kept, even if `first` stays as it was.
+
+The number is the same estimate, held to the same 1%. `run` adds the counts
+of the processes the compiler forks to the compiler's own, and runs the
+program that `first` and `edit` build, to hold its output to the golden file.
+Two builds of one compiler differ by about 0.01%, and 380 KB of code that
+the compiler loads and never calls moved a number by at most 0.24%.
+
+These numbers leave out:
+
+- work that stops running in parallel, since the counts of all threads and
+  processes are added up;
+- time spent waiting for the disk;
+- the work of other programs the compiler starts, such as a C compiler.
+
+A change that makes the compiler do more work on purpose, such as a new
+check, can pass 1%. It is accepted as a slower program is, with the
+`perf-accepted` label (below).
+
 ## The log and the check
 
-The `perf-log` branch holds three files, all written by CI:
+The `perf-log` branch holds these files, all written by CI:
 
 - `latest.tsv`, one row per program and build for the newest commit pushed
   to `main`: the program, the commit, its date in UTC, the estimated
@@ -62,6 +93,8 @@ The `perf-log` branch holds three files, all written by CI:
 - `stress-plain.tsv` and `stress-tiered.tsv`, the same for its plain and
   tiered builds. Each starts at the first commit whose push measured that
   build.
+- `zanec-check.tsv`, `zanec-first.tsv` and `zanec-edit.tsv`, the same for
+  the compiler's builds.
 
 `.github/workflows/perf.yml` runs `.github/scripts/perf` in the merge queue
 and by hand, and `.github/workflows/perf-record.yml` runs it on each push to
@@ -89,7 +122,10 @@ built, and a tiered build's tier-1 library, its `arguments`, what it printed, `r
 version and resolved path, whose directory names a hash of the patch and the
 release it was built from. The executable holds the compiler's code and the runtime as clang built
 and linked them, and names the C library it loads by its Nix store path, so
-every input the build scripts use is in it without being listed.
+every input the build scripts use is in it without being listed. The
+compiler's key hashes the compiler's executable, `pixi.lock`, which names the
+LLVM libraries it loads, and the `stress` package, in place of a built
+program and its arguments.
 In the merge queue, on a manual run and in `just test-perf`, a build is
 not run again when it, taken with its golden output, has its row's key: it
 reports its row's counts, since the same build run the same way counts the
@@ -104,6 +140,7 @@ on another machine `just test-perf` checks outputs and compares nothing.
 pixi run just test-perf              # every program against main's rows
 pixi run tests/perf/run flips trees  # these alone, compared with nothing
 pixi run tests/perf/run --build plain  # one build of each program
+pixi run tests/perf/run zanec        # the compiler alone, in about a minute
 pixi run just promote-perf           # write golden/ from this build's output
 ```
 
@@ -111,7 +148,8 @@ Valgrind runs on Linux only. To see where a change moved a number, compare
 the columns `run` prints, then build the program as the slower build was
 built, with or without `--optimize`, and run
 `"$(dev/bin/patched-valgrind)" --tool=callgrind --cache-sim=yes --branch-sim=yes --dump-instr=yes`
-on it. A change to a program here changes its row's measurement, so state
+on it. For the compiler, run the same command on `zanec` itself, with
+`ZANE_CACHE_DIR` set to an empty directory. A change to a program here changes its row's measurement, so state
 that change in its pull request, label it `perf-accepted` before queueing it if the
 number rises, and promote its output if that changed.
 

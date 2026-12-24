@@ -1,6 +1,6 @@
 name: Perf
 
-# The perf programs' estimated cycles, optimized and plain
+# The estimated cycles of the perf programs and of the compiler
 # (tests/perf/README.md), checked against main's rows on the `perf-log`
 # branch in the merge queue: a merge group fails when a build is more than
 # the tolerance slower than its row, unless the last pull request queued in
