@@ -118,7 +118,7 @@ let ( let* ) = Result.bind
 (* Lowering and codegen, once semantics has accepted the program. With
    [alone], the object holds the first package of [packages] and no other
    of its project (docs/design/separate-compilation.md sep-C3). *)
-let generate ?(alone = false) ~plugin ?link packages c_code build program =
+let generate ?(alone = false) ?(settle = fun () -> Ok ()) ~plugin ?link packages c_code build program =
   (* The objects to link, read when they are first needed. A failure to read
      them is reported where the build links them. *)
   let linked = match link with Some link -> link | None -> lazy (Ok build.link) in
@@ -151,6 +151,7 @@ let generate ?(alone = false) ~plugin ?link packages c_code build program =
       (fun file -> match build.view with Tier_up _ -> Driver.Replay file | _ -> Driver.Record file)
       build.comptime_readings
   in
+  let* () = if marked then settle () else Ok () in
   let* cgt, read_arguments =
     Driver.comptime ?target ?c:made ?readings ~arguments:build.build_arguments packages cgt
   in
@@ -174,6 +175,7 @@ let generate ?(alone = false) ~plugin ?link packages c_code build program =
       let* c = c () in
       let* objects = Lazy.force linked in
       let* offered = Driver.offered ~plugin ~link packages program c in
+      let* () = settle () in
       Driver.executable ?target ~pack ~memoize ~c ~regions:build.regions ~tiered:build.tiered ~offered ~optimize
         ~link:objects cgt output
   | Tier_up output ->
@@ -245,7 +247,17 @@ let run_packages build =
   | Check | Declarations | Typed | Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _ -> (
       let* packages = assembled () in
       let* c = Driver.c_code ?target:build.target ?archives:build.archives packages in
-      let* program = Driver.check ~c packages in
+      let ahead = build.tiered && Switches.get Switches.fast_run in
+      let* program, settle = Driver.check_ahead ~ahead ~c packages in
+      (* What goes wrong before the check has settled may follow from a
+         problem the check has yet to report, which stands instead. *)
+      let settling run =
+        match run () with
+        | Ok _ as made -> made
+        | Error _ as failed -> Result.bind (settle ()) (fun () -> failed)
+        | exception e -> Result.bind (settle ()) (fun () -> raise e)
+      in
+      settling @@ fun () ->
       let* kind = if needs_entry build then Driver.root_kind program else Ok Driver.Program in
       let* () = Driver.built_as kind (built_into build.view) in
       let plugin = kind = Driver.Plugin in
@@ -269,7 +281,7 @@ let run_packages build =
             | Some _ -> Ok (lazy (Driver.reached_objects packages (In_channel.input_lines In_channel.stdin)))
             | None -> Result.map (fun link -> lazy (Ok link)) (Driver.reached_objects packages build.link)
           in
-          let* () = generate ~plugin ~link packages c build program in
+          let* () = generate ~settle ~plugin ~link packages c build program in
           match build.inputs with
           | Some output -> Driver.list_inputs packages c ~link:(Result.value (Lazy.force link) ~default:[]) ~output
           | None -> Ok ())

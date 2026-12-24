@@ -210,16 +210,21 @@ let url_archives ?target ?(stamps = []) requests output =
 
 (* Semantics, which reports every problem it finds (docs/design/semantics.md
    sem-D4) and returns no tree when it finds any problem. *)
-let check ?(c = []) packages =
+let check_ahead ?(ahead = true) ?(c = []) packages =
   (* [c] is the result of [c_code] for these packages, in the same order; a
      caller that compiled no C passes no [c]. *)
   let interfaces =
     if c = [] then []
     else List.map2 (fun (p : Assembly.package) (f : Foreign.package) -> (p.Assembly.id, f.Foreign.interface)) packages c
   in
-  match Tst.check ~interfaces packages with
-  | { Tst.Semantics.diagnostics = []; program } -> Ok program
-  | { Tst.Semantics.diagnostics; _ } -> fail ~sources:(Assembly.sources packages) diagnostics
+  let problems diagnostics = fail ~sources:(Assembly.sources packages) diagnostics in
+  match Tst.check ~interfaces ~ahead packages with
+  | { Tst.Semantics.diagnostics = []; program; settle; _ } ->
+      let settled = lazy (match settle () with [] -> Ok () | diagnostics -> problems diagnostics) in
+      Ok (program, fun () -> Lazy.force settled)
+  | { Tst.Semantics.diagnostics; _ } -> problems diagnostics
+
+let check ?c packages = Result.map fst (check_ahead ~ahead:false ?c packages)
 
 (* Semantics as the language server runs it (docs/design/language-server.md):
    the tree, whatever problems it has, with every problem and every name
@@ -236,7 +241,7 @@ let analyze ?(c = []) ?placeholder packages =
     if c = [] then []
     else List.map2 (fun (p : Assembly.package) (f : Foreign.package) -> (p.Assembly.id, f.Foreign.interface)) packages c
   in
-  let { Tst.Semantics.program; diagnostics; index } = Tst.check ~interfaces ~record:true ?placeholder packages in
+  let { Tst.Semantics.program; diagnostics; index; _ } = Tst.check ~interfaces ~record:true ?placeholder packages in
   { program; diagnostics; index }
 
 (* What a build's root is (packages.md §2.1, §8.1): a program, which

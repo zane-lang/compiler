@@ -1433,7 +1433,8 @@ let parts = 32
 let kept_parts = 2048
 
 (* The oldest of [dir]'s files removed until [keep] are left. *)
-let trim dir keep =
+let trim ?(unused_for = 0.) dir keep =
+  let before = Unix.time () -. unused_for in
   match Sys.readdir dir with
   | exception Sys_error _ -> ()
   | names ->
@@ -1445,7 +1446,7 @@ let trim dir keep =
                match Unix.stat path with stat -> Some (stat.Unix.st_mtime, path) | exception Unix.Unix_error _ -> None)
         |> List.sort (fun (a, _) (b, _) -> compare b a)
       in
-      List.iteri (fun i (_, path) -> if i >= keep then try Sys.remove path with Sys_error _ -> ()) files
+      List.iteri (fun i (used, path) -> if i >= keep && used <= before then try Sys.remove path with Sys_error _ -> ()) files
 
 (* Writes the object of [m] to [obj]. Experimental (docs/experiments/fast-run):
    with ZANE_FAST_RUN=1, tier 0 for an ELF target is emitted in parts kept in
@@ -1462,9 +1463,14 @@ let emit_program ?cache ?tier ~offered ~triple tm m obj =
       Cache.make_dirs dir;
       match emit_parts m tm dir (compiler_identity ()) parts with
       | Ok [] -> whole ()
+      (* Each part is marked as used, so no other build trims it before this
+         one has linked it. A part that is gone by now was trimmed since it was
+         found, and the module is emitted whole. *)
+      | Ok objects when not (List.for_all (fun o -> try Unix.utimes o 0. 0.; true with Unix.Unix_error _ -> false) objects) ->
+          whole ()
       | Ok objects ->
           if (Unix.stat dir).Unix.st_mtime >= Unix.time () -. 2. && Random.State.(int (make_self_init ()) 16) = 0 then
-            trim dir kept_parts;
+            trim ~unused_for:3600. dir kept_parts;
           let quoted o = "\"" ^ o ^ "\"\n" in
           Out_channel.with_open_bin obj (fun oc ->
               output_string oc ("INPUT(\n" ^ String.concat "" (List.map quoted objects) ^ ")\n"));

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# check-refusals ZANEC
+#
+# Gives the packages of each test rule under tests/ to a tier-0 build with
+# ZANE_FAST_RUN off and on, and compares the compiler's exit status and what it
+# reports.
+set -uo pipefail
+(( $# == 1 )) || { sed -n '2,6p' "$0" >&2; exit 2; }
+export ZANEC=$1
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+WORK=$(mktemp -d)
+export WORK
+trap 'rm -rf "$WORK"' EXIT
+one() {
+	local dir=${1%%|*} line=${1#*|} name how
+	name=$(echo "$1" | cksum | cut -d' ' -f1)
+	cd "$dir" || exit
+	for how in 0 1; do
+		# shellcheck disable=SC2086 # the line is a list of arguments
+		ZANE_FAST_RUN=$how "$ZANEC" --build "$WORK/$name" --tiered $line >"$WORK/$name.$how" 2>&1 </dev/null
+		echo "status $?" >>"$WORK/$name.$how"
+	done
+	cmp -s "$WORK/$name.0" "$WORK/$name.1" && echo "same, $(tail -1 "$WORK/$name.0")" || echo "DIFFER $1"
+	rm -f "$WORK/$name"
+}
+export -f one
+find "$root/tests" -name dune.inc | while read -r rules; do
+	grep -oE -- '--package [^()"]*fixtures/[^()"]*' "$rules" | sed "s|^|$(dirname "$rules")\||"
+done | sort -u | tr '\n' '\0' |
+	xargs -0 -P "$(nproc)" -I{} bash -c 'one "$1"' _ {} | sort | uniq -c | tee "$WORK/summary"
+! grep -q DIFFER "$WORK/summary"

@@ -58,6 +58,17 @@ val url_archives :
 (** Semantics, which returns no tree when it finds a problem. *)
 val check : ?c:Foreign.package list -> Tst.Assembly.package list -> (Tst.Nodes.Program.t, failure) result
 
+(** Experimental (docs/experiments/fast-run): [check], except that some
+    analyses may still be running when it returns. The function beside the
+    tree waits for them and gives the problems they found. The caller calls
+    it before it reports anything about the program, runs a part of it, or
+    writes what it builds. *)
+val check_ahead :
+  ?ahead:bool ->
+  ?c:Foreign.package list ->
+  Tst.Assembly.package list ->
+  (Tst.Nodes.Program.t * (unit -> (unit, failure) result), failure) result
+
 (** Semantics as the language server runs it: the tree, whatever problems
     it has, with every problem and the index of every name the check
     resolved. [placeholder] is the identifier a completion wrote at the

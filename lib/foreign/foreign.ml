@@ -502,7 +502,7 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((
       | Some (Ok members) -> members
       | Some (Error _) | None -> Diagnostic.bug (Printf.sprintf "the archive `%s` changed during the build" path))
   in
-  Kept.result ?cache ~kind:"package" ~key:(package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~files:(fun (p : package) -> p.read) (fun () ->
+  Kept.result ?cache ~kind:"package" ~key:(Compile.real dir, package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~files:(fun (p : package) -> p.read) (fun () ->
       Result.map (fun p -> without_members { p with read = files p }) (read ()))
   |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path }) p.archives })
 

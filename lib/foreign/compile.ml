@@ -469,7 +469,12 @@ let compile_source ?cache ~maps flags path =
   | Some text ->
       let mapped_args = List.map (mapped_arg maps) (without_overlays flags) in
       let main = real path in
-      Kept.result ?cache ~kind:"source" ~key:(mapped_args, mapped_path maps path, text)
+      (* Two packages may hold the same source text beside different headers,
+         so the key holds the directories that [maps] renames too. Glue is
+         written to a new directory each time and includes its header by an
+         absolute path, so that directory is left out. *)
+      let directories = List.filter (fun (_, name) -> name <> "/zane/glue") maps in
+      Kept.result ?cache ~kind:"source" ~key:(mapped_args, directories, mapped_path maps path, text)
         ~files:(fun (s : source) -> List.filter (fun f -> f <> main && f <> path && not (String.starts_with ~prefix:"<" f)) s.includes)
         (fun () -> compile_source_read ?cache ~maps flags path)
       |> Result.map (fun s -> { s with path; includes = List.sort_uniq compare (main :: s.includes) })
