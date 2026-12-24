@@ -395,13 +395,13 @@ let reads run = match run.explicit with Some x -> x.reads | None -> 0
 
 external build_clock : unit -> int64 = "zane_optimize_monotonic_ns"
 
+(* Whether an evaluation in this process called C, or read the clock, a file or
+   a directory, so that its result may differ in a build of the same files. *)
+let read_outside = ref false
+
 (* The build machine's monotonic clock, which a `comptime` run reads as the
    program reads its own (spec effects.md §5.6). A fold that is not marked
    stops at it, since only the running program reads its own time. *)
-(* Whether an evaluation in this process called C or read the clock, so that
-   its result may differ in a build of the same files. *)
-let read_outside = ref false
-
 let monotonic_ns run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
@@ -466,7 +466,9 @@ let zero_byte path = String.contains path '\000'
 let explicit_read run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
-  | Some x -> x.reads <- x.reads + 1
+  | Some x ->
+      read_outside := true;
+      x.reads <- x.reads + 1
 
 let file_read run path =
   explicit_read run;

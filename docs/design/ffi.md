@@ -195,8 +195,10 @@ it, or where a file would answer a `__has_include` or `__has_embed`
 (`Compile.watched`). The tests in a system or framework header are not among
 these, so a build does not notice an optional header added to the system. A later
 build takes the kept result only while each path is
-in that state. Nothing is kept of a package whose own C tests for a file it names
-by a macro, of a file modified while the build ran, or of a build that
+in that state. A header reached through a symbolic link is on record by both
+paths, so pointing the link elsewhere is noticed. Nothing is kept of a package
+whose own C tests for a file it names by a macro or holds `__DATE__`, `__TIME__`
+or `__TIMESTAMP__`, of a file modified while the build ran, or of a build that
 failed (`tests/tiers/kept_test.py`).
 
 Two directories differ between machines without changing the code: the

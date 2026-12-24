@@ -122,6 +122,39 @@ class Kept(unittest.TestCase):
         self.package("p", {"extra.h": "#define EXTRA 4\n"})
         self.assertEqual(self.printed(app), "7\n")
 
+    def test_a_test_by_another_name_finds_a_header_once_added(self):
+        source = '#define HAS __has_include\n#ifdef __has_include\n#if HAS("extra.h")\n#include "extra.h"\n#endif\n#endif\n' \
+            "#ifndef EXTRA\n#define EXTRA 0\n#endif\n" + SOURCE.replace("NUMBER", "NUMBER + EXTRA")
+        app = self.package("p", {"main.zn": MAIN, "api.c": source, "api.h": header(3)})
+        self.assertEqual(self.printed(app), "3\n")
+        self.package("p", {"extra.h": "#define EXTRA 4\n"})
+        self.assertEqual(self.printed(app), "7\n")
+
+    def test_a_source_that_holds_the_time_is_compiled_each_time(self):
+        source = SOURCE.replace("NUMBER + extra", "NUMBER + extra); puts(__TIME__")
+        app = self.package("p", {"main.zn": MAIN, "api.c": source, "api.h": header(3)})
+        was = self.printed(app)
+        time.sleep(1.1)
+        self.assertNotEqual(self.printed(app), was)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows lets few users make a symbolic link")
+    def test_a_link_to_another_header_is_followed(self):
+        coda = "c [\n\tsetting  value  target\n\tinclude  inc    *\n]\n"
+        source = SOURCE.replace('"api.h"', "<api.h>")
+        app = self.package("p", {"main.zn": MAIN, "api.c": source, "c.coda": coda, "show.h": "int show(int extra);\n",
+                                 "one/api.h": header(3), "two/api.h": header(4), "three/api.h": header(5), "inc/other.h": ""})
+        (app / "inc" / "api.h").symlink_to("../one/api.h")
+        time.sleep(0.1)
+        self.assertEqual(self.printed(app), "3\n")
+        (app / "inc" / "api.h").unlink()
+        (app / "inc" / "api.h").symlink_to("../two/api.h")
+        time.sleep(0.1)
+        self.assertEqual(self.printed(app), "4\n")
+        shutil.rmtree(app / "inc")
+        (app / "inc").symlink_to("three")
+        time.sleep(0.1)
+        self.assertEqual(self.printed(app), "5\n")
+
     def test_a_damaged_value_is_made_again(self):
         app = self.package("p", {"main.zn": MAIN, "api.c": SOURCE, "api.h": header(3)})
         self.assertEqual(self.printed(app), "3\n")

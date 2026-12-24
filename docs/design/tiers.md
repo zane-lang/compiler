@@ -223,7 +223,8 @@ module saw becomes a hidden one, with a suffix no other object's symbols have. A
 constant whose address the program never compares, such as a string's bytes, is copied into
 each part that uses it, so its number in the whole module changes no other
 part. The cache keeps the 2048 parts used last, and every part used in the last
-hour, since another build may be about to link one. A part the cache cannot
+hour, since another build may be about to link one. A build also links each part
+it takes into its own directory, where the file system allows a hard link. A part the cache cannot
 hold goes to the build's own directory. A module that holds an alias
 or a C name a plugin offers is emitted whole, as is one for any other target. Tier 0
 is linked with `-O0` where the LLD built into `zanec` links it, which then does not
@@ -249,8 +250,11 @@ read in place of one the build read, or would answer a `__has_include`
 ([`ffi.md`](ffi.md) ffi-F3), so a listed path may name no file. While every
 listed path stays as it is, the same build makes the same program, and
 `zane run` starts the program it has. The compiler writes no `FILE` when
-the program also depends on the C a `comptime` evaluation called or the clock it
-read, or when a C source tests for a file it names by a macro.
+the program also depends on the C a `comptime` evaluation called, or on the clock, a
+file or a directory it read, or when a C source tests for a file it names by a macro
+or holds `__DATE__`, `__TIME__` or `__TIMESTAMP__`. A system library that the linker finds by its name is
+not listed, so after a new static one is installed, `zane clean` makes the next
+build link it.
 
 **tier-T16. Tier 0 checks a program beside lowering it.** Some analyses at the
 end of the check, and the check of each generic body where it is declared, only

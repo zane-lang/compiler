@@ -211,8 +211,8 @@ pair of packages.
 
 ## Limits
 
-- The prototype did not notice a header added to a directory searched before the
-  directory of a header already read (step 2), or an edit that keeps a file's
+- In the prototype, `zanec` missed a header added to a directory searched before
+  the directory of a header already read (step 2), and an edit that keeps a file's
   size, modification time and inode. `zanec` now notices both, except such an edit
   on Windows, which records no change time.
 - Step 5 does not record the system's shared libraries, or the toolchain's

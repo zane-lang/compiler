@@ -164,9 +164,17 @@ std::string emit(const TargetMachine &like, StringRef bitcode, const std::string
   legacy::PassManager passes;
   if (tm->addPassesToEmitFile(passes, out, nullptr, CodeGenFileType::ObjectFile)) return "the target emits no objects";
   passes.run(**module);
-  if (auto error = writeToOutput(path, [&](raw_ostream &to) {
+  if (auto error = writeToOutput(path, [&](raw_ostream &to) -> Error {
         to.write(object.data(), object.size());
-        return Error::success();
+        to.flush();
+        /* An object cut short, as on a full disk, is an error here, before
+           LLVM gives the file its name. */
+        if (to.get_kind() != raw_ostream::OStreamKind::OK_FDStream) return Error::success();
+        auto &file = static_cast<raw_fd_ostream &>(to);
+        if (!file.has_error()) return Error::success();
+        auto why = file.error();
+        file.clear_error();
+        return errorCodeToError(why);
       }))
     return toString(std::move(error));
   return "";
@@ -197,6 +205,15 @@ static bool mark_used(const std::string &path) {
   sys::fs::file_t file = sys::fs::convertFDToNativeFile(fd);
   (void)sys::fs::closeFile(file);
   return marked;
+}
+
+/* Whether this build can link the object at [path], which becomes [mine], a
+   hard link to it, so another build that removes the object from the cache
+   leaves it to this one. On a file system that refuses the link, [path] stays. */
+static bool taken(std::string &path, const std::string &mine) {
+  if (!mark_used(path)) return false;
+  if (!sys::fs::create_hard_link(path, mine)) path = mine;
+  return sys::fs::exists(path);
 }
 
 /* The objects of [m]'s definitions, which leave it, in at most [count]
@@ -276,8 +293,9 @@ extern "C" value zane_emit_parts(value m, value machine, value dirs, value ident
     for (size_t i; (i = next++) < order.size();) {
       Job &job = jobs[order[i]];
       StringRef bitcode(job.bitcode.data(), job.bitcode.size());
-      if (mark_used(job.path) || (emit(*tm, bitcode, job.path).empty() && mark_used(job.path))) continue;
-      job.path = own + "/part" + std::to_string(order[i]) + ".o";
+      std::string mine = own + "/part" + std::to_string(order[i]) + ".o";
+      if ((mark_used(job.path) || emit(*tm, bitcode, job.path).empty()) && taken(job.path, mine)) continue;
+      job.path = mine;
       job.error = emit(*tm, bitcode, job.path);
     }
   };

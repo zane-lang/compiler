@@ -363,8 +363,9 @@ let write_backs packages program ~output =
    line for each: the Zane sources, the C [c] with its headers and archives, the
    paths where a header added since would be read (Foreign.watched), the objects
    in [link] and this compiler. [output] is removed instead when the program also
-   depends on the C a `comptime` evaluation called or the clock it read, or when
-   a C source tests for a file no build can name, or a file read is gone. *)
+   depends on the C a `comptime` evaluation called, or on the clock, a file or a
+   directory it read, or when a C source holds a test or a time that
+   `Foreign.watched` cannot follow, or a file read is gone. *)
 let list_inputs packages (c : Foreign.package list) ~link ~output =
   let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
   let foreign (f : Foreign.package) =
@@ -377,7 +378,7 @@ let list_inputs packages (c : Foreign.package list) ~link ~output =
       if List.for_all Sys.file_exists files then Some (settings @ files @ others) else None
   in
   let foreign = List.map foreign c in
-  if Optimize.read_outside () || List.mem None foreign then begin
+  if Optimize.read_outside () || List.mem None foreign || not (List.for_all Sys.file_exists sources) then begin
     (* A list an earlier build wrote is not this program's. *)
     (try Sys.remove output with Sys_error _ -> ());
     Ok ()

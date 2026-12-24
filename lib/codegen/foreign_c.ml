@@ -22,7 +22,8 @@ let link_library l = if l.framework then [ "-framework"; l.name ] else [ "-l" ^ 
 
 (* One C module: its bitcode, the hash the cache keys it by, and the
    files its code came from, by their real paths: a source's own and the
-   headers it includes, or the interface header a glue module compiles. *)
+   headers it includes, or the interface header a glue module compiles. A
+   header reached through a symbolic link is listed by that path too. *)
 type c_module = { key : string; bitcode : string; files : string list }
 
 (* One package's C: the prefix its renamed globals take, its sources'
