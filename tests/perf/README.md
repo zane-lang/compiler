@@ -60,10 +60,11 @@ compiles `stress`. It has three builds of its own:
   a result it kept, even if `first` stays as it was.
 
 The number is the same estimate, held to the same 1%. `run` adds the counts
-of the processes the compiler forks to the compiler's own, and runs the
+of the processes the compiler forks to the compiler's own, each from its
+fork on, and runs the
 program that `first` and `edit` build, to hold its output to the golden file.
 Two builds of one compiler differ by about 0.01%, and 380 KB of code that
-the compiler loads and never calls moved a number by at most 0.24%.
+the compiler loads and never calls moved a number by at most 0.2%.
 
 These numbers leave out:
 

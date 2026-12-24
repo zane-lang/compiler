@@ -118,6 +118,13 @@ push)
 			fi
 		fi
 		entries=$(printf '100644 blob %s\tlatest.tsv' "$(git hash-object -w "$latest")")
+		# A file this version of the script does not write stays as it is:
+		# a run for a later commit may have started a history.
+		if [ "${#parents[@]}" != 0 ]; then
+			entries+=$(git ls-tree FETCH_HEAD | awk -F'\t' -v own="latest ${histories[*]}" '
+				BEGIN { n = split(own, names, " "); for (i = 1; i <= n; i++) written[names[i] ".tsv"] = 1 }
+				!($2 in written) { printf "\n%s", $0 }')
+		fi
 		for history in "${histories[@]}"; do
 			# A history the branch does not hold yet starts with its header.
 			[ -e "$work/log/$history.tsv" ] || head -n 1 "$work/new/$history.tsv" > "$work/log/$history.tsv"

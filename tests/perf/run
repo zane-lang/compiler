@@ -38,7 +38,8 @@ mispredicted branches as they were.
 `LOGGED` program: `check` is `--check`, `first` is the tier-0 build
 `zane run` makes, with an empty cache directory, and `edit` is that build
 again after `EDIT` changed one line, with what the build before the edit
-kept. The counts of every process the compiler forks are added to its own.
+kept. The counts of every process the compiler forks are added to its own,
+from the fork on.
 The program each build makes is run and held to `golden/LOGGED.out`.
 
 A program's library packages are a dependency compiled from source, as
@@ -103,6 +104,8 @@ COMPILES = {"check": ["--check"], "first": ["--tiered"], "edit": ["--tiered"]}
 # The edit, one line in one function: it swaps the operands of an addition,
 # so the function's code changes and the program's output does not.
 EDIT = ("@operators$add(Int(42), round)", "@operators$add(round, Int(42))")
+# The C library's function that every fork of the compiler calls.
+FORK = "fork"
 # The stamp a program's library packages are built with, as `zane` gives a
 # dependency compiled from source one.
 STAMP = "v1.0%0123456789abcdef%"
@@ -182,15 +185,24 @@ def patched_valgrind():
 def callgrind(valgrind, profiles, command, env):
     """Run *command* under *valgrind*, each process writing its profile to a
     file `profiles.PID`. Gives the finished process and the counts of all of
-    its processes together, `None` when it failed."""
+    its processes together, `None` when it failed.
+
+    A forked process starts with its parent's counts, which would count the
+    parent's work again in each child. So Callgrind writes the counts so far
+    to a file `profiles.PID.N` and sets them to zero before each fork."""
     ran = subprocess.run(
         [valgrind, "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
-         f"--callgrind-out-file={profiles}.%p", *command],
+         f"--dump-before={FORK}", f"--callgrind-out-file={profiles}.%p", *command],
         capture_output=True, text=True, env=env)
     if ran.returncode:
         return ran, None
+    written = list(profiles.parent.glob(f"{profiles.name}.*"))
+    # `profiles.PID` for a process, `profiles.PID.N` for each fork it made.
+    forks = [p for p in written if p.name.removeprefix(f"{profiles.name}.").count(".")]
+    if len(written) - len(forks) - 1 != len(forks):
+        sys.exit(f"{command[0]} forked and Callgrind saw no call to {FORK}, so its children's counts include its own work")
     e = Counter()
-    for profile in profiles.parent.glob(f"{profiles.name}.*"):
+    for profile in written:
         e.update(totals(profile))
     l1 = e["I1mr"] + e["D1mr"] + e["D1mw"]
     ll = e["ILmr"] + e["DLmr"] + e["DLmw"]

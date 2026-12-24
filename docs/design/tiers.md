@@ -294,5 +294,5 @@ tier 0's clock readings, and the results a build keeps for later builds
 third build of each program, `tiered`, run as tier-T8 runs it. It also
 measures the compiler's own work for a tier-0 build, both with nothing kept
 and after an edit, and the merge queue fails a pull request that raises
-either by more than 1%
-([`tests/perf/README.md`](../../tests/perf/README.md)).
+either by more than 1%, unless the pull request carries the `perf-accepted`
+label ([`tests/perf/README.md`](../../tests/perf/README.md)).
