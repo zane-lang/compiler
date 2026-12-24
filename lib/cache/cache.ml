@@ -154,8 +154,7 @@ let trim_sometimes dir keep =
 let mark_used path = match Unix.utimes path 0. 0. with () -> true | exception Unix.Unix_error _ -> false
 
 (* Values a compiler run worked out, read back by a later run of the same
-   compiler (docs/design/lowering.md §7, "What a build keeps"). Each is written
-   with OCaml's `Marshal`, which records no type, so a file is named after the
+   compiler (docs/design/lowering.md §7). Each is written with OCaml's `Marshal`, which records no type, so a file is named after the
    compiler that wrote it, and holds a digest of its bytes, so a damaged one is
    never read. *)
 module Values = struct
@@ -216,6 +215,14 @@ module Values = struct
             Option.iter (write_value kept ~evidence:digest) made;
             made)
 
+  (* Whether a file in state [s] was last changed so long before [started]
+     that a change since would show. A system stamps a file with the time of its
+     last clock tick, and some file systems keep whole seconds, or every other
+     one. *)
+  let settled ~started s =
+    let grain = if Float.is_integer s.modified then 2. else 0.01 in
+    Float.max s.modified s.changed < started -. grain
+
   (* The result of [make ()] for [key], or the one an earlier run kept when
      every path [paths] gave of it is as it was then: the same file, or still
      no file. An [Error] is not kept, nor a result [paths] gives [None] of, nor
@@ -238,7 +245,7 @@ module Values = struct
                 Option.iter
                   (fun paths ->
                     let states = List.map (fun p -> (p, state p)) (List.sort_uniq String.compare paths) in
-                    let settled = function _, None -> true | _, Some s -> Float.max s.modified s.changed < started -. 0.01 in
+                    let settled = function _, None -> true | _, Some s -> settled ~started s in
                     if List.for_all settled states then write_value kept ~evidence:states value)
                   (paths value));
             made)

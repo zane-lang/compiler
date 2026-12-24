@@ -1,5 +1,5 @@
-"""What a tier-0 build keeps for the next one (docs/design/lowering.md §7,
-"What a build keeps"; docs/design/tiers.md tier-T13 to tier-T16): the parts of
+"""What a tier-0 build keeps for the next one (docs/design/lowering.md §7;
+docs/design/tiers.md tier-T13 to tier-T16): the parts of
 its object code, the C it read, and the list of files it was made from.
 
 Each test builds programs in a directory of its own, with a cache directory of
