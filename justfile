@@ -195,7 +195,7 @@ test-windows:
 	RUNNER="${RUNNER:-wine64}" dev/bin/check-programs _build/windows-programs
 
 [group('test')]
-[doc("Each perf program's cycles under Valgrind, against main's (Linux only)")]
+[doc("Each perf program's and the compiler's cycles under Valgrind, against main's (Linux only)")]
 test-perf: _zanec
 	EVENT_NAME=local .github/scripts/perf
 

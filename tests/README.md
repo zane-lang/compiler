@@ -99,7 +99,8 @@ tests run when those executables are present.
 ## `just test-perf`
 
 `perf/` holds programs timed under Valgrind, optimized and plain, and compared
-with main's numbers on the `perf-log` branch. Linux only; see
+with main's numbers on the `perf-log` branch. The compiler is timed the same
+way while it compiles one of them. Linux only; see
 [`perf/README.md`](perf/README.md). `just promote-perf` rewrites
 `perf/golden/` for a new program or one whose output moved on purpose.
 
