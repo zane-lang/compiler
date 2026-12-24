@@ -256,8 +256,9 @@ let bundled_name ~triple level =
 
 (* LLD, linked into the compiler (lld_stubs.cpp): the linker its first
    argument names run on the rest, and its exit code, whether it can run
-   again in this process, and what it wrote. *)
-external lld_link : string array -> int * bool * string = "zane_lld_link"
+   again in this process, and what it wrote. `ld64.lld` reads each path of
+   the second argument as the text beside it, not as the file on disk. *)
+external lld_link : string array -> (string * string) array -> int * bool * string = "zane_lld_link"
 
 (* Whether LLD may run again in this process: it may not once it has
    recovered from a crash. *)
@@ -592,15 +593,17 @@ let library_link triple =
 let system_libraries target =
   if windows target then [ "-lshell32"; "-Wl,--stack,8388608" ] else if darwin target then [ "-lm" ] else [ "-lm"; "-Wl,--as-needed"; "-ldl"; "-Wl,--no-as-needed" ]
 
-(* [command] run by the LLD in the compiler; what it wrote when it fails. *)
+(* [command] run by the LLD in the compiler, with the macOS SDK's stubs that
+   it rejects rewritten ([Sdk_stubs]); what it wrote when it fails. *)
 let lld_run command =
-  let code, again, text = lld_link (Array.of_list command) in
-  lld_usable := again;
-  if code = 0 then begin
-    prerr_string (Link_errors.without_system_version_warnings text);
-    Ok ()
-  end
-  else Error text
+  let run command replaced =
+    let code, again, text = lld_link (Array.of_list command) (Array.of_list replaced) in
+    lld_usable := again;
+    if code = 0 then Ok text else Error text
+  in
+  Result.map
+    (fun text -> prerr_string (Link_errors.without_system_version_warnings text))
+    (Sdk_stubs.link ~usable:(fun () -> !lld_usable) run command)
 
 (* Whether to report how a build links: `ZANE_VERBOSE` is set. *)
 let verbose () = Switches.get Switches.verbose
@@ -621,7 +624,7 @@ let underscored triple =
    command LLD fails on where *cc* links is warned of: one kept by an
    earlier build may have gone stale, and is asked for again next build;
    one just asked for is not, so *cc* links from then on. When LLD fails
-   only because it cannot read the macOS SDK's stubs, the build notes that
+   only because it cannot read the macOS SDK's stubs, even rewritten, the build notes that
    in one line instead of repeating LLD's errors, and a command from the
    cache is marked so that *cc* links from then on; a command asked for
    with no cache, or one a toolchain bundles, is tried with LLD again on

@@ -101,11 +101,16 @@ library under `/usr/lib/` or `/System/Library/`, and keeps it for a
 library of the program's own.
 
 The macOS 27.2 SDK's stubs list the architecture `arm64e.x1`, which the
-LLVM in the compiler (21) does not know, so its LLD cannot read them. `zig
-cc` links instead, and the compiler notes that in one line and keeps
-linking with `zig cc` for that target and those flags
-([#419](https://github.com/zane-lang/compiler/issues/419)). LLVM 23 knows
-the architecture.
+LLVM in the compiler (21) does not know, so its LLD rejects them
+([#419](https://github.com/zane-lang/compiler/issues/419)). The compiler
+then links again and gives LLD those stubs with `arm64e.x1` written as
+`arm64e`, in memory (`lib/codegen/sdk_stubs.ml`); the SDK's files are not
+changed. The other architectures' symbols are the same either way, and no
+target the compiler builds for is `arm64e`. LLVM 23 knows the
+architecture, so an upgrade to it removes the need for this. If an SDK
+lists an unknown architecture that is not a variant of `arm64e`, `zig cc`
+links instead, and the compiler notes that in one line and keeps linking
+with `zig cc` for that target and those flags.
 
 ## The C math library
 

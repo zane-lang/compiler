@@ -562,6 +562,71 @@ exit 1
       Llvm.dispose_module m;
       Llvm.dispose_context ctx
 
+(* LLD links a macOS program with an SDK whose stubs list an architecture its
+   LLVM does not know, `arm64e.x1`, which the macOS 27.2 SDK's do: the stub
+   the program names re-exports one that re-exports another, as `libSystem`
+   does `/usr/lib/system`'s. An architecture that is no variant of `arm64e` is
+   still an error. *)
+let unknown_architecture_stubs () =
+  let module Build = Codegen__Build in
+  let module Sdk_stubs = Codegen__Sdk_stubs in
+  check "a variant of arm64e is read as arm64e, and nothing else is changed"
+    (Sdk_stubs.without_variants
+       "targets: [ arm64-macos, arm64e-macos, arm64e.x1-macos,\n  arm64e.x1-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1, arm64e.-b ]\n"
+    = "targets: [ arm64-macos, arm64e-macos, arm64e-macos,\n  arm64e-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1, arm64e.-b ]\n");
+  let directory = Filename.temp_dir "zane-stubs" "" in
+  Fun.protect ~finally:(fun () -> remove_tree directory) @@ fun () ->
+  let file name = List.fold_left Filename.concat directory (String.split_on_char '/' name) in
+  List.iter (fun d -> Sys.mkdir (file d) 0o755) [ "sdk"; "sdk/usr"; "sdk/usr/lib"; "sdk/usr/lib/system" ];
+  let stub ?(variant = "arm64e.x1") ?reexports ~symbol name =
+    let targets = Printf.sprintf "[ x86_64-macos, arm64-macos, arm64e-macos,\n    %s-macos, %s-maccatalyst ]" variant variant in
+    let reexported =
+      match reexports with
+      | Some library ->
+          Printf.sprintf "reexported-libraries:\n  - targets: %s\n    libraries: [ '/usr/lib/system/%s.dylib' ]\n" targets library
+      | None -> ""
+    in
+    write_all (file (Printf.sprintf "sdk/usr/lib/%s.tbd" name))
+      (Printf.sprintf
+         "--- !tapi-tbd\ntbd-version: 4\ntargets: %s\ninstall-name: '/usr/lib/%s.dylib'\ncurrent-version: 1\n%sexports:\n  \
+          - targets: %s\n    symbols: [ %s ]\n  - targets: [ %s-macos ]\n    symbols: [ _variant_only ]\n...\n"
+         targets name reexported targets symbol variant)
+  in
+  stub "libSystem.B" ~reexports:"libouter" ~symbol:"dyld_stub_binder";
+  stub "system/libouter" ~reexports:"libinner" ~symbol:"_outer";
+  stub "system/libinner" ~symbol:"_inner";
+  let obj = file "program.o" and output = file "program" in
+  let ctx = Llvm.create_context () in
+  let m = Llvm.create_module ctx "program" in
+  let ty = Llvm.function_type (Llvm.i32_type ctx) [||] in
+  let callee = Llvm.declare_function "inner" ty m in
+  let main = Llvm.define_function "main" ty m in
+  let b = Llvm.builder_at_end ctx (Llvm.entry_block main) in
+  ignore (Llvm.build_ret (Llvm.build_call ty callee [||] "" b) b);
+  (match Build.prepare ~target:"arm64-apple-macosx13.0.0" m with
+  | Ok (_, tm) -> Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm
+  | Error e -> check ("an object for macOS: " ^ e) false);
+  Llvm.dispose_module m;
+  Codegen__Contexts.dispose ctx;
+  let link () =
+    Build.lld_run
+      [
+        "ld64.lld"; "-arch"; "arm64"; "-platform_version"; "macos"; "13.0.0"; "27.2.0"; "-syslibroot"; file "sdk"; "-o";
+        output; obj; file "sdk/usr/lib/libSystem.B.tbd";
+      ]
+  in
+  let untouched = read_all (file "sdk/usr/lib/system/libinner.tbd") in
+  let linked = link () in
+  check
+    (Printf.sprintf "LLD links with stubs that list arm64e.x1%s" (match linked with Error e -> ": " ^ e | Ok () -> ""))
+    (linked = Ok () && Sys.file_exists output);
+  check "and the SDK's own files are left as they are"
+    (read_all (file "sdk/usr/lib/system/libinner.tbd") = untouched);
+  stub "system/libinner" ~variant:"future64" ~symbol:"_inner";
+  check "an architecture that is no variant of arm64e is still reported"
+    (match link () with Error text -> Codegen__Link_errors.holds "unknown architecture" text | Ok () -> false);
+  check "and LLD can run again" !Build.lld_usable
+
 (* An error LLD cannot go on from, such as a corrupt object's, ends the link
    and comes back to the build, which links through the C compiler then;
    it does not end the compiler. Last of the tests that run LLD, since LLD

@@ -827,8 +827,10 @@ compiler's own LLVM.
 A C compiler whose command LLD cannot run, because it prints none of those or
 does not name the program's files, links the program itself; that is kept in
 the cache too, so it is asked only once, and `ZANE_VERBOSE` makes each such
-build say why. When LLD cannot link with a command and the C compiler can,
-the build warns. A command kept by an earlier build may have gone stale, as
+build say why. When LLD rejects the macOS SDK's stubs for an architecture its
+LLVM does not know, it runs again with them rewritten
+([`platforms.md`](platforms.md), "Building for macOS needs no Apple SDK").
+When LLD cannot link with a command and the C compiler can, the build warns. A command kept by an earlier build may have gone stale, as
 when a libc update moves its start-up files, so it is forgotten and asked
 for again; one just asked for is not, so the C compiler links for that
 target and those flags until the kept answer is removed. A program neither
