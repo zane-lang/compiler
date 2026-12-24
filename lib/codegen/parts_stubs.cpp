@@ -1,5 +1,5 @@
-/* Experimental (docs/experiments/fast-run): a module emitted as many small
-   objects, each kept under a hash of what it is made from, so a build emits
+/* A module emitted as many small objects (docs/design/tiers.md tier-T13),
+   each kept under a hash of what it is made from, so a build emits
    again only the parts an edit changed, several at once.
 
    The module's definitions are dealt into parts by a hash of their names. A
@@ -27,6 +27,7 @@
 #include "llvm/Transforms/Utils/ValueMapper.h"
 
 #include <atomic>
+#include <numeric>
 #include <memory>
 #include <string>
 #include <thread>
@@ -184,12 +185,24 @@ extern "C" value zane_module_hash(value m) {
   CAMLreturn(caml_copy_string(toHex(hash, true).c_str()));
 }
 
+/* Marks the object at [path] as used now, since the oldest are removed first
+   (Cache.trim), and gives whether it is there. LLVM creates a missing file it
+   opens to append to, so the file is opened to write. */
+static bool mark_used(const std::string &path) {
+  int fd;
+  if (sys::fs::openFileForWrite(path, fd, sys::fs::CD_OpenExisting, sys::fs::OF_None)) return false;
+  bool marked = !sys::fs::setLastAccessAndModificationTime(fd, std::chrono::system_clock::now());
+  sys::fs::file_t file = sys::fs::convertFDToNativeFile(fd);
+  (void)sys::fs::closeFile(file);
+  return marked;
+}
+
 /* The objects of [m]'s definitions, which leave it, in at most [count]
    parts: [Ok] with each object's path in [dir], or [Error] with why. The
    answer is [Ok []] and [m] is unchanged when it holds something no part can
    take. [identity] tells one compiler's objects from another's. */
-extern "C" value zane_emit_parts(value m, value machine, value dir, value identity, value count) {
-  CAMLparam5(m, machine, dir, identity, count);
+extern "C" value zane_emit_parts(value m, value machine, value dirs, value identity, value count) {
+  CAMLparam5(m, machine, dirs, identity, count);
   CAMLlocal4(result, list, cell, text);
   Module *from = from_val<Module>(m);
   /* The bindings keep a target machine in a custom block. */
@@ -227,14 +240,13 @@ extern "C" value zane_emit_parts(value m, value machine, value dir, value identi
     else parts[i]->take(cast<GlobalVariable>(g));
   }
 
-  std::string key = String_val(identity);
+  std::string key = String_val(identity), kept = String_val(Field(dirs, 0)), own = String_val(Field(dirs, 1));
   for (StringRef s : {StringRef(tm->getTargetTriple().str()), tm->getTargetCPU(), tm->getTargetFeatureString()})
     key += "\n" + s.str();
   struct Job {
     SmallVector<char, 0> bitcode;
     std::string path, error;
   };
-  std::vector<std::string> paths;
   std::vector<Job> jobs;
   for (auto &p : parts) {
     if (!p) continue;
@@ -244,26 +256,26 @@ extern "C" value zane_emit_parts(value m, value machine, value dir, value identi
     SHA256 hash;
     hash.update(key);
     hash.update(ArrayRef<uint8_t>(reinterpret_cast<uint8_t *>(job.bitcode.data()), job.bitcode.size()));
-    job.path = std::string(String_val(dir)) + "/" + toHex(hash.final(), true) + ".o";
-    paths.push_back(job.path);
-    if (sys::fs::exists(job.path)) {
-      /* The oldest objects are removed first (Build.trim). */
-      int fd;
-      if (!sys::fs::openFileForWrite(job.path, fd, sys::fs::CD_OpenExisting, sys::fs::OF_Append)) {
-        (void)sys::fs::setLastAccessAndModificationTime(fd, std::chrono::system_clock::now());
-        sys::fs::file_t file = sys::fs::convertFDToNativeFile(fd);
-        (void)sys::fs::closeFile(file);
-      }
-    } else
-      jobs.push_back(std::move(job));
+    job.path = kept + "/" + toHex(hash.final(), true) + ".o";
+    jobs.push_back(std::move(job));
   }
   parts.clear();
 
-  std::sort(jobs.begin(), jobs.end(), [](const Job &a, const Job &b) { return a.bitcode.size() > b.bitcode.size(); });
+  /* The module is empty now, so a part that the cache does not hold after all,
+     as when it cannot be written or another build has trimmed it, goes to the
+     build's own directory. */
+  std::vector<size_t> order(jobs.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return jobs[a].bitcode.size() > jobs[b].bitcode.size(); });
   std::atomic<size_t> next{0};
   auto work = [&] {
-    for (size_t i; (i = next++) < jobs.size();)
-      jobs[i].error = emit(*tm, StringRef(jobs[i].bitcode.data(), jobs[i].bitcode.size()), jobs[i].path);
+    for (size_t i; (i = next++) < order.size();) {
+      Job &job = jobs[order[i]];
+      StringRef bitcode(job.bitcode.data(), job.bitcode.size());
+      if (mark_used(job.path) || (emit(*tm, bitcode, job.path).empty() && mark_used(job.path))) continue;
+      job.path = own + "/part" + std::to_string(order[i]) + ".o";
+      job.error = emit(*tm, bitcode, job.path);
+    }
   };
   std::vector<std::thread> workers;
   size_t threads = std::min<size_t>(jobs.size(), std::max(1u, std::thread::hardware_concurrency()));
@@ -274,8 +286,8 @@ extern "C" value zane_emit_parts(value m, value machine, value dir, value identi
     if (!job.error.empty()) CAMLreturn(answer(1, caml_copy_string(job.error.c_str())));
 
   list = Val_emptylist;
-  for (size_t i = paths.size(); i-- > 0;) {
-    text = caml_copy_string(paths[i].c_str());
+  for (size_t i = jobs.size(); i-- > 0;) {
+    text = caml_copy_string(jobs[i].path.c_str());
     cell = caml_alloc(2, 0);
     Store_field(cell, 0, text);
     Store_field(cell, 1, list);

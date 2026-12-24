@@ -710,6 +710,25 @@ which saves most of a small program's build time. A build with no cache director
 or with a C compiler that will not say its version, compiles the runtime every
 time.
 
+The cache directory also keeps what builds of the same packages would work out
+again:
+
+| Directory | Holds | Named by | Keeps |
+|---|---|---|---|
+| `values/parsed/` | the parsed tree of a source file | its path; the entry holds a hash of the text | 2048 |
+| `values/source/`, `values/package/`, `values/glue/` | what was read of a package's C, and its compiled glue ([`ffi.md`](ffi.md) ffi-F3) | what it was asked for; the entry holds the state of each file read | 2048 of each |
+| `parts/` | tier 0's object code ([`tiers.md`](tiers.md) tier-T13) | a hash of the code | 2048 |
+| `tier/` | tier-1 libraries ([`tiers.md`](tiers.md) tier-T10) | a hash of the module | 32 |
+
+Each build marks what it takes as used, and a build that adds an entry
+sometimes removes the ones past the number kept that were used longest ago
+(`Cache.trim`), but none under `values/` or `parts/` used in the last hour. An
+entry under `values/` is written with OCaml's `Marshal`, which records no type,
+so its name also covers the compiler that wrote it, and it starts with a hash of
+its own bytes, which is checked before the entry is read (`Cache.Values`). The
+language server takes files on disk from the same cache, and keeps no tree of a
+file open in the editor.
+
 The runtime is compiled with `-fzero-call-used-regs=skip`,
 `-fno-stack-protector`, `-fno-stack-clash-protection` and `-fno-wrapv`, and,
 on every target but Apple's, whose ABI keeps frame pointers,
@@ -849,7 +868,9 @@ cannot read is not bundled, and an optimized build with that release links
 the runtime's object instead. The loader a
 program names, `--dynamic-linker`, is a path on the machine the program runs
 on, and is not copied. A program's other objects, its dependencies', are put
-in after its own. A target is always named there, since a C compiler given
+in after its own. The command names no directory of this machine's own
+libraries, so a program that links a `system` library is linked with the command
+the C compiler gives, asked for and kept as for any other target. A target is always named there, since a C compiler given
 none compiles for the processor it runs on. A build for any other target, or
 with another C compiler or Zig, compiles its runtime and keeps it in the
 cache, and asks the C compiler for its linker command in the same way.
@@ -897,6 +918,8 @@ The binary takes the same `--package` flags as the semantic views:
 | `--library OUT` | builds a plugin package, a root without `main` that carries an export line or declares an exported lambda, into the dynamic library at the path `OUT`, whose extension the caller chooses, linked with the runtime compiled for one, offering its exports ([`ffi.md`](ffi.md) ffi-F20, ffi-F21) |
 | `--object OUT` | writes the object file `OUT` of the project's first package, with no runtime and no link, and, with `--no-root`, the object file `STEM.PATH.o` of each other package of the project ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside each object, under that object's own `STEM`, `STEM.c.hashes`, the file of its C modules' hashes when it has any, and `STEM.c.N.o`, the objects of its C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
 | `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) tier-T1, tier-T4, tier-T5) |
+| `--link-after FILE` | with `--build --tiered`, writes the packages reached and the program's write-backs to `FILE.reached` and `FILE` once the program is checked, and reads the objects to link from standard input, in place of `--link` ([`tiers.md`](tiers.md) tier-T14) |
+| `--inputs FILE` | with `--build --tiered --link-after`, lists the paths that decide what the build makes ([`tiers.md`](tiers.md) tier-T15) |
 | `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |
 | `--program-write-backs FILE` | with `--no-root` and `--cgt`, `--ll` or `--object`, lowers the library for the one program whose places `FILE` names, reading every other place plainly (§9, "Snapshots") |

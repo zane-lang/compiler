@@ -32,7 +32,7 @@ whether its switches still exist.
 | Experiment | Question | Outcome |
 |---|---|---|
 | [`cross-package-optimization/`](cross-package-optimization/README.md) | What optimized builds gain from a dependency's bodies | Kept: sep-C12 in [`separate-compilation.md`](../design/separate-compilation.md), opt-O10 in [`optimization.md`](../design/optimization.md) |
-| [`fast-run/`](fast-run/README.md) | How much of `zane run`'s time before the program starts can go | Prototype behind `ZANE_FAST_RUN=1`: about 5 s to 2 s after an edit, 20 ms with no change |
+| [`fast-run/`](fast-run/README.md) | How much of `zane run`'s time before the program starts can go | Kept: about 5 s became about 1 s after an edit, and 20 ms with no change; tier-T13 to tier-T16 in [`tiers.md`](../design/tiers.md), ffi-F3 in [`ffi.md`](../design/ffi.md) |
 | [`goose-comparison/`](goose-comparison/README.md) | Zane against Goose on allocation-heavy work | Finished; [`FINDINGS.md`](goose-comparison/FINDINGS.md) summarizes the memory model it ended with |
 | [`langarena-vs-goose/`](langarena-vs-goose/README.md) | How far below C LangArena's Zane port can go | Open-ended log; per-step results in `results/`, Goose runs in [`goose-progress.md`](langarena-vs-goose/goose-progress.md) |
 | [`lent-conversions/`](lent-conversions/README.md) | What lent conversions (lowering low-L11) gain a per-byte string loop | Kept |

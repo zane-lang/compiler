@@ -93,13 +93,14 @@ type t = {
      (docs/design/separate-compilation.md sep-C6, sep-C7, sep-C10). *)
   stamps : (string * string) list;
   link : string list;
-  (* Experimental (docs/experiments/fast-run): the file `--build` writes the
-     program's write-backs to once it is checked, after `FILE.reached`, the
-     packages it reaches (`--reached`). The objects it links are then read from standard input, a path on each line, so `zane` picks them
-     from that file while the build goes on. *)
+  (* The file `--build --tiered` writes the program's write-backs to once it
+     has checked the program, after `FILE.reached`, the packages the program
+     reaches. The build then reads the objects it links from standard input, a
+     path on each line, so `zane` picks them while the build goes on
+     (docs/design/tiers.md tier-T14). *)
   link_after : string option;
-  (* Experimental (docs/experiments/fast-run): the file `--build` lists the
-     files it read in, so `zane run` can find that none has changed. *)
+  (* The file `--build` lists the paths that decide its result in, so
+     `zane run` can find that none has changed (tier-T15). *)
   inputs : string option;
   c_hashes : string list;
   imports : (string * string * string) list;

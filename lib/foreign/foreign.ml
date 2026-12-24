@@ -67,7 +67,7 @@ type package = {
   flags : string list;
   maps : (string * string) list;
   cache : string option;
-  (* With [Kept] on, the headers, sources and archives the C was read from. *)
+  (* The headers, sources and archives the C was read from. *)
   read : string list;
 }
 
@@ -471,13 +471,19 @@ let compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~c
            read = [];
          })
 
+(* The paths a build looks at again to take what it kept of [p]'s C, compiled
+   with [flags] (Compile.watched): its headers and sources, and its archives. *)
+let watched ~flags (p : package) =
+  let archives = List.map (fun a -> a.path) p.archives in
+  Compile.watched ~flags (List.filter (fun f -> not (List.mem f archives)) p.read) |> Option.map (( @ ) archives)
+
 (* [compile_package_read], or what it gave an earlier build that read the
-   same files ([Kept]). An archive's members are read again only when
+   same files ([Cache.Values]). An archive's members are read again only when
    something needs their bytes. *)
 let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((dir, rows, sources) as package) =
   let read () = compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu package in
   let interface_headers = List.map (Source.Files.in_directory dir) (Settings.interface_headers dir) in
-  if not (Kept.on ()) || not (sources <> [] || interface_headers <> [] || List.exists (fun (r : Settings.row) -> r.setting = Settings.Archive) rows)
+  if not (sources <> [] || interface_headers <> [] || List.exists (fun (r : Settings.row) -> r.setting = Settings.Archive) rows)
   then read ()
   else
   let flags () =
@@ -502,7 +508,7 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((
       | Some (Ok members) -> members
       | Some (Error _) | None -> Diagnostic.bug (Printf.sprintf "the archive `%s` changed during the build" path))
   in
-  Kept.result ?cache ~kind:"package" ~key:(Compile.real dir, package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~files:(fun (p : package) -> p.read) (fun () ->
+  Cache.Values.from_files ?cache ~kind:"package" ~key:(Compile.real dir, package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~paths:(watched ~flags:(flags ())) (fun () ->
       Result.map (fun p -> without_members { p with read = files p }) (read ()))
   |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path }) p.archives })
 
@@ -861,7 +867,7 @@ let glue p (entries : Glue.entry list) =
       if p.read = [] then made ()
       else
         let bare = { p with sources = []; assembled = []; archives = []; interface = C_interface.empty; tables = [] } in
-        Kept.result ?cache:p.cache ~kind:"glue" ~key:(dir, bare, files) ~files:(fun _ -> p.read) made
+        Cache.Values.from_files ?cache:p.cache ~kind:"glue" ~key:(dir, bare, files) ~paths:(fun _ -> watched ~flags:p.flags p) made
 
 (* The glue [compiled] for instances that a build of [p]'s dependents
    makes, after [p]'s own object was built (docs/design/semantics.md

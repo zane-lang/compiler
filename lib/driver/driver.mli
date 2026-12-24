@@ -58,7 +58,7 @@ val url_archives :
 (** Semantics, which returns no tree when it finds a problem. *)
 val check : ?c:Foreign.package list -> Tst.Assembly.package list -> (Tst.Nodes.Program.t, failure) result
 
-(** Experimental (docs/experiments/fast-run): [check], except that some
+(** [Check], except that some
     analyses may still be running when it returns. The function beside the
     tree waits for them and gives the problems they found. The caller calls
     it before it reports anything about the program, runs a part of it, or
@@ -173,8 +173,9 @@ val offered :
   Codegen.c_package list ->
   (string list, failure) result
 
-(** Writes the files a build read, a path on each line, unless its result may
-    also depend on something else ([Optimize.read_outside]). *)
+(** Writes the paths that decide what a build made, a line for each, some of
+    them paths where no file is yet, unless something else decides it too
+    ([Optimize.read_outside], [Foreign.watched]). *)
 val list_inputs :
   Tst.Assembly.package list -> Foreign.package list -> link:string list -> output:string -> (unit, failure) result
 

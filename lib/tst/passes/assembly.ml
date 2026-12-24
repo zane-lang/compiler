@@ -323,7 +323,12 @@ let load_file ?(buffers = []) ~name ~given path =
             | [] -> Some (Sst.of_cst cst)
             | problems -> failing problems)
       in
-      match Cache.Values.slot ~kind:"parsed" ~slot:path ~input:(name, given, source) parsed with
+      (* An editor's buffer changes with each key, so its tree is not kept. *)
+      let kept =
+        if List.mem_assoc path buffers then parsed ()
+        else Cache.Values.slot ~kind:"parsed" ~slot:path ~input:(name, given, source) parsed
+      in
+      match kept with
       | Some sst -> Ok { path; source; sst }
       | None -> Error !failed)
 

@@ -5,10 +5,24 @@
 optimization. How much of that time can `zane` and `zanec` save without
 changing the code they generate?
 
-**Status.** A prototype on the branch `claude/brave-dirac-sgk07a` of
-`zane-lang/compiler` and of `zane-lang/zane`, measured against v0.69 and
-`zane` v0.27. `ZANE_FAST_RUN=1` turns it on in both programs. The kept type
-answers of step 3 are always on, because they change no output.
+**Status.** Finished, and now how `zane run` and `zane test` build. The switch
+`ZANE_FAST_RUN=1` that turned the prototype on no longer exists. This record and
+its scripts describe the prototype at commit `a13542f402` of `zane-lang/compiler` and
+`5cbf3c9` of `zane-lang/zane`, measured against v0.69 and `zane` v0.27. The
+design is in [`tiers.md`](../../design/tiers.md) tier-T13 to tier-T16, in
+[`ffi.md`](../../design/ffi.md) ffi-F3 and in [`lowering.md`](../../design/lowering.md)
+§7.
+
+What changed when the prototype became the default:
+
+- A header added where it would be read instead of one a build read is noticed,
+  and so is an edit that keeps a file's size and modification time.
+- A kept value holds a hash of its bytes, and the cache removes old values.
+- `zane` asks the compiler whether a package is a program and keeps the answer,
+  where the prototype looked for `main` in the text.
+- `zane test` also starts an unchanged program at once, and an unchanged program
+  shows its build's warnings again.
+- A path dependency's manifest is among the files `zane` compares.
 
 ## Setup
 

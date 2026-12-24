@@ -13,11 +13,10 @@ type result = {
   settle : unit -> Diagnostic.t list;
 }
 
-(* Experimental (docs/experiments/fast-run): runs each of [groups], which only
-   report problems, in a process of its own, and returns at once. The function
-   it returns waits for them and gives whether none reported a problem, as
-   [clean] finds in the process that ran it. [None] when the system cannot
-   fork. *)
+(* Runs each of [groups], which only report problems, in a process of its own,
+   and returns at once (docs/design/tiers.md tier-T16). The function it returns
+   waits for them and gives whether none reported a problem, as [clean] finds in
+   the process that ran it. [None] when the system cannot fork. *)
 let beside ~clean groups =
   let start run =
     match Unix.fork () with

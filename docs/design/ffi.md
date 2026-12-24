@@ -180,10 +180,20 @@ command, and the linked clang's full version, since that clang makes the
 module from them. The preprocessed text is what the
 compilation reads, and its line markers name the file each line came from,
 so the key changes with any header's contents, with which file an include
-resolves to, and with what `__FILE__` expands to. Each build preprocesses
-every source again, which costs a small part of compiling it, and a later
-build whose source preprocesses to the same text loads the bitcode
-instead. With no cache directory, every build compiles every source.
+resolves to, and with what `__FILE__` expands to. A later build whose source
+preprocesses to the same text loads the bitcode instead. With no cache directory, every build compiles every source.
+
+A build whose C files are all as an earlier build found them does not preprocess
+them either. The cache keeps what a build read of a package's C, of each source
+and of the glue (ffi-F8), each with the state of every file it was read from:
+its size, its modification and change times, and its inode. It also keeps that
+there was no file at each path where a header would be found instead of one
+that was read, in a directory searched earlier or beside the file that includes
+it, or where a file would answer a `__has_include` or `__has_embed`
+(`Compile.watched`). A later build takes the kept result only while each path is
+in that state. Nothing is kept of a package whose own C tests for a file it names
+by a macro, of a file modified while the build ran, or of a build that
+failed (`tests/tiers/kept_test.py`).
 
 Two directories differ between machines without changing the code: the
 package's own, wherever its checkout lies, and the cache directory, which

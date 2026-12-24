@@ -171,7 +171,7 @@ let include_dirs ?cache ~dir ~cc ~triple target =
     match cache with
     (* The cache keeps the answer under the file *cc* names, which for `zig cc`
        runs the program `ZIG` names when that is set. *)
-    | Some cache when Switches.get Switches.fast_run && Sys.getenv_opt "ZIG" = None ->
+    | Some cache when Sys.getenv_opt "ZIG" = None ->
         Option.value ~default:"" (Cache.identity ~cache cc dir)
     | _ -> snd (run ~dir cc [ "--version" ])
   in

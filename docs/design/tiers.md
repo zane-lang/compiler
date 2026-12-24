@@ -8,9 +8,9 @@ An unoptimized build is made in a fraction of the time an optimized one
 takes, and runs several times slower ([`optimization.md`](optimization.md)
 opt-O12). Which of the two gives a program's result sooner depends on how long
 the program runs, which no build can know. A tiered build does not choose. It
-makes both at once, starts the program as soon as the fast build, **tier 0**,
-is linked, and moves each of its functions to the optimized build, **tier
-1**, once that is built. A program that ends before tier 1 is ready has lost
+starts the program as soon as the fast build, **tier 0**, is linked, and moves
+each of its functions to the optimized build, **tier 1**, once that is
+built. A program that ends before tier 1 is ready has lost
 nothing to the optimizer, and one that runs longer finishes on optimized
 code.
 
@@ -19,9 +19,11 @@ code.
 ## 1. The two builds
 
 **tier-T1. `--build OUT --tiered` makes tier 0, and `--tier-up OUT` makes tier
-1.** Both take the packages and flags a plain build takes, and the caller
-runs them at once, as two processes: tier 0 is linked and started while tier
-1 still compiles. Tier 0 is an executable; tier 1 is a shared library
+1.** Both take the packages and flags a plain build takes, and each is a
+process of its own, so tier 0 runs while tier 1 still compiles. A caller may
+start the two at once. `zane` starts tier 1 when tier 0 is linked, so that the
+two builds do not compete for the processor: the program starts sooner, and
+moves to optimized code later (§5). Tier 0 is an executable; tier 1 is a shared library
 (`.so`, `.dylib` or `.dll` by target). Neither takes `--optimize`, and tier 1
 takes no `--link`, since it links nothing of the program's (tier-T4).
 
@@ -197,8 +199,8 @@ marked calls make, in order, and writes them to `FILE`, one decimal number
 of nanoseconds a line, through a file it creates afresh beside `FILE` and a rename, once every
 marked call is evaluated, even when one fails. Tier 1 gives its marked
 calls those readings in the same order (`Driver.comptime`), so both tiers
-fold the same values and emit the same module (tier-T3). Since the CLI builds
-tier 1 while it builds tier 0, tier 1 waits for `FILE` at its first reading,
+fold the same values and emit the same module (tier-T3). Since a caller may
+build the two at once, tier 1 waits for `FILE` at its first reading,
 and a program whose marked calls read no clock never waits. A tier 0
 that fails before its marked calls run fails the same way in tier 1, which
 then never waits, so only a tier 0 that dies mid-build leaves tier 1
@@ -210,18 +212,70 @@ the build machine's clock itself, so the two tiers can fold different
 values; where they do, the fingerprints differ and the runtime refuses
 tier 1. The flag is refused on any other build.
 
+**tier-T13. Tier 0's object code is kept in parts.** For a Linux target, tier 0's
+module is dealt into 32 parts by a hash of each symbol's name, and each part
+becomes an object of its own, on a thread of its own
+(`lib/codegen/parts_stubs.cpp`). An object is kept in the cache directory under
+`parts/`, named by a hash of the part's bitcode, this compiler's file, the
+target and the processor, so a build takes from the cache each part an edit left
+alone, and an object made from other code is never taken. A symbol only the
+module saw becomes a hidden one, with a suffix no other object's symbols have. A
+constant whose address means nothing, such as a string's bytes, is copied into
+each part that uses it, so its number in the whole module changes no other
+part. The cache keeps the 2048 parts used last, and every part used in the last
+hour, since another build may be about to link one. A part the cache cannot
+hold goes to the build's own directory. A module that holds an alias
+or a C name a plugin offers is emitted whole, as is one for any other target. Tier 0
+is linked with `ld.lld -O0`, which does not merge equal strings of different
+objects.
+
+**tier-T14. Tier 0 says which objects it needs before it needs them.** A
+dependency's object may be compiled for the places one program writes back into
+([`lowering.md`](lowering.md) §9, "Snapshots"), which only a check of the
+program finds. With `--link-after FILE` in place of `--link`, tier 0 writes the
+packages it reaches to `FILE.reached`, in `--reached`'s form, and then its
+write-backs to `FILE`, in `--write-backs`'s, once it has checked the program. It
+goes on lowering, and reads the paths of the objects to link from standard
+input, a line each, when it comes to link. So the caller picks the objects while
+tier 0 builds, and no other run of the compiler has to read the program first.
+`FILE` appears whole, after `FILE.reached`, so a caller waits for it alone. A build
+that writes `FILE` may still refuse the program (tier-T16).
+
+**tier-T15. A build lists what decides its result.** With `--inputs FILE`,
+`--build` writes a line to `FILE` for each path the program was made from: the
+compiler, the Zane sources, each `c.coda`, C source, header and archive, and
+the objects linked. It also lists each path where a header added later would be
+read in place of one the build read, or would answer a `__has_include`
+([`ffi.md`](ffi.md) ffi-F3), so a listed path may name no file. While every
+listed path stays as it is, the same build makes the same program, and
+`zane run` starts the program it has. The compiler writes no `FILE` when
+something else decides the result: a `comptime` evaluation called C or read the
+clock, or a C source tests for a file it names by a macro.
+
+**tier-T16. Tier 0 checks a program beside lowering it.** Some analyses at the
+end of the check, and the check of each generic body where it is declared, only
+report problems, and lowering reads nothing they write (`Semantics.beside`). A
+tier-0 build runs them in processes forked from it while it lowers the program.
+It waits for them before it evaluates a call marked `comptime` and before it
+writes the program. When one finds a problem, the compiler runs these analyses again
+itself and reports the problems as `--check` does, in the same order. An error in
+lowering is reported only once the analyses have found none, since it may follow
+from what they find. Windows has no `fork`, so the analyses run before lowering
+there, as they do in every other build.
+
 ---
 
 ## 5. How the CLI runs it
 
 `zane run` and `zane test` run each program the same way (zane
-`docs/design/cli.md` §2.4): they start `--tier-up` in the background, build
-tier 0, and run it with `ZANE_TIER_UP` naming tier 1's file beside it. The
-CLI must give both builds the same `--comptime-readings` file and remove it
-before it starts them (tier-T12). A tier-1 build still going when the program
-ends is stopped, and so is one still going when tier 0's build fails. A compiler
-release older than the first release with tiers builds the program
-unoptimized.
+`docs/design/cli.md` §2.4). When nothing the last build listed has changed
+(tier-T15), they start the program it made. Otherwise they build tier 0, pick
+the dependencies' objects while it builds (tier-T14), and run it with
+`ZANE_TIER_UP` naming tier 1's file beside it, while `--tier-up` runs in the
+background. The CLI must give both builds the same `--comptime-readings` file
+and remove it before it starts them (tier-T12). A tier-1 build still going when
+the program ends is stopped. A compiler release without `--link-after` is
+refused, with the advice to update it.
 
 ---
 
@@ -230,6 +284,7 @@ unoptimized.
 `tests/codegen/` builds every fixture tiered too, runs it with tier 1 loaded
 before `main` (tier-T8), and holds it to the golden file the plain and optimized
 builds are held to. `tests/tiers/` runs a program that moves to tier 1 while
-it runs, the libraries the runtime must refuse, and a tier 1 that replays
-tier 0's clock readings. `tests/perf/` measures a
+it runs, the libraries the runtime must refuse, a tier 1 that replays
+tier 0's clock readings, and what a build keeps for the next one
+(`kept_test.py`). `tests/perf/` measures a
 third build of each program, `tiered`, run as tier-T8 runs it.

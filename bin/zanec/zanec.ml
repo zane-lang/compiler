@@ -55,6 +55,7 @@ let print_usage () =
   prerr_endline "             [--root|--no-root] [--program-write-backs FILE] [--for-library] [--comptime-readings FILE]";
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
+  prerr_endline "             [--link-after FILE] [--inputs FILE]";
   prerr_endline "             [--fixed-region BYTES] [--spawned-fixed-region BYTES] [--pack-aggregates] [--no-memoize]";
   prerr_endline "             [--import PACKAGE:PATH=PACKAGE ...] [--build-argument ARGUMENT ...] [--archives DIR]";
   prerr_endline "             --package [[STAMP]PATH=]DIR [--package [[STAMP]PATH=]DIR ...]";
@@ -247,7 +248,7 @@ let run_packages build =
   | Check | Declarations | Typed | Cgt | Ir | Build _ | Library _ | Object _ | Tier_up _ | Write_backs _ -> (
       let* packages = assembled () in
       let* c = Driver.c_code ?target:build.target ?archives:build.archives packages in
-      let ahead = build.tiered && Switches.get Switches.fast_run in
+      let ahead = build.tiered in
       let* program, settle = Driver.check_ahead ~ahead ~c packages in
       (* What goes wrong before the check has settled may follow from a
          problem the check has yet to report, which stands instead. *)

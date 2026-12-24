@@ -167,7 +167,9 @@ same `--root`, `--package` and `--import` flags reaches, a line each, in the
 order of the `--package` flags. It fails when a reached package's import or
 export line names no package it is given, and `zane` then runs the build with
 every package, whose diagnostic names the packages the library has. It reads their Zane files alone, so `zane`
-runs it before any archive is there. `zane` then gives the build only those
+runs it before any archive is there. A tier-0 build writes the same list to
+`FILE.reached` itself ([`tiers.md`](tiers.md) tier-T14), so `zane run` runs
+`--reached` only when an archive may have to be downloaded. `zane` then gives the build only those
 packages, compiles for each dependency only those of its packages, and
 downloads only their archives ([`ffi.md`](ffi.md) ffi-F4).
 

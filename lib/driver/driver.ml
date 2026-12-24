@@ -359,20 +359,23 @@ let write_backs packages program ~output =
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
-(* Writes to [output] the path of each file the build of [packages] read, a
-   line for each: their sources, their C [c] with its headers and archives, the
-   objects in [link] and this compiler. The file is not written when a
-   `comptime` evaluation called C or read the clock, since no file shows
-   whether that would give the same result again. *)
+(* Writes to [output] the paths that decide what the build of [packages] made,
+   a line for each: their sources, their C [c] with its headers and archives, the
+   paths where a header added since would be read (Foreign.watched), the objects
+   in [link] and this compiler. The file is not written when these do not
+   decide it: a `comptime` evaluation called C or read the clock, or a C source
+   tests for a file no build can name. *)
 let list_inputs packages (c : Foreign.package list) ~link ~output =
-  if Optimize.read_outside () then Ok ()
+  let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
+  let foreign (f : Foreign.package) =
+    let coda = Source.Files.in_directory f.dir Foreign.Settings.file_name in
+    let settings = if Sys.file_exists coda then [ coda ] else [] in
+    if f.read = [] then Some settings else Option.map (( @ ) settings) (Foreign.watched ~flags:f.flags f)
+  in
+  let foreign = List.map foreign c in
+  if Optimize.read_outside () || List.mem None foreign then Ok ()
   else
-    let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
-    let foreign (f : Foreign.package) =
-      let coda = Source.Files.in_directory f.dir Foreign.Settings.file_name in
-      (if Sys.file_exists coda then [ coda ] else []) @ f.read
-    in
-    let files = (Sys.executable_name :: link) @ sources @ List.concat_map foreign c in
+    let files = (Sys.executable_name :: link) @ sources @ List.concat_map (Option.value ~default:[]) foreign in
     let text = String.concat "" (List.map (fun f -> f ^ "\n") (List.sort_uniq compare files)) in
     match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
     | Ok () -> Ok ()

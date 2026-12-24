@@ -187,10 +187,6 @@ let runtime_objects =
     ~about:"the directory of runtimes made beforehand, for a compiler that is not a release's"
     ~default:"a release's own; none otherwise"
 
-let fast_run =
-  off_unless_one "ZANE_FAST_RUN" ~home:(Experiment "fast-run")
-    ~about:"what was read of C is kept with the files it was made from (Foreign.Kept)"
-
 let cache_dir =
   text "ZANE_CACHE_DIR" ~home:Tooling
     ~about:"the directory that keeps compiled files between builds"

@@ -403,6 +403,70 @@ let mentions word text =
   let rec from i = i + n <= m && (String.sub text i n = word || from (i + 1)) in
   from 0
 
+(* The files [text], C source, tests for with `__has_include` or
+   `__has_embed`, or [None] when it names one by a macro. *)
+let tested_for text =
+  let blank c = c = ' ' || c = '\t' in
+  let rec skip i = if i < String.length text && blank text.[i] then skip (i + 1) else i in
+  let char i = if i < String.length text then text.[i] else '\000' in
+  let named i =
+    let closing = match char i with '"' -> Some '"' | '<' -> Some '>' | _ -> None in
+    Option.bind closing (fun c -> Option.map (fun j -> String.sub text (i + 1) (j - i - 1)) (String.index_from_opt text (i + 1) c))
+  in
+  let word i w = i + String.length w <= String.length text && String.sub text i (String.length w) = w in
+  let rec from i found =
+    match String.index_from_opt text i '_' with
+    | None -> Some found
+    | Some i -> (
+        match List.find_opt (word i) [ "__has_include_next"; "__has_include"; "__has_embed" ] with
+        | None -> from (i + 1) found
+        | Some w ->
+            let after = skip (i + String.length w) in
+            (* Without an argument the word is itself tested for, as in
+               `#ifdef __has_include`. *)
+            if char after <> '(' then from after found
+            else Option.bind (named (skip (after + 1))) (fun name -> from after (name :: found)))
+  in
+  from 0 []
+
+(* The paths a build looks at again to take what it kept of C that read
+   [files] under [flags]: each file, and each path where a file added since
+   would be found in its place or by a test for it ([tested_for]), since a
+   directory the front end searches, or that holds a file with a quoted
+   `#include`, comes first. [texts] are sources of the package read beside
+   [files]. [None] when one of the package's own files tests for a file it
+   names by a macro. *)
+let watched ?(texts = []) ~flags files =
+  let rec searched = function
+    | "-I" :: d :: rest -> (d, true) :: searched rest
+    | ("-isystem" | "-iframework" | "-resource-dir") :: d :: rest -> (d, false) :: searched rest
+    | _ :: rest -> searched rest
+    | [] -> []
+  in
+  let searched = List.map (fun (d, own) -> (real d, own)) (searched flags) in
+  let under dir file =
+    let n = String.length dir in
+    String.starts_with ~prefix:dir file && String.length file > n && (file.[n] = '/' || (Sys.win32 && file.[n] = '\\'))
+  in
+  let files = List.filter (fun f -> not (String.starts_with ~prefix:"<" f)) files in
+  let own = List.filter (fun f -> not (List.exists (fun (d, own) -> (not own) && under d f) searched)) files in
+  let tests = List.map (fun f -> Option.bind (Cache.read f) tested_for) own @ List.map tested_for texts in
+  if List.mem None tests then None
+  else
+    let dirs = List.sort_uniq String.compare (List.map fst searched @ List.map Filename.dirname own) in
+    let names =
+      List.concat_map
+        (fun f ->
+          List.filter_map
+            (fun d ->
+              if under d f then Some (String.sub f (String.length d + 1) (String.length f - String.length d - 1)) else None)
+            dirs)
+        files
+      @ List.concat_map (Option.value ~default:[]) tests
+      |> List.sort_uniq String.compare
+    in
+    Some (files @ List.concat_map (fun d -> List.map (Filename.concat d) names) dirs)
+
 (* [path], a C source of the package in [dir], compiled with [flags], from
    the module cache under [cache] when it holds it. The key is the
    preprocessed text, which keeps neither a token's column nor the line of
@@ -460,8 +524,8 @@ let compile_source_read ?cache ~maps flags path =
           Ok { path; bitcode = compiled.output; key; includes; warnings = compiled.warnings }
         end
 
-(* [compile_source_read], or the module kept from an earlier build whose
-   source has the same text and whose headers are unchanged ([Kept]), so the
+(* [compile_source_read], or the module kept from an earlier build whose source
+   has the same text and which found the same headers ([Cache.Values]), so the
    source is not even preprocessed. *)
 let compile_source ?cache ~maps flags path =
   match Cache.read path with
@@ -474,7 +538,10 @@ let compile_source ?cache ~maps flags path =
          written to a new directory each time and includes its header by an
          absolute path, so that directory is left out. *)
       let directories = List.filter (fun (_, name) -> name <> "/zane/glue") maps in
-      Kept.result ?cache ~kind:"source" ~key:(mapped_args, directories, mapped_path maps path, text)
-        ~files:(fun (s : source) -> List.filter (fun f -> f <> main && f <> path && not (String.starts_with ~prefix:"<" f)) s.includes)
+      let paths (s : source) =
+        let headers = List.filter (fun f -> f <> main && f <> path) s.includes in
+        watched ~texts:[ text ] ~flags:("-I" :: Filename.dirname main :: flags) headers
+      in
+      Cache.Values.from_files ?cache ~kind:"source" ~key:(mapped_args, directories, mapped_path maps path, text) ~paths
         (fun () -> compile_source_read ?cache ~maps flags path)
       |> Result.map (fun s -> { s with path; includes = List.sort_uniq compare (main :: s.includes) })
