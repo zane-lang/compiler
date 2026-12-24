@@ -1,14 +1,18 @@
 (* The macOS SDK's text stubs (`.tbd`), read by an LLD whose LLVM does not
    know every architecture they list. The macOS 27.2 SDK's list `arm64e.x1`,
    which LLVM 21 does not know, and LLD rejects each such stub whole (#419).
-   [link] gives LLD those stubs with `arm64e.x1` written as `arm64e`.
+   [link] gives LLD those stubs with `arm64e.x1` written as `arm64_32`.
    LLVM 23 knows `arm64e.x1`, so this module can go once the compiler links
    an LLVM that new. *)
 
 (* [text], a stub's, with each target of a variant of `arm64e`, such as
-   `arm64e.x1-macos`, written as `arm64e`'s own, `arm64e-macos`. LLD counts
-   a target the stub then lists twice once. Only the values of `targets` and
-   `target` change, so a symbol keeps its name whatever that is. *)
+   `arm64e.x1-macos`, written as `arm64_32`'s, `arm64_32-macos`. LLD gives a
+   program for `arm64` the symbols of `arm64e` too, so a variant written as
+   `arm64e` would let the program link with a symbol its processor's library
+   lacks. `arm64_32` is another processor type to LLD, and the compiler
+   refuses it as a target for its 4-byte pointers. Only the values of
+   `targets` and `target` change, so a symbol keeps its name whatever that
+   is. *)
 let without_variants text =
   let base = "arm64e" in
   let n = String.length text and width = String.length base in
@@ -20,6 +24,8 @@ let without_variants text =
   let in_targets i =
     match String.rindex_from_opt text i ':' with
     | None -> false
+    (* A key's colon ends its word; a quoted symbol's may not. *)
+    | Some colon when text.[colon + 1] <> ' ' && text.[colon + 1] <> '\n' -> false
     | Some colon ->
         let start = max 0 (colon - String.length "targets") in
         let key = String.sub text start (colon - start) in
@@ -41,7 +47,7 @@ let without_variants text =
         Buffer.add_substring out text i (a - i);
         match variant_at a with
         | Some stop ->
-            Buffer.add_string out base;
+            Buffer.add_string out "arm64_32";
             copy stop
         | None ->
             Buffer.add_char out 'a';
