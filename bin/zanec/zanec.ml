@@ -63,13 +63,26 @@ let print_usage () =
   prerr_endline "       zanec --rewrite STAMP INPUT OUTPUT";
   prerr_endline "       zanec --remap FROM TO INPUT OUTPUT";
   prerr_endline "       zanec --bundle-runtime DIR --target TRIPLE [--optimize]";
-  prerr_endline "       zanec --switches"
+  prerr_endline "       zanec --switches";
+  prerr_endline "       zanec @FILE"
 
 (* The name reported in parse errors travels with the text, so reading from
    standard input still produces a located message. *)
 let read = function
   | "-" -> ("<stdin>", In_channel.input_all In_channel.stdin)
   | path -> (path, read_file path)
+
+(* The arguments of the command. `zanec @FILE` takes them all from [FILE], each
+   ended by a NUL, for a build whose flags are longer than the system allows
+   a command to be: 32,767 characters on Windows. `@FILE` counts only as the
+   whole command, and no argument in the file is read as another one, so a value
+   that starts with `@` is always itself. *)
+let command_line () =
+  match List.tl (Array.to_list Sys.argv) with
+  | [ file ] when String.starts_with ~prefix:"@" file -> (
+      let path = String.sub file 1 (String.length file - 1) in
+      try Array.to_list (Arg.read_arg0 path) with Sys_error message -> raise (Usage (Some message)))
+  | arguments -> arguments
 
 let arguments () =
   let rec go stage rest =
@@ -85,7 +98,7 @@ let arguments () =
         File (stage, read source)
     | _ -> usage ()
   in
-  match List.tl (Array.to_list Sys.argv) with
+  match command_line () with
   | [ "--rewrite"; stamp; input; output ] when List.for_all is_value [ stamp; input; output ] ->
       Rewrite { stamp; input; output }
   | [ "--remap"; from; to_; input; output ]

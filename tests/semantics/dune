@@ -44,6 +44,49 @@
  (action
   (diff golden/assembly.relative.packages assembly.relative.packages.actual)))
 
+; `zanec @FILE` takes the command from a file, each argument ended by a NUL.
+; `response` is the build above given so, and prints the same packages. An
+; argument in the file names no other file, and a file that is missing is
+; reported.
+
+(rule
+ (deps (source_tree fixtures/assembly/accept))
+ (action
+  (progn
+   (with-stdout-to
+    assembly.response.args
+    (echo
+     "--package\000fixtures/assembly/accept/app\000--package\000fixtures/assembly/accept/geometry\000"))
+   (with-stdout-to
+    assembly.response.packages.actual
+    (run %{exe:../../bin/zanec/zanec.exe} @assembly.response.args)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/assembly.accept.packages assembly.response.packages.actual)))
+
+(rule
+ (action
+  (progn
+   (with-stdout-to
+    nested.response.args
+    (echo "@assembly.response.args\000"))
+   (with-stderr-to
+    response.reject.err.actual
+    (progn
+     (with-accepted-exit-codes
+      2
+      (run %{exe:../../bin/zanec/zanec.exe} @nested.response.args))
+     (with-accepted-exit-codes
+      2
+      (run %{exe:../../bin/zanec/zanec.exe} @missing.response.args)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/response.reject.err response.reject.err.actual)))
+
 (rule
  (deps (source_tree fixtures/assembly))
  (action
