@@ -212,9 +212,12 @@ let sources = List.concat_map (fun (name, text) -> [ name; text ]) runtime_files
 
 (* The flags besides the target's that the runtime is compiled and the
    program linked with, optimizing or not; [library_level] gives a
-   dynamic library's. *)
+   dynamic library's. `zig cc` without optimization turns on the
+   undefined-behaviour sanitizer, so it is turned off for both: a link with
+   it builds Zig's runtime for the sanitizer, about 12 s with an empty Zig
+   cache, and a runtime compiled with it does not link without that. *)
 let level ~optimize =
-  [ (if optimize then "-O2" else "-O0"); "-pthread" ]
+  [ (if optimize then "-O2" else "-O0"); "-pthread"; "-fno-sanitize=undefined" ]
   @ (if Cgt.Ref32.frames () then [ "-DZANE_FRAME_REFS" ] else [])
   @ (if Cgt.Ref32.chunk_boxes () then [ "-DZANE_CHUNK_BOXES" ]
      else if Cgt.Ref32.image_boxes () then [ "-DZANE_IMAGE_BOXES" ]

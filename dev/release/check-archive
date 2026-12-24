@@ -50,6 +50,9 @@ test "$(find "$root/share/runtime" -maxdepth 1 -name '*.bc' -size +0 | wc -l)" -
 # A program's link and a plugin's dynamic library's for each target and
 # level, and an optimized shared library's for each target, tier 1's.
 test "$(find "$root/share/runtime/link" -maxdepth 1 -type f | wc -l)" -eq 30
+# No link takes Zig's runtime for the undefined-behaviour sanitizer, which
+# the first build on a machine would wait for Zig to build (Build.level).
+test -z "$(find "$root/share/runtime/link/files" -name '*ubsan*')"
 for optimization in plain optimized; do
 	# macOS's bash 3.2 takes an empty array for unset, so the flag goes in
 	# the positional parameters, which may be empty.

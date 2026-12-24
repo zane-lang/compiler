@@ -853,7 +853,11 @@ that names no target, so find one object and one command; a spelling LLVM
 normalizes apart, such as one naming another vendor, compiles its own.
 Packaging fills the directory with `zanec --bundle-runtime DIR --target
 TRIPLE [--optimize]`, for each target `dev/release/common.py` lists.
-It compiles the runtime as a build for that target would, then asks the C
+Every compile of the runtime and every link turns the undefined-behaviour
+sanitizer off (`Build.level`): `zig cc` turns it on in an unoptimized build, and
+the first such link on a machine then waits about 12 s for Zig to build the
+sanitizer's runtime.
+Packaging compiles the runtime as a build for that target would, then asks the C
 compiler for the command linking a program with it, through a program object
 defining only what the runtime takes from a program, and copies every file
 the command links besides the program's own into `link/files/`, named by its
