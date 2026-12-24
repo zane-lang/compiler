@@ -1,14 +1,14 @@
 (* The macOS SDK's text stubs (`.tbd`), read by an LLD whose LLVM does not
    know every architecture they list. The macOS 27.2 SDK's list `arm64e.x1`,
    which LLVM 21 does not know, and LLD rejects each such stub whole (#419).
-   [link] gives LLD those stubs with the architecture written as the one it
-   is a variant of. LLVM 23 knows `arm64e.x1`, so this module can go once
-   the compiler links an LLVM that new. *)
+   [link] gives LLD those stubs with `arm64e.x1` written as `arm64e`.
+   LLVM 23 knows `arm64e.x1`, so this module can go once the compiler links
+   an LLVM that new. *)
 
 (* [text], a stub's, with each target of a variant of `arm64e`, such as
-   `arm64e.x1-macos`, written as `arm64e`'s own, `arm64e-macos`. A target
-   the stub then lists twice counts once, and the other architectures'
-   symbols stay as they were. *)
+   `arm64e.x1-macos`, written as `arm64e`'s own, `arm64e-macos`. LLD counts
+   a target the stub then lists twice once. Only the values of `targets` and
+   `target` change, so a symbol keeps its name whatever that is. *)
 let without_variants text =
   let base = "arm64e" in
   let n = String.length text and width = String.length base in
@@ -16,13 +16,22 @@ let without_variants text =
   let rec variant_end i =
     if i < n && (match text.[i] with 'a' .. 'z' | '0' .. '9' -> true | _ -> false) then variant_end (i + 1) else i
   in
+  (* Whether `targets` or `target` is the key before [i]. *)
+  let in_targets i =
+    match String.rindex_from_opt text i ':' with
+    | None -> false
+    | Some colon ->
+        let start = max 0 (colon - String.length "targets") in
+        let key = String.sub text start (colon - start) in
+        String.ends_with ~suffix:"targets" key || String.ends_with ~suffix:"target" key
+  in
   (* Where the `-` after the variant that starts at [i] is, if one does. *)
   let variant_at i =
     if (i > 0 && in_word text.[i - 1]) || i + width >= n || text.[i + width] <> '.' || String.sub text i width <> base
     then None
     else
       let stop = variant_end (i + width + 1) in
-      if stop > i + width + 1 && stop < n && text.[stop] = '-' then Some stop else None
+      if stop > i + width + 1 && stop < n && text.[stop] = '-' && in_targets i then Some stop else None
   in
   let out = Buffer.create n in
   let rec copy i =
@@ -62,8 +71,8 @@ let readable path =
       let rewritten = without_variants text in
       if rewritten = text then None else Some (path, rewritten)
 
-(* [command] run by [run], which is LLD given the files to read as another
-   text than the one on disk, each path with its text. When LLD rejects
+(* [command] run by [run], which is LLD given paths, each with the text
+   that LLD reads in place of the file on disk. When LLD rejects
    stubs that [readable] can rewrite, it runs again with those rewritten.
    LLD finds the stubs a stub re-exports only once it has read that stub, so
    this repeats until LLD rejects none that is not rewritten already. A run

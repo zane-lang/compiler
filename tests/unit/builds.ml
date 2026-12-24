@@ -572,8 +572,8 @@ let unknown_architecture_stubs () =
   let module Sdk_stubs = Codegen__Sdk_stubs in
   check "a variant of arm64e is read as arm64e, and nothing else is changed"
     (Sdk_stubs.without_variants
-       "targets: [ arm64-macos, arm64e-macos, arm64e.x1-macos,\n  arm64e.x1-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1, arm64e.-b ]\n"
-    = "targets: [ arm64-macos, arm64e-macos, arm64e-macos,\n  arm64e-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1, arm64e.-b ]\n");
+       "targets: [ arm64-macos, arm64e-macos, arm64e.x1-macos,\n  arm64e.x1-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1-a ]\nuuids:\n  - target: arm64e.x1-macos\n"
+    = "targets: [ arm64-macos, arm64e-macos, arm64e-macos,\n  arm64e-maccatalyst ]\nsymbols: [ _arm64e.x1-a, arm64e.x1-a ]\nuuids:\n  - target: arm64e-macos\n");
   let directory = Filename.temp_dir "zane-stubs" "" in
   Fun.protect ~finally:(fun () -> remove_tree directory) @@ fun () ->
   let file name = List.fold_left Filename.concat directory (String.split_on_char '/' name) in
