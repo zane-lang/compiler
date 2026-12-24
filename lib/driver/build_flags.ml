@@ -98,6 +98,9 @@ type t = {
      then read from standard input, a path on each line, so `zane` picks them
      from that file while the build goes on. *)
   link_after : string option;
+  (* Experimental (docs/experiments/fast-run): the file `--build` lists the
+     files it read in, so `zane run` can find that none has changed. *)
+  inputs : string option;
   c_hashes : string list;
   imports : (string * string * string) list;
   (* The size of each context's range of frames, which `zane` takes from the
@@ -219,6 +222,7 @@ let parse arguments =
           usage ()
         (* Tier 0 is made by `--build`, and neither tier takes `--optimize`:
            tier 1 does its own optimization (docs/design/tiers.md). *)
+        else if build.inputs <> None && build.link_after = None then usage ()
         else if build.link_after <> None && (build.link <> [] || not build.tiered) then usage ()
         else if build.tiered && ((match view with Build _ -> false | _ -> true) || build.optimize) then usage ()
         else if (match view with Tier_up _ -> true | _ -> false) && build.optimize then usage ()
@@ -294,6 +298,8 @@ let parse arguments =
         packages view { build with link = file :: build.link } rest
     | "--link-after" :: file :: rest when build.link_after = None && is_value file ->
         packages view { build with link_after = Some file } rest
+    | "--inputs" :: file :: rest when build.inputs = None && is_value file ->
+        packages view { build with inputs = Some file } rest
     | "--c-hashes" :: file :: rest when is_value file ->
         packages view { build with c_hashes = file :: build.c_hashes } rest
     | "--fixed-region" :: bytes :: rest when build.regions.fixed = None ->
@@ -330,6 +336,7 @@ let parse arguments =
       stamps = [];
       link = [];
       link_after = None;
+      inputs = None;
       c_hashes = [];
       imports = [];
       regions = { fixed = None; spawned = None };
@@ -348,7 +355,7 @@ let parse arguments =
 (* Whether [flag], as the first argument, starts a package build. *)
 let starts = function
   | ( "--package" | "--root" | "--no-root" | "--target" | "--optimize" | "--build" | "--library" | "--object" | "--stamp"
-    | "--link" | "--link-after" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
+    | "--link" | "--link-after" | "--inputs" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
     | "--compile-commands" | "--url-archives" | "--reached" | "--root-kind" | "--archives" | "--write-backs" | "--program-write-backs" | "--for-library"
     | "--tiered" | "--tier-up" | "--comptime-readings"
     | "--decls" | "--tst" | "--cgt" | "--ll" ) -> true

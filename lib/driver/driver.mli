@@ -162,6 +162,11 @@ val offered :
   Codegen.c_package list ->
   (string list, failure) result
 
+(** Writes the files a build read, a path on each line, unless its result may
+    also depend on something else ([Optimize.read_outside]). *)
+val list_inputs :
+  Tst.Assembly.package list -> Foreign.package list -> link:string list -> output:string -> (unit, failure) result
+
 (** The handling of the monotonic-clock readings that a tiered build's
     `comptime` calls make (docs/design/tiers.md tier-T12): [Record file], for tier
     0, writes them to [file], in order, once every call is evaluated;

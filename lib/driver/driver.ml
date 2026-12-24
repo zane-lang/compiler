@@ -354,6 +354,25 @@ let write_backs packages program ~output =
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
+(* Writes to [output] the path of each file the build of [packages] read, a
+   line for each: their sources, their C [c] with its headers and archives, the
+   objects in [link] and this compiler. The file is not written when a
+   `comptime` evaluation called C or read the clock, since no file shows
+   whether that would give the same result again. *)
+let list_inputs packages (c : Foreign.package list) ~link ~output =
+  if Optimize.read_outside () then Ok ()
+  else
+    let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
+    let foreign (f : Foreign.package) =
+      let coda = Source.Files.in_directory f.dir Foreign.Settings.file_name in
+      (if Sys.file_exists coda then [ coda ] else []) @ f.read
+    in
+    let files = (Sys.executable_name :: link) @ sources @ List.concat_map foreign c in
+    let text = String.concat "" (List.map (fun f -> f ^ "\n") (List.sort_uniq compare files)) in
+    match write_replacing ~random:(Random.State.make_self_init ()) ~output text with
+    | Ok () -> Ok ()
+    | Error why -> fail [ Diagnostic.about_invocation ("cannot write the files the build read: " ^ why) ]
+
 let stamp = Assembly.stamp_of
 
 (* The stamp of the first of [packages], which the packages of one project

@@ -398,7 +398,12 @@ external build_clock : unit -> int64 = "zane_optimize_monotonic_ns"
 (* The build machine's monotonic clock, which a `comptime` run reads as the
    program reads its own (spec effects.md §5.6). A fold that is not marked
    stops at it, since only the running program reads its own time. *)
+(* Whether an evaluation in this process called C or read the clock, so that
+   its result may differ in a build of the same files. *)
+let read_outside = ref false
+
 let monotonic_ns run =
+  read_outside := true;
   match run.explicit with
   | None -> stop "an input, which only the running program has"
   | Some x -> (
@@ -792,6 +797,7 @@ let rec expr run fr (e : Expr.t) : v =
      laid out in C's memory as codegen lays them out (ffi-F18). *)
   | Expr.Foreign_call { thunk; args } ->
       let values = List.map (fun (a : Expr.t) -> (expr run fr a, a.Expr.ty)) args in
+      read_outside := true;
       foreign run thunk values e.Expr.ty
   | Expr.Binary { op; left; right } ->
       (* The left operand runs first. *)

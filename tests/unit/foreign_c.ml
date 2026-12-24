@@ -1108,6 +1108,7 @@ let own_hashes () =
         flags = [];
         maps = [];
         cache = None;
+        read = [];
       },
       {
         Codegen.prefix = "!" ^ id ^ "$%c$";

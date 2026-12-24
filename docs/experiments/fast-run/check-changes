@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# check-changes ZANE ZANEC VERSION STD
+#
+# Checks that `zane run` under ZANE_FAST_RUN=1 notices every kind of change.
+# It makes a project in a temporary directory, built by VERSION with the `std`
+# release STD (such as v0.69 v0.24), and changes one thing at a time: a source,
+# a header, a C file, a file added and removed, a build argument, the program's
+# arguments. After each change the output is compared with what the changed
+# project prints, and the program's file shows whether a build ran.
+set -uo pipefail
+(( $# == 4 )) || { sed -n '2,11p' "$0" >&2; exit 2; }
+zane=$1 version=$3 std=$4
+export ZANE_COMPILER=$2 ZANE_FAST_RUN=1
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+mkdir -p bin/app lib/text
+printf 'zane-version %s\nversion-pattern v*.+.++\n\ndeps [\n    key version from\n    std %s source\n]\n' "$version" "$std" >zane.coda
+[[ -n ${LOCK:-} ]] && cp "$LOCK" zane-lock.coda
+cat >bin/app/main.zn <<'Z'
+package app;
+
+import std.core$;
+import text$;
+
+@primitives$I32 number() foreign "number";
+
+Unit main(console Console, arguments Arguments) {
+	console!print(greeting());
+	console!print(String(Int(@primitives$I64(number()))));
+	args List[String] = arguments:arguments();
+	loop(args:size()) {
+		(i);
+		console!print(args[i]);
+	}
+	return Unit();
+}
+Z
+printf 'c [\n    setting  value     target\n    source   number.c  *\n]\n' >bin/app/c.coda
+printf '#pragma once\n#include <stdint.h>\n#define NUMBER 1\nint32_t number(void);\n' >bin/app/number.h
+printf '#include "number.h"\nint32_t number(void) { return NUMBER; }\n' >bin/app/number.c
+printf 'package text;\n\nimport std.core$;\n\nString greeting() => String("one");\n' >lib/text/text.zn
+failed=0
+# expect NAME built|kept OUTPUT ARGS...: runs the program and checks both.
+expect() {
+	local name=$1 how=$2 want=$3 before after got was=kept
+	shift 3
+	before=$(stat -c '%i %y' out/run/app 2>/dev/null)
+	got=$("$zane" run "$@" 2>&1 | tr '\n' ' ')
+	after=$(stat -c '%i %y' out/run/app 2>/dev/null)
+	[[ $before == "$after" ]] || was=built
+	if [[ $got == "$want" && $was == "$how" ]]; then
+		echo "ok    $name ($was)"
+	else
+		echo "FAIL  $name: wanted $how '$want', got $was '$got'"
+		failed=1
+	fi
+}
+# A build records no file changed after it started, so each change is given
+# time to lie before the next run.
+settle() { sleep 0.05; }
+settle; expect "first build" built "one 1 "
+expect "nothing changed" kept "one 1 "
+expect "program arguments" kept "one 1 a b " -- a b
+sed -i 's/"one"/"two"/' lib/text/text.zn; settle
+expect "library source" built "two 1 "
+expect "after the library source" kept "two 1 "
+sed -i 's/NUMBER 1/NUMBER 2/' bin/app/number.h; settle
+expect "C header" built "two 2 "
+sed -i 's/return NUMBER/return NUMBER + 5/' bin/app/number.c; settle
+expect "C source" built "two 7 "
+printf 'package text;\n\nimport std.core$;\n\nString other() => String("x");\n' >lib/text/other.zn; settle
+expect "file added" built "two 7 "
+rm lib/text/other.zn; settle
+expect "file removed" built "two 7 "
+expect "build argument" built "two 7 " --build-argument x
+expect "same build argument" kept "two 7 " --build-argument x
+expect "without the build argument" built "two 7 "
+touch lib/text/.text.zn.swp
+expect "an editor's hidden file" kept "two 7 "
+rm out/run/app
+expect "program removed" built "two 7 "
+cp lib/text/text.zn saved; sed -i 's/=> String("two")/=> 5/' lib/text/text.zn; settle
+if "$zane" run >broken.txt 2>&1; then echo "FAIL  a broken source built"; failed=1; else echo "ok    broken source fails"; fi
+if "$zane" run >broken2.txt 2>&1; then echo "FAIL  a broken source ran"; failed=1; else echo "ok    broken source fails again"; fi
+grep -q 'Error:' broken.txt && cmp -s broken.txt broken2.txt || { echo "FAIL  the errors differ or are missing"; failed=1; }
+cp saved lib/text/text.zn; settle
+expect "repaired source" built "two 7 "
+exit $failed

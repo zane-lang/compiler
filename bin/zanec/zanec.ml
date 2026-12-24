@@ -265,7 +265,10 @@ let run_packages build =
             | Some _ -> Ok (lazy (Driver.reached_objects packages (In_channel.input_lines In_channel.stdin)))
             | None -> Result.map (fun link -> lazy (Ok link)) (Driver.reached_objects packages build.link)
           in
-          generate ~plugin ~link packages c build program)
+          let* () = generate ~plugin ~link packages c build program in
+          match build.inputs with
+          | Some output -> Driver.list_inputs packages c ~link:(Result.value (Lazy.force link) ~default:[]) ~output
+          | None -> Ok ())
 
 (* The only place the binary exits: 0 when the run did what it was asked,
    1 when the compiler refused the program, 2 for a command it cannot run,

@@ -668,6 +668,10 @@ let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(librar
              (String.split_on_char '\000' text))
   in
   let plan =
+    (* Experimental (docs/experiments/fast-run): a bundled command names no
+       directory that holds this machine's own libraries, so a program that
+       links a `system` library is linked with the command *cc* gives. *)
+    let bundled = if Switches.get Switches.fast_run && libraries <> [] then None else bundled in
     match Option.bind bundled from_bundle with
     | Some command -> Lld { command; source = Bundled }
     | None -> link_command ?cache ~cc ~triple ~args ~obj ~runtime ~output dir

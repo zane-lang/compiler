@@ -67,6 +67,8 @@ type package = {
   flags : string list;
   maps : (string * string) list;
   cache : string option;
+  (* With [Kept] on, the headers, sources and archives the C was read from. *)
+  read : string list;
 }
 
 type failure = Compile.failure = { diagnostics : Diagnostic.t list; sources : Source.Files.t }
@@ -466,6 +468,7 @@ let compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~c
            flags;
            maps;
            cache;
+           read = [];
          })
 
 (* [compile_package_read], or what it gave an earlier build that read the
@@ -482,6 +485,7 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((
     fixed @ Compile.map_flags ~dir:headers.Compile.root maps @ [ "-Wall" ] @ Compile.package_flags dir rows
   in
   let files (p : package) =
+    (* The files each interface header reads, itself included. *)
     let of_header h =
       let text = Clang.preprocess (flags () @ [ "-x"; "c"; h ]) in
       Compile.included text.output
@@ -498,8 +502,8 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((
       | Some (Ok members) -> members
       | Some (Error _) | None -> Diagnostic.bug (Printf.sprintf "the archive `%s` changed during the build" path))
   in
-  Kept.result ?cache ~kind:"package" ~key:(package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~files (fun () ->
-      Result.map without_members (read ()))
+  Kept.result ?cache ~kind:"package" ~key:(package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) ~files:(fun (p : package) -> p.read) (fun () ->
+      Result.map (fun p -> without_members { p with read = files p }) (read ()))
   |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path }) p.archives })
 
 (* What the C compiler warned of in [p]'s own files: the `.c` and `.h`
@@ -556,6 +560,7 @@ let no_c ~triple (dir, rows, _) =
     flags = [];
     maps = [];
     cache = None;
+    read = [];
   }
 
 let has_c (dir, rows, sources) =
