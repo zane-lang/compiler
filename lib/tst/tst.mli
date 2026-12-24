@@ -77,7 +77,8 @@ module Semantics = Semantics
     resolves, and what it finds where a completion wrote [placeholder], in a
     recorder of its own; the result's [index] reads that record. With
     [ahead], the analyses that only report problems may still be running when
-    this returns, and the result's [settle] waits for them. *)
+    this returns: [diagnostics] may then be empty although they find a problem,
+    and the result's [settle] waits for them and gives every problem. *)
 val check :
   ?interfaces:(string * C_interface.t) list ->
   ?record:bool ->

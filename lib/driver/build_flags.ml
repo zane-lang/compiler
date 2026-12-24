@@ -99,7 +99,7 @@ type t = {
      path on each line, so `zane` picks them while the build goes on
      (docs/design/tiers.md tier-T14). *)
   link_after : string option;
-  (* The file `--build` lists the paths that decide its result in, so
+  (* The file `--build` lists the files its program was made from in, so
      `zane run` can find that none has changed (tier-T15). *)
   inputs : string option;
   c_hashes : string list;

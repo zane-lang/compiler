@@ -173,9 +173,9 @@ val offered :
   Codegen.c_package list ->
   (string list, failure) result
 
-(** Writes the paths that decide what a build made, a line for each, some of
-    them paths where no file is yet, unless something else decides it too
-    ([Optimize.read_outside], [Foreign.watched]). *)
+(** Writes the paths that a program was made from, a line for each, some of
+    them paths where no file is yet, unless the program also depends on what
+    [Optimize.read_outside] or [Foreign.watched] reports. *)
 val list_inputs :
   Tst.Assembly.package list -> Foreign.package list -> link:string list -> output:string -> (unit, failure) result
 

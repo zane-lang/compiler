@@ -159,7 +159,7 @@ let mark_used path = match Unix.utimes path 0. 0. with () -> true | exception Un
    never read. *)
 module Values = struct
   (* A file as a build found it, or [None] when there was none. The change
-     time tells an edit that kept the size and the modification time. *)
+     time shows an edit that kept the size and the modification time. *)
   type state = { size : int; modified : float; changed : float; inode : int }
 
   let state path =
@@ -198,10 +198,10 @@ module Values = struct
     keep_string ~dir ~kept (Digest.string text ^ text);
     trim_sometimes dir kept_values
 
-  (* The value [make ()] gives for [slot] from [input], or the one an earlier
+  (* The value [make ()] gives for [slot] from [input], or the value an earlier
      run kept for [slot] when it was made from the same [input]. A slot holds
-     one value, so a new [input] replaces it. [make] gives [None] for what is
-     not to be kept. *)
+     one value, so a new [input] replaces it. [make] gives [None] when
+     nothing is to be kept. *)
   let slot ?(cache = dir ()) ~kind ~slot ~input make =
     match cache with
     | None -> make ()
@@ -223,11 +223,12 @@ module Values = struct
     let grain = if Float.is_integer s.modified then 2. else 0.01 in
     Float.max s.modified s.changed < started -. grain
 
-  (* The result of [make ()] for [key], or the one an earlier run kept when
+  (* The result of [make ()] for [key], or the result an earlier run kept when
      every path [paths] gave of it is as it was then: the same file, or still
-     no file. An [Error] is not kept, nor a result [paths] gives [None] of, nor
-     one made from a file modified since [make] started, which may have changed
-     after it was read. *)
+     no file. [paths] gives the files [make] read and the other paths it depends
+     on. An [Error] is not kept, nor a result [paths] gives [None] of, nor one
+     made from a file modified since [make] started, which may have changed
+     after it was read, or from a file that is gone. *)
   let from_files ?cache ~kind ~key ~paths make =
     match cache with
     | None -> make ()
@@ -243,10 +244,11 @@ module Values = struct
             | Error _ -> ()
             | Ok value ->
                 Option.iter
-                  (fun paths ->
-                    let states = List.map (fun p -> (p, state p)) (List.sort_uniq String.compare paths) in
+                  (fun (files, others) ->
+                    let states = List.map (fun p -> (p, state p)) (List.sort_uniq String.compare (files @ others)) in
                     let settled = function _, None -> true | _, Some s -> settled ~started s in
-                    if List.for_all settled states then write_value kept ~evidence:states value)
+                    let gone = List.exists (fun f -> List.assoc f states = None) (List.sort_uniq String.compare files) in
+                    if (not gone) && List.for_all settled states then write_value kept ~evidence:states value)
                   (paths value));
             made)
 end

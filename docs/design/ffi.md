@@ -186,11 +186,15 @@ preprocesses to the same text loads the bitcode instead. With no cache directory
 A build whose C files are all as an earlier build found them does not preprocess
 them either. The cache keeps what a build read of a package's C, of each source
 and of the glue (ffi-F8), each with the state of every file it was read from:
-its size, its modification and change times, and its inode. It also keeps that
+its size, its modification and change times, and its inode. Windows gives a file's
+creation time instead of a change time, so there an edit that keeps the size and
+the modification time goes unnoticed. It also keeps that
 there was no file at each path where a header would be found instead of one
 that was read, in a directory searched earlier or beside the file that includes
 it, or where a file would answer a `__has_include` or `__has_embed`
-(`Compile.watched`). A later build takes the kept result only while each path is
+(`Compile.watched`). The tests in a system or framework header are not among
+these, so a build does not notice an optional header added to the system. A later
+build takes the kept result only while each path is
 in that state. Nothing is kept of a package whose own C tests for a file it names
 by a macro, of a file modified while the build ran, or of a build that
 failed (`tests/tiers/kept_test.py`).

@@ -165,7 +165,8 @@ let search_variables = [ "CPATH"; "C_INCLUDE_PATH"; "SDKROOT" ]
    [dir] and kept in [cache] under the compiler's command, the file it
    runs, its version, the target, and [search_variables]. The file it runs
    is part of the key because a bare command such as `gcc` names whichever
-   one `PATH` finds first. *)
+   one `PATH` finds first, and so is the `zig` on `PATH`, which a `zig cc`
+   wrapper runs. *)
 let include_dirs ?cache ~dir ~cc ~triple target =
   let version =
     match cache with
@@ -175,6 +176,7 @@ let include_dirs ?cache ~dir ~cc ~triple target =
         Option.value ~default:"" (Cache.identity ~cache cc dir)
     | _ -> snd (run ~dir cc [ "--version" ])
   in
+  let zig = Marshal.to_string (Option.map (fun p -> (p, Cache.Values.state p)) (Cache.located "zig")) [] in
   let version = if String.trim version = "" then snd (run ~dir cc [ "/?" ]) else version in
   match kind_of ~name:cc version with
   | Msvc -> msvc_dirs ()
@@ -183,7 +185,7 @@ let include_dirs ?cache ~dir ~cc ~triple target =
         Digest.to_hex
           (Digest.string
              (String.concat "\000"
-                ([ "include-dirs"; cc; Option.value ~default:"" (Cache.located cc); version; triple ]
+                ([ "include-dirs"; cc; Option.value ~default:"" (Cache.located cc); zig; version; triple ]
                 @ List.map (fun v -> v ^ "=" ^ Option.value ~default:"" (Sys.getenv_opt v)) search_variables)))
       in
       let kept = Option.map (fun c -> Filename.concat (Filename.concat c "foreign/include-dirs") key) cache in

@@ -721,8 +721,8 @@ again:
 | `tier/` | tier-1 libraries ([`tiers.md`](tiers.md) tier-T10) | a hash of the module | 32 |
 
 Each build marks what it takes as used, and a build that adds an entry
-sometimes removes the ones past the number kept that were used longest ago
-(`Cache.trim`), but none under `values/` or `parts/` used in the last hour. An
+sometimes removes the entries used longest ago until the number kept is left
+(`Cache.trim`), but no entry under `values/` or `parts/` used in the last hour. An
 entry under `values/` is written with OCaml's `Marshal`, which records no type,
 so its name also covers the compiler that wrote it, and it starts with a hash of
 its own bytes, which is checked before the entry is read (`Cache.Values`). The
@@ -919,7 +919,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--object OUT` | writes the object file `OUT` of the project's first package, with no runtime and no link, and, with `--no-root`, the object file `STEM.PATH.o` of each other package of the project ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside each object, under that object's own `STEM`, `STEM.c.hashes`, the file of its C modules' hashes when it has any, and `STEM.c.N.o`, the objects of its C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
 | `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) tier-T1, tier-T4, tier-T5) |
 | `--link-after FILE` | with `--build --tiered`, writes the packages reached and the program's write-backs to `FILE.reached` and `FILE` once the program is checked, and reads the objects to link from standard input, in place of `--link` ([`tiers.md`](tiers.md) tier-T14) |
-| `--inputs FILE` | with `--build --tiered --link-after`, lists the paths that decide what the build makes ([`tiers.md`](tiers.md) tier-T15) |
+| `--inputs FILE` | with `--build --tiered --link-after`, lists every path the program was made from ([`tiers.md`](tiers.md) tier-T15) |
 | `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |
 | `--program-write-backs FILE` | with `--no-root` and `--cgt`, `--ll` or `--object`, lowers the library for the one program whose places `FILE` names, reading every other place plainly (§9, "Snapshots") |

@@ -475,11 +475,12 @@ let compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~c
    with [flags] (Compile.watched): its headers and sources, and its archives. *)
 let watched ~flags (p : package) =
   let archives = List.map (fun a -> a.path) p.archives in
-  Compile.watched ~flags (List.filter (fun f -> not (List.mem f archives)) p.read) |> Option.map (( @ ) archives)
+  Compile.watched ~flags (List.filter (fun f -> not (List.mem f archives)) p.read)
+  |> Option.map (fun (files, others) -> (archives @ files, others))
 
 (* [compile_package_read], or what it gave an earlier build that read the
    same files ([Cache.Values]). An archive's members are read again only when
-   something needs their bytes. *)
+   a link needs their bytes. *)
 let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((dir, rows, sources) as package) =
   let read () = compile_package_read ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu package in
   let interface_headers = List.map (Source.Files.in_directory dir) (Settings.interface_headers dir) in
@@ -502,16 +503,17 @@ let compile_package ?cache ?archives ~frameworks ~fixed ~headers ~triple ~cpu ((
       |> List.filter (fun f -> not (String.starts_with ~prefix:"<" f))
     in
     let without_members (p : package) = { p with archives = List.map (fun a -> { a with members = Lazy.from_val [] }) p.archives } in
-    let members path =
+    let members path digest =
+      let unchanged bytes = Digest.to_hex (Digest.string bytes) = digest in
       lazy
-        (match Option.map Objects.members (Cache.read path) with
+        (match Option.map Objects.members (Option.bind (Cache.read path) (fun b -> if unchanged b then Some b else None)) with
         | Some (Ok members) -> members
         | Some (Error _) | None -> Diagnostic.bug (Printf.sprintf "the archive `%s` changed during the build" path))
     in
     let key = (Compile.real dir, package, interface_headers, archives, frameworks, fixed, headers, triple, cpu) in
     Cache.Values.from_files ?cache ~kind:"package" ~key ~paths:(watched ~flags:(flags ())) (fun () ->
         Result.map (fun p -> without_members { p with read = files p }) (read ()))
-    |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path }) p.archives })
+    |> Result.map (fun (p : package) -> { p with archives = List.map (fun a -> { a with members = members a.path a.digest }) p.archives })
 
 (* What the C compiler warned of in [p]'s own files: the `.c` and `.h`
    files directly in its directory, which its author wrote, and not a

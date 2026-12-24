@@ -167,6 +167,6 @@ date, or when a file cites a label no note defines.
 - **tier-T11** A shared library is linked as a program is.
 - **tier-T12** Tier 1 replays the clock readings of tier 0.
 - **tier-T13** Tier 0's object code is kept in parts.
-- **tier-T14** Tier 0 says which objects it needs before it needs them.
-- **tier-T15** A build lists what decides its result.
+- **tier-T14** The compiler reads the objects to link after it has checked the program.
+- **tier-T15** A build lists the files its program was made from.
 - **tier-T16** Tier 0 checks a program beside lowering it.

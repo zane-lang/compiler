@@ -359,21 +359,29 @@ let write_backs packages program ~output =
       | Ok () -> Ok ()
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
-(* Writes to [output] the paths that decide what the build of [packages] made,
-   a line for each: their sources, their C [c] with its headers and archives, the
+(* Writes to [output] the paths that the program in [packages] was made from, a
+   line for each: the Zane sources, the C [c] with its headers and archives, the
    paths where a header added since would be read (Foreign.watched), the objects
-   in [link] and this compiler. The file is not written when these do not
-   decide it: a `comptime` evaluation called C or read the clock, or a C source
-   tests for a file no build can name. *)
+   in [link] and this compiler. [output] is removed instead when the program also
+   depends on the C a `comptime` evaluation called or the clock it read, or when
+   a C source tests for a file no build can name, or a file read is gone. *)
 let list_inputs packages (c : Foreign.package list) ~link ~output =
   let sources = List.concat_map (fun (p : Assembly.package) -> List.map (fun (f : Assembly.file) -> f.path) p.files) packages in
   let foreign (f : Foreign.package) =
+    let ( let* ) = Option.bind in
     let coda = Source.Files.in_directory f.dir Foreign.Settings.file_name in
     let settings = if Sys.file_exists coda then [ coda ] else [] in
-    if f.read = [] then Some settings else Option.map (( @ ) settings) (Foreign.watched ~flags:f.flags f)
+    if f.read = [] then Some settings
+    else
+      let* files, others = Foreign.watched ~flags:f.flags f in
+      if List.for_all Sys.file_exists files then Some (settings @ files @ others) else None
   in
   let foreign = List.map foreign c in
-  if Optimize.read_outside () || List.mem None foreign then Ok ()
+  if Optimize.read_outside () || List.mem None foreign then begin
+    (* A list an earlier build wrote is not this program's. *)
+    (try Sys.remove output with Sys_error _ -> ());
+    Ok ()
+  end
   else
     let files = (Sys.executable_name :: link) @ sources @ List.concat_map (Option.value ~default:[]) foreign in
     let text = String.concat "" (List.map (fun f -> f ^ "\n") (List.sort_uniq compare files)) in

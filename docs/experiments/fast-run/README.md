@@ -6,8 +6,9 @@ optimization. How much of that time can `zane` and `zanec` save without
 changing the code they generate?
 
 **Status.** Finished, and now how `zane run` and `zane test` build. The switch
-`ZANE_FAST_RUN=1` that turned the prototype on no longer exists. This record and
-its scripts describe the prototype at commit `a13542f402` of `zane-lang/compiler` and
+`ZANE_FAST_RUN=1` that turned the prototype on no longer exists, and the scripts
+that compared the two ways to build are removed with it. This record describes the
+prototype at commit `a13542f402` of `zane-lang/compiler` and
 `5cbf3c9` of `zane-lang/zane`, measured against v0.69 and `zane` v0.27. The
 design is in [`tiers.md`](../../design/tiers.md) tier-T13 to tier-T16, in
 [`ffi.md`](../../design/ffi.md) ffi-F3 and in [`lowering.md`](../../design/lowering.md)
@@ -31,9 +32,7 @@ What changed when the prototype became the default:
   machine with no display, so a run measures the build alone.
 - The machine is a virtual machine with 4 cores of an Intel Xeon at 2.3 GHz.
   Runs vary by up to 20 %.
-- [`compare-run`](compare-run) alternates runs of a baseline and of the
-  prototype. [`check-changes`](check-changes) checks that `zane run` builds
-  again after each kind of change.
+- Runs of a baseline and of the prototype alternate, in two copies of the project.
 
 ## Result
 
@@ -111,8 +110,8 @@ types no longer changes at that point, so an answer stays right.
 
 **Design.** The link command that a toolchain bundles names no directory of this
 machine's libraries. For a program with a `system` library, the built-in LLD
-failed, `zig cc` linked instead, and each run printed a warning. The prototype
-asks `zig cc` for its command for such a program, and keeps that command.
+failed, `zig cc` linked instead, and each run printed a warning. For such a
+program, `zanec` now asks `zig cc` for its command, and keeps that command.
 
 **Result.** The warning is gone. The first build with a new set of objects asks
 once, which took about 700 ms.
@@ -124,7 +123,7 @@ records their sizes and modification times beside the program, with the
 entries of each source directory, the project's manifest and lock file, the
 compiler's path, the build arguments and the `ZANE_*` variables. The next
 `zane run` compares these, and starts the program without running the compiler
-when all are the same. It loads the tier-1 library the earlier run left, or
+when none has changed. It loads the tier-1 library the earlier run left, or
 builds it in the background when that run ended too early. `zanec` lists no
 files when a `comptime` evaluation called C or read the clock, so such a
 program is built on each run.
@@ -158,7 +157,7 @@ glue, with the files the package's C was read from.
 build, one after another. It now recognizes a program by its `main`, keeps each
 package's list of downloaded archives by the text of its `c.coda`, and reads the
 packages the build reaches from `FILE.reached`, which `--link-after FILE` writes.
-If it does not know a package's archives, it runs the commands as before. `zane`
+For a package with no kept list, `zane` runs the commands first. `zane`
 starts tier 1 once tier 0 is done, so the two do not compete for the processor.
 
 **Result.** The build starts about 20 ms after `zane` does, where it took 247 ms.
@@ -194,8 +193,8 @@ is cheap. What it could save is small, in milliseconds after step 9:
 | Check the instances of generic verbs | 19 | 11 |
 
 An edit to `tasks` itself would save at most these 74 ms, and an edit to `gui` at
-most 31 ms, before the cost of replaying what a check does besides building its
-tree: it requests instances, records which overload a generic body chose, and
+most 31 ms, before the cost of replaying a check's other work: the checker
+requests instances, records the overload chosen in each generic body, and
 numbers locals with counters that the whole program shares. A mistake in the replay
 would build a program from stale code. Lowering, at about 100 ms, has the same
 difficulty. The prototype therefore does not skip packages.
@@ -204,17 +203,18 @@ difficulty. The prototype therefore does not skip packages.
 
 Step 2 kept a compiled C source under its text and its path inside the package. Two
 packages with the same source text beside different headers shared one module, so
-the second program ran with the first one's header. The key now holds the package's
-directory. [`check-directories`](check-directories) builds such a pair, and
-[`check-refusals`](check-refusals), which found the fault, compares what the
-compiler reports for the packages of 241 test rules with the switch off and on.
-[`check-parts`](check-parts) compares the output of 140 test programs.
+the second program ran with the first program's header. The key now holds the package's
+directory. The fault was found by comparing what the compiler reports for the
+packages of 241 test rules with the switch off and on. The output of 140 test
+programs was compared the same way. `tests/tiers/kept_test.py` now builds such a
+pair of packages.
 
 ## Limits
 
-- A header added to a directory that is searched before the directory of a
-  header already read goes unnoticed by step 2. So does an edit that keeps a
-  file's size, modification time and inode.
+- The prototype did not notice a header added to a directory searched before the
+  directory of a header already read (step 2), or an edit that keeps a file's
+  size, modification time and inode. `zanec` now notices both, except such an edit
+  on Windows, which records no change time.
 - Step 5 does not record the system's shared libraries, or the toolchain's
   files other than `zanec`.
 - Everything here was measured and checked on Linux only.

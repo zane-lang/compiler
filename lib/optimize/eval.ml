@@ -403,10 +403,10 @@ external build_clock : unit -> int64 = "zane_optimize_monotonic_ns"
 let read_outside = ref false
 
 let monotonic_ns run =
-  read_outside := true;
   match run.explicit with
   | None -> stop "an input, which only the running program has"
   | Some x -> (
+      read_outside := true;
       x.reads <- x.reads + 1;
       match x.clock with
       | Live -> VInt (build_clock ())
@@ -797,7 +797,6 @@ let rec expr run fr (e : Expr.t) : v =
      laid out in C's memory as codegen lays them out (ffi-F18). *)
   | Expr.Foreign_call { thunk; args } ->
       let values = List.map (fun (a : Expr.t) -> (expr run fr a, a.Expr.ty)) args in
-      read_outside := true;
       foreign run thunk values e.Expr.ty
   | Expr.Binary { op; left; right } ->
       (* The left operand runs first. *)
@@ -1081,16 +1080,20 @@ and handle_thunk run thunk args = ignore (foreign run thunk (List.map (fun a -> 
 (* A call of the glue's [thunk]: one that reaches a capability is the
    running program's (ffi-F17), and any other runs the C it calls. *)
 and foreign run thunk args ret =
+  let call f =
+    read_outside := true;
+    C_cross.call run.prog.c (c_run run) f args ret
+  in
   match Hashtbl.find_opt run.prog.c.C_cross.thunks thunk with
   | None -> stop "a call into C with no thunk in the program"
   | Some f when f.Foreign.capability && f.Foreign.writes && Option.is_some run.explicit ->
       raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Calls_mut f.Foreign.c_function)))
   | Some f when f.Foreign.capability && Option.is_some run.explicit ->
       Option.iter (fun x -> x.reads <- x.reads + 1) run.explicit;
-      C_cross.call run.prog.c (c_run run) f args ret
+      call f
   | Some f when f.Foreign.capability ->
       stop "a call that reads or writes a capability, which only the running program makes"
-  | Some f -> C_cross.call run.prog.c (c_run run) f args ret
+  | Some f -> call f
 
 (* The run's C memory, made at its first call into C. A function value C
    calls is run here, by its adapter (ffi-F18). *)

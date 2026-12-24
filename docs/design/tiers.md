@@ -214,22 +214,22 @@ tier 1. The flag is refused on any other build.
 
 **tier-T13. Tier 0's object code is kept in parts.** For a Linux target, tier 0's
 module is dealt into 32 parts by a hash of each symbol's name, and each part
-becomes an object of its own, on a thread of its own
+becomes an object of its own, several at once on the machine's cores
 (`lib/codegen/parts_stubs.cpp`). An object is kept in the cache directory under
 `parts/`, named by a hash of the part's bitcode, this compiler's file, the
 target and the processor, so a build takes from the cache each part an edit left
 alone, and an object made from other code is never taken. A symbol only the
 module saw becomes a hidden one, with a suffix no other object's symbols have. A
-constant whose address means nothing, such as a string's bytes, is copied into
+constant whose address the program never compares, such as a string's bytes, is copied into
 each part that uses it, so its number in the whole module changes no other
 part. The cache keeps the 2048 parts used last, and every part used in the last
 hour, since another build may be about to link one. A part the cache cannot
 hold goes to the build's own directory. A module that holds an alias
 or a C name a plugin offers is emitted whole, as is one for any other target. Tier 0
-is linked with `ld.lld -O0`, which does not merge equal strings of different
-objects.
+is linked with `-O0` where the LLD built into `zanec` links it, which then does not
+merge equal strings of different objects.
 
-**tier-T14. Tier 0 says which objects it needs before it needs them.** A
+**tier-T14. The compiler reads the objects to link after it has checked the program.** A
 dependency's object may be compiled for the places one program writes back into
 ([`lowering.md`](lowering.md) §9, "Snapshots"), which only a check of the
 program finds. With `--link-after FILE` in place of `--link`, tier 0 writes the
@@ -241,7 +241,7 @@ tier 0 builds, and no other run of the compiler has to read the program first.
 `FILE` appears whole, after `FILE.reached`, so a caller waits for it alone. A build
 that writes `FILE` may still refuse the program (tier-T16).
 
-**tier-T15. A build lists what decides its result.** With `--inputs FILE`,
+**tier-T15. A build lists the files its program was made from.** With `--inputs FILE`,
 `--build` writes a line to `FILE` for each path the program was made from: the
 compiler, the Zane sources, each `c.coda`, C source, header and archive, and
 the objects linked. It also lists each path where a header added later would be
@@ -249,8 +249,8 @@ read in place of one the build read, or would answer a `__has_include`
 ([`ffi.md`](ffi.md) ffi-F3), so a listed path may name no file. While every
 listed path stays as it is, the same build makes the same program, and
 `zane run` starts the program it has. The compiler writes no `FILE` when
-something else decides the result: a `comptime` evaluation called C or read the
-clock, or a C source tests for a file it names by a macro.
+the program also depends on the C a `comptime` evaluation called or the clock it
+read, or when a C source tests for a file it names by a macro.
 
 **tier-T16. Tier 0 checks a program beside lowering it.** Some analyses at the
 end of the check, and the check of each generic body where it is declared, only
@@ -285,6 +285,6 @@ refused, with the advice to update it.
 before `main` (tier-T8), and holds it to the golden file the plain and optimized
 builds are held to. `tests/tiers/` runs a program that moves to tier 1 while
 it runs, the libraries the runtime must refuse, a tier 1 that replays
-tier 0's clock readings, and what a build keeps for the next one
+tier 0's clock readings, and the results a build keeps for later builds
 (`kept_test.py`). `tests/perf/` measures a
 third build of each program, `tiered`, run as tier-T8 runs it.

@@ -1446,8 +1446,10 @@ let emit_program ?cache ?tier ~offered ~triple tm m obj =
     Ok ()
   in
   let elf = List.mem "linux" (String.split_on_char '-' triple) in
+  (* A linker script cannot quote a path that holds a double quote. *)
+  let named = not (String.contains (Option.value ~default:"" cache ^ obj) '"') in
   match cache with
-  | Some cache when tier = Some Tiers.Tier0 && elf && offered = [] -> (
+  | Some cache when tier = Some Tiers.Tier0 && elf && offered = [] && named -> (
       let dir = Filename.concat cache "parts" in
       (* When [dir] cannot be made, each part goes beside [obj]. *)
       (try Cache.make_dirs dir with Sys_error _ | Unix.Unix_error _ -> ());

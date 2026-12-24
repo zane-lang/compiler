@@ -404,11 +404,21 @@ let mentions word text =
   from 0
 
 (* The files [text], C source, tests for with `__has_include` or
-   `__has_embed`, or [None] when it names one by a macro. *)
+   `__has_embed`, or [None] when it names one by a macro, or writes the test
+   in a form not read here, such as one split over lines. *)
 let tested_for text =
   let blank c = c = ' ' || c = '\t' in
-  let rec skip i = if i < String.length text && blank text.[i] then skip (i + 1) else i in
   let char i = if i < String.length text then text.[i] else '\000' in
+  (* Past blanks and comments, which the preprocessor takes for one blank. *)
+  let rec skip i =
+    if blank (char i) then skip (i + 1)
+    else if char i = '/' && char (i + 1) = '*' then closed (i + 2)
+    else i
+  and closed i =
+    match String.index_from_opt text (min i (String.length text)) '*' with
+    | None -> String.length text
+    | Some i -> if char (i + 1) = '/' then skip (i + 2) else closed (i + 1)
+  in
   let named i =
     let closing = match char i with '"' -> Some '"' | '<' -> Some '>' | _ -> None in
     Option.bind closing (fun c -> Option.map (fun j -> String.sub text (i + 1) (j - i - 1)) (String.index_from_opt text (i + 1) c))
@@ -424,13 +434,14 @@ let tested_for text =
             let after = skip (i + String.length w) in
             (* Without an argument the word is itself tested for, as in
                `#ifdef __has_include`. *)
-            if char after <> '(' then from after found
+            if char after = '\\' then None
+            else if char after <> '(' then from after found
             else Option.bind (named (skip (after + 1))) (fun name -> from after (name :: found)))
   in
   from 0 []
 
 (* The paths a build looks at again to take what it kept of C that read
-   [files] under [flags]: each file, and each path where a file added since
+   [files] under [flags]: the files, and beside them each path where a file added since
    would be found in its place or by a test for it ([tested_for]), since a
    directory the front end searches, or that holds a file with a quoted
    `#include`, comes first. [texts] are sources of the package read beside
@@ -465,7 +476,7 @@ let watched ?(texts = []) ~flags files =
       @ List.concat_map (Option.value ~default:[]) tests
       |> List.sort_uniq String.compare
     in
-    Some (files @ List.concat_map (fun d -> List.map (Filename.concat d) names) dirs)
+    Some (files, List.concat_map (fun d -> List.map (Filename.concat d) names) dirs)
 
 (* [path], a C source of the package in [dir], compiled with [flags], from
    the module cache under [cache] when it holds it. The key is the

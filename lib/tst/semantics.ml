@@ -100,8 +100,8 @@ let once_per_place env (diagnostics : Diagnostic.t list) =
    [interfaces] has no C. With [record], the check records each name it
    resolves, and what it finds at [placeholder], in a recorder of its own.
    With [ahead], a check that has found no problem before the analyses that
-   only report problems leaves these to other processes, and the caller
-   learns from [settle] whether they found any. *)
+   only report problems leaves these to other processes, and [settle]
+   gives the caller whether they found any. *)
 let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (packages : Assembly.package list) =
   let start = Env.start ~interfaces ~uses:(Uses.create ?placeholder record) () in
   let names = Env.empty_names () in
@@ -139,6 +139,8 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
   in
   let declared = if misfits = [] then earlier else !(Env.reports signed) in
   Env.reports signed := declared_once signed (argued @ declared @ collected);
+  (* Another process's record of the names it resolved would be lost. *)
+  let ahead = ahead && not record in
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program, declared = Program.run ~later:ahead (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
@@ -189,12 +191,18 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
     match running with
     | None -> found
     | Some clean ->
-        fun () ->
-          if not (clean ()) then analyses ();
-          found ()
+        let settled =
+          lazy
+            (if not (clean ()) then analyses ();
+             found ())
+        in
+        fun () -> Lazy.force settled
   in
+  (* A problem found since the other processes started is reported with
+     theirs. *)
+  let diagnostics = if clean () then found () else settle () in
   let errors_in_instances = List.filter_map (fun (r : Env.report) -> r.about) !(Env.reports env) in
-  { program; diagnostics = found (); settle; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
+  { program; diagnostics; settle; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

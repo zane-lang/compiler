@@ -5,8 +5,8 @@
    The module's definitions are dealt into parts by a hash of their names. A
    function's blocks are moved, not copied, into its part, and what it uses is
    declared there. A symbol only this module saw becomes a hidden one, with a
-   suffix no other object's symbols have. A constant whose address means
-   nothing, such as a string's bytes, is copied into each part that uses it
+   suffix no other object's symbols have. A constant whose address the
+   program never compares, such as a string's bytes, is copied into each part that uses it
    and numbered there, so its number in the whole module, which an edit
    anywhere shifts, changes no other part. */
 
@@ -26,6 +26,7 @@
 #include "llvm/Target/TargetMachine.h"
 #include "llvm/Transforms/Utils/ValueMapper.h"
 
+#include <algorithm>
 #include <atomic>
 #include <numeric>
 #include <memory>
@@ -71,10 +72,11 @@ struct Part {
     module->setDataLayout(from.getDataLayout());
     module->setPICLevel(from.getPICLevel());
     module->setPIELevel(from.getPIELevel());
-    if (auto *flags = from.getModuleFlagsMetadata()) {
-      auto *own = module->getOrInsertModuleFlagsMetadata();
-      own->clearOperands();
-      for (auto *f : flags->operands()) own->addOperand(f);
+    /* The module's flags, the compile units of its debug information and the
+       libraries its C names for the linker. */
+    for (auto &named : from.named_metadata()) {
+      auto *own = module->getOrInsertNamedMetadata(named.getName());
+      for (auto *node : named.operands()) own->addOperand(node);
     }
   }
   Constant *mapped(Constant *c) { return MapValue(c, map, RF_None, nullptr, &declarer); }
@@ -198,9 +200,11 @@ static bool mark_used(const std::string &path) {
 }
 
 /* The objects of [m]'s definitions, which leave it, in at most [count]
-   parts: [Ok] with each object's path in [dir], or [Error] with why. The
-   answer is [Ok []] and [m] is unchanged when it holds something no part can
-   take. [identity] tells one compiler's objects from another's. */
+   parts: [Ok] with each object's path, in the first directory of [dirs] or, where that
+   cannot hold it, the second, or [Error] with why. The
+   answer is [Ok []] and [m] is unchanged when it holds an alias or
+   assembly, which no part can take. An object's name covers [identity], the
+   compiler's own, so no build takes another compiler's objects. */
 extern "C" value zane_emit_parts(value m, value machine, value dirs, value identity, value count) {
   CAMLparam5(m, machine, dirs, identity, count);
   CAMLlocal4(result, list, cell, text);

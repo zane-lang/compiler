@@ -250,8 +250,9 @@ let run_packages build =
       let* c = Driver.c_code ?target:build.target ?archives:build.archives packages in
       let ahead = build.tiered in
       let* program, settle = Driver.check_ahead ~ahead ~c packages in
-      (* What goes wrong before the check has settled may follow from a
-         problem the check has yet to report, which stands instead. *)
+      (* An error raised before the check has settled may follow from a
+         problem the check has yet to report, so that problem is reported
+         instead. *)
       let settling run =
         match run () with
         | Ok _ as made -> made

@@ -55,7 +55,7 @@ type declared = { params : Ty.param list; definition : definition option; refere
 type question =
   | Stray  (** Whether a value reaches an `&` that names no capability (Type_kinds.reaches_stray). *)
   | Carries  (** Whether storage can hold a reference (Read_only.carries). *)
-  | Right_kinds  (** Whether no type argument is misplaced (Type_kinds.report_kinds). *)
+  | Right_kinds  (** Whether each type argument matches its type parameter (Type_kinds.report_kinds). *)
   | Holds of Ty.t  (** Whether a value may hold a value of this type (Spawns.contains). *)
 
 type t = {

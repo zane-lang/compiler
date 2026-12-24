@@ -53,7 +53,8 @@ def run_program(exe, *args):
 def symbols(exe):
     """The program's symbols, as `llvm-nm` lists them: each one's address,
     kind and name, the name without the `_` Mach-O puts before a C name, so
-    they read the same on every host."""
+    they read the same on every host, and without the `.part` that tier 0's
+    parts add to the name of a symbol only the module saw."""
     listed = subprocess.run(["llvm-nm", str(exe)], capture_output=True, text=True, check=True).stdout
     found = []
     for line in listed.splitlines():
@@ -62,7 +63,7 @@ def symbols(exe):
             name = m.group(3)
             if sys.platform == "darwin" and name.startswith("_"):
                 name = name[1:]
-            found.append((m.group(1), m.group(2), name))
+            found.append((m.group(1), m.group(2), name.removesuffix(".part")))
     return found
 
 

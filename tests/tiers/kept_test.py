@@ -53,7 +53,7 @@ class Kept(unittest.TestCase):
 
     def package(self, where, files):
         """Writes *files* of the package `app` in *where*, old enough that a
-        build keeps what it makes of them."""
+        build keeps its results."""
         app = self.dir / where / "app"
         for name, text in files.items():
             (app / name).parent.mkdir(parents=True, exist_ok=True)
@@ -63,14 +63,15 @@ class Kept(unittest.TestCase):
 
     def zanec(self, *args, cwd=None, **options):
         return subprocess.run([str(ZANEC), *map(str, args)], env=self.env, cwd=cwd,
-                              capture_output=True, text=True, **options)
+                              capture_output=True, text=True, encoding="utf-8", **options)
 
     def printed(self, app, package=None, cwd=None):
         """What the tier-0 build of *app* prints, checked for errors."""
         exe = self.dir / ("out.exe" if sys.platform == "win32" else "out")
         built = self.zanec("--build", exe, "--tiered", "--package", package or app, cwd=cwd)
         self.assertEqual(built.returncode, 0, built.stderr)
-        return subprocess.run([str(exe)], env=self.env, capture_output=True, text=True, check=True).stdout
+        return subprocess.run([str(exe)], env=self.env, capture_output=True, text=True, encoding="utf-8",
+                              check=True).stdout
 
     def test_each_package_reads_its_own_headers(self):
         """The same sources by the same relative path, beside other headers."""
@@ -104,12 +105,13 @@ class Kept(unittest.TestCase):
         self.assertEqual(self.printed(app), "4\n")
 
     def test_a_header_a_source_tests_for_is_found_once_added(self):
-        source = '#if __has_include("extra.h")\n#include "extra.h"\n#endif\n' + SOURCE.replace("NUMBER", "NUMBER + EXTRA") \
-            .replace("#include <stdio.h>", "#include <stdio.h>\n#ifndef EXTRA\n#define EXTRA 0\n#endif")
-        app = self.package("p", {"main.zn": MAIN, "api.c": source, "api.h": header(3)})
-        self.assertEqual(self.printed(app), "3\n")
-        self.package("p", {"extra.h": "#define EXTRA 4\n"})
-        self.assertEqual(self.printed(app), "7\n")
+        for number, test in enumerate(('("extra.h")', '/* a */ /**/ ("extra.h")', '( /* a */ "extra.h")', '\\\n("extra.h")')):
+            source = f'#if __has_include{test}\n#include "extra.h"\n#endif\n' + SOURCE.replace("NUMBER", "NUMBER + EXTRA") \
+                .replace("#include <stdio.h>", "#include <stdio.h>\n#ifndef EXTRA\n#define EXTRA 0\n#endif")
+            app = self.package(str(number), {"main.zn": MAIN, "api.c": source, "api.h": header(3)})
+            self.assertEqual(self.printed(app), "3\n", test)
+            self.package(str(number), {"extra.h": "#define EXTRA 4\n"})
+            self.assertEqual(self.printed(app), "7\n", test)
 
     def test_a_header_named_by_a_macro_in_a_test_is_found_once_added(self):
         """No path can be read from such a test, so the C is read each time."""
@@ -154,12 +156,29 @@ class Kept(unittest.TestCase):
         listed = {Path(line).name for line in inputs.read_text().splitlines()}
         self.assertLessEqual({"main.zn", "api.c", "api.h"}, listed)
 
+    def test_a_list_of_files_is_removed_when_a_later_build_has_none(self):
+        app = self.package("p", {"main.zn": MAIN, "api.c": SOURCE, "api.h": header(3)})
+        after, inputs, exe = self.dir / "after", self.dir / "inputs", self.dir / "out.exe"
+        build = ("--build", exe, "--tiered", "--package", app, "--link-after", after, "--inputs", inputs)
+        self.assertEqual(self.zanec(*build, input="").returncode, 0)
+        self.assertTrue(inputs.exists())
+        self.package("p", {"api.c": '#define WANTED "x.h"\n#if __has_include(WANTED)\n#endif\n' + SOURCE})
+        self.assertEqual(self.zanec(*build, input="").returncode, 0)
+        self.assertFalse(inputs.exists())
+
+    @unittest.skipIf(sys.platform == "win32", "Windows allows no such name")
+    def test_a_path_that_holds_a_quote_stops_no_build(self):
+        app = self.package("p", {"main.zn": MAIN, "api.c": SOURCE, "api.h": header(3)})
+        self.env["ZANE_CACHE_DIR"] = str(self.dir / 'a "quoted" cache')
+        self.assertEqual(self.printed(app), "3\n")
+
     def test_a_cache_that_cannot_be_written_stops_no_build(self):
         """The runtime comes from another cache, since only a release bundles it."""
         app = self.package("p", {"main.zn": MAIN, "api.c": SOURCE, "api.h": header(3)})
         self.assertEqual(self.printed(app), "3\n")
         for name in ("parts", "values"):
-            shutil.rmtree(self.dir / "cache" / name)
+            # Only a build for Linux emits parts.
+            shutil.rmtree(self.dir / "cache" / name, ignore_errors=True)
             (self.dir / "cache" / name).write_text("a file, not a directory")
         self.assertEqual(self.printed(app), "3\n")
 
@@ -185,6 +204,16 @@ class Kept(unittest.TestCase):
         for package, expected, reported in compared:
             self.assertEqual(reported, expected, package)
         self.assertGreater(len(compared), 10)
+
+    def test_a_problem_found_after_the_split_is_reported_with_the_rest(self):
+        """The `comptime` local is found by this process while the literal out
+        of range is found by another."""
+        body = "I32 same(n I32) => n;\n\nI32 both(n I32) {\n\tlarge I32 = I32(3000000000);\n\treturn comptime same(n);\n}\n\n"
+        app = self.package("p", {"main.zn": MAIN.replace("Unit main", body + "Unit main"), "api.c": SOURCE, "api.h": header(3)})
+        checked = self.zanec("--check", "--package", app)
+        self.assertEqual((checked.returncode, checked.stderr.count("Error:")), (1, 2), checked.stderr)
+        built = self.zanec("--build", self.dir / "refused", "--tiered", "--package", app)
+        self.assertEqual((built.returncode, built.stderr), (1, checked.stderr))
 
 
 if __name__ == "__main__":

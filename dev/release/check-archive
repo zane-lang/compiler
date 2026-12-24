@@ -75,7 +75,8 @@ unexpected=$(find "$ZANE_CACHE_DIR" -mindepth 1 -maxdepth 1 ! -name tier ! -name
 # A plugin package, built into a dynamic library plain and optimized with
 # the bundled library runtime and link (docs/design/ffi.md ffi-F21), in a cache
 # of its own: its exports' C entries are C the compiler compiles and keeps
-# under `foreign`, which the check above keeps out of a program's cache. It
+# under `foreign`, which the check above keeps out of a program's cache, beside
+# the sources it parsed under `values`. It
 # too keeps no runtime and no link command, which the bundle holds.
 plugin_cache="$out/plugin-cache"
 cp -R "$source/tests/semantics/fixtures/project/bin/synth" "$out/synth"
@@ -83,7 +84,7 @@ ZANE_CACHE_DIR="$plugin_cache" "$zanec" --library "$out/synth-plain$library" --p
 ZANE_CACHE_DIR="$plugin_cache" "$zanec" --optimize --library "$out/synth-optimized$library" --package "$out/synth"
 test -s "$out/synth-plain$library"
 test -s "$out/synth-optimized$library"
-unexpected=$(find "$plugin_cache" -mindepth 1 -maxdepth 1 ! -name foreign)
+unexpected=$(find "$plugin_cache" -mindepth 1 -maxdepth 1 ! -name foreign ! -name values)
 [[ -z "$unexpected" ]] || { printf 'check-archive: the plugin cache holds %s\n' "$unexpected" >&2; false; }
 test ! -e "$out/zig-cache"
 echo "Relocated compiler built and ran plain, optimized and tiered programs, and built a plugin plain and optimized, with its bundled runtimes and links, running no C compiler"
