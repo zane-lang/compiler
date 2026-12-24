@@ -1,0 +1,22 @@
+# Releases the next major, such as v1.0 after v0.71. Whoever starts it types that
+# tag, and the run fails unless it matches the version worked out.
+name: Release major
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: To confirm, type the tag of the new major, such as v1.0
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: major
+      confirm: ${{ inputs.confirm }}

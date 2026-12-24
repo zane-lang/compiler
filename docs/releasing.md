@@ -7,7 +7,7 @@ archive without it and for maintainers.
 
 ## What a release holds
 
-The **Release compiler** workflow publishes toolchain archives for Linux
+A release publishes toolchain archives for Linux
 x86_64, macOS on both Apple Silicon and Intel, and Windows x86_64, each with
 `zanec`, the libraries it loads, and Zig (the version in the archive's
 `share/zig.json`, pinned by the platform's `dev/toolchains/zig-*.json`). Each
@@ -67,10 +67,22 @@ there; Zig cross-compiles the runtime for any other target.
 
 ## Publishing a compiler release
 
-Choose **Actions → Release compiler → Run workflow**, select
-the default branch, and enter a new `vMAJOR.MINOR` tag, such as `v0.1`.
-`v0.0` already exists and will not be overwritten. The two-component tag
-format matches the `zane` CLI's compiler-version resolver.
+Compiler versions have the form `vMAJOR.MINOR`, the same as every Zane
+project's. The workflow works out the next version from the tags that exist
+(`.github/scripts/next-version`), so a release cannot skip one.
+
+- **Actions → Release minor → Run workflow**, on `main`, releases the next
+  minor: `v0.72` after `v0.71`. The run fails when `main` has no commit since
+  the last release.
+- **Actions → Release major → Run workflow**, on `main`, releases the next
+  major: `v1.0` after `v0.71`. You type that tag to confirm, and the run fails
+  unless it matches the version that the workflow worked out.
+
+`main` always carries the newest major. To fix a bug in an older one, make
+a branch from its last tag, named after the major, such as `v1` from `v1.8`,
+commit the fix there and push it. **Release minor** on that branch releases `v1.9`, which does not
+become the latest release. The branch runs the workflows as they were at the
+tag it began from.
 
 The workflow tests the compiler and, on each platform, builds, packages and
 checks it by the same steps: the archive is extracted, moved to a path with
@@ -82,6 +94,8 @@ have read-only repository access; only the publication job can write.
 
 If publication fails after tagging, use **Re-run failed jobs** on the same
 run: its original commit and artifacts are retained, and a tag at that commit
-is safe to reuse. If a draft release was already created, finish it manually
-or delete the draft before retrying (keep the tag). Existing releases and
-tags at another commit are always rejected.
+is safe to reuse. A new run on the same commit takes the same tag again. If a
+draft release was already created, finish it manually or delete the draft before
+retrying (keep the tag). Existing releases and tags at another commit are
+always rejected. No newer version is released while the newest tag has no
+published release.

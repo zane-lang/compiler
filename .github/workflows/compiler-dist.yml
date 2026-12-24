@@ -4,7 +4,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/compiler-dist.yml"
-      - ".github/workflows/release.yml"
+      - ".github/workflows/release*.yml"
+      - ".github/scripts/next-version"
       - ".github/scripts/release-tag"
       - ".github/scripts/install-zig"
       - ".github/scripts/zig-archive.py"
@@ -56,6 +57,7 @@ jobs:
           persist-credentials: false
       - name: Test release safeguards
         run: |
+          bash tests/release/next-version.sh
           bash tests/release/tag.sh
           python3 -m unittest discover -s tests/release -p '*_test.py' -v
 
