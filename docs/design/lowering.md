@@ -952,6 +952,12 @@ library object `INPUT` to `OUTPUT` with its `!` placeholder turned into
 reference to the package version stamped `FROM` moved to the version stamped
 `TO`, as remapping does (sep-C11).
 
+`zanec @FILE`, with nothing else on the command line, takes every argument of
+the command from `FILE`, each ended by a NUL byte. A build with many packages
+has more flags than Windows allows in a command, which is 32,767 characters,
+and `zane` then writes them to a file. An argument in the file is never read as
+another `@FILE`, so a `--build-argument` may start with `@`.
+
 `--no-root` refuses `--build` and `--library`, since a build without a root is
 neither an executable nor a dynamic library, and `--write-backs` and
 `--root-kind`, which read the root.
