@@ -27,12 +27,13 @@ Milliseconds of a whole `zane run` of `tasks`, with warm caches:
 
 | Since the last run | Baseline | Prototype |
 |---|---|---|
-| Nothing changed | 5143, 5757, 4828 | 20, 23, 19 |
-| One Zane source edited | 4940, 4855, 5748, 6117 | 1820, 1819, 2194, 2035 |
-| One C source edited | 5257, 5561 | 2829, 3236 |
+| Nothing changed | 4752, 4887, 4807 | 17, 18, 17 |
+| The program's source edited | 4978, 6035, 5828 | 829, 900, 865 |
+| A source of the largest library, `gui`, edited | 4821, 7076, 4736 | 1072, 900, 854 |
+| One C source edited | 5981, 5047, 6260 | 980, 1166, 1079 |
 
-A "hello world" that uses `std`, with its source edited, went from 352–408 ms to
-242–290 ms.
+After steps 1 to 5 alone, a run with one Zane source edited took 1819–2194 ms,
+and one with a C source edited 2829–3236 ms.
 
 The `--cgt` and `--ll` output of `tasks` is byte-identical between the baseline
 compiler and the prototype.
@@ -40,17 +41,20 @@ compiler and the prototype.
 Where the tier-0 build of `tasks` spends its time, in milliseconds, from
 breakpoints on each phase's entry:
 
-| Phase | Before | After |
-|---|---|---|
-| Read and parse the packages | 120 | 123 |
-| Read the C code | 830 | 72 |
-| Check | 710 | 412 |
-| Lower | 630 | 110 |
-| C glue | 130 | 112 |
-| Memoization plan | 110 | 95 |
-| Runtime and LLVM passes | 160 | 167 |
-| LLVM code generation | 380 | 377 |
-| Link | 170 | 139 |
+| Phase | Before | After steps 1–5 | After step 10 |
+|---|---|---|---|
+| Read and parse the packages | 120 | 123 | 45 |
+| Read the C code | 830 | 72 | 58 |
+| Check | 710 | 412 | 165 |
+| Lower | 630 | 110 | 140 |
+| C glue | 130 | 112 | 30 |
+| Memoization plan and LLVM emission | 110 | 95 | 110 |
+| Runtime and LLVM passes | 160 | 167 | 130 |
+| LLVM code generation | 380 | 377 | 52 |
+| Link | 170 | 139 | 115 |
+
+The breakpoints slow some phases down, so the phases add up to more than a run
+without them, about 825 ms.
 
 The baseline also ran the front end a second time, for 1550 ms, before this
 build started.
@@ -113,6 +117,85 @@ program is built on each run.
 
 **Result.** 19–23 ms.
 
+## Step 6: generate code in parts
+
+**Design.** `zane_emit_parts` deals the functions and globals of tier 0's module
+into 32 parts by a hash of their symbols, and names each part's object by a hash
+of the part's bitcode, the compiler and the target. A part whose object is in the
+cache is not compiled. The others are compiled at the same time, each on a thread
+of its own. An object's name depends on everything the object was made from, so no
+record of dependencies is needed, and a stale object cannot be used. The cache
+keeps 2048 parts.
+
+**Result.** The tier-0 build went from a median of 1543 ms to 1155 ms, and to
+1403 ms with no part in the cache.
+
+## Step 7: keep parsed files and the C glue
+
+**Design.** `Cache.Values.slot` keeps the parsed tree of each source file with a
+hash of its text. `Kept` keeps a package's compiled glue under the text of the
+glue, with the files the package's C was read from.
+
+**Result.** Parsing went from 123 ms to 45 ms, and the glue from 112 ms to 30 ms.
+
+## Step 8: run the compiler once before the program starts
+
+**Design.** `zane` ran `--root-kind`, `--reached` and `--url-archives` before the
+build, one after another. It now recognizes a program by its `main`, keeps each
+package's list of downloaded archives by the text of its `c.coda`, and reads the
+packages the build reaches from `FILE.reached`, which `--link-after FILE` writes.
+If it does not know a package's archives, it runs the commands as before. `zane`
+starts tier 1 once tier 0 is done, so the two do not compete for the processor.
+
+**Result.** The build starts about 20 ms after `zane` does, where it took 247 ms.
+Tier 1 is ready later than it would be if it had started beside tier 0.
+
+## Step 9: check beside lowering
+
+**Design.** Seven analyses at the end of the check, and the check of each generic
+body where it is declared, only report problems. A tier-0 build runs them in three
+forked processes while it lowers the program, and waits for them before it
+writes the program or evaluates a `comptime` call. If one of them finds a problem,
+the compiler runs them again itself and reports the problems as it does without
+the switch.
+
+**Result.** Checking went from about 380 ms to 165 ms of the build's own time.
+
+## Step 10: link without merging strings
+
+**Design.** `ld.lld -O0` does not merge equal strings of different objects.
+
+**Result.** LLD alone went from 86 ms to 65 ms, for an executable 1 % larger.
+
+## Keeping results per package
+
+Steps 6 and 7 keep results by content, for parts of the module and for files. The
+next step would be to skip checking and lowering the packages that did not change.
+Reading back the checked trees of all 7 packages takes about 10 ms, so storing them
+is cheap. What it could save is small, in milliseconds after step 9:
+
+| Work on `tasks` | All packages | Of these, `gui` |
+|---|---|---|
+| Check the bodies | 55 | 32 |
+| Check the instances of generic verbs | 19 | 11 |
+
+An edit to `tasks` itself would save at most these 74 ms, and an edit to `gui` at
+most 31 ms, before the cost of replaying what a check does besides building its
+tree: it requests instances, records which overload a generic body chose, and
+numbers locals with counters that the whole program shares. A mistake in the replay
+would build a program from stale code. Lowering, at about 100 ms, has the same
+difficulty. The prototype therefore does not skip packages.
+
+## A fault found on the way
+
+Step 2 kept a compiled C source under its text and its path inside the package. Two
+packages with the same source text beside different headers shared one module, so
+the second program ran with the first one's header. The key now holds the package's
+directory. [`check-directories`](check-directories) builds such a pair, and
+[`check-refusals`](check-refusals), which found the fault, compares what the
+compiler reports for the packages of 241 test rules with the switch off and on.
+[`check-parts`](check-parts) compares the output of 140 test programs.
+
 ## Limits
 
 - A header added to a directory that is searched before the directory of a
@@ -121,15 +204,13 @@ program is built on each run.
 - Step 5 does not record the system's shared libraries, or the toolchain's
   files other than `zanec`.
 - Everything here was measured and checked on Linux only.
-- The first build with empty caches was not measured again.
+- Steps 6 and 9 need Linux: step 6 an ELF target, and step 9 `fork`.
+- Step 6 emits the module whole when it holds aliases or C names a plugin offers.
+- The first build with empty caches was not compared with the baseline.
 
 ## What remains
 
-- The checker is the largest phase left, at 412 ms. Skipping packages that did
-  not change would need results kept per package.
-- LLVM generates one module on one core in 377 ms. Splitting the module, or
-  keeping the objects of unchanged packages, would shorten that.
-- `zane` runs `--root-kind`, `--reached` and `--url-archives` one after another,
-  with `git` for each dependency, for about 200 ms. One compiler run could
-  answer all three.
-- Tier 1 reads and checks the program again beside tier 0.
+- Lowering, LLVM emission, the runtime's bitcode with LLVM's passes, and the link
+  take about 100 ms each. No phase stands out any more.
+- A compiler process that stays alive between runs could keep the checked packages
+  in memory, which avoids storing them but not replaying them.

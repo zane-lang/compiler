@@ -141,7 +141,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
   let declared = if misfits = [] then earlier else !(Env.reports signed) in
   Env.reports signed := declared_once signed (argued @ declared @ collected);
   let env = Env.with_instances signed (Env.empty_instances ()) in
-  let program = Program.run (env :> Context.reads Env.t) in
+  let program, declared = Program.run ~later:ahead (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
@@ -169,10 +169,10 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
   let clean () = !(Env.reports env) = [] in
   let running =
     if ahead && clean () then
-      beside ~clean [ (fun () -> read_only (); values ()); flows; (fun () -> spawns (); elements ()) ]
+      beside ~clean [ (fun () -> read_only (); values ()); (fun () -> declared (); flows ()); (fun () -> spawns (); elements ()) ]
     else None
   in
-  let analyses () = List.iter (fun run -> run ()) [ read_only; flows; values; spawns; elements ] in
+  let analyses () = List.iter (fun run -> run ()) [ declared; read_only; flows; values; spawns; elements ] in
   if Option.is_none running then analyses ();
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)

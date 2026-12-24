@@ -630,7 +630,7 @@ let underscored triple =
    reports that it cannot find one of the `system` [libraries], the error names
    the row that names it, and what *cc* wrote is not repeated. [lld]
    runs the LLD. *)
-let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(libraries = []) ~cc ~triple
+let link_program ?(quick = false) ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(libraries = []) ~cc ~triple
     ~args ~deps ~obj ~runtime ~output dir =
   let through_cc why =
     if verbose () then say (Printf.sprintf "zanec: `%s` links: %s\n" cc why);
@@ -722,6 +722,12 @@ let link_program ?cache ?bundled ?(lld = lld_run) ?(say = prerr_string) ?(librar
   | Cc why -> through_cc why
   | Lld _ when not !lld_usable -> through_cc "the built-in LLD cannot run again in this process"
   | Lld { command; source } -> (
+      (* Experimental (docs/experiments/fast-run): with [quick], ELF's LLD
+         leaves equal strings of different objects apart, which takes less
+         time than merging them. *)
+      let command =
+        match command with "ld.lld" :: rest when quick -> "ld.lld" :: "-O0" :: rest | _ -> command
+      in
       match lld command with
       | Ok () -> Ok ()
       | Error text -> (
@@ -1536,7 +1542,8 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
           match (runtime, linked) with
           | (Error _ as error), _ | _, (Error _ as error) -> error
           | Ok runtime, Ok (obj, c) ->
-              link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple
+              let quick = Switches.get Switches.fast_run && tier = Some Tiers.Tier0 in
+              link_program ~quick ?cache ?bundled:bundled_link ~libraries ~cc ~triple
                 ~args:(args c obj runtime) ~deps:(deps c) ~obj ~runtime ~output dir))
 
 (* Every definition of the Zane code in [m] hidden, before its C is linked
