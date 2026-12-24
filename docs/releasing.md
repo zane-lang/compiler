@@ -80,9 +80,11 @@ project's. The workflow works out the next version from the tags that exist
 
 `main` always carries the newest major. To fix a bug in an older one, make
 a branch from its last tag, named after the major, such as `v1` from `v1.8`,
-commit the fix there and push it. **Release minor** on that branch releases `v1.9`, which does not
-become the latest release. The branch runs the workflows as they were at the
-tag it began from.
+commit the fix there and push it. **Release minor** on that branch releases
+`v1.9`, which does not become the latest release. The branch runs the workflows
+as they were at the tag it began from. A tag from before `release-minor.yml`
+existed needs the release workflows and scripts of `main` committed to the
+branch first.
 
 The workflow tests the compiler and, on each platform, builds, packages and
 checks it by the same steps: the archive is extracted, moved to a path with
