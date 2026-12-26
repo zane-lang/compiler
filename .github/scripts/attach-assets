@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Add the files given to the published release VERSION, and write its SHA256SUMS
+# again with their checksums. A release does not wait for its macOS files, since
+# GitHub is often short of macOS runners, so a later job adds them.
+#
+# A file that the release holds already is left alone when it is the same, so a
+# failed job can run again, and refused when it differs. The checksums come from
+# GitHub's own record of each file, so a run that failed while it replaced
+# SHA256SUMS is repaired by the next.
+#
+# The script runs in the bash 3.2 of macOS too.
+set -euo pipefail
+
+fail() { echo "::error::$*" >&2; exit 1; }
+
+sha256() {
+    local sum
+    if command -v sha256sum > /dev/null; then sum=$(sha256sum < "$1") || return 1; else sum=$(shasum -a 256 < "$1") || return 1; fi
+    echo "${sum%% *}"
+}
+
+# Each file of the release but SHA256SUMS, as `<sha256>  <name>`.
+recorded() {
+    gh api "repos/$GH_REPO/releases/tags/$VERSION" \
+        --jq '.assets[] | select(.name != "SHA256SUMS") | "\(.digest // "" | ltrimstr("sha256:"))  \(.name)"'
+}
+
+# An upload that replaces a file deletes the old one first, so try hard to
+# finish it.
+upload() {
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        if gh release upload "$VERSION" "$@"; then return; fi
+        sleep "${RETRY_SECONDS:-$((attempt * 5))}"
+    done
+    fail "Cannot upload $1 to the release $VERSION. Re-run this job."
+}
+
+[[ $# -gt 0 ]] || fail 'usage: attach-assets FILE...'
+before=$(recorded)
+for file in "$@"; do
+    name=${file##*/}
+    digest=$(sha256 "$file")
+    found=$(awk -v name="$name" 'substr($0, index($0, "  ") + 2) == name' <<< "$before")
+    if [[ -z "$found" ]]; then
+        upload "$file" --clobber
+    elif [[ "$found" != "$digest  $name" ]]; then
+        fail "The release $VERSION already has another $name."
+    fi
+done
+
+sums=$(recorded)
+for file in "$@"; do
+    grep -Fxq -- "$(sha256 "$file")  ${file##*/}" <<< "$sums" || fail "The release $VERSION does not hold ${file##*/} as it was built."
+done
+if grep -Evq '^[0-9a-f]{64}  .' <<< "$sums"; then fail "GitHub records no SHA-256 for a file of the release $VERSION."; fi
+temp=$(mktemp -d)
+trap 'rm -rf "${temp:?}"' EXIT
+printf '%s\n' "$sums" > "$temp/SHA256SUMS"
+upload "$temp/SHA256SUMS" --clobber

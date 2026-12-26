@@ -10,7 +10,9 @@ archive without it and for maintainers.
 A release publishes toolchain archives for Linux
 x86_64, macOS on both Apple Silicon and Intel, and Windows x86_64, each with
 `zanec`, the libraries it loads, and Zig (the version in the archive's
-`share/zig.json`, pinned by the platform's `dev/toolchains/zig-*.json`). Each
+`share/zig.json`, pinned by the platform's `dev/toolchains/zig-*.json`). The
+macOS archives are added after the release is published, so a release can lack
+them ([below](#publishing-a-compiler-release)). Each archive
 builds Zane programs for Linux, Windows and macOS without installing OCaml,
 LLVM or a C compiler.
 
@@ -90,9 +92,21 @@ The workflow tests the compiler and, on each platform, builds, packages and
 checks it by the same steps: the archive is extracted, moved to a path with
 spaces, and builds and runs a program plain, optimized and tiered, outside
 the build environment (on Linux in a clean Ubuntu 22.04 container). Only
-after every platform's checks pass does it create a tag at the tested commit
-and publish the archives and SHA-256 checksums. Build jobs
-have read-only repository access; only the publication job can write.
+after the Linux and Windows checks pass does it create a tag at the tested commit
+and publish their archives and SHA-256 checksums. Build jobs
+have read-only repository access; only the jobs that publish the release and add
+archives to it can write.
+
+The release does not wait for macOS, because GitHub is often short of macOS
+runners. When the build for Apple Silicon or for Intel passes its checks, the
+workflow adds that archive to the published release and its checksum to
+`SHA256SUMS` (`.github/scripts/attach-assets`). When a build fails or never gets
+a runner, the release stays without that archive, the run is marked as failed,
+and **Re-run failed jobs** tries again. `zane toolchain install` takes the
+newest release that has an archive for its platform.
+
+Two runs started at once work out the same version. The later one stops when
+it comes to publish.
 
 If publication fails after tagging, use **Re-run failed jobs** on the same
 run: its original commit and artifacts are retained, and a tag at that commit

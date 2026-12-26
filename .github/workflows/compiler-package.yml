@@ -1,0 +1,76 @@
+# Builds, packages and checks the compiler for one platform, on that platform, and
+# keeps the archive as the artifact compiler-PLATFORM.
+name: Compiler package
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: linux-x86_64, windows-x86_64, macos-aarch64 or macos-x86_64
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ inputs.platform }}
+    runs-on: ${{ fromJSON('{"linux-x86_64":"ubuntu-latest","windows-x86_64":"windows-latest","macos-aarch64":"macos-latest","macos-x86_64":"macos-15-intel"}')[inputs.platform] }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      VERSION: ${{ inputs.version }}
+      ARCHIVE: dist/zane-compiler-${{ inputs.version }}-${{ inputs.platform }}.tar.gz
+    steps:
+      # The checkout keeps each file's own line endings: a batch file's CRLF,
+      # every other's LF (.gitattributes).
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # vendor/coda, which lib/coda/ builds.
+          submodules: true
+          persist-credentials: false
+      - name: Set up compiler toolchain
+        uses: ./.github/actions/setup-ci
+      - name: Install verified Zig
+        run: |
+          # The manifests are named as Zig names a target, such as x86_64-linux.
+          ZIG_MANIFEST=dev/toolchains/zig-${PLATFORM#*-}-${PLATFORM%%-*}.json
+          echo "ZIG_MANIFEST=$ZIG_MANIFEST" >> "$GITHUB_ENV"
+          .github/scripts/install-zig "$ZIG_MANIFEST"
+      - name: Build compiler and package toolchain
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          pixi run dune build bin/zanec/zanec.exe
+          pixi run python "dev/release/package-${PLATFORM%%-*}.py" \
+            --binary _build/default/bin/zanec/zanec.exe --zig "$ZIG" \
+            --zig-manifest "$ZIG_MANIFEST" --version "$VERSION" \
+            --commit "$SOURCE_SHA" --output dist
+      # Neither the pixi environment nor the opam switch is used, so an
+      # accidental dependency on the build machine fails here. On Linux the
+      # check runs in a bare container, which keeps the machine's loader,
+      # LLVM and C toolchain from it as well.
+      - name: Check the extracted archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          if [ "$RUNNER_OS" = Linux ]; then
+            docker run --rm --network none \
+              -v "$PWD:/source:ro" -v "$RUNNER_TEMP/check:/output" \
+              ubuntu:22.04 bash /source/dev/release/check-archive "/source/$ARCHIVE" /output /source
+          else
+            dev/release/check-archive "$ARCHIVE" "$RUNNER_TEMP/check" "$PWD"
+          fi
+      - name: Keep the archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compiler-${{ inputs.platform }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
