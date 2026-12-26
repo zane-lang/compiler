@@ -301,9 +301,10 @@ let compiled_c (b : build) packages =
   | Compiled (of_, c) when of_ = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages -> Some c
   | Not_compiled | Compiled _ | Refused _ -> None
 
-(* The directories of the open documents. *)
+(* The directories of the open documents, whose paths are canonical already
+   ([canonical]). *)
 let open_directories t =
-  Hashtbl.fold (fun path _ acc -> canonical_dir (Filename.dirname path) :: acc) t.documents [] |> List.sort_uniq String.compare
+  Hashtbl.fold (fun path _ acc -> Filename.dirname path :: acc) t.documents [] |> List.sort_uniq String.compare
 
 (* Runs the build over the current buffers. `zane builds` lists every package
    that a build may import, and the check takes the packages the build
