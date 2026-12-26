@@ -74,6 +74,8 @@ jobs:
     concurrency:
       group: compiler-release
       cancel-in-progress: false
+      # Without it, a newly queued job cancels the job that already waits.
+      queue: max
     timeout-minutes: 10
     permissions:
       contents: write
