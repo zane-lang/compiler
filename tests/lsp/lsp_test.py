@@ -205,6 +205,28 @@ class DiagnosticsTest(ServerTest):
         self.assertIsNone(self.client.request("textDocument/hover", params))
 
 
+class CFileTest(unittest.TestCase):
+    def test_saving_an_open_c_file_compiles_it_again(self):
+        root = pathlib.Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, root)
+        app = root / "app"
+        app.mkdir()
+        main, api = app / "main.zn", app / "api.h"
+        main.write_text('package app;\n\n@primitives$I64 twice(x @primitives$I64) foreign "twice";\n')
+        source = "#include <stdint.h>\nint64_t twice(int64_t x);\n"
+        api.write_text(source)
+        (app / "api.c").write_text('#include "api.h"\nint64_t twice(int64_t x) { return 2 * x; }\n')
+        client = Client()
+        self.addCleanup(client.close)
+        client.initialize(root, [{"label": "app", "flags": ["--no-root", "--package", f"app={app}"]}])
+        client.open(main)
+        client.open(api)
+        self.assertFalse(client.diagnostics(main))
+        api.write_text(source.replace("twice", "thrice"))
+        client.notify("textDocument/didSave", {"textDocument": {"uri": uri(api)}})
+        self.assertTrue(any("twice" in d["message"] for d in client.diagnostics(main) or []))
+
+
 class ReachedTest(unittest.TestCase):
     """A build lists every package it may import, and the server checks those
     it reaches and those with an open file (lsp-D19)."""

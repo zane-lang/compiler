@@ -594,15 +594,18 @@ let changed_on_disk st path =
     List.iter
       (fun (p : P.project) -> if String.equal p.P.root (Filename.dirname path) then P.reload_project st.project p)
       st.project.P.projects
+  else if is_c_file path then begin
+    (* The C compiler reads the file on disk, whether or not the editor holds
+       it open. *)
+    List.iter
+      (fun (p : P.project) -> List.iter (fun (b : P.build) -> if P.holds b path then b.P.c <- P.Not_compiled) p.P.builds)
+      (P.all_projects st.project);
+    P.touch st.project path
+  end
   else
     match Hashtbl.find_opt st.project.P.documents path with
     | Some d -> touch_document st d
-    | None ->
-        if is_c_file path then
-          List.iter
-            (fun (p : P.project) -> List.iter (fun (b : P.build) -> if P.holds b path then b.P.c <- P.Not_compiled) p.P.builds)
-            (P.all_projects st.project);
-        P.touch st.project path
+    | None -> P.touch st.project path
 
 let apply_change st (d : P.document) (change : json) =
   match (field "range" change, string_field "text" change) with

@@ -165,6 +165,9 @@ brings every build the request reads up to date, so an answer always reflects
 the edits before it. A burst of edits costs one check, after the last of them.
 A completion is the exception: it checks the build itself, with its placeholder
 in the text (lsp-D8), so the server answers it before the check of the edit.
+Where no text with the placeholder parses, a completion of an identifier reads
+the names of the build's last check, and the server first checks a build that
+the edit changed.
 
 **lsp-D11. The protocol is handled in the server itself.** The server reads and
 writes JSON with `yojson` and frames the messages itself; it needs a small
