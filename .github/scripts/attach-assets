@@ -39,9 +39,11 @@ upload() {
 
 [[ $# -gt 0 ]] || fail 'usage: attach-assets FILE...'
 before=$(recorded)
+built=''
 for file in "$@"; do
     name=${file##*/}
     digest=$(sha256 "$file")
+    built+="$digest  $name"$'\n'
     found=$(awk -v name="$name" 'substr($0, index($0, "  ") + 2) == name' <<< "$before")
     if [[ -z "$found" ]]; then
         upload "$file" --clobber
@@ -51,9 +53,9 @@ for file in "$@"; do
 done
 
 sums=$(recorded)
-for file in "$@"; do
-    grep -Fxq -- "$(sha256 "$file")  ${file##*/}" <<< "$sums" || fail "The release $VERSION does not hold ${file##*/} as it was built."
-done
+while read -r row; do
+    grep -Fxq -- "$row" <<< "$sums" || fail "The release $VERSION does not hold ${row#*  } as it was built."
+done <<< "${built%$'\n'}"
 if grep -Evq '^[0-9a-f]{64}  .' <<< "$sums"; then fail "GitHub records no SHA-256 for a file of the release $VERSION."; fi
 temp=$(mktemp -d)
 trap 'rm -rf "${temp:?}"' EXIT
