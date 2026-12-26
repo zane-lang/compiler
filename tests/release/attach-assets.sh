@@ -6,18 +6,28 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "${scratch:?}"' EXIT
 mkdir -p "$scratch/bin" "$scratch/release" "$scratch/new"
-export RELEASE="$scratch/release" UPLOADS="$scratch/uploads" FAILURES="$scratch/failures"
+export RELEASE="$scratch/release" UPLOADS="$scratch/uploads" DELETED="$scratch/deleted" FAILURES="$scratch/failures"
 export GH_REPO=someone/shapes VERSION=v1.2 RETRY_SECONDS=0
 
 cat > "$scratch/bin/gh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 sum() { if command -v sha256sum > /dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d ' ' -f 1; }
-if [[ "$1" == api ]]; then
+if [[ "$1 $2" == 'api --method' ]]; then
+    # The id of a file is its name here. A new name has to be free, as on GitHub.
+    id=${4#"repos/$GH_REPO/releases/assets/"}
+    case "$3" in
+        DELETE) echo "$id" >> "$DELETED" ;;
+        PATCH)
+            name=${7#name=}
+            [[ ! -e "$RELEASE/$name" ]] || grep -Fxq "$name" "$DELETED"
+            mv "$RELEASE/$id" "$RELEASE/$name" ;;
+    esac
+elif [[ "$1" == api ]]; then
     [[ "$2" == "repos/$GH_REPO/releases/tags/$VERSION" ]]
     for file in "$RELEASE"/*; do
         if [[ -s "$file" ]]; then state=uploaded digest="sha256:$(sum "$file")"; else state=starter digest=; fi
-        jq -n --arg name "${file##*/}" --arg digest "$digest" --arg state "$state" '{name: $name, digest: $digest, state: $state}'
+        jq -n --arg name "${file##*/}" --arg digest "$digest" --arg state "$state" '{id: $name, name: $name, digest: $digest, state: $state}'
     done | jq -s '{assets: .}' | jq -r "$4"
 else
     [[ "$1 $2 $3 $5" == "release upload $VERSION --clobber" ]]
@@ -32,7 +42,7 @@ SH
 chmod +x "$scratch/bin/gh"
 export PATH="$scratch/bin:$PATH"
 
-attach() { : > "$UPLOADS"; echo "${1}" > "$FAILURES"; shift; "$BASH" "$root/.github/scripts/attach-assets" "$@" > "$scratch/output" 2>&1; }
+attach() { : > "$UPLOADS"; : > "$DELETED"; echo "${1}" > "$FAILURES"; shift; "$BASH" "$root/.github/scripts/attach-assets" "$@" > "$scratch/output" 2>&1; }
 fail() { echo "$*" >&2; cat "$scratch/output" >&2; exit 1; }
 check() {
     if command -v sha256sum > /dev/null; then sums='sha256sum'; else sums='shasum -a 256'; fi
@@ -48,7 +58,12 @@ check 2
 # A second run uploads the checksums alone, and repairs a lost checksums file.
 rm "$RELEASE/SHA256SUMS"
 attach 2 "$new" || fail 'a second run failed'
-test "$(sort -u "$UPLOADS")" = SHA256SUMS
+test "$(sort -u "$UPLOADS")" = SHA256SUMS.new
+check 2
+test ! -e "$RELEASE/SHA256SUMS.new"
+# The old checksums stay until the new checksums are uploaded.
+if attach 9 "$new"; then fail 'a failed upload of the checksums passed'; fi
+test ! -s "$DELETED"
 check 2
 # A file that the release has already is never replaced by another.
 echo other > "$new"
