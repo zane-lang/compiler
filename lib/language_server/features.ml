@@ -209,7 +209,11 @@ let documentation (a : P.analysis) (entry : Index.entry) =
 
 let local_description (l : Tst.Nodes.Local.t) = Printf.sprintf "%s %s" l.Tst.Nodes.Local.name (Ty.to_string l.ty)
 
+(* The text a hover shows for [target]. The stamps are removed from the whole
+   text at once, so that two versions of one package keep theirs. *)
 let describe (a : P.analysis) (index : Index.t) (target : Uses.target) =
+  Option.map Diagnostic.unstamped
+  @@
   match target with
   | Uses.Decl id -> (
       match Hashtbl.find_opt index.Index.decls id with
@@ -451,10 +455,11 @@ let item_kind = function
   | `Operator -> 24
   | `Type_parameter -> 25
 
+(* A completion item, whose [detail] names packages without their stamps. *)
 let item ?detail ?documentation ?insert label kind =
   `Assoc
     ([ ("label", `String label); ("kind", `Int (item_kind kind)) ]
-    @ (match detail with Some d -> [ ("detail", `String d) ] | None -> [])
+    @ (match detail with Some d -> [ ("detail", `String (Diagnostic.unstamped d)) ] | None -> [])
     @ (match documentation with
       | Some d -> [ ("documentation", `Assoc [ ("kind", `String "markdown"); ("value", `String d) ]) ]
       | None -> [])

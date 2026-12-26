@@ -9,7 +9,7 @@ module Span = Source.Span
    the build reads while the current text does not parse (lsp-D7), and
    [parse_errors] every syntax error in the current text, in source order.
    [unpublished] holds from an edit that adds, changes or removes syntax
-   errors until the server publishes them (lsp-D18). *)
+   errors until the server publishes them (lsp-D19). *)
 type document = {
   path : string;
   mutable text : string;
@@ -307,7 +307,7 @@ let open_directories t =
 
 (* Runs the build over the current buffers. `zane builds` lists every package
    that a build may import, and the check takes the packages the build
-   reaches and those with an open file (lsp-D18). [override] replaces the text of
+   reaches and those with an open file (lsp-D19). [override] replaces the text of
    files for this run alone, as a completion's placeholder does. *)
 let analyze ?override ?placeholder t (b : build) =
   let flags = b.flags in
@@ -354,7 +354,7 @@ let touch t path =
 
 (* Marks every build that holds [d] and last read another text for it than it
    would read now. A build that read the same text would give the same result
-   (lsp-D18). *)
+   (lsp-D19). *)
 let touch_document t (d : document) =
   let read_now b =
     match b.analysis with

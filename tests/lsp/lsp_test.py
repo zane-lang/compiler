@@ -207,7 +207,7 @@ class DiagnosticsTest(ServerTest):
 
 class ReachedTest(unittest.TestCase):
     """A build lists every package it may import, and the server checks those
-    it reaches and those with an open file (lsp-D18)."""
+    it reaches and those with an open file (lsp-D19)."""
 
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp()).resolve()
@@ -341,6 +341,40 @@ class HoverTest(ServerTest):
         geo = self.geo.read_text()
         self.assertIn("value", self.hover("value;", path=self.geo, text=geo))
         self.assertIn("T Type", self.hover("T = value", path=self.geo, text=geo))
+
+
+class StampTest(ServerTest):
+    """The library is a dependency with a stamp, which no answer shows (lsp-D18)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.close()
+        self.client = Client()
+        app = builds(self.root)[1]
+        app["flags"] += ["--stamp", "geo=v0.12%7cdc3f13b6116964%"]
+        self.client.initialize(self.root, [app], self.encodings)
+        self.client.open(self.main)
+
+    def test_a_hover(self):
+        value = self.at("textDocument/hover", self.main, self.text, "dist(origin")["contents"]["value"]
+        self.assertIn("dist(geo$Point, geo$Point)", value)
+        self.assertIn("Declared in `geo`.", value)
+        self.assertNotIn("%", value)
+
+    def test_a_diagnostic(self):
+        self.client.change(self.main, self.text.replace("dist(origin, far)", "dist(origin, far, far)"))
+        (found,) = self.client.diagnostics(self.main)
+        self.assertIn("geo$Point", found["message"])
+        self.assertNotIn("%", found["message"])
+
+    def test_a_completion_detail(self):
+        text = self.text.replace("return Unit();", "k = far:|\n\treturn Unit();")
+        line, character = position_of(text, "|")
+        self.client.change(self.main, text.replace("|", ""))
+        items = self.client.at("textDocument/completion", self.main, line, character)["items"]
+        norm = next(i for i in items if i["label"] == "norm")
+        self.assertIn("geo$Point", norm["detail"])
+        self.assertNotIn("%", norm["detail"])
 
 
 class DefinitionTest(ServerTest):

@@ -174,7 +174,8 @@ code than the server has.
 **lsp-D12. C code compiles once per build.** A package's C changes the meaning
 of its foreign declarations, and compiling it takes much longer than a check.
 The server compiles a build's C the first time it checks the build, again
-when the build reaches other packages (lsp-D18), and again after a `.c` file, a `.h` file or the `c.coda` of one of the build's
+when the build reaches other packages (lsp-D19), and again after a `.c`
+file, a `.h` file or the `c.coda` of one of the build's
 packages changes on disk, never on an edit to a Zane file.
 
 **lsp-D13. Semantic tokens mark identifiers only.** Tree-sitter highlights
@@ -242,7 +243,16 @@ server offers only types.
 A unit test checks that each intrinsic has a description, and that the table
 describes nothing else.
 
-**lsp-D18. An edit costs only what it changes.** The user waits for the server
+**lsp-D18. An editor shows package names without stamps.** Semantics names a
+dependency's package with its stamp, as `v1.0.1%3f9a1c02b7e4d6a8%math`
+(separate-compilation.md sep-C6). A hover, a completion item's detail, a
+diagnostic and a problem sent as a message (lsp-D15) name the package `math`,
+as a build's messages do. When one text
+names two versions of a package, both stamps stay, so the reader can tell the
+versions apart. The text of an internal compiler error keeps its stamps, since
+users paste it into bug reports.
+
+**lsp-D19. An edit costs only what it changes.** The user waits for the server
 after each edit, so the server leaves out work whose result it already has:
 
 - **Syntax errors come first.** The server parses the edited document and

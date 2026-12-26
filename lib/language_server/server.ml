@@ -66,7 +66,7 @@ let diagnostic_json st lines ?range (d : Diagnostic.t) =
       ("range", range);
       ("severity", `Int (match d.Diagnostic.severity with Diagnostic.Severity.Error -> 1 | Diagnostic.Severity.Warning -> 2));
       ("source", `String "zanec");
-      ("message", `String d.Diagnostic.message);
+      ("message", `String (Diagnostic.unstamped d.Diagnostic.message));
     ]
 
 let publish st path diagnostics =
@@ -133,8 +133,8 @@ let by_path (b : P.build) (a : P.analysis) =
       match d.Diagnostic.location with
       | Diagnostic.Location.Span s -> Hashtbl.add by_path (F.span_path s) (d, Some s)
       | Diagnostic.Location.File path -> Hashtbl.add by_path (P.canonical path) (d, None)
-      | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ d.Diagnostic.message) :: !elsewhere
-      | Diagnostic.Location.Invocation -> elsewhere := (b.P.label ^ ": " ^ d.Diagnostic.message) :: !elsewhere)
+      | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere
+      | Diagnostic.Location.Invocation -> elsewhere := (b.P.label ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere)
     a.P.problems;
   (by_path, List.rev !elsewhere)
 
@@ -169,7 +169,7 @@ let publish_loose st (d : P.document) =
   if diagnostics = [] then Hashtbl.remove st.published d.P.path else Hashtbl.replace st.published d.P.path ()
 
 (* Publishes the diagnostics of each document whose syntax errors changed,
-   before any check runs (lsp-D18). A document that parses again shows the
+   before any check runs (lsp-D19). A document that parses again shows the
    problems of its build's last check, moved onto its text, until the next
    check ends. A check that stopped before semantics reported what kept the
    files from being read, such as the syntax errors just corrected, so its
