@@ -2,7 +2,7 @@
 # Check a release archive on the platform it is for, with nothing of the
 # environment that built it: extract it, move it to a path with spaces, and
 # build and run a program with it plain, optimized and tiered, for the host.
-# Every platform's release is checked by this script alike (compiler-dist.yml);
+# Every platform's release is checked by this script alike (compiler-package.yml);
 # Linux's runs in a bare container, which also keeps the build machine's
 # loader, LLVM and C toolchain from it.
 set -euo pipefail

@@ -16,6 +16,12 @@ set -eu
 [ -z "$ZANE_TEST_API_FAILURE" ] || exit 25
 if [ "$*" = "api --paginate repos/$GH_REPO/releases?per_page=100 --jq .[].tag_name" ]; then
     cat "$ZANE_TEST_RELEASES"
+elif [ "$*" = "api --paginate repos/$GH_REPO/releases?per_page=100 --jq .[] | select(.draft | not).tag_name" ]; then
+    cat "$ZANE_TEST_RELEASES"
+elif [ "$*" = "api --paginate repos/$GH_REPO/git/matching-refs/tags/v --jq .[].ref" ]; then
+    git for-each-ref --format='%(refname)' 'refs/tags/v*'
+elif [ "$1 $3 $4" = 'api --jq .status' ]; then
+    echo ahead
 elif [ "$*" = "api --method POST repos/$GH_REPO/git/refs --silent -f ref=refs/tags/$VERSION -f sha=$SOURCE_SHA" ]; then
     [ -z "$ZANE_TEST_CREATE_FAILURE" ] || exit 26
     printf '%s\n' "$VERSION" >> "$ZANE_TEST_CREATIONS"
@@ -88,4 +94,16 @@ VERSION=v0.2
 git remote set-url origin "$scratch/missing"
 expect_failure create
 test "$(wc -l < "$ZANE_TEST_CREATIONS" | tr -d ' ')" = 1
+# With BUMP, the version has to be the next version still when the tag is made.
+git remote set-url origin "$scratch/repo"
+export BUMP=minor DEFAULT_BRANCH=main GITHUB_REF=refs/heads/main GITHUB_SHA=$SOURCE_SHA
+printf 'v0.0\nv0.1\n' > "$ZANE_TEST_RELEASES"
+git tag v1.0
+echo v1.0 >> "$ZANE_TEST_RELEASES"
+expect_failure create
+grep -q 'The next release is v1.1 by now, not v0.2' "$scratch/output"
+git tag -d v1.0 > /dev/null
+printf 'v0.0\nv0.1\n' > "$ZANE_TEST_RELEASES"
+bash "$root/.github/scripts/release-tag" create
+test "$(git rev-parse refs/tags/v0.2)" = "$SOURCE_SHA"
 echo 'Release tag recovery tests passed'

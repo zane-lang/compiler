@@ -30,7 +30,9 @@ and a problem there may wait.
 
 Each platform's released toolchain is built, packaged and checked on that
 platform by the same steps: a program built by the extracted archive runs
-there plain, optimized and tiered.
+there plain, optimized and tiered. A release is published once the Linux and
+Windows archives pass, and each macOS archive is added to it when its own build
+passes ([`releasing.md`](../releasing.md)).
 
 On every one of them `zanec` itself is built natively from the same pixi
 environment, and `just test-compiler` runs there in CI, held to the triple a

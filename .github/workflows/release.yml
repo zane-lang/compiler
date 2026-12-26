@@ -1,4 +1,6 @@
 # Builds and publishes a release. release-minor.yml and release-major.yml start it.
+# GitHub is often short of macOS runners, so the release does not wait for macOS:
+# jobs of their own build its archives and add them to the published release.
 name: Release compiler
 
 on:
@@ -15,10 +17,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: compiler-release
-  cancel-in-progress: false
 
 jobs:
   prepare:
@@ -50,10 +48,34 @@ jobs:
     uses: ./.github/workflows/compiler-dist.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
+      release: true
+
+  # `publish` waits for neither of these.
+  macos-aarch64:
+    needs: prepare
+    uses: ./.github/workflows/compiler-package.yml
+    with:
+      platform: macos-aarch64
+      version: ${{ needs.prepare.outputs.version }}
+
+  macos-x86_64:
+    needs: prepare
+    uses: ./.github/workflows/compiler-package.yml
+    with:
+      platform: macos-x86_64
+      version: ${{ needs.prepare.outputs.version }}
 
   publish:
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    # Of two runs at once, the run that comes here second stops.
+    # The group holds this job alone, since a run can stay open for hours after
+    # its release while a macOS job waits for a runner.
+    concurrency:
+      group: compiler-release
+      cancel-in-progress: false
+      # Without it, a newly queued job cancels the job that already waits.
+      queue: max
     timeout-minutes: 10
     permissions:
       contents: write
@@ -62,22 +84,26 @@ jobs:
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.prepare.outputs.version }}
       SOURCE_SHA: ${{ github.sha }}
+      # `release-tag create` works the version out again.
+      BUMP: ${{ inputs.bump }}
+      CONFIRM: ${{ inputs.confirm }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Each platform's archive (compiler-dist.yml, `package`).
+      # Each platform's archive (compiler-package.yml).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: compiler-*
+          pattern: compiler-{linux,windows}-*
           merge-multiple: true
           path: dist
       - name: Check assets and calculate checksums
         run: |
-          for platform in linux-x86_64 macos-aarch64 macos-x86_64 windows-x86_64; do
+          for platform in linux-x86_64 windows-x86_64; do
             test -f "dist/zane-compiler-$VERSION-$platform.tar.gz"
           done
-          test "$(find dist -name '*.tar.gz' | wc -l)" -eq 4
+          test "$(find dist -name '*.tar.gz' | wc -l)" -eq 2
           (cd dist && sha256sum -- *.tar.gz > SHA256SUMS)
       - name: Tag the tested commit and publish
         run: |
@@ -86,3 +112,48 @@ jobs:
             --generate-notes --draft
           latest=$(bash .github/scripts/next-version latest "$VERSION")
           gh release edit "$VERSION" --draft=false --latest="$latest"
+
+  # Add each macOS archive to the published release. When one fails or never gets
+  # a runner, the release stays without that archive. There is a job for each, so
+  # that neither archive waits for the other.
+  attach-macos-aarch64:
+    needs: [prepare, publish, macos-aarch64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Both jobs write SHA256SUMS again.
+    concurrency:
+      group: compiler-release-attach-${{ needs.prepare.outputs.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PLATFORM: macos-aarch64
+    steps: &attach
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compiler-${{ env.PLATFORM }}
+          path: dist
+      - name: Add the archive and its checksum to the release
+        run: bash .github/scripts/attach-assets "dist/zane-compiler-$VERSION-$PLATFORM.tar.gz"
+
+  attach-macos-x86_64:
+    needs: [prepare, publish, macos-x86_64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: compiler-release-attach-${{ needs.prepare.outputs.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PLATFORM: macos-x86_64
+    steps: *attach

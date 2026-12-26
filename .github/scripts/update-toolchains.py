@@ -87,7 +87,7 @@ def main():
     version = pinned[1]
     index = fetch("https://ziglang.org/download/index.json")
     # One manifest for each platform a release is packaged on
-    # (compiler-dist.yml); Windows' archive is a zip.
+    # (compiler-package.yml); Windows' archive is a zip.
     for target in ("x86_64-linux", "aarch64-macos", "x86_64-macos", "x86_64-windows"):
         manifest = f"zig-{target}.json"
         extension = "zip" if target.endswith("-windows") else "tar.xz"

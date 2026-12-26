@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Add the files given to the published release VERSION, and write its SHA256SUMS
+# again with their checksums. A release does not wait for its macOS files, since
+# GitHub is often short of macOS runners, so a later job adds them.
+#
+# A file that the release holds already is left alone when it is the same, so a
+# failed job can run again, and refused when it differs. The checksums come from
+# GitHub's own record of each file, so a run that failed while it replaced
+# SHA256SUMS is repaired by the next.
+#
+# The script is a copy of .github/scripts/attach-assets.sh in zane-lang/zane;
+# change both together.
+set -euo pipefail
+
+fail() { echo "::error::$*" >&2; exit 1; }
+
+sha256() {
+    local sum
+    if command -v sha256sum > /dev/null; then sum=$(sha256sum < "$1") || return 1; else sum=$(shasum -a 256 < "$1") || return 1; fi
+    echo "${sum%% *}"
+}
+
+# Each file of the release but the checksums, as `<sha256>  <name>`. An upload that
+# failed can leave an empty file, whose state is not `uploaded`. The next upload
+# replaces that file.
+recorded() {
+    gh api "repos/$GH_REPO/releases/tags/$VERSION" \
+        --jq '.assets[] | select((.name | IN("SHA256SUMS", "SHA256SUMS.new") | not) and .state == "uploaded") | "\(.digest // "" | ltrimstr("sha256:"))  \(.name)"'
+}
+
+retry() {
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        if "$@"; then return; fi
+        sleep "${RETRY_SECONDS:-$((attempt * 5))}"
+    done
+    return 1
+}
+
+# `--clobber` replaces an unfinished file of the same name.
+upload() {
+    retry gh release upload "$VERSION" "$1" --clobber || fail "Cannot upload ${1##*/} to the release $VERSION. Re-run this job."
+}
+
+# Put the file $1, named SHA256SUMS.new, in the place of SHA256SUMS. GitHub cannot
+# replace a file in one step, so the new file is uploaded in full before the old
+# file is deleted, and then only has to be renamed.
+replace_sums() {
+    local assets id name old='' new=''
+    upload "$1"
+    assets=$(gh api "repos/$GH_REPO/releases/tags/$VERSION" --jq '.assets[] | "\(.id) \(.name)"')
+    while read -r id name; do
+        case "$name" in SHA256SUMS) old=$id ;; SHA256SUMS.new) new=$id ;; esac
+    done <<< "$assets"
+    [[ -n "$new" ]] || fail "The release $VERSION does not hold the new checksums. Re-run this job."
+    if [[ -n "$old" ]]; then gh api --method DELETE "repos/$GH_REPO/releases/assets/$old" --silent; fi
+    retry gh api --method PATCH "repos/$GH_REPO/releases/assets/$new" --silent -f name=SHA256SUMS ||
+        fail "The release $VERSION has no SHA256SUMS. Re-run this job to restore it."
+}
+
+[[ $# -gt 0 ]] || fail 'usage: attach-assets FILE...'
+before=$(recorded)
+built=''
+for file in "$@"; do
+    name=${file##*/}
+    digest=$(sha256 "$file")
+    built+="$digest  $name"$'\n'
+    found=$(awk -v name="$name" 'substr($0, index($0, "  ") + 2) == name' <<< "$before")
+    if [[ -z "$found" ]]; then
+        upload "$file"
+    elif [[ "$found" != "$digest  $name" ]]; then
+        fail "The release $VERSION already has another $name."
+    fi
+done
+
+sums=$(recorded)
+while read -r row; do
+    grep -Fxq -- "$row" <<< "$sums" || fail "The release $VERSION does not hold ${row#*  } as it was built."
+done <<< "${built%$'\n'}"
+if grep -Evq '^[0-9a-f]{64}  .' <<< "$sums"; then fail "GitHub records no SHA-256 for a file of the release $VERSION."; fi
+temp=$(mktemp -d)
+trap 'rm -rf "${temp:?}"' EXIT
+printf '%s\n' "$sums" > "$temp/SHA256SUMS.new"
+replace_sums "$temp/SHA256SUMS.new"
