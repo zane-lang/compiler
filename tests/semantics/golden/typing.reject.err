@@ -1110,6 +1110,10 @@ File "fixtures/typing/reject/bad/kinds.zn", line 30, characters 46-47:
 30 | type Maybe[T @kinds$Either] = variant { some T; none Unit; }
    |                                              ^
 Error: the field `some` of the value type `Maybe` has the type parameter `T`, whose kind `@kinds$Either` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
+File "fixtures/typing/reject/bad/kinds.zn", line 31, characters 15-31:
+31 | Unit aimAt(at &T @kinds$Either) => Unit();
+   |               ^^^^^^^^^^^^^^^^
+Error: `&T` marks the type parameter `T`, whose kind `@kinds$Either` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
 File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 35-37:
 32 | type Aimed[T Type] = #struct { at &T; }
    |                                   ^^
@@ -1214,9 +1218,9 @@ File "fixtures/typing/reject/bad/lambdas.zn", line 6, characters 23-29:
 6 |     generic Int(value T Type) => Int(1);
   |                       ^^^^^^
 Error: `T` introduces a parameter, and only a named verb may: a generic function value is not specified (generics.md §9)
-File "fixtures/typing/reject/bad/lambdas.zn", line 9, characters 21-28:
-9 |     wraps Int(make [^T Type|Int]) => Int(1);
-  |                     ^^^^^^^
+File "fixtures/typing/reject/bad/lambdas.zn", line 9, characters 21-37:
+9 |     wraps Int(make [^T @kinds$Either|Int]) => Int(1);
+  |                     ^^^^^^^^^^^^^^^^
 Error: `T` introduces a parameter, and only a named verb may: a generic function value is not specified (generics.md §9)
 File "fixtures/typing/reject/bad/lambdas.zn", line 12, characters 43-106:
 12 |     narrow @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef.fill(2, Int(at @primitives$I32) => Int(1));
@@ -1313,11 +1317,11 @@ Error: `bad$Kite` does not satisfy the kind `Type` of the parameter `T` of `bad$
 File "fixtures/typing/reject/bad/marks.zn", line 39, characters 7-27:
 39 |     a Hamper(Kite(Int(2)));
    |       ^^^^^^^^^^^^^^^^^^^^
-Error: no `Hamper` accepts (bad$Kite); the candidate is `Hamper(^T)`; `bad$Kite` would fill `T` of `Hamper`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
+Error: no `Hamper` accepts (bad$Kite); the candidate is `Hamper(T)`; `bad$Kite` would fill `T` of `Hamper`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
 File "fixtures/typing/reject/bad/marks.zn", line 41, characters 16-34:
 41 |     c Hamper = pack(Kite(Int(4)));
    |                ^^^^^^^^^^^^^^^^^^
-Error: no `pack` accepts (bad$Kite); the candidate is `bad$Hamper[T] pack(^T)`; `bad$Kite` would fill `T` of `pack`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
+Error: no `pack` accepts (bad$Kite); the candidate is `bad$Hamper[T] pack(T)`; `bad$Kite` would fill `T` of `pack`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
 File "fixtures/typing/reject/bad/marks.zn", line 42, characters 25-53:
 42 |     d @primitives$Array([Kite(Int(5)), Kite(Int(6))]);
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1590,9 +1594,9 @@ File "fixtures/typing/reject/bad/overloads.zn", line 9, characters 1-39:
 9 | Unit consume(engine &Engine) => Unit();
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: illegal overload set: this function differs from the one at fixtures/typing/reject/bad/overloads.zn:8 only by the passing mode on a parameter; rename one declaration or choose a single signature
-File "fixtures/typing/reject/bad/overloads.zn", line 13, characters 1-71:
-13 | Unit fleet(engines @concepts$Array[T Type, n @concepts$Int]) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/overloads.zn", line 13, characters 1-72:
+13 | Unit fleet(engines @concepts$Array[T #Type, n @concepts$Int]) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: illegal overload set: this function differs from the one at fixtures/typing/reject/bad/overloads.zn:12 only by the passing mode on a parameter; rename one declaration or choose a single signature
 File "fixtures/typing/reject/bad/overloads.zn", line 17, characters 1-59:
 17 | Unit garage(engines @concepts$Map[Int, &Engine]) => Unit();
@@ -1642,6 +1646,94 @@ File "fixtures/typing/reject/bad/overloads.zn", line 56, characters 1-43:
 56 | Int resided(x V Type, y W #Type) => Int(2);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function takes the same parameter types as the one at fixtures/typing/reject/bad/overloads.zn:55, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/owned.zn", line 7, characters 23-30:
+7 | Unit ownedPlain(value ^T Type) => Unit();
+  |                       ^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 8, characters 22-29:
+8 | Unit ownedMade(make [^T Type|Int]) => Unit();
+  |                      ^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 9, characters 39-46:
+9 | Unit ownedEach(values @concepts$Array[^T Type, n @concepts$Int]) => Unit();
+  |                                       ^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 10, characters 16-23:
+10 | Int ownedNamed(^T Type) => Int(1);
+   |                ^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/owned.zn", line 15, characters 56-58:
+15 | Unit ownedPush(this @primitives$ListRef[T Type], value ^T) mut => Unit();
+   |                                                        ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 16, characters 1-3:
+16 | ^T ownedRemove(this @primitives$ListRef[T Type], index Int) mut => this!remove(index);
+   | ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 17, characters 1-3:
+17 | ^V?Unit ownedTaken(this @primitives$List[V Type], index Int) mut => this!remove(index);
+   | ^^
+Error: `^V` marks the type parameter `V`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `V`, or introduce it as `^V Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 18, characters 5-7:
+18 | Int?^T ownedRefused(value T Type) { abort value; }
+   |     ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 20, characters 11-13:
+20 |     moved ^V = value;
+   |           ^^
+Error: `^V` marks the type parameter `V`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `V`, or introduce it as `^V Either` to take owners too (generics.md §3.6) (in `ownedLocal`)
+File "fixtures/typing/reject/bad/owned.zn", line 23, characters 58-60:
+23 | Unit ownedListed(value T Type, list &@primitives$ListRef[^T]) => Unit();
+   |                                                          ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 25, characters 55-57:
+25 |     list @primitives$ListRef[T] = @primitives$ListRef(^T);
+   |                                                       ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6) (in `ownedArgument`, which nothing instantiates)
+File "fixtures/typing/reject/bad/owned.zn", line 28, characters 46-48:
+28 | type Keepsake[T Type] = #struct { held [Unit|^T]; }
+   |                                              ^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 29, characters 25-32:
+29 | Keepsake[T]{ held [Unit|^T Type]; } => init{ held = held; }
+   |                         ^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 35, characters 23-38:
+35 | Unit ownedEqual(value ^T @kinds$Equal) => Unit();
+   |                       ^^^^^^^^^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `@kinds$Equal` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 36, characters 25-35:
+36 | Unit ownedTrinket(value ^T Trinket) => Unit();
+   |                         ^^^^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Trinket` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 37, characters 38-40:
+37 | Unit ownedCharm(value T Charm, other ^T) => Unit();
+   |                                      ^^
+Error: `^T` marks the type parameter `T`, whose kind `Charm` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T`, or introduce it as `^T Either` to take owners too (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 43, characters 40-48:
+43 | Unit ownedPhoto(value ^T Locket, photo ^T.Photo) => Unit();
+   |                                        ^^^^^^^^
+Error: `^T.Photo` marks the type parameter `T.Photo`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T.Photo` (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 52, characters 40-48:
+52 | Unit ownedClasp(value T Pendant, clasp ^T.Clasp) => Unit();
+   |                                        ^^^^^^^^
+Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
+File "fixtures/typing/reject/bad/owned.zn", line 54, characters 11-19:
+54 |     moved ^T.Clasp = clasp;
+   |           ^^^^^^^^
+Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied (in `ownedClasped`)
+File "fixtures/typing/reject/bad/owned.zn", line 69, characters 22-29:
+69 | Unit lentPlain(value &T Type) => Unit();
+   |                      ^^^^^^^
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 70, characters 38-45:
+70 | Unit lentEach(values @concepts$Array[&T Type, n @concepts$Int]) => Unit();
+   |                                      ^^^^^^^
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
+File "fixtures/typing/reject/bad/owned.zn", line 71, characters 21-28:
+71 | Unit lentMade(make [&T Type|Int]) => Unit();
+   |                     ^^^^^^^
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
 File "fixtures/typing/reject/bad/owners.zn", line 11, characters 22-26:
 11 | alias Bare = Arsenal[Bolt];
    |                      ^^^^
@@ -2166,10 +2258,10 @@ File "fixtures/typing/reject/bad/sources.zn", line 139, characters 40-113:
 139 |     owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
     |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `@primitives$ListRef[_].values` accepts (@concepts$Map[bad$Notch, bad$Bell and &bad$Bell]); the candidates are `@primitives$ListRef.values(@concepts$Map[K, V])`; `@primitives$ListRef.values(@concepts$Map[K, V])`
-File "fixtures/typing/reject/bad/sources.zn", line 154, characters 39-46:
-154 | Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
-    |                                       ^^^^^^^
-Error: `^T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/sources.zn", line 154, characters 39-55:
+154 | Unit carried(row @primitives$ArrayRef[^T @kinds$Either, 1]) {
+    |                                       ^^^^^^^^^^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `@kinds$Either` a value type satisfies; `^` in a type argument marks only a reference type's objects as roaming owners, so the parameter's kind is within `#Type` (generics.md §3.10)
 File "fixtures/typing/reject/bad/sources.zn", line 158, characters 14-84:
 158 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2177,7 +2269,7 @@ Error: `@primitives$ArrayRef[@concepts$Array[&T, n], 1]` holds `@concepts$Array[
 File "fixtures/typing/reject/bad/sources.zn", line 158, characters 55-62:
 158 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |                                                       ^^^^^^^
-Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
 File "fixtures/typing/reject/bad/sources.zn", line 165, characters 19-23:
 165 |     settled Peal([bell]);
     |                   ^^^^

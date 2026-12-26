@@ -141,7 +141,7 @@ Holder[T](item T Type) => init{ item; }
 	return kept;
 }
 
-^T zeroed(like T Zeroable) {
+^T zeroed(like T Startable) {
 	made ^T(0);
 	return made;
 }
@@ -262,6 +262,10 @@ Float heading(y Float, x Float) => @math$atan2(y, x);
 /// `Grain` wraps it.
 kind Zeroable = Type;
 Zeroable(value @concepts$Int);
+/// The same requirement on a kind that a reference type satisfies too, so a
+/// `^` stands over its parameter (§3.6).
+kind Startable = Either;
+Startable(value @concepts$Int);
 type Grain = struct { count Int; }
 Grain(value @concepts$Int) => init{ count = Int(value); }
 Pair[T].zeros(T Zeroable) => init{ left = T(0); right = T(0); }

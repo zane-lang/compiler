@@ -30,8 +30,8 @@ Unit hold(kite ^Kite) => Unit();
 /// or the value an inferred one is read from, not inside a verb that
 /// forwards it.
 type Hamper[T Type] = struct { item T; }
-Hamper[T](item ^T Type) => init{ item; }
-Hamper[T] pack(item ^T Type) => Hamper(item);
+Hamper[T](item T Type) => init{ item; }
+Hamper[T] pack(item T Type) => Hamper(item);
 
 alias Kited = Hamper[Kite];
 

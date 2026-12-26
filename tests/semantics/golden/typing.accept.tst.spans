@@ -855,7 +855,7 @@ package app
   decl Type Holder | type Holder[T Type] = #struct { item T; }
   decl Verb Holder | Holder[T](item T Type) => init{ item; }
   decl Verb relayed | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
-  decl Verb zeroed | ^T zeroed(like T Zeroable) { made ^T(0); return made; }
+  decl Verb zeroed | ^T zeroed(like T Startable) { made ^T(0); return made; }
   decl Verb describe | String describe(corner Cor … ht] => String("bottom"); }
     param corner | corner Corner
     block | => match (corner) { [topLe … ht] => String("bottom"); }
@@ -2332,6 +2332,113 @@ package app
             expr Var view | view
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Coffer | type Coffer = #struct { coins Int; }
+  decl Verb Coffer | Coffer(coins Int) => init{ coins; }
+    param coins | coins Int
+    block | => init{ coins; }
+      stat Return | => init{ coins; }
+        expr Init | init{ coins; }
+          field coins | coins
+            expr Var coins | coins
+  decl Verb takenIn | ^T takenIn(value ^T Either … T = value; return moved; }
+  decl Verb takenOwner | ^T takenOwner(value ^T #Type) => value
+  decl Verb takenEach | Unit takenEach(values @con …  @concepts$Int]) => Unit()
+  decl Verb takenMade | ^T takenMade(make [^T Either|Int]) => make(Int(1))
+  decl Verb takenOn | T takenOn(value T Type) => takenIn(value)
+  decl Type Cellar | type Cellar = struct { depth Int; }
+  decl Verb Cellar | Cellar(depth Int) => init{ depth; }
+    param depth | depth Int
+    block | => init{ depth; }
+      stat Return | => init{ depth; }
+        expr Init | init{ depth; }
+          field depth | depth
+            expr Var depth | depth
+  decl Alias Cellar.Loot | alias Cellar.Loot = Int
+  decl Type Attic | type Attic = struct { height Int; }
+  decl Verb Attic | Attic(height Int) => init{ height; }
+    param height | height Int
+    block | => init{ height; }
+      stat Return | => init{ height; }
+        expr Init | init{ height; }
+          field height | height
+            expr Var height | height
+  decl Alias Attic.Loot | alias Attic.Loot = Coffer
+  decl Verb looted | ^T.Loot looted(vault T Str …  = loot; return carried; }
+  decl Type Crane | type Crane[T StoneWork] = #struct { lift [^T.Stone|T]; }
+  decl Type Boulder | type Boulder = #struct { weight Int; }
+  decl Verb takes | Unit takes() { a Int = tak … nt(11))); return Unit(); }
+    block | { a Int = takenIn(Int(1)); … nt(11))); return Unit(); }
+      stat Let | a Int = takenIn(Int(1));
+        local a | a
+        expr Call takenIn | takenIn(Int(1))
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+      stat Let | b ^Coffer = takenIn(Coffer(Int(2)));
+        local b | b
+        expr Call takenIn | takenIn(Coffer(Int(2)))
+          expr Construct Coffer | Coffer(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | c ^Coffer = takenOwner(Coffer(Int(3)));
+        local c | c
+        expr Call takenOwner | takenOwner(Coffer(Int(3)))
+          expr Construct Coffer | Coffer(Int(3))
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+      stat Expr | takenEach([Int(4), Int(5)]);
+        expr Call takenEach | takenEach([Int(4), Int(5)])
+          expr Array_lit | [Int(4), Int(5)]
+            expr Construct @primitives$I64 | Int(4)
+              expr Integer_lit | 4
+            expr Construct @primitives$I64 | Int(5)
+              expr Integer_lit | 5
+      stat Expr | takenEach([Coffer(Int(6))]);
+        expr Call takenEach | takenEach([Coffer(Int(6))])
+          expr Array_lit | [Coffer(Int(6))]
+            expr Construct Coffer | Coffer(Int(6))
+              expr Construct @primitives$I64 | Int(6)
+                expr Integer_lit | 6
+      stat Let | d Int = takenMade(Int(n Int) => n);
+        local d | d
+        expr Call takenMade | takenMade(Int(n Int) => n)
+          expr Lambda | Int(n Int) => n
+            param n | n Int
+            block | => n
+              stat Return | => n
+                expr Var n | n
+      stat Let | e ^Coffer = takenMade(^Coffer(n Int) => Coffer(n));
+        local e | e
+        expr Call takenMade | takenMade(^Coffer(n Int) => Coffer(n))
+          expr Lambda | ^Coffer(n Int) => Coffer(n)
+            param n | n Int
+            block | => Coffer(n)
+              stat Return | => Coffer(n)
+                expr Construct Coffer | Coffer(n)
+                  expr Var n | n
+      stat Let | f Int = takenOn(Int(7));
+        local f | f
+        expr Call takenOn | takenOn(Int(7))
+          expr Construct @primitives$I64 | Int(7)
+            expr Integer_lit | 7
+      stat Let | g Int = looted(Cellar(Int(8)), Int(9));
+        local g | g
+        expr Call looted | looted(Cellar(Int(8)), Int(9))
+          expr Construct Cellar | Cellar(Int(8))
+            expr Construct @primitives$I64 | Int(8)
+              expr Integer_lit | 8
+          expr Construct @primitives$I64 | Int(9)
+            expr Integer_lit | 9
+      stat Let | h ^Coffer = looted(Attic(Int(10)), Coffer(Int(11)));
+        local h | h
+        expr Call looted | looted(Attic(Int(10)), Coffer(Int(11)))
+          expr Construct Attic | Attic(Int(10))
+            expr Construct @primitives$I64 | Int(10)
+              expr Integer_lit | 10
+          expr Construct Coffer | Coffer(Int(11))
+            expr Construct @primitives$I64 | Int(11)
+              expr Integer_lit | 11
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
 package shapes
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Unit | alias Unit = @primitives$Unit
@@ -3041,8 +3148,8 @@ instances
         expr Var seed | seed
       stat Return | return kept;
         expr Var kept | kept
-  instance zeroed with T = app$Grain | ^T zeroed(like T Zeroable) { made ^T(0); return made; }
-    param like | like T Zeroable
+  instance zeroed with T = app$Grain | ^T zeroed(like T Startable) { made ^T(0); return made; }
+    param like | like T Startable
     block | { made ^T(0); return made; }
       stat Let | made ^T(0);
         local made | made
@@ -3389,6 +3496,77 @@ instances
     block | => Unit()
       stat Return | => Unit()
         expr Construct @primitives$Unit | Unit()
+  instance takenIn with T = @primitives$I64 | ^T takenIn(value ^T Either … T = value; return moved; }
+    param value | value ^T Either
+    block | { moved ^T = value; return moved; }
+      stat Let | moved ^T = value;
+        local moved | moved
+        expr Var value | value
+      stat Return | return moved;
+        expr Var moved | moved
+  instance takenIn with T = app$Coffer | ^T takenIn(value ^T Either … T = value; return moved; }
+    param value | value ^T Either
+    block | { moved ^T = value; return moved; }
+      stat Let | moved ^T = value;
+        local moved | moved
+        expr Var value | value
+      stat Return | return moved;
+        expr Var moved | moved
+  instance takenOwner with T = app$Coffer | ^T takenOwner(value ^T #Type) => value
+    param value | value ^T #Type
+    block | => value
+      stat Return | => value
+        expr Var value | value
+  instance takenEach with T = @primitives$I64, n = 2 | Unit takenEach(values @con …  @concepts$Int]) => Unit()
+    param values | values @concepts$Array[^T Either, n @concepts$Int]
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance takenEach with T = app$Coffer, n = 1 | Unit takenEach(values @con …  @concepts$Int]) => Unit()
+    param values | values @concepts$Array[^T Either, n @concepts$Int]
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance takenMade with T = @primitives$I64 | ^T takenMade(make [^T Either|Int]) => make(Int(1))
+    param make | make [^T Either|Int]
+    block | => make(Int(1))
+      stat Return | => make(Int(1))
+        expr Call_value | make(Int(1))
+          expr Var make | make
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+  instance takenMade with T = app$Coffer | ^T takenMade(make [^T Either|Int]) => make(Int(1))
+    param make | make [^T Either|Int]
+    block | => make(Int(1))
+      stat Return | => make(Int(1))
+        expr Call_value | make(Int(1))
+          expr Var make | make
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+  instance takenOn with T = @primitives$I64 | T takenOn(value T Type) => takenIn(value)
+    param value | value T Type
+    block | => takenIn(value)
+      stat Return | => takenIn(value)
+        expr Call takenIn | takenIn(value)
+          expr Var value | value
+  instance looted with T = app$Attic | ^T.Loot looted(vault T Str …  = loot; return carried; }
+    param vault | vault T Strongroom
+    param loot | loot ^T.Loot
+    block | { carried ^T.Loot = loot; return carried; }
+      stat Let | carried ^T.Loot = loot;
+        local carried | carried
+        expr Var loot | loot
+      stat Return | return carried;
+        expr Var carried | carried
+  instance looted with T = app$Cellar | ^T.Loot looted(vault T Str …  = loot; return carried; }
+    param vault | vault T Strongroom
+    param loot | loot ^T.Loot
+    block | { carried ^T.Loot = loot; return carried; }
+      stat Let | carried ^T.Loot = loot;
+        local carried | carried
+        expr Var loot | loot
+      stat Return | return carried;
+        expr Var carried | carried
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

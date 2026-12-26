@@ -200,7 +200,7 @@ type Crib[T @kinds$Either] = #struct { items ListRef[T]; }
 Crib[T](T Type) => init{ items = @primitives$ListRef(T); }
 Crib[^T](^T #Type) => init{ items = @primitives$ListRef(^T); }
 
-Unit keep(this Crib[T Type], v ^T) mut {
+Unit keep(this Crib[T Type], v T) mut {
 	this.items!push(v);
 	return Unit();
 }

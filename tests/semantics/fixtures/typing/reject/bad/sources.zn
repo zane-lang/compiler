@@ -141,7 +141,7 @@ Unit mapped() {
 }
 
 /// A constructor's own `@concepts$Array` parameter may write the mode of its
-/// elements as `^T Type` or `&T Type`, and the elements are checked as at
+/// elements as `^T Either` or `&T #Type`, and the elements are checked as at
 /// `ArrayRef.roaming` and `ArrayRef.refs`. Elsewhere in a signature a marked
 /// introduction inside type arguments marks the objects a type holds, as
 /// `ListRef[&T #Type]` does, so the kind of its parameter is within `#Type`.
@@ -151,7 +151,7 @@ Peal[T, n](xs @concepts$Array[^T @kinds$Either, n @concepts$Int]) => init{ bells
 type Chime[T #Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[&T, n]; }
 Chime[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.refs(xs); }
 
-Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
+Unit carried(row @primitives$ArrayRef[^T @kinds$Either, 1]) {
 	return Unit();
 }
 

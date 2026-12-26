@@ -295,8 +295,8 @@ let methods =
       "A hash of `count` elements from `start`, the same for equal ranges within one run of the program \
        (generics.md §8.6)." );
     ( "@primitives$push",
-      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, a value is \
-       copied in, and a reference is minted or copied in, as for an `&T` parameter (generics.md §8.6)." );
+      "Adds `value` at the end of the list: a bare `T` parameter copies a value in, a `^T` parameter moves an \
+       owner in, and an `&T` parameter takes a reference, minted or copied (generics.md §8.6)." );
     ("@primitives$size", "The number of elements in the list (generics.md §8.6).");
     ( "@primitives$remove",
       "Moves the element at `index` out of the list. The later elements shift down and keep their order \

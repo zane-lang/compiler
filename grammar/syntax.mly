@@ -201,8 +201,8 @@ kind_and_any:
     }
 
 (* A function type's parameter slot: a type, a bare concept, or an
-   introduction written as a verb parameter's own is, `T Type`, `^T Type` or
-   `&T Type` (generics.md §3.2). *)
+   introduction written as a verb parameter's own is, `T Type`, `^T Either` or
+   `&T #Type` (generics.md §3.2). *)
 %inline verb_type_param:
   | type_=param_type { type_ }
   | name=uname k=kind_lead {
@@ -260,10 +260,10 @@ verb_type:
   | value=verb_type_tail(ret_type) { value (Span.of_loc $loc) }
 
 (* A function type whose return slot introduces its type parameter, as
-   `make [^T Type|Int]` does (generics.md §3.2): the introduction is the
+   `make [^T Either|Int]` does (generics.md §3.2): the introduction is the
    return slot's type, marked with its passing mode. Written only as a
    parameter's own type ([field_type]), and as the return slot of another
-   such type, `[[^T Type|Int]|Int]`. *)
+   such type, `[[^T Either|Int]|Int]`. *)
 introducing_verb_type:
   | value=verb_type_tail(introduced_ret) { value (Span.of_loc $loc) }
 
@@ -426,7 +426,7 @@ map_lit:
       param_type $loc (Nodes.Param_type.Concrete type_)
     }
   (* A function type whose return introduces its type parameter, as
-     `make [^T Type|Int]` does (generics.md §3.2). *)
+     `make [^T Either|Int]` does (generics.md §3.2). *)
   | type_=introducing_verb_type {
       param_type $loc (Nodes.Param_type.Concrete type_)
     }

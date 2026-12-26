@@ -1,0 +1,71 @@
+package bad;
+
+/// A `^` marks an owner, and only a reference type has one, so the
+/// parameter under a `^` has no kind within `Type` (generics.md §3.6). Each
+/// declaration is reported where it writes the `^`, whether or not anything
+/// calls it.
+Unit ownedPlain(value ^T Type) => Unit();
+Unit ownedMade(make [^T Type|Int]) => Unit();
+Unit ownedEach(values @concepts$Array[^T Type, n @concepts$Int]) => Unit();
+Int ownedNamed(^T Type) => Int(1);
+
+/// A `^T` written apart from the introduction of `T` is the same mistake: on
+/// another parameter, on a result, on an abort type, on a local, in a type
+/// argument, and in a function type.
+Unit ownedPush(this @primitives$ListRef[T Type], value ^T) mut => Unit();
+^T ownedRemove(this @primitives$ListRef[T Type], index Int) mut => this!remove(index);
+^V?Unit ownedTaken(this @primitives$List[V Type], index Int) mut => this!remove(index);
+Int?^T ownedRefused(value T Type) { abort value; }
+Unit ownedLocal(value V Type) {
+	moved ^V = value;
+	return Unit();
+}
+Unit ownedListed(value T Type, list &@primitives$ListRef[^T]) => Unit();
+Unit ownedArgument(value T Type) {
+	list @primitives$ListRef[T] = @primitives$ListRef(^T);
+	return Unit();
+}
+type Keepsake[T Type] = #struct { held [Unit|^T]; }
+Keepsake[T]{ held [Unit|^T Type]; } => init{ held = held; }
+
+/// The declared kind of the parameter determines the rule, so a kind within
+/// `Type` is no different from `Type`.
+kind Trinket = Type;
+kind Charm = Trinket and @kinds$Either;
+Unit ownedEqual(value ^T @kinds$Equal) => Unit();
+Unit ownedTrinket(value ^T Trinket) => Unit();
+Unit ownedCharm(value T Charm, other ^T) => Unit();
+
+/// `Locket` requires a `Photo` of kind `Type`, so no `^` stands over the
+/// associated alias `T.Photo`.
+kind Locket = @kinds$Either;
+alias Locket.Photo = Type;
+Unit ownedPhoto(value ^T Locket, photo ^T.Photo) => Unit();
+
+/// A kind may require an exact type of an alias, so `T.Clasp` is `Int` in
+/// every instance, and the declaration that marks it is wrong.
+kind Pendant = Type;
+alias Pendant.Clasp = Int;
+type Medal = struct { rank Int; }
+Medal(rank Int) => init{ rank; }
+alias Medal.Clasp = Int;
+Unit ownedClasp(value T Pendant, clasp ^T.Clasp) => Unit();
+Unit ownedClasped(value T Pendant, clasp T.Clasp) {
+	moved ^T.Clasp = clasp;
+	return Unit();
+}
+
+/// A body is judged by the kind of its parameter, so a call that fills the
+/// parameter does not remove the report, and adds none.
+Unit ownedCalls() {
+	ownedLocal(Int(1));
+	ownedPlain(Int(2));
+	ownedClasped(Medal(Int(3)), Int(4));
+	return Unit();
+}
+
+/// The `&` rule covers the same places: a marked introduction takes only a
+/// kind within `#Type`.
+Unit lentPlain(value &T Type) => Unit();
+Unit lentEach(values @concepts$Array[&T Type, n @concepts$Int]) => Unit();
+Unit lentMade(make [&T Type|Int]) => Unit();

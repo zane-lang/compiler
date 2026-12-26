@@ -384,11 +384,15 @@ its own walk, rather than with a fork.
      function type's subject, parameters, result or abort type, in a type
      argument, and in the entry types of an array, map or block concept type
      (`Type_decls.check_function_types`);
-   - a marked introduction (`^T Type`, `&T Type`) inside type arguments only
-     as the element of a parameter's own `@concepts$Array`, where it is the
-     mode each literal element is passed in (`generics.md` §8.4); a `^` or `&`
-     element filled with the wrong kind of type is reported at the call, as
-     for any `^T` or `&T`;
+   - the kind of a type parameter under a mark, wherever the mark is written:
+     within `#Type` under an `&`, and never within `Type` under a `^`
+     (`generics.md` §3.6; §9, "A mark over a type parameter");
+   - a marked introduction (`^T Either`, `&T #Type`) as the element of a
+     parameter's own `@concepts$Array`, where it is the mode each literal
+     element is passed in (`generics.md` §8.4), or in another type argument,
+     where it marks the objects a type holds and introduces a parameter
+     of a kind within `#Type`
+     (`generics.md` §3.10);
    - no concept type inside a storage type in a parameter's type, and none
      as a result or an abort type: a parameter's own type may be a concept
      type, and so may an entry type of a concept type, such as
@@ -1468,8 +1472,9 @@ and `swapRemove` on both lists, one overload per list. The worker pool's
 signatures are widened the same way (§5, "Worker pool"): its step, funnel
 and publish function return any type that converts, so that `core` can pass
 lambdas written with its own `Bool` and `Unit`. An index, a size and a count are each an
-`@primitives$I64`. `remove` and `swapRemove` give the element at an index as
-`^T`, which moves it out, and the list closes over its place: `remove` moves
+`@primitives$I64`. `remove` and `swapRemove` move the element at an index
+out, given as `T` from a list of values and as `^T` from a list of owners, and
+the list closes over its place: `remove` moves
 the later elements down, keeping their order, and `swapRemove` moves the
 last element in. An index outside the list stops the program, as reading there
 does. Where nothing takes the element, it dies there, which is the
@@ -1692,8 +1697,10 @@ only reject more, never let a write through.
 - A case read and the value its handler resolves are a place too: the store the
   whole expression feeds determines whether it moves.
 - An `@operators$` function or an intrinsic constructor reads its arguments,
-  and `push` takes its value as `^T`. `remove` and `swapRemove` give theirs
-  as `^T`: an element is roaming (`memory.md` §2.8.1), so it moves out.
+  and `push`, `remove` and `swapRemove` take or give an element as the list's
+  type argument writes it: a bare `T` over a list of values, which copies the
+  value in, and a `^T` over a `ListRef[^T]`, which moves the owner. An element
+  is roaming (`memory.md` §2.8.1), so `remove` and `swapRemove` move it out.
 - `^T` describes a place, not a value, so no expression's type carries it: a
   `^T` local read, and a call returning `^T`, are values of type `T`. What a
   place holds is read from the local's or the signature's declared type.
@@ -1952,6 +1959,28 @@ beside the overload over values, `ListRef[T Type]`, and the constructor
 `@primitives$ListRef(^T #Type)`; `List`'s and `ListRef`'s value overloads
 take `T Type`.
 
+**A mark over a type parameter** (`generics.md` §3.6). A `^` marks an owner,
+and no reference type satisfies a kind within `Type`, so the checker rejects a
+`^T` whose `T` has such a kind. `Type_kinds.roaming_owner` checks every `^`
+that a signature, a type declaration or a body writes over a type parameter,
+and reports it where it is written. The result depends on which sides of the
+axis can satisfy the parameter (`Ty.kind_sides`), never on which type fills it, so
+`T @kinds$Equal` and a `T` of a declared kind over `Type` are rejected as
+`T Type` is. A kind that failed to resolve was reported already and passes.
+The rejected type becomes the bare `T`, so no later check reports the mark
+again. The checker reports a `^T` in a body as it reports a forbidden use of a
+veiled value, whether or not a call instantiates the body.
+
+A kind may also require an exact type of an alias, as `alias Source.Item =
+Int;` does, and a `^T.Item` in a declaration is then checked as `^Int` is.
+
+In an instance, a concrete type stands where the body writes `T` or an
+associated alias `T.Item`. When that type is a value type, the `^` over it
+marks nothing and the type is the plain value (`Type_decls.roaming`); when it
+is a reference type, the `^` marks its owner. An instance of an accepted
+declaration therefore never fails the check. `Type_kinds.check_marker` holds
+each `&` written at the same places to a parameter of a kind within `#Type`.
+
 **A header's `^` or `&` argument** (`generics.md` §3.10, §8.5). A type
 argument may write `^` or `&` on a reference type. A closed `^X` argument is
 kept as the owner form, bare `X`, inside the type (`Ty.owner_args`, applied
@@ -1987,7 +2016,7 @@ as it supplies a worker's `test` (`Supplied.worker_test`); both are built by
 `Supplied.conversion_lambda`.
 
 **Introductions in a function type.** A function type's return or parameter
-slot may introduce a type parameter, `[^T Type|Int]` (spec generics.md §3.2).
+slot may introduce a type parameter, `[^T Either|Int]` (spec generics.md §3.2).
 The grammar takes one only in a parameter's or field's own type
 (`field_type`) and in a function type's parameter slots (`verb_type_param`);
 the return slot's introduction is `Ret_type.Introduced`. Both are found with

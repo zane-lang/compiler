@@ -141,18 +141,18 @@ class TypeValueTests(unittest.TestCase):
             ("Vector[T](x T Type) => init{x;};",
              "UIDENT LBRACKET UIDENT RBRACKET LPAREN LIDENT UIDENT UTYPE RPAREN THICK_ARROW "
              "INIT LCURLY LIDENT SEMICOLON RCURLY", 1),
-            ("Unit run(make [^T Type|Int]) => u;",
-             "UIDENT LIDENT LPAREN LIDENT LBRACKET CARET UIDENT UTYPE PIPE UIDENT RBRACKET RPAREN "
+            ("Unit run(make [^T Either|Int]) => u;",
+             "UIDENT LIDENT LPAREN LIDENT LBRACKET CARET UIDENT UIDENT PIPE UIDENT RBRACKET RPAREN "
              "THICK_ARROW LIDENT SEMICOLON", 1),
-            ("Unit run(make [[^T Type|Int]|Int]) => u;",
-             "UIDENT LIDENT LPAREN LIDENT LBRACKET LBRACKET CARET UIDENT UTYPE PIPE UIDENT RBRACKET "
+            ("Unit run(make [[^T Either|Int]|Int]) => u;",
+             "UIDENT LIDENT LPAREN LIDENT LBRACKET LBRACKET CARET UIDENT UIDENT PIPE UIDENT RBRACKET "
              "PIPE UIDENT RBRACKET RPAREN THICK_ARROW LIDENT SEMICOLON", 1),
             ("Unit run(step [R Type|this S] mut) => u;",
              "UIDENT LIDENT LPAREN LIDENT LBRACKET UIDENT UTYPE PIPE THIS UIDENT RBRACKET MUT RPAREN "
              "THICK_ARROW LIDENT SEMICOLON", 1),
             # An introduction belongs to a parameter's own type only.
-            ("x [^T Type|Int] = f;",
-             "LIDENT LBRACKET CARET UIDENT UTYPE PIPE UIDENT RBRACKET EQUAL LIDENT SEMICOLON", 0),
+            ("x [^T Either|Int] = f;",
+             "LIDENT LBRACKET CARET UIDENT UIDENT PIPE UIDENT RBRACKET EQUAL LIDENT SEMICOLON", 0),
             # syntax.md §2.13: a `?` outside the brackets belongs to the
             # enclosing return type, one inside to the function type's own.
             ("Unit?[Unit|] retry() => q;",
