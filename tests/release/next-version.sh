@@ -50,7 +50,7 @@ refuses() { # message, arguments of run
     local message=$1; shift
     if run "$@"; then echo "$* passed, not refused with: $message" >&2; exit 1; fi
     grep -Fq -- "$message" "$scratch/errors" || { echo "$* did not say: $message" >&2; cat "$scratch/errors" >&2; exit 1; }
-    [[ ! -s "$scratch/output" ]]
+    [[ ! -s "$scratch/output" ]] || exit 1
 }
 
 # The first release.
@@ -123,8 +123,8 @@ gives v1.2 v1 minor
 
 # Only the newest version is the latest release, even when a job is retried.
 latest() { "$BASH" "$root/.github/scripts/next-version" latest "$1"; }
-[[ "$(latest v11.0)" == true && "$(latest v11.1)" == true && "$(latest v12.0)" == true ]]
-[[ "$(latest v10.0)" == false && "$(latest v2.0)" == false && "$(latest v1.99)" == false ]]
+[[ "$(latest v11.0)" == true && "$(latest v11.1)" == true && "$(latest v12.0)" == true ]] || exit 1
+[[ "$(latest v10.0)" == false && "$(latest v2.0)" == false && "$(latest v1.99)" == false ]] || exit 1
 if FAIL_AT=matching-refs latest v11.0 2> /dev/null; then echo 'a failed request passed' >&2; exit 1; fi
 
 # A failed request is never an absent tag.

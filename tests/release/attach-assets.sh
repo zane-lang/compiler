@@ -11,6 +11,7 @@ export GH_REPO=someone/shapes VERSION=v1.2 RETRY_SECONDS=0
 
 cat > "$scratch/bin/gh" <<'SH'
 #!/usr/bin/env bash
+# The bash 3.2 of macOS goes on after a failed `[[`, so each needs its own exit.
 set -euo pipefail
 sum() { if command -v sha256sum > /dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d ' ' -f 1; }
 if [[ "$1 $2" == 'api --method' ]]; then
@@ -20,17 +21,17 @@ if [[ "$1 $2" == 'api --method' ]]; then
         DELETE) mv "$RELEASE/$id" "$DELETED" ;;
         PATCH)
             name=${7#name=}
-            [[ -z "${NO_RENAME:-}" && ! -e "$RELEASE/$name" ]]
+            [[ -z "${NO_RENAME:-}" && ! -e "$RELEASE/$name" ]] || exit 1
             mv "$RELEASE/$id" "$RELEASE/$name" ;;
     esac
 elif [[ "$1" == api ]]; then
-    [[ "$2" == "repos/$GH_REPO/releases/tags/$VERSION" ]]
+    [[ "$2" == "repos/$GH_REPO/releases/tags/$VERSION" ]] || exit 1
     for file in "$RELEASE"/*; do
         if [[ -s "$file" ]]; then state=uploaded digest="sha256:$(sum "$file")"; else state=starter digest=; fi
         jq -n --arg name "${file##*/}" --arg digest "$digest" --arg state "$state" '{id: $name, name: $name, digest: $digest, state: $state}'
     done | jq -s '{assets: .}' | jq -r "$4"
 else
-    [[ "$1 $2 $3 $5" == "release upload $VERSION --clobber" ]]
+    [[ "$1 $2 $3 $5" == "release upload $VERSION --clobber" ]] || exit 1
     echo "${4##*/}" >> "$UPLOADS"
     # Replacing a file deletes the old file before the upload can fail.
     rm -f "$RELEASE/${4##*/}"
