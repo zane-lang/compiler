@@ -33,6 +33,13 @@ alias Attic.Loot = Coffer;
 	return carried;
 }
 
+/// An alias that is exactly a reference type takes a `^`, also where the type
+/// that writes it is declared before that reference type.
+kind StoneWork = Type;
+alias StoneWork.Stone = Boulder;
+type Crane[T StoneWork] = #struct { lift [^T.Stone|T]; }
+type Boulder = #struct { weight Int; }
+
 Unit takes() {
 	a Int = takenIn(Int(1));
 	b ^Coffer = takenIn(Coffer(Int(2)));

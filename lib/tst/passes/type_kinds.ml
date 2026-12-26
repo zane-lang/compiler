@@ -121,8 +121,11 @@ let storage env ?(roaming = false) ?of_ span place (t : Ty.t) =
 (* `&` and `^` mark only a reference type (memory.md §2.1, §2.4). A type
    parameter may be a reference type or a value type, and is checked where
    it is filled. Kinds are known only once every type is defined, so a
-   marker found before then is checked afterwards. *)
-let check_marker env span (marked : Ty.t) =
+   marker found before then is checked afterwards. [declaration] is set for a
+   `^` over a type reached through a type parameter that stands for itself: an
+   instance drops that `^`, so the error is kept from the declaration's own
+   check ([veiled_error]). *)
+let check_marker ?(declaration = false) env span (marked : Ty.t) =
   match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push (marked, span) deferred.marks
   | None -> (
@@ -143,7 +146,7 @@ let check_marker env span (marked : Ty.t) =
                 mould or a reference primitive)"
                (quote (Ty.to_string inner)))
       | Ty.Roaming inner when not (is_reference env inner) ->
-          error env span
+          (if declaration then veiled_error else error) env span
             (Printf.sprintf
                "%s is a value type, and `^` marks only a roaming owner of a reference type; a \
                 value is never owned, only copied"
@@ -167,7 +170,7 @@ let reference_to env span (t : Ty.t) =
    reported as a use of a veiled value is ([veiled_error]). A kind
    that failed to resolve, or that no type satisfies, was reported at its
    declaration. *)
-let roaming_owner env span (t : Ty.t) =
+let roaming_owner ?declaration env span (t : Ty.t) =
   match t with
   | Ty.Param p | Ty.Veiled p when Ty.kind_sides p.Ty.of_kind = (true, false) && not (Ty.has_error_kind p.Ty.of_kind) ->
       (* `T.Item`, an associated alias reached through [T], is introduced nowhere: a kind requires it. *)
@@ -184,7 +187,7 @@ let roaming_owner env span (t : Ty.t) =
   (* Default: any other type, a new one included, keeps its `^`, which [check_marker] checks. *)
   | _ ->
       let marked = Ty.Roaming t in
-      check_marker env span marked;
+      check_marker ?declaration env span marked;
       marked
 
 (* A reference-typed result is a roaming owner or a reference, written `^T`

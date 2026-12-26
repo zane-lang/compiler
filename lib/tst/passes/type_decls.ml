@@ -472,20 +472,29 @@ let parse_number env span text =
    (memory.md §2.1). In an instance [T] already stands for its argument, so
    the `^` written over it marks nothing and the type is the plain value,
    as it is over `T.Item`, an associated alias reached through the parameter;
-   every other `^` is a roaming owner, checked as one. *)
+   every other `^` is a roaming owner, checked as one. In a declaration [T]
+   stands for itself, and `T.Item` may still be a concrete type, as under
+   `alias Source.Item = Int;`: a `^` over a value type is wrong there in
+   every instance, so it is checked and reported at the declaration. *)
 let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
-  let rec reached_by_param (name : N.Name_type.t) =
+  let rec root_param (name : N.Name_type.t) =
     match name.N.Name_type.node with
-    | N.Name_type.Ident id -> List.mem_assoc id.N.Name.text scope.params
-    | N.Name_type.Member { owner; _ } -> reached_by_param owner
-    | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ -> false
+    | N.Name_type.Ident id -> List.assoc_opt id.N.Name.text scope.params
+    | N.Name_type.Member { owner; _ } -> root_param owner
+    | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ -> None
   in
-  let over_param =
+  let over =
     match inner.N.Type_expr.node with
-    | N.Type_expr.Path { name; generics = [] } -> reached_by_param name
-    | _ -> false
+    | N.Type_expr.Path { name; generics = [] } -> root_param name
+    | _ -> None
   in
-  if over_param && is_value env t then t else roaming_owner env span t
+  match over with
+  | Some (Ty.Type (Ty.Param _ | Ty.Veiled _)) -> roaming_owner ~declaration:true env span t
+  (* Default: the parameter stands for the concrete type that fills it, a new one included. *)
+  | Some _ when is_value env t -> t
+  (* Default: a reference type that fills the parameter, or a type written over no parameter, keeps
+     its `^`. *)
+  | _ -> roaming_owner env span t
 
 (* A type that fills a type parameter, written in `[ ]` or passed to a call
    as an argument: a type parameter is never filled with a roaming owner, so

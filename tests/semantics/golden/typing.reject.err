@@ -1714,16 +1714,24 @@ File "fixtures/typing/reject/bad/owned.zn", line 43, characters 40-48:
 43 | Unit ownedPhoto(value ^T Locket, photo ^T.Photo) => Unit();
    |                                        ^^^^^^^^
 Error: `^T.Photo` marks the type parameter `T.Photo`, whose kind `Type` no reference type satisfies, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied, so write a bare `T.Photo` (generics.md §3.6)
-File "fixtures/typing/reject/bad/owned.zn", line 55, characters 22-29:
-55 | Unit lentPlain(value &T Type) => Unit();
+File "fixtures/typing/reject/bad/owned.zn", line 52, characters 40-48:
+52 | Unit ownedClasp(value T Pendant, clasp ^T.Clasp) => Unit();
+   |                                        ^^^^^^^^
+Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
+File "fixtures/typing/reject/bad/owned.zn", line 54, characters 11-19:
+54 |     moved ^T.Clasp = clasp;
+   |           ^^^^^^^^
+Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied (in `ownedClasped`)
+File "fixtures/typing/reject/bad/owned.zn", line 69, characters 22-29:
+69 | Unit lentPlain(value &T Type) => Unit();
    |                      ^^^^^^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/owned.zn", line 56, characters 38-45:
-56 | Unit lentEach(values @concepts$Array[&T Type, n @concepts$Int]) => Unit();
+File "fixtures/typing/reject/bad/owned.zn", line 70, characters 38-45:
+70 | Unit lentEach(values @concepts$Array[&T Type, n @concepts$Int]) => Unit();
    |                                      ^^^^^^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/owned.zn", line 57, characters 21-28:
-57 | Unit lentMade(make [&T Type|Int]) => Unit();
+File "fixtures/typing/reject/bad/owned.zn", line 71, characters 21-28:
+71 | Unit lentMade(make [&T Type|Int]) => Unit();
    |                     ^^^^^^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
 File "fixtures/typing/reject/bad/owners.zn", line 11, characters 22-26:

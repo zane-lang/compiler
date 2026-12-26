@@ -1562,19 +1562,19 @@
     │   │   │   ├── local: origin #121 : shapes$Vec2
     │   │   │   └── value > construct:
     │   │   │       ├── type: shapes$Vec2
-    │   │   │       ├── ctor: Vec2.zero #400
+    │   │   │       ├── ctor: Vec2.zero #404
     │   │   │       └── args:
     │   │   ├── body[3] > let:
     │   │   │   ├── local: moved #122 : shapes$Vec2
     │   │   │   └── value > op:
     │   │   │       ├── type: shapes$Vec2
     │   │   │       ├── op: +
-    │   │   │       ├── impl: + #404
+    │   │   │       ├── impl: + #408
     │   │   │       ├── left: origin #121 : shapes$Vec2
     │   │   │       └── right: 3.0 : @concepts$Float
     │   │   ├── body[4] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: scale #406
+    │   │   │   ├── callee: scale #410
     │   │   │   ├── args[0]: moved #122 : shapes$Vec2
     │   │   │   └── args[1] > construct:
     │   │   │       ├── type: @primitives$F64
@@ -1584,7 +1584,7 @@
     │   │   │   ├── local: flat #123 : shapes$Vec2
     │   │   │   └── value > construct_fields:
     │   │   │       ├── type: shapes$Vec2
-    │   │   │       ├── ctor: Vec2 #401
+    │   │   │       ├── ctor: Vec2 #405
     │   │   │       └── fields[0] > field:
     │   │   │           ├── name: x (slot 0)
     │   │   │           └── value > construct:
@@ -1595,7 +1595,7 @@
     │   │   │   ├── local: size #124 : @primitives$F64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$F64
-    │   │   │       ├── callee: length #405
+    │   │   │       ├── callee: length #409
     │   │   │       └── args[0]: moved #122 : shapes$Vec2
     │   │   ├── body[7] > let:
     │   │   │   ├── local: shape #125 : shapes$Shape
@@ -1610,7 +1610,7 @@
     │   │   │   ├── local: covered #126 : @primitives$F64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$F64
-    │   │   │       ├── callee: area #416
+    │   │   │       ├── callee: area #420
     │   │   │       └── args[0]: shape #125 : shapes$Shape
     │   │   ├── body[9] > let:
     │   │   │   ├── local: radius #127 : @primitives$F64
@@ -1902,12 +1902,12 @@
     │   │   │   └── value > map_read:
     │   │   │       ├── type: @primitives$String
     │   │   │       ├── target: .topLeft : shapes$Corner
-    │   │   │       └── map: label #410
+    │   │   │       └── map: label #414
     │   │   ├── body[37] > let:
     │   │   │   ├── local: named #157 : @primitives$String
     │   │   │   └── value > construct:
     │   │   │       ├── type: @primitives$String
-    │   │   │       ├── ctor: @primitives$String #418
+    │   │   │       ├── ctor: @primitives$String #422
     │   │   │       └── args[0]: moved #122 : shapes$Vec2
     │   │   ├── body[38] > let:
     │   │   │   ├── local: stopped #158 : @primitives$Bool
@@ -2377,7 +2377,7 @@
     │   │   │       └── args:
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: drive #417 with S = app$Steps
+    │   │   │   ├── callee: drive #421 with S = app$Steps
     │   │   │   ├── args[0]: s #195 : app$Steps
     │   │   │   └── args[1] > lambda:
     │   │   │       ├── type: [@primitives$Bool|this app$Steps] mut
@@ -4048,8 +4048,17 @@
     │   ├── decls[306] > verb:
     │   │   ├── signature: ^T.Loot looted(T, ^T.Loot) #393
     │   │   └── body: checked per instance
-    │   └── decls[307] > verb:
-    │       ├── signature: @primitives$Unit takes() #394
+    │   ├── decls[307] > type:
+    │   │   ├── name: Crane #396
+    │   │   ├── params: T Type
+    │   │   ├── kind: reference
+    │   │   └── struct[0]: lift : [^app$Boulder|T]
+    │   ├── decls[308] > type:
+    │   │   ├── name: Boulder #397
+    │   │   ├── kind: reference
+    │   │   └── struct[0]: weight : @primitives$I64
+    │   └── decls[309] > verb:
+    │       ├── signature: @primitives$Unit takes() #398
     │       ├── params:
     │       ├── body[0] > let:
     │       │   ├── local: a #307 : @primitives$I64
@@ -4181,21 +4190,21 @@
     ├── packages[1] > package:
     │   ├── name: shapes
     │   ├── decls[0] > alias:
-    │   │   ├── name: Float #395
+    │   │   ├── name: Float #399
     │   │   └── target: @primitives$F64
     │   ├── decls[1] > alias:
-    │   │   ├── name: Unit #396
+    │   │   ├── name: Unit #400
     │   │   └── target: @primitives$Unit
     │   ├── decls[2] > alias:
-    │   │   ├── name: String #397
+    │   │   ├── name: String #401
     │   │   └── target: @primitives$String
     │   ├── decls[3] > type:
-    │   │   ├── name: Vec2 #398
+    │   │   ├── name: Vec2 #402
     │   │   ├── kind: value
     │   │   ├── struct[0]: x : @primitives$F64
     │   │   └── struct[1]: y : @primitives$F64
     │   ├── decls[4] > verb:
-    │   │   ├── signature: Vec2(@primitives$F64, @primitives$F64) #399
+    │   │   ├── signature: Vec2(@primitives$F64, @primitives$F64) #403
     │   │   ├── params[0]: x #317 : @primitives$F64
     │   │   ├── params[1]: y #318 : @primitives$F64
     │   │   └── body[0] > return > init:
@@ -4207,7 +4216,7 @@
     │   │           ├── name: y (slot 1)
     │   │           └── value: y #318 : @primitives$F64
     │   ├── decls[5] > verb:
-    │   │   ├── signature: Vec2.zero() #400
+    │   │   ├── signature: Vec2.zero() #404
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Vec2
@@ -4224,7 +4233,7 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: 0.0 : @concepts$Float
     │   ├── decls[6] > verb:
-    │   │   ├── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #401
+    │   │   ├── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #405
     │   │   ├── params[0]: x #321 : @primitives$F64
     │   │   ├── params[1]: y #322 : @primitives$F64
     │   │   └── body[0] > return > init:
@@ -4236,12 +4245,12 @@
     │   │           ├── name: y (slot 1)
     │   │           └── value: y #322 : @primitives$F64
     │   ├── decls[7] > verb:
-    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #402
+    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #406
     │   │   ├── params[0]: left #323 : shapes$Vec2
     │   │   ├── params[1]: right #324 : shapes$Vec2
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Vec2
-    │   │       ├── ctor: Vec2 #399
+    │   │       ├── ctor: Vec2 #403
     │   │       ├── args[0] > call:
     │   │       │   ├── type: @primitives$F64
     │   │       │   ├── callee: @operators$add
@@ -4265,11 +4274,11 @@
     │   │               ├── target: right #324 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[8] > verb:
-    │   │   ├── signature: shapes$Vec2 ~(shapes$Vec2) #403
+    │   │   ├── signature: shapes$Vec2 ~(shapes$Vec2) #407
     │   │   ├── params[0]: value #325 : shapes$Vec2
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Vec2
-    │   │       ├── ctor: Vec2 #399
+    │   │       ├── ctor: Vec2 #403
     │   │       ├── args[0] > call:
     │   │       │   ├── type: @primitives$F64
     │   │       │   ├── callee: @operators$negate
@@ -4285,20 +4294,20 @@
     │   │               ├── target: value #325 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[9] > verb:
-    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #404
+    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #408
     │   │   ├── params[0]: left #326 : shapes$Vec2
     │   │   ├── params[1]: right #327 : @concepts$Float
     │   │   └── body[0] > return > op:
     │   │       ├── type: shapes$Vec2
     │   │       ├── op: +
-    │   │       ├── impl: + #402
+    │   │       ├── impl: + #406
     │   │       ├── left: left #326 : shapes$Vec2
     │   │       └── right > construct:
     │   │           ├── type: shapes$Vec2
-    │   │           ├── ctor: Vec2 #407
+    │   │           ├── ctor: Vec2 #411
     │   │           └── args[0]: right #327 : @concepts$Float
     │   ├── decls[10] > verb:
-    │   │   ├── signature: @primitives$F64 length(this shapes$Vec2) #405
+    │   │   ├── signature: @primitives$F64 length(this shapes$Vec2) #409
     │   │   ├── params[0]: this #328 : shapes$Vec2
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -4326,7 +4335,7 @@
     │   │               ├── target: this #328 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[11] > verb:
-    │   │   ├── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #406
+    │   │   ├── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #410
     │   │   ├── params[0]: this #329 : shapes$Vec2
     │   │   ├── params[1]: by #330 : @primitives$F64
     │   │   ├── body[0] > assign:
@@ -4360,7 +4369,7 @@
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
     │   ├── decls[12] > verb:
-    │   │   ├── signature: implicit Vec2(@concepts$Float) #407
+    │   │   ├── signature: implicit Vec2(@concepts$Float) #411
     │   │   ├── params[0]: value #331 : @concepts$Float
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Vec2
@@ -4377,20 +4386,20 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: value #331 : @concepts$Float
     │   ├── decls[13] > type:
-    │   │   ├── name: Shape #408
+    │   │   ├── name: Shape #412
     │   │   ├── kind: reference
     │   │   ├── variant[0]: circle : @primitives$F64
     │   │   ├── variant[1]: square : @primitives$F64
     │   │   └── variant[2]: point : shapes$Vec2
     │   ├── decls[14] > type:
-    │   │   ├── name: Corner #409
+    │   │   ├── name: Corner #413
     │   │   ├── kind: value
     │   │   ├── enum[0]: topLeft
     │   │   ├── enum[1]: topRight
     │   │   ├── enum[2]: bottomLeft
     │   │   └── enum[3]: bottomRight
     │   ├── decls[15] > enum_map:
-    │   │   ├── map: shapes$Corner.label #410
+    │   │   ├── map: shapes$Corner.label #414
     │   │   ├── type: @primitives$String
     │   │   ├── entries[0]:
     │   │   │   ├── member: topLeft
@@ -4417,11 +4426,11 @@
     │   │           ├── ctor: @primitives$String
     │   │           └── args[0]: "bottom right" : @concepts$String
     │   ├── decls[16] > type:
-    │   │   ├── name: Meters #411
+    │   │   ├── name: Meters #415
     │   │   ├── kind: value
     │   │   └── struct[0]: _value : @primitives$F64
     │   ├── decls[17] > verb:
-    │   │   ├── signature: Meters(@primitives$F64) #412
+    │   │   ├── signature: Meters(@primitives$F64) #416
     │   │   ├── params[0]: value #332 : @primitives$F64
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Meters
@@ -4429,12 +4438,12 @@
     │   │           ├── name: _value (slot 0)
     │   │           └── value: value #332 : @primitives$F64
     │   ├── decls[18] > verb:
-    │   │   ├── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #413
+    │   │   ├── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #417
     │   │   ├── params[0]: left #333 : shapes$Meters
     │   │   ├── params[1]: right #334 : shapes$Meters
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Meters
-    │   │       ├── ctor: Meters #412
+    │   │       ├── ctor: Meters #416
     │   │       └── args[0] > call:
     │   │           ├── type: @primitives$F64
     │   │           ├── callee: @operators$add
@@ -4447,7 +4456,7 @@
     │   │               ├── target: right #334 : shapes$Meters
     │   │               └── field: _value (slot 0)
     │   ├── decls[19] > verb:
-    │   │   ├── signature: @primitives$F64 inFeet(shapes$Meters) #414
+    │   │   ├── signature: @primitives$F64 inFeet(shapes$Meters) #418
     │   │   ├── params[0]: distance #335 : shapes$Meters
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -4461,7 +4470,7 @@
     │   │           ├── ctor: @primitives$F64
     │   │           └── args[0]: 3.28 : @concepts$Float
     │   ├── decls[20] > verb:
-    │   │   ├── signature: @primitives$F64 _half(@primitives$F64) #415
+    │   │   ├── signature: @primitives$F64 _half(@primitives$F64) #419
     │   │   ├── params[0]: value #336 : @primitives$F64
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -4472,7 +4481,7 @@
     │   │           ├── ctor: @primitives$F64
     │   │           └── args[0]: 2.0 : @concepts$Float
     │   ├── decls[21] > verb:
-    │   │   ├── signature: @primitives$F64 area(&shapes$Shape) #416
+    │   │   ├── signature: @primitives$F64 area(&shapes$Shape) #420
     │   │   ├── params[0]: shape #337 : &shapes$Shape
     │   │   └── body[0] > return > match:
     │   │       ├── type: @primitives$F64
@@ -4488,7 +4497,7 @@
     │   │       │   ├── patterns[0]: s #339 : @primitives$F64 <- square
     │   │       │   └── body[0] > return > call:
     │   │       │       ├── type: @primitives$F64
-    │   │       │       ├── callee: _half #415
+    │   │       │       ├── callee: _half #419
     │   │       │       └── args[0] > call:
     │   │       │           ├── type: @primitives$F64
     │   │       │           ├── callee: @operators$add
@@ -4501,17 +4510,17 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: 0.0 : @concepts$Float
     │   ├── decls[22] > verb:
-    │   │   ├── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #417
+    │   │   ├── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #421
     │   │   └── body: checked per instance
     │   ├── decls[23] > verb:
-    │   │   ├── signature: implicit @primitives$String(shapes$Vec2) #418
+    │   │   ├── signature: implicit @primitives$String(shapes$Vec2) #422
     │   │   ├── params[0]: v #340 : shapes$Vec2
     │   │   └── body[0] > return > construct:
     │   │       ├── type: @primitives$String
     │   │       ├── ctor: @primitives$String
     │   │       └── args[0]: "vec2" : @concepts$String
     │   └── decls[24] > verb:
-    │       ├── signature: @primitives$F64 heft(shapes$Vec2) #421
+    │       ├── signature: @primitives$F64 heft(shapes$Vec2) #425
     │       ├── params[0]: of #341 : shapes$Vec2
     │       └── body[0] > return > field:
     │           ├── type: @primitives$F64
@@ -5693,7 +5702,7 @@
     │   │   └── value: loot #349 : @primitives$I64
     │   └── body[1] > return: carried #350 : @primitives$I64
     └── instances[121] > instance:
-        ├── of: drive #417 with S = app$Steps
+        ├── of: drive #421 with S = app$Steps
         ├── params[0]: this #423 : app$Steps
         ├── params[1]: step #424 : [@primitives$Bool|this app$Steps] mut
         ├── body[0] > do > call:

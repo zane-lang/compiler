@@ -1971,6 +1971,9 @@ The rejected type becomes the bare `T`, so no later check reports the mark
 again. The checker reports a `^T` in a body as it reports a forbidden use of a
 veiled value, whether or not a call instantiates the body.
 
+A kind may also require an exact type of an alias, as `alias Source.Item =
+Int;` does, and a `^T.Item` in a declaration is then checked as `^Int` is.
+
 In an instance, a concrete type stands where the body writes `T` or an
 associated alias `T.Item`. When that type is a value type, the `^` over it
 marks nothing and the type is the plain value (`Type_decls.roaming`); when it

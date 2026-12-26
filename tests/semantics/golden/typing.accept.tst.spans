@@ -2364,6 +2364,8 @@ package app
             expr Var height | height
   decl Alias Attic.Loot | alias Attic.Loot = Coffer
   decl Verb looted | ^T.Loot looted(vault T Str …  = loot; return carried; }
+  decl Type Crane | type Crane[T StoneWork] = #struct { lift [^T.Stone|T]; }
+  decl Type Boulder | type Boulder = #struct { weight Int; }
   decl Verb takes | Unit takes() { a Int = tak … nt(11))); return Unit(); }
     block | { a Int = takenIn(Int(1)); … nt(11))); return Unit(); }
       stat Let | a Int = takenIn(Int(1));

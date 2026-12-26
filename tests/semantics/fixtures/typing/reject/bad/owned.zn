@@ -42,11 +42,25 @@ kind Locket = @kinds$Either;
 alias Locket.Photo = Type;
 Unit ownedPhoto(value ^T Locket, photo ^T.Photo) => Unit();
 
+/// A kind may require an exact type of an alias, so `T.Clasp` is `Int` in
+/// every instance, and the declaration that marks it is wrong.
+kind Pendant = Type;
+alias Pendant.Clasp = Int;
+type Medal = struct { rank Int; }
+Medal(rank Int) => init{ rank; }
+alias Medal.Clasp = Int;
+Unit ownedClasp(value T Pendant, clasp ^T.Clasp) => Unit();
+Unit ownedClasped(value T Pendant, clasp T.Clasp) {
+	moved ^T.Clasp = clasp;
+	return Unit();
+}
+
 /// A body is judged by the kind of its parameter, so a call that fills the
 /// parameter does not remove the report, and adds none.
 Unit ownedCalls() {
 	ownedLocal(Int(1));
 	ownedPlain(Int(2));
+	ownedClasped(Medal(Int(3)), Int(4));
 	return Unit();
 }
 
