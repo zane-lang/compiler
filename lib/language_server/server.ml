@@ -684,6 +684,17 @@ let request st id method_ params =
   | "textDocument/completion" -> reply (with_document st params (fun d -> F.completion st.encoding st.project d (position params)))
   | _ -> Transport.respond_error st.out id ~code:(-32601) ("no method " ^ method_)
 
+(* Brings what the request [method_] reads up to date. A completion checks the
+   build itself, with its placeholder in the text (lsp-D8), so the check of the
+   edit before it waits until the editor has its answer. *)
+let before_request st method_ =
+  match method_ with
+  | "initialize" | "shutdown" -> ()
+  | "textDocument/completion" -> publish_syntax st
+  | _ ->
+      publish_syntax st;
+      refresh st
+
 let guarded st f =
   try f () with
   | Diagnostic.Internal { span; message } ->
@@ -724,13 +735,7 @@ let run ?zane () =
                 Transport.respond_error st.out id ~code:(-32600) "the server is shutting down";
                 false
             | Transport.Request { id; method_; params } ->
-                (* A completion checks the build itself, with its
-                   placeholder in the text (lsp-D8), so the check of the edit
-                   before it waits until the editor has its answer. *)
-                if method_ <> "initialize" && method_ <> "shutdown" then
-                  guarded st (fun () ->
-                      publish_syntax st;
-                      if method_ <> "textDocument/completion" then refresh st);
+                guarded st (fun () -> before_request st method_);
                 let answered = ref false in
                 guarded st (fun () ->
                     request st id method_ params;
