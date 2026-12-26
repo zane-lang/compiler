@@ -99,6 +99,8 @@ let once_per_place env (diagnostics : Diagnostic.t list) =
    code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
    [interfaces] has no C. With [record], the check records each name it
    resolves, and what it finds at [placeholder], in a recorder of its own.
+   A check with a [placeholder] answers a completion, which reads the names
+   and no problem, so it leaves out the analyses after pass 5.
    With [ahead], a check that has found no problem before the analyses that
    only report problems leaves these to other processes, and [settle]
    gives the caller whether they found any. *)
@@ -143,6 +145,13 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
   let ahead = ahead && not record in
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program, declared = Program.run ~later:ahead (env :> Context.reads Env.t) in
+  let index =
+    lazy
+      (let errors_in_instances = List.filter_map (fun (r : Env.report) -> r.about) !(Env.reports env) in
+       Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env))
+  in
+  if Option.is_some placeholder then { program; diagnostics = []; settle = (fun () -> []); index }
+  else
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
@@ -201,8 +210,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
   (* A problem found since the other processes started is reported with
      theirs. *)
   let diagnostics = if clean () then found () else settle () in
-  let errors_in_instances = List.filter_map (fun (r : Env.report) -> r.about) !(Env.reports env) in
-  { program; diagnostics; settle; index = lazy (Index.build (env :> Index.reads Env.t) ~errors_in_instances (Env.uses env)) }
+  { program; diagnostics; settle; index }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

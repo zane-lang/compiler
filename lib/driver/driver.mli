@@ -13,18 +13,23 @@ val render : failure -> string list
 (** The packages of the build. The first package is the root, unless
     [root] is false, as in a library build, which has no root (packages.md
     §6.1). [buffers] is the text an editor holds for a file, by path,
-    read instead of the file (docs/design/language-server.md). [stamps]
+    read instead of the file (docs/design/language-server.md). [trees]
+    holds the trees of files read earlier, and takes those of the files read
+    now, so a later call parses only the files that changed. [stamps]
     gives packages their stamps by path: each entry must
     name exactly one package and give a value that is a stamp. [imports]
     gives each package's import keys (docs/design/separate-compilation.md
     sep-C6, sep-C10). With [reached], the build holds only the packages
     that its root, or a library build's own project, reaches through
-    imports, and no file of any other is read (sep-C13). *)
+    imports, and no file of any other is read (sep-C13), except the packages
+    whose directories are in [also], and what these reach. *)
 val assemble :
   ?buffers:(string * string) list ->
+  ?trees:Tst.Assembly.trees ->
   ?root:bool ->
   ?imports:(string * string * string) list ->
   ?reached:bool ->
+  ?also:string list ->
   ?stamps:(string * string) list ->
   Tst.Assembly.request list ->
   (Tst.Assembly.package list, failure) result

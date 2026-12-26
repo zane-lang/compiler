@@ -75,6 +75,7 @@ date, or when a file cites a label no note defines.
 - **lsp-D16** The Neovim client is `zane-nvim`.
 - **lsp-D17** Intrinsics are answered from a table, as declarations are from source.
 - **lsp-D18** An editor shows package names without stamps.
+- **lsp-D19** An edit costs only what it changes.
 
 ## [`lowering.md`](design/lowering.md)
 

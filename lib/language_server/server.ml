@@ -123,6 +123,21 @@ let publish_file st (p : P.project) (b : P.build) a by_path path =
       end
   | _ -> ()
 
+(* The problems of [a] that point into a file, by its path, and the others as
+   messages. *)
+let by_path (b : P.build) (a : P.analysis) =
+  let by_path = Hashtbl.create 16 in
+  let elsewhere = ref [] in
+  List.iter
+    (fun (d : Diagnostic.t) ->
+      match d.Diagnostic.location with
+      | Diagnostic.Location.Span s -> Hashtbl.add by_path (F.span_path s) (d, Some s)
+      | Diagnostic.Location.File path -> Hashtbl.add by_path (P.canonical path) (d, None)
+      | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere
+      | Diagnostic.Location.Invocation -> elsewhere := (b.P.label ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere)
+    a.P.problems;
+  (by_path, List.rev !elsewhere)
+
 (* Publishes the problems of every file whose build is [b]. A document that
    does not parse shows its parse errors alone, since the build read its last
    text that parsed (lsp-D7). *)
@@ -130,18 +145,7 @@ let publish_build st (p : P.project) (b : P.build) =
   match P.ensure st.project b with
   | None -> ()
   | Some a ->
-      let by_path = Hashtbl.create 16 in
-      let elsewhere = ref [] in
-      List.iter
-        (fun (d : Diagnostic.t) ->
-          match d.Diagnostic.location with
-          | Diagnostic.Location.Span s -> Hashtbl.add by_path (F.span_path s) (d, Some s)
-          | Diagnostic.Location.File path -> Hashtbl.add by_path (P.canonical path) (d, None)
-          | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere
-          | Diagnostic.Location.Invocation ->
-              elsewhere := (b.P.label ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere)
-        a.P.problems;
-      let messages = List.rev !elsewhere in
+      let by_path, messages = by_path b a in
       let key = (p.P.root, b.P.label) in
       let before = Option.value ~default:[] (Hashtbl.find_opt st.shown key) in
       List.iter
@@ -163,6 +167,26 @@ let publish_loose st (d : P.document) =
   let diagnostics = parse_diagnostics st (Text.lines d.P.text) d.P.parse_errors in
   publish st d.P.path diagnostics;
   if diagnostics = [] then Hashtbl.remove st.published d.P.path else Hashtbl.replace st.published d.P.path ()
+
+(* Publishes the diagnostics of each document whose syntax errors changed,
+   before any check runs (lsp-D19). A document that parses again shows the
+   problems of its build's last check, moved onto its text, until the next
+   check ends. A check that stopped before semantics reported what kept the
+   files from being read, such as the syntax errors just corrected, so its
+   problems are left out while the build is stale. *)
+let publish_syntax st =
+  Hashtbl.iter
+    (fun _ (d : P.document) ->
+      if d.P.unpublished then begin
+        d.P.unpublished <- false;
+        match P.build_of st.project d.P.path with
+        | None -> publish_loose st d
+        | Some (p, b) -> (
+            match b.P.analysis with
+            | Some a when Option.is_some a.P.result || not b.P.stale -> publish_file st p b a (fst (by_path b a)) d.P.path
+            | _ -> if d.P.parse_errors <> [] || Hashtbl.mem st.published d.P.path then publish_loose st d)
+      end)
+    st.project.P.documents
 
 (* Checks every stale build that holds an open document, and publishes its
    problems. *)
@@ -457,7 +481,7 @@ let with_document st params f =
       | None -> (
           match P.text_of st.project path with
           | Some text ->
-              let d = { P.path; text; version = 0; parsed = None; parse_errors = [] } in
+              let d = { P.path; text; version = 0; parsed = None; parse_errors = []; unpublished = false } in
               P.reparse d;
               f d
           | None -> `Null))
@@ -557,20 +581,31 @@ let is_c_file path =
   List.exists (Filename.check_suffix path) [ ".c"; ".h" ] || String.equal (Filename.basename path) "c.coda"
 
 (* A file changed on disk: a manifest reloads its project's builds, C code
-   recompiles its builds' C, and a source file makes its builds stale. *)
+   recompiles its builds' C, and a source file makes its builds stale, unless
+   the editor holds it open, whose text the builds read instead. For an
+   editor that does not report changes on disk, opening or saving a document
+   also makes its builds read the other files again. *)
+let touch_document st (d : P.document) =
+  if st.can_watch then P.touch_document st.project d else P.touch st.project d.P.path
+
 let changed_on_disk st path =
   let base = Filename.basename path in
   if base = "zane.coda" || base = "zane-lock.coda" then
     List.iter
       (fun (p : P.project) -> if String.equal p.P.root (Filename.dirname path) then P.reload_project st.project p)
       st.project.P.projects
-  else begin
-    if is_c_file path then
-      List.iter
-        (fun (p : P.project) -> List.iter (fun (b : P.build) -> if P.holds b path then b.P.c <- P.Not_compiled) p.P.builds)
-        (P.all_projects st.project);
+  else if is_c_file path then begin
+    (* The C compiler reads the file on disk, whether or not the editor holds
+       it open. *)
+    List.iter
+      (fun (p : P.project) -> List.iter (fun (b : P.build) -> if P.holds b path then b.P.c <- P.Not_compiled) p.P.builds)
+      (P.all_projects st.project);
     P.touch st.project path
   end
+  else
+    match Hashtbl.find_opt st.project.P.documents path with
+    | Some d -> touch_document st d
+    | None -> P.touch st.project path
 
 let apply_change st (d : P.document) (change : json) =
   match (field "range" change, string_field "text" change) with
@@ -592,8 +627,8 @@ let notification st method_ params =
           | Some path ->
               let path = real_path path in
               let text = Option.value ~default:"" (string_field "text" doc) in
-              ignore (P.open_document st.project ~path ~text ~version:(Option.value ~default:0 (int_field "version" doc)));
-              P.touch st.project path;
+              let d = P.open_document st.project ~path ~text ~version:(Option.value ~default:0 (int_field "version" doc)) in
+              touch_document st d;
               ignore (P.project_of st.project path)
           | None -> ())
       | None -> ())
@@ -605,7 +640,7 @@ let notification st method_ params =
               (match field "contentChanges" params with Some (`List changes) -> List.iter (apply_change st d) changes | _ -> ());
               Option.iter (fun v -> d.P.version <- v) (Option.bind (field "textDocument" params) (int_field "version"));
               P.reparse d;
-              P.touch st.project path
+              P.touch_document st.project d
           | None -> ())
       | None -> ())
   | "textDocument/didSave" -> Option.iter (changed_on_disk st) (document_path params)
@@ -649,6 +684,17 @@ let request st id method_ params =
   | "textDocument/completion" -> reply (with_document st params (fun d -> F.completion st.encoding st.project d (position params)))
   | _ -> Transport.respond_error st.out id ~code:(-32601) ("no method " ^ method_)
 
+(* Brings what the request [method_] reads up to date. A completion checks the
+   build itself, with its placeholder in the text (lsp-D8), so the check of the
+   edit before it waits until the editor has its answer. *)
+let before_request st method_ =
+  match method_ with
+  | "initialize" | "shutdown" -> ()
+  | "textDocument/completion" -> publish_syntax st
+  | _ ->
+      publish_syntax st;
+      refresh st
+
 let guarded st f =
   try f () with
   | Diagnostic.Internal { span; message } ->
@@ -689,7 +735,7 @@ let run ?zane () =
                 Transport.respond_error st.out id ~code:(-32600) "the server is shutting down";
                 false
             | Transport.Request { id; method_; params } ->
-                if method_ <> "initialize" && method_ <> "shutdown" then guarded st (fun () -> refresh st);
+                guarded st (fun () -> before_request st method_);
                 let answered = ref false in
                 guarded st (fun () ->
                     request st id method_ params;
@@ -703,7 +749,10 @@ let run ?zane () =
             | Transport.Closed -> true)
         false messages
     in
-    if not st.shutting_down then guarded st (fun () -> refresh st);
+    if not st.shutting_down then
+      guarded st (fun () ->
+          publish_syntax st;
+          refresh st);
     if not closed then loop ()
   in
   loop ()
