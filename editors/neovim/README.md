@@ -14,6 +14,6 @@ Those call the plugin's `zane-bound?` predicate with the grammar's binders and
 the node types that can hold one, so the predicate holds nothing
 grammar-specific. See [`grammar/README.md`](../../grammar/README.md).
 
-The plugin's indentation (`lua/zane/indent.lua`) reads brackets, strings and
-comments from the text itself, so a change to their spelling in
-`grammar/lexicon.coda` needs the same change there.
+The plugin's indentation (`lua/zane/indent.lua`) reads brackets, strings with
+their escapes, comments, and a trailing `=` or `=>` from the text itself, so a
+change to their spelling in `grammar/lexicon.coda` needs the same change there.
