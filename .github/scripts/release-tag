@@ -16,6 +16,16 @@ if grep -Fxq -- "$VERSION" <<< "$releases"; then
     exit 1
 fi
 
+# Another release can have come out since the version was worked out, such as a
+# major while this minor was built.
+if [[ "$mode" == create && -n "${BUMP:-}" ]]; then
+    next=$(bash "$(dirname "$0")/next-version")
+    if [[ "$next" != "$VERSION" ]]; then
+        echo "::error::The next release is $next by now, not $VERSION. Start a new run." >&2
+        exit 1
+    fi
+fi
+
 if refs=$(git ls-remote --exit-code --tags origin "refs/tags/$VERSION" "refs/tags/$VERSION^{}"); then
     # Annotated tags have a peeled commit; lightweight tags name it directly.
     commit=$(printf '%s\n' "$refs" | awk '

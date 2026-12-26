@@ -105,13 +105,14 @@ a runner, the release stays without that archive, and the run is marked as
 failed. To build it again, use **Re-run failed jobs**. `zane toolchain install` takes the
 newest release that has an archive for its platform.
 
-Two runs started at once work out the same version. The second run stops
-when it comes to publish.
+Of two runs started at once, the run that comes to publish first releases its
+commit. The other run stops, because its version is taken or no longer the next.
 
 If publication fails after tagging, use **Re-run failed jobs** on the same
 run: its original commit and artifacts are retained, and a tag at that commit
 is safe to reuse. A new run on the same commit takes the same tag again. If a
-draft release was already created, finish it manually or delete the draft before
-retrying (keep the tag). Existing releases and tags at another commit are
+draft release was already created, delete the draft before retrying, and keep the
+tag. Publishing the draft by hand leaves out the macOS archives, because the jobs
+that add them run only after the job that publishes. Existing releases and tags at another commit are
 always rejected. No newer version is released while the newest tag has no
 published release.

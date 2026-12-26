@@ -16,7 +16,8 @@ sum() { if command -v sha256sum > /dev/null; then sha256sum < "$1"; else shasum 
 if [[ "$1" == api ]]; then
     [[ "$2" == "repos/$GH_REPO/releases/tags/$VERSION" ]]
     for file in "$RELEASE"/*; do
-        jq -n --arg name "${file##*/}" --arg digest "sha256:$(sum "$file")" '{name: $name, digest: $digest}'
+        if [[ -s "$file" ]]; then state=uploaded digest="sha256:$(sum "$file")"; else state=starter digest=; fi
+        jq -n --arg name "${file##*/}" --arg digest "$digest" --arg state "$state" '{name: $name, digest: $digest, state: $state}'
     done | jq -s '{assets: .}' | jq -r "$4"
 else
     [[ "$1 $2 $3 $5" == "release upload $VERSION --clobber" ]]
@@ -55,6 +56,11 @@ if attach 0 "$new"; then fail 'another file replaced a published one'; fi
 grep -q 'already has another tool-macos.tar.gz' "$scratch/output"
 test ! -s "$UPLOADS"
 check 2
+# An empty file that a failed upload left behind is replaced.
+echo late > "$scratch/new/late"
+: > "$RELEASE/late"
+attach 0 "$scratch/new/late" || fail 'an unfinished upload stopped the next run'
+check 3
 echo more > "$scratch/new/more"
 if attach 9 "$scratch/new/more"; then fail 'a failed upload passed'; fi
 grep -q 'Cannot upload' "$scratch/output"

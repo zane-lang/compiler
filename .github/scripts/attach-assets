@@ -20,13 +20,15 @@ sha256() {
     echo "${sum%% *}"
 }
 
-# Each file of the release but SHA256SUMS, as `<sha256>  <name>`.
+# Each file of the release but SHA256SUMS, as `<sha256>  <name>`. An upload that
+# failed can leave an empty file, whose state is not `uploaded`. The next upload
+# replaces that file.
 recorded() {
     gh api "repos/$GH_REPO/releases/tags/$VERSION" \
-        --jq '.assets[] | select(.name != "SHA256SUMS") | "\(.digest // "" | ltrimstr("sha256:"))  \(.name)"'
+        --jq '.assets[] | select(.name != "SHA256SUMS" and .state == "uploaded") | "\(.digest // "" | ltrimstr("sha256:"))  \(.name)"'
 }
 
-# An upload that replaces a file deletes the old one first, so try hard to
+# An upload that replaces a file deletes the old file first, so try hard to
 # finish it.
 upload() {
     local attempt
