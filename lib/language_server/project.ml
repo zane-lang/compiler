@@ -7,13 +7,16 @@ module Span = Source.Span
 
 (* A file the editor has open. [parsed] is its last text that parsed, which
    the build reads while the current text does not parse (lsp-D7), and
-   [parse_errors] every syntax error in the current text, in source order. *)
+   [parse_errors] every syntax error in the current text, in source order.
+   [unpublished] holds from an edit that adds, changes or removes syntax
+   errors until the server publishes them (lsp-D18). *)
 type document = {
   path : string;
   mutable text : string;
   mutable version : int;
   mutable parsed : string option;
   mutable parse_errors : Diagnostic.t list;
+  mutable unpublished : bool;
 }
 
 (* One build of a project, as `zane builds` lists it. *)
@@ -35,8 +38,10 @@ type build = {
 }
 
 (* A build's C code: not compiled yet, compiled, or refused, which is not
-   tried again until a C file changes. *)
-and c_code = Not_compiled | Compiled of Foreign.package list | Refused
+   tried again until a C file changes. Each result is that of the packages in
+   the directories it names, so an import that reaches another package
+   compiles the C again. *)
+and c_code = Not_compiled | Compiled of string list * Foreign.package list | Refused of string list
 
 and analysis = {
   packages : Assembly.package list;
@@ -65,10 +70,12 @@ type t = {
   zane : string option;
   (* Builds the client gave, which serve every file in their packages. *)
   mutable given : project option;
+  (* The trees of the files read so far, which every check shares. *)
+  trees : Assembly.trees;
   log : string -> unit;
 }
 
-let create ~zane ~log = { documents = Hashtbl.create 16; projects = []; zane; given = None; log }
+let create ~zane ~log = { documents = Hashtbl.create 16; projects = []; zane; given = None; trees = Hashtbl.create 64; log }
 
 let absolute path = if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
 
@@ -92,15 +99,17 @@ let canonical path =
 (* ---------------------------------------------------------------------- *)
 
 let reparse (d : document) =
-  match Cst.parse_recovering d.path d.text with
+  let before = d.parse_errors in
+  (match Cst.parse_recovering d.path d.text with
   | _, [] ->
       d.parsed <- Some d.text;
       d.parse_errors <- []
   | _, errors -> d.parse_errors <- errors
-  | exception _ -> ()
+  | exception _ -> ());
+  if before <> [] || d.parse_errors <> [] then d.unpublished <- true
 
 let open_document t ~path ~text ~version =
-  let d = { path; text; version; parsed = None; parse_errors = [] } in
+  let d = { path; text; version; parsed = None; parse_errors = []; unpublished = true } in
   reparse d;
   Hashtbl.replace t.documents path d;
   d
@@ -253,44 +262,58 @@ let build_of t path =
 (* Analysis                                                               *)
 (* ---------------------------------------------------------------------- *)
 
-(* The text the build reads for each open document: its current text when
-   that parses, and otherwise the last text that did. *)
+(* The text a build reads for an open document: its current text when that
+   parses, and otherwise the last text that did. *)
+let build_text (d : document) = match (d.parse_errors, d.parsed) with _ :: _, Some good -> good | _ -> d.text
+
 let buffers ?(override = []) t =
   Hashtbl.fold
     (fun path (d : document) acc ->
       if List.mem_assoc path override then acc
-      else
-        let text = match (d.parse_errors, d.parsed) with _ :: _, Some good -> good | _ -> d.text in
-        (path, text) :: acc)
+      else (path, build_text d) :: acc)
     t.documents override
 
 let c_code t (b : build) packages =
+  let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
   match b.c with
-  | Compiled c -> Some c
-  | Refused -> None
-  | Not_compiled -> (
+  | Compiled (of_, c) when of_ = dirs -> Some c
+  | Refused of_ when of_ = dirs -> None
+  | Not_compiled | Compiled _ | Refused _ -> (
       match Driver.c_code ?target:b.flags.target ?archives:b.flags.archives packages with
       | Ok c ->
-          b.c <- Compiled c;
+          b.c <- Compiled (dirs, c);
           b.c_problems <- [];
           Some c
       | Error { Driver.diagnostics; _ } ->
           t.log "the build's C code did not compile";
-          b.c <- Refused;
+          b.c <- Refused dirs;
           b.c_problems <- diagnostics;
           None
       | exception e ->
           t.log ("compiling the build's C code failed: " ^ Printexc.to_string e);
-          b.c <- Refused;
+          b.c <- Refused dirs;
+          b.c_problems <- [];
           None)
 
-(* Runs the build over the current buffers. [override] replaces the text of
+(* The C compiled for exactly [packages], if any was. *)
+let compiled_c (b : build) packages =
+  match b.c with
+  | Compiled (of_, c) when of_ = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages -> Some c
+  | Not_compiled | Compiled _ | Refused _ -> None
+
+(* The directories of the open documents. *)
+let open_directories t =
+  Hashtbl.fold (fun path _ acc -> canonical_dir (Filename.dirname path) :: acc) t.documents [] |> List.sort_uniq String.compare
+
+(* Runs the build over the current buffers. `zane builds` lists every package
+   that a build may import, and the check takes the packages the build
+   reaches and those with an open file (lsp-D18). [override] replaces the text of
    files for this run alone, as a completion's placeholder does. *)
 let analyze ?override ?placeholder t (b : build) =
   let flags = b.flags in
   let root = Option.value flags.Driver.Build_flags.root ~default:true in
   let buffers = buffers ?override t in
-  match Driver.assemble ~buffers ~root ~imports:flags.imports ~stamps:flags.stamps flags.packages with
+  match Driver.assemble ~buffers ~trees:t.trees ~root ~reached:true ~also:(open_directories t) ~imports:flags.imports ~stamps:flags.stamps flags.packages with
   | Error { Driver.diagnostics; sources } ->
       let texts = Hashtbl.create 16 in
       List.iter (fun (p, s) -> Hashtbl.replace texts p s) sources;
@@ -298,7 +321,7 @@ let analyze ?override ?placeholder t (b : build) =
   | Ok packages ->
       let texts = Hashtbl.create 64 in
       List.iter (fun (p, s) -> Hashtbl.replace texts p s) (Assembly.sources packages);
-      let c = if placeholder = None then c_code t b packages else (match b.c with Compiled c -> Some c | Not_compiled | Refused -> None) in
+      let c = if placeholder = None then c_code t b packages else compiled_c b packages in
       let result = Driver.analyze ?c ?placeholder packages in
       { packages; texts; result = Some result; problems = b.c_problems @ result.Driver.diagnostics }
 
@@ -326,6 +349,19 @@ let ensure t (b : build) =
 (* Marks every build that holds [path] as needing a new check. *)
 let touch t path =
   let mark (p : project) = List.iter (fun b -> if holds b path then b.stale <- true) p.builds in
+  List.iter mark t.projects;
+  Option.iter mark t.given
+
+(* Marks every build that holds [d] and last read another text for it than it
+   would read now. A build that read the same text would give the same result
+   (lsp-D18). *)
+let touch_document t (d : document) =
+  let read_now b =
+    match b.analysis with
+    | Some a -> (not b.failed) && Hashtbl.find_opt a.texts d.path = Some (build_text d)
+    | None -> false
+  in
+  let mark (p : project) = List.iter (fun b -> if holds b d.path && not (read_now b) then b.stale <- true) p.builds in
   List.iter mark t.projects;
   Option.iter mark t.given
 

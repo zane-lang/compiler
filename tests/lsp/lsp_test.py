@@ -116,6 +116,53 @@ class DiagnosticsTest(ServerTest):
         found = self.at("textDocument/definition", self.geo, geo, "dist(this")
         self.assertEqual(self.span_text(found[0]), "dist")
 
+    def published_since(self, start, path):
+        """The number of diagnostics in each notification for `path` after
+        the first `start` notifications."""
+        return [
+            len(n["params"]["diagnostics"])
+            for n in self.client.notifications[start:]
+            if n["method"] == "textDocument/publishDiagnostics" and n["params"]["uri"] == uri(path)
+        ]
+
+    def test_a_corrected_syntax_error_clears_before_the_check(self):
+        broken = self.text.replace("dist(origin, far)", "dist(origin,")
+        self.client.change(self.main, broken)
+        self.assertEqual(len(self.client.diagnostics(self.main)), 1)
+        start = len(self.client.notifications)
+        # The syntax error goes at once, and the check then finds a type error.
+        self.client.change(self.main, self.text.replace("dist(origin, far)", "dist(origin, far, far)"), version=3)
+        self.client.diagnostics(self.main)
+        self.assertEqual(self.published_since(start, self.main), [0, 1])
+
+    def test_an_edit_that_leaves_the_builds_text_runs_no_check(self):
+        self.client.diagnostics(self.main)
+        # The client watches no files, so only a check finds this change.
+        self.geo.write_text(self.geo.read_text().replace("dist(", "distance("))
+        self.client.change(self.main, self.text.replace("dist(origin, far)", "dist(origin,"))
+        self.assertEqual(len(self.client.diagnostics(self.main)), 1)
+        self.client.change(self.main, self.text, version=3)
+        self.assertEqual(self.client.diagnostics(self.main), [])
+        self.client.change(self.main, self.text + "\n", version=4)
+        self.assertTrue(self.client.diagnostics(self.main))
+
+    def test_a_save_reads_the_other_files_again(self):
+        self.assertFalse(self.client.diagnostics(self.main))
+        self.geo.write_text(self.geo.read_text().replace("dist(", "distance("))
+        self.client.notify("textDocument/didSave", {"textDocument": {"uri": uri(self.main)}})
+        self.assertTrue(self.client.diagnostics(self.main))
+
+    def test_a_file_opened_with_a_syntax_error_recovers(self):
+        broken = self.text.replace("dist(origin, far)", "dist(origin,")
+        self.client.notify("textDocument/didClose", {"textDocument": {"uri": uri(self.main)}})
+        self.main.write_text(broken)
+        self.client.open(self.main)
+        self.assertEqual(len(self.client.diagnostics(self.main)), 1)
+        self.client.change(self.main, self.text)
+        self.assertEqual(self.client.diagnostics(self.main), [])
+        found = self.at("textDocument/definition", self.main, self.text, "dist(origin")
+        self.assertTrue(found[0]["uri"].endswith("geo.zn"))
+
     def test_a_problem_in_a_library_file_is_published_for_that_file(self):
         geo = self.client.open(self.geo)
         self.client.change(self.geo, geo.replace("return @operators$add(", "return @operators$plus("))
@@ -156,6 +203,47 @@ class DiagnosticsTest(ServerTest):
             {"textDocument": {"uri": remote, "languageId": "zane", "version": 1, "text": self.text}},
         )
         self.assertIsNone(self.client.request("textDocument/hover", params))
+
+
+class ReachedTest(unittest.TestCase):
+    """A build lists every package it may import, and the server checks those
+    it reaches and those with an open file (lsp-D18)."""
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.app = self.write("app", "package app;\n\nUnit main() {\n}\n")
+        # `broken` names a function that nothing declares.
+        self.broken = self.write("broken", "package broken;\n\nUnit run() {\n\tmissing();\n}\n")
+        packages = []
+        for name in ("app", "broken"):
+            packages += ["--package", f"{name}={self.root / name}"]
+        self.client = Client()
+        self.addCleanup(self.client.close)
+        flags = ["--root", *packages, "--import", "app:broken=broken"]
+        self.client.initialize(self.root, [{"label": "app", "flags": flags}])
+
+    def write(self, name, text):
+        path = self.root / name / f"{name}.zn"
+        path.parent.mkdir()
+        path.write_text(text.replace("Unit", "@primitives$Unit"))
+        return path
+
+    def problems(self, path):
+        return [d["message"] for d in self.client.diagnostics(path) or []]
+
+    def test_a_package_is_checked_once_an_import_reaches_it(self):
+        text = self.client.open(self.app)
+        self.assertEqual(self.problems(self.broken), [])
+        self.client.change(self.app, text.replace("app;\n", "app;\n\nimport broken;\n"))
+        self.assertTrue(any("missing" in m for m in self.problems(self.broken)))
+
+    def test_an_open_file_of_an_unreached_package_is_checked(self):
+        self.client.open(self.app)
+        text = self.client.open(self.broken)
+        self.assertTrue(any("missing" in m for m in self.problems(self.broken)))
+        line, character = position_of(text, "run()")
+        self.assertIn("run", str(self.client.at("textDocument/hover", self.broken, line, character)))
 
 
 class TransportTest(unittest.TestCase):

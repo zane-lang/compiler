@@ -63,12 +63,12 @@ let with_stamps stamps requests =
 (* The packages of the build, read from their directories. When [root] is
    true, the first package is the root; a library build has no root
    (packages.md §6.1). With [reached], only the packages the build reaches
-   through imports are read. *)
-let assemble ?buffers ?(root = true) ?(imports = []) ?(reached = false) ?(stamps = []) requests =
+   through imports are read, and those whose directory is in [also]. *)
+let assemble ?buffers ?trees ?(root = true) ?(imports = []) ?(reached = false) ?also ?(stamps = []) requests =
   match with_stamps stamps requests with
   | Error _ as e -> e
   | Ok requests -> (
-      match Assembly.assemble_requests ?buffers ~root ~imports ~reached requests with
+      match Assembly.assemble_requests ?buffers ?trees ~root ~imports ~reached ?also requests with
       | Ok packages -> Ok packages
       | Error { Assembly.diagnostics; sources } -> fail ~sources diagnostics)
 

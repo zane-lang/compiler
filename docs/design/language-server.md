@@ -150,7 +150,8 @@ types, or the locals with the file's declarations and imports. lsp-D17 says how
 the intrinsic namespaces use what the check records. When the
 text with the placeholder does not parse, the server tries again with the
 placeholder closed into a statement, and offers nothing when no attempt
-parses.
+parses. This check stops after pass 5, since the analyses after it only
+report problems, which a completion does not read.
 
 **lsp-D9. Positions count UTF-8 bytes when the editor allows.** The protocol
 counts a position's character in UTF-16 code units unless the client offers
@@ -162,6 +163,8 @@ thread takes each message off standard input and queues it. The main thread
 handles the queued messages in the order they came; before a request it
 brings every build the request reads up to date, so an answer always reflects
 the edits before it. A burst of edits costs one check, after the last of them.
+A completion is the exception: it checks the build itself, with its placeholder
+in the text (lsp-D8), so the server answers it before the check of the edit.
 
 **lsp-D11. The protocol is handled in the server itself.** The server reads and
 writes JSON with `yojson` and frames the messages itself; it needs a small
@@ -170,8 +173,8 @@ code than the server has.
 
 **lsp-D12. C code compiles once per build.** A package's C changes the meaning
 of its foreign declarations, and compiling it takes much longer than a check.
-The server compiles a build's C the first time it checks the build, and
-again after a `.c` file, a `.h` file or the `c.coda` of one of the build's
+The server compiles a build's C the first time it checks the build, again
+when the build reaches other packages (lsp-D18), and again after a `.c` file, a `.h` file or the `c.coda` of one of the build's
 packages changes on disk, never on an edit to a Zane file.
 
 **lsp-D13. Semantic tokens mark identifiers only.** Tree-sitter highlights
@@ -238,6 +241,29 @@ the checker requires. Where the check finds a type at the cursor, the
 server offers only types.
 A unit test checks that each intrinsic has a description, and that the table
 describes nothing else.
+
+**lsp-D18. An edit costs only what it changes.** The user waits for the server
+after each edit, so the server leaves out work whose result it already has:
+
+- **Syntax errors come first.** The server parses the edited document and
+  publishes its syntax errors, or their removal, before it checks the build. A
+  document that parses again shows the problems of the last check, moved onto
+  the current text (lsp-D7), until the next check ends.
+- **An unchanged build is not checked.** A build reads a document's last text
+  that parsed (lsp-D7). When an edit leaves that text as it was, as an edit
+  that breaks the syntax does, and then the edit that undoes it, the last
+  check still holds and the server runs none. For an editor that does not
+  report changes on disk, opening or saving a document always checks its
+  build again, which reads the other files as they are then.
+- **A build holds the packages it reaches.** `zane builds` lists every package
+  that a build may import, so that an import the user adds finds its package.
+  The server checks the packages the build reaches through imports, as `zane
+  check` does ([`separate-compilation.md`](separate-compilation.md) sep-C13),
+  and also each listed package with a file open in the editor. When an edit
+  makes a build reach other packages, the server compiles the build's C again
+  (lsp-D12).
+- **A file is parsed once.** The server keeps the tree of each file it has read,
+  and parses a file again only when its text changes.
 
 ---
 

@@ -627,7 +627,7 @@ let completion encoding t (d : P.document) (line, character) =
     | _ -> None
   in
   let index = Option.bind analysis index_of in
-  let fallback = Option.bind (P.build_of t d.P.path) (fun (_, b) -> Option.bind (P.ensure t b) index_of) in
+  let fallback () = Option.bind (P.build_of t d.P.path) (fun (_, b) -> Option.bind (P.ensure t b) index_of) in
   let names ?of_package (index : Index.t) ~types =
     let entries, qualifiers = index.Index.in_scope ?of_package ~path:d.P.path () in
     let entries =
@@ -672,7 +672,7 @@ let completion encoding t (d : P.document) (line, character) =
     | None, Some (index, Uses.Type_in { params; package; _ }), _ ->
         List.map (fun p -> item p `Type_parameter) params @ names ~of_package:package index ~types:true
     | None, None, Some ('.' | ':' | '!') -> []
-    | None, None, _ -> (match fallback with Some index -> names index ~types:upper | None -> []) @ keywords
+    | None, None, _ -> (match fallback () with Some index -> names index ~types:upper | None -> []) @ keywords
   in
   let items =
     List.filter

@@ -305,7 +305,12 @@ let package_params ~is_root files =
                 ])
       | _, problems -> Error problems)
 
-let load_file ?(buffers = []) ~name ~given path =
+(* The tree of each file a process has read, by path, with what the tree was
+   made from. The language server hands one table to every check, so a check
+   after an edit parses the edited file alone. *)
+type trees = (string, (string * bool * string) * Sst.Nodes.Package.t) Hashtbl.t
+
+let load_file ?(buffers = []) ?trees ~name ~given path =
   match match List.assoc_opt path buffers with Some text -> text | None -> read_file path with
   | exception Sys_error message ->
       Error [ (Diagnostic.in_file path (reason ~path message), []) ]
@@ -324,9 +329,20 @@ let load_file ?(buffers = []) ~name ~given path =
             | problems -> failing problems)
       in
       (* An editor's buffer changes with each key, so its tree is not kept. *)
-      let kept =
+      let on_disk () =
         if List.mem_assoc path buffers then parsed ()
         else Cache.Values.slot ~kind:"parsed" ~slot:path ~input:(name, given, source) parsed
+      in
+      let kept =
+        match trees with
+        | None -> on_disk ()
+        | Some trees -> (
+            match Hashtbl.find_opt trees path with
+            | Some (input, sst) when input = (name, given, source) -> Some sst
+            | _ ->
+                let made = on_disk () in
+                Option.iter (fun sst -> Hashtbl.replace trees path ((name, given, source), sst)) made;
+                made)
       in
       match kept with
       | Some sst -> Ok { path; source; sst }
@@ -379,7 +395,7 @@ let name_of request =
 
 let id_of request = Option.value ~default:"" request.stamp ^ path_of request
 
-let load_package ?buffers ~is_root request =
+let load_package ?buffers ?trees ~is_root request =
   let name = name_of request and id = id_of request and dir = request.directory in
   let given = Option.is_some request.manifest_name in
   if not (Sys.file_exists dir && Sys.is_directory dir) then
@@ -398,7 +414,7 @@ let load_package ?buffers ~is_root request =
         (* Every file is loaded, whichever fail, and a file that does not
            parse reports each of its syntax errors: every mistake is reported
            in one run (docs/design/semantics.md sem-D4). *)
-        List.map (load_file ?buffers ~name ~given) paths
+        List.map (load_file ?buffers ?trees ~name ~given) paths
         |> all_or_problems
         |> Fun.flip Result.bind (fun files ->
                match package_params ~is_root files with
@@ -494,10 +510,11 @@ let unresolved_paths packages (p : package) =
 
 (* The packages of [requests] that the build reaches, each loaded once by
    [load]: the first package, or in a build without a root every package of
-   its project, and every package that a reached one's imports name. An
+   its project, every package whose directory is in [also], and every package
+   that a reached one's imports name. An
    import that names no package, or that several could be, is semantics'
    to report, so it reaches each package it could name. *)
-let load_reached ~root ~imports ~load requests =
+let load_reached ~root ~imports ~also ~load requests =
   let loaded = Hashtbl.create 16 in
   let targets from path =
     if imports <> [] then
@@ -522,6 +539,7 @@ let load_reached ~root ~imports ~load requests =
   | first :: _ ->
       let project = stamp_of (id_of first) in
       List.iteri (fun i r -> if String.equal (stamp_of (id_of r)) project then reach i r) requests);
+  List.iteri (fun i r -> if List.mem r.directory also then reach i r) requests;
   List.filter_map (fun r -> Hashtbl.find_opt loaded (id_of r)) requests
 
 (* Problems come out in the order the directories were given, and within a
@@ -530,9 +548,10 @@ let load_reached ~root ~imports ~load requests =
    package's identity, the key and the imported package's identity. The
    first package is the root unless [root] is false, as in a library build,
    which has no root (packages.md §6.1). With [reached], a package the
-   build does not reach is no part of it, and its files are not read. *)
-let assemble_requests ?buffers ?(root = true) ?(imports = []) ?(reached = false) requests =
-  let load index request = load_package ?buffers ~is_root:(root && index = 0) request in
+   build does not reach is no part of it, and its files are not read, unless
+   its directory is in [also]. *)
+let assemble_requests ?buffers ?trees ?(root = true) ?(imports = []) ?(reached = false) ?(also = []) requests =
+  let load index request = load_package ?buffers ?trees ~is_root:(root && index = 0) request in
   let rec go earlier index = function
     | [] -> []
     | request :: rest ->
@@ -559,7 +578,7 @@ let assemble_requests ?buffers ?(root = true) ?(imports = []) ?(reached = false)
   in
   let ids = List.map id_of requests in
   let unique = List.length (List.sort_uniq String.compare ids) = List.length ids in
-  let loaded = if reached && unique then load_reached ~root ~imports ~load requests else go [] 0 requests in
+  let loaded = if reached && unique then load_reached ~root ~imports ~also ~load requests else go [] 0 requests in
   match all_or_problems loaded with
   | Error problems -> failure problems
   | Ok packages -> (
