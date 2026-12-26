@@ -239,6 +239,15 @@ server offers only types.
 A unit test checks that each intrinsic has a description, and that the table
 describes nothing else.
 
+**lsp-D18. An editor shows package names without stamps.** Semantics names a
+dependency's package with its stamp, as `v1.0.1%3f9a1c02b7e4d6a8%math`
+(separate-compilation.md sep-C6). A hover, a completion item's detail, a
+diagnostic and a problem sent as a message (lsp-D15) name the package `math`,
+as a build's messages do. When one text
+names two versions of a package, both stamps stay, so the reader can tell the
+versions apart. The text of an internal compiler error keeps its stamps, since
+users paste it into bug reports.
+
 ---
 
 ## 2. Testing

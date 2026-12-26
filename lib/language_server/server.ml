@@ -66,7 +66,7 @@ let diagnostic_json st lines ?range (d : Diagnostic.t) =
       ("range", range);
       ("severity", `Int (match d.Diagnostic.severity with Diagnostic.Severity.Error -> 1 | Diagnostic.Severity.Warning -> 2));
       ("source", `String "zanec");
-      ("message", `String d.Diagnostic.message);
+      ("message", `String (Diagnostic.unstamped d.Diagnostic.message));
     ]
 
 let publish st path diagnostics =
@@ -137,9 +137,9 @@ let publish_build st (p : P.project) (b : P.build) =
           match d.Diagnostic.location with
           | Diagnostic.Location.Span s -> Hashtbl.add by_path (F.span_path s) (d, Some s)
           | Diagnostic.Location.File path -> Hashtbl.add by_path (P.canonical path) (d, None)
-          | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ d.Diagnostic.message) :: !elsewhere
+          | Diagnostic.Location.Directory dir -> elsewhere := (dir ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere
           | Diagnostic.Location.Invocation ->
-              elsewhere := (b.P.label ^ ": " ^ d.Diagnostic.message) :: !elsewhere)
+              elsewhere := (b.P.label ^ ": " ^ Diagnostic.unstamped d.Diagnostic.message) :: !elsewhere)
         a.P.problems;
       let messages = List.rev !elsewhere in
       let key = (p.P.root, b.P.label) in

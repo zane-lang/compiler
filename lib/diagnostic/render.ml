@@ -285,7 +285,8 @@ let unstamped s =
   let n = String.length s in
   let is_tag c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '_' | '+' | '-' -> true | _ -> false in
   let is_hex c = match c with '0' .. '9' | 'a' .. 'f' -> true | _ -> false in
-  let is_name c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false in
+  (* A byte from 0x80 up is part of a non-ASCII letter, as in `ära`. *)
+  let is_name c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\x80' .. '\xff' -> true | _ -> false in
   (* Each stamp as (first byte, byte after it, package it stamps, stamp). *)
   let rec stamps i acc =
     if i + 17 >= n then List.rev acc
@@ -299,7 +300,12 @@ let unstamped s =
       while !first > 0 && is_tag s.[!first - 1] do decr first done;
       let after = i + 18 in
       let last = ref after in
-      while !last < n && is_name s.[!last] do incr last done;
+      (* A `.` continues a package's name, as in `gui.opengl`, only before
+         another character of the name: otherwise it ends a sentence. *)
+      while
+        !last < n
+        && (is_name s.[!last] || (s.[!last] = '.' && !last > after && !last + 1 < n && is_name s.[!last + 1]))
+      do incr last done;
       if !first = i || !last = after then stamps (i + 1) acc
       else
         stamps after ((!first, after, String.sub s after (!last - after), String.sub s !first (after - !first)) :: acc)
