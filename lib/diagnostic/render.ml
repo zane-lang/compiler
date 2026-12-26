@@ -285,7 +285,8 @@ let unstamped s =
   let n = String.length s in
   let is_tag c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '_' | '+' | '-' -> true | _ -> false in
   let is_hex c = match c with '0' .. '9' | 'a' .. 'f' -> true | _ -> false in
-  let is_name c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false in
+  (* A byte from 0x80 up is part of a non-ASCII letter, as in `ära`. *)
+  let is_name c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\x80' .. '\xff' -> true | _ -> false in
   (* Each stamp as (first byte, byte after it, package it stamps, stamp). *)
   let rec stamps i acc =
     if i + 17 >= n then List.rev acc

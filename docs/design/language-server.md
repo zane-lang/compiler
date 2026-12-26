@@ -245,7 +245,8 @@ dependency's package with its stamp, as `v1.0.1%3f9a1c02b7e4d6a8%math`
 diagnostic and a problem sent as a message (lsp-D15) name the package `math`,
 as a build's messages do. When one text
 names two versions of a package, both stamps stay, so the reader can tell the
-versions apart.
+versions apart. The text of an internal compiler error keeps its stamps, since
+users paste it into bug reports.
 
 ---
 
