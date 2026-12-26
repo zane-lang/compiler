@@ -386,11 +386,12 @@ its own walk, rather than with a fork.
      (`Type_decls.check_function_types`);
    - the kind of a type parameter under a mark, wherever the mark is written:
      within `#Type` under an `&`, and never within `Type` under a `^`
-     (`generics.md` §3.6; §9, "The kind under a mark");
+     (`generics.md` §3.6; §9, "A mark over a type parameter");
    - a marked introduction (`^T Either`, `&T #Type`) as the element of a
      parameter's own `@concepts$Array`, where it is the mode each literal
      element is passed in (`generics.md` §8.4), or in another type argument,
-     where it marks the objects a type holds and its kind is within `#Type`
+     where it marks the objects a type holds and introduces a parameter
+     of a kind within `#Type`
      (`generics.md` §3.10);
    - no concept type inside a storage type in a parameter's type, and none
      as a result or an abort type: a parameter's own type may be a concept
@@ -1958,20 +1959,24 @@ beside the overload over values, `ListRef[T Type]`, and the constructor
 `@primitives$ListRef(^T #Type)`; `List`'s and `ListRef`'s value overloads
 take `T Type`.
 
-**The kind under a mark** (`generics.md` §3.6). A `^` marks an owner, and no
-reference type satisfies a kind within `Type`, so `^T` over a parameter of
-such a kind is an error where it is written: `Type_kinds.roaming_owner` checks
-every `^` that a signature, a type declaration or a body writes over a type
-parameter. The check reads the declared kind (`Ty.kind_sides`), so
-`@kinds$Equal` and a declared kind over `Type` are rejected as `Type` is, and
-a kind that failed to resolve is not. The type is then the bare `T`, so
-nothing after the check reports the mark again. A body's `^T` is reported as a
-forbidden use of a veiled value is, whether or not a call instantiates the
-body. An instance writes the type that fills `T` where the body writes `T`,
-and there a `^` over a value type is the plain value (`Type_decls.roaming`),
-as it is over an associated alias `T.Item`: an instance of a declaration that
-passed the check never fails it. The rule for `&`, a kind within `#Type`, is
-checked at the same places (`Type_kinds.check_marker`).
+**A mark over a type parameter** (`generics.md` §3.6). A `^` marks an owner,
+and no reference type satisfies a kind within `Type`, so the checker rejects a
+`^T` whose `T` has such a kind. `Type_kinds.roaming_owner` checks every `^`
+that a signature, a type declaration or a body writes over a type parameter,
+and reports it where it is written. The result depends on which sides of the
+axis can satisfy the parameter (`Ty.kind_sides`), never on which type fills it, so
+`T @kinds$Equal` and a `T` of a declared kind over `Type` are rejected as
+`T Type` is. A kind that failed to resolve was reported already and passes.
+The rejected type becomes the bare `T`, so no later check reports the mark
+again. The checker reports a `^T` in a body as it reports a forbidden use of a
+veiled value, whether or not a call instantiates the body.
+
+In an instance, a concrete type stands where the body writes `T` or an
+associated alias `T.Item`. When that type is a value type, the `^` over it
+marks nothing and the type is the plain value (`Type_decls.roaming`); when it
+is a reference type, the `^` marks its owner. An instance of an accepted
+declaration therefore never fails the check. `Type_kinds.check_marker` holds
+each `&` written at the same places to a parameter of a kind within `#Type`.
 
 **A header's `^` or `&` argument** (`generics.md` §3.10, §8.5). A type
 argument may write `^` or `&` on a reference type. A closed `^X` argument is

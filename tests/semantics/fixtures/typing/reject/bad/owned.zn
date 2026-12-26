@@ -36,8 +36,8 @@ Unit ownedEqual(value ^T @kinds$Equal) => Unit();
 Unit ownedTrinket(value ^T Trinket) => Unit();
 Unit ownedCharm(value T Charm, other ^T) => Unit();
 
-/// An associated alias reached through a parameter has the kind its
-/// requirement names.
+/// `Locket` requires a `Photo` of kind `Type`, so no `^` stands over the
+/// associated alias `T.Photo`.
 kind Locket = @kinds$Either;
 alias Locket.Photo = Type;
 Unit ownedPhoto(value ^T Locket, photo ^T.Photo) => Unit();

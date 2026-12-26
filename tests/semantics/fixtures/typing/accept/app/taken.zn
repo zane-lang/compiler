@@ -18,7 +18,7 @@ Unit takenEach(values @concepts$Array[^T Either, n @concepts$Int]) => Unit();
 /// A body whose parameter is within `Type` passes its value to such a verb.
 T takenOn(value T Type) => takenIn(value);
 
-/// `T.Loot` is of the kind its requirement names, so a `^` stands over it
+/// `Strongroom` requires a `Loot` of kind `Either`, so a `^` stands over `T.Loot`
 /// too, in the body and at an instance that fills it with a value type.
 kind Strongroom = Type;
 alias Strongroom.Loot = Either;
