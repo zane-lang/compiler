@@ -45,10 +45,9 @@ jobs:
 
   build:
     needs: prepare
-    uses: ./.github/workflows/compiler-dist.yml
+    uses: ./.github/workflows/release-checks.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
-      release: true
 
   # `publish` waits for neither of these.
   macos-aarch64:
