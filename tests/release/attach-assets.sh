@@ -17,10 +17,10 @@ if [[ "$1 $2" == 'api --method' ]]; then
     # The id of a file is its name here. A new name has to be free, as on GitHub.
     id=${4#"repos/$GH_REPO/releases/assets/"}
     case "$3" in
-        DELETE) echo "$id" >> "$DELETED" ;;
+        DELETE) mv "$RELEASE/$id" "$DELETED" ;;
         PATCH)
             name=${7#name=}
-            [[ ! -e "$RELEASE/$name" ]] || grep -Fxq "$name" "$DELETED"
+            [[ -z "${NO_RENAME:-}" && ! -e "$RELEASE/$name" ]]
             mv "$RELEASE/$id" "$RELEASE/$name" ;;
     esac
 elif [[ "$1" == api ]]; then
@@ -65,6 +65,13 @@ test ! -e "$RELEASE/SHA256SUMS.new"
 if attach 9 "$new"; then fail 'a failed upload of the checksums passed'; fi
 test ! -s "$DELETED"
 check 2
+# A re-run repairs a release whose new checksums could not be renamed.
+if NO_RENAME=1 attach 0 "$new"; then fail 'a failed rename passed'; fi
+grep -q 'has no SHA256SUMS. Re-run this job' "$scratch/output"
+test ! -e "$RELEASE/SHA256SUMS"
+attach 0 "$new" || fail 'a re-run did not restore the checksums'
+check 2
+test ! -e "$RELEASE/SHA256SUMS.new"
 # A file that the release has already is never replaced by another.
 echo other > "$new"
 if attach 0 "$new"; then fail 'another file replaced a published one'; fi
