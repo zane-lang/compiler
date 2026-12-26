@@ -9,8 +9,8 @@ Unit consume(engine Engine) => Unit();
 Unit consume(engine &Engine) => Unit();
 
 /// A literal's element mode is a passing mode too (generics.md §8.4).
-Unit fleet(engines @concepts$Array[^T Type, n @concepts$Int]) => Unit();
-Unit fleet(engines @concepts$Array[T Type, n @concepts$Int]) => Unit();
+Unit fleet(engines @concepts$Array[^T #Type, n @concepts$Int]) => Unit();
+Unit fleet(engines @concepts$Array[T #Type, n @concepts$Int]) => Unit();
 
 /// So is a map literal's value mode (generics.md §8.7).
 Unit garage(engines @concepts$Map[Int, Engine]) => Unit();

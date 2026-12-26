@@ -6,8 +6,8 @@ Parcel(label String) => init{ label; }
 /// A function is used only at the passing modes it was written with: a
 /// borrow, a take and a reference are passed differently (memory.md §2.9),
 /// so inference does not turn one into another.
-type Courier[T Type] = #struct { deliver [Int|^T]; }
-Courier[T](deliver [Int|^T], hint T Type) => init{ deliver; }
+type Courier[T @kinds$Either] = #struct { deliver [Int|^T]; }
+Courier[T](deliver [Int|^T], hint T @kinds$Either) => init{ deliver; }
 type Pointer[T #Type] = #struct { follow [Int|&T]; }
 Pointer[T](follow [Int|&T], hint T #Type) => init{ follow; }
 

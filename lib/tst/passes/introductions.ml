@@ -1,6 +1,6 @@
 (* The introductions a verb's signature writes (generics.md §3.2): the
    marked occurrences `x T Type`, `Array[T Type, n @concepts$Int]`,
-   `^T Type` and `&T Type`, a `T` introduced by the return type, and an
+   `^T Either` and `&T #Type`, a `T` introduced by the return type, and an
    explicit `T Type` or `n @concepts$Int` value parameter.
 
    [of_verb] scans a signature once and returns every introduction in
@@ -57,7 +57,7 @@ type introduction = {
      §3.3); [None] for a number parameter. *)
   of_kind : N.Kind.t option;
   (* The identifier as written, and the whole introduction, such as
-     `^T Type`. *)
+     `^T Either`. *)
   at : Source.Span.t;
   span : Source.Span.t;
   (* How the introduction is written, as a message quotes it. *)

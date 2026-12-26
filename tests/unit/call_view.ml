@@ -162,14 +162,14 @@ let run () =
       (match view p ~verb:"add" "push" with
       | Some passes ->
           expect "#451: push's subject is the list" (roles passes) [ Call.Subject; Call.Value ];
-          expect "#451: push on a List[Int] takes an Int" (List.nth (types passes) 1) ("^" ^ int)
+          expect "#451: push on a List[Int] takes an Int" (List.nth (types passes) 1) int
       | None -> check "add pushes" false);
       (* Issue #451, through the generic `append`: its instance takes `Int`. *)
       (match view p ~verb:"addThrough" "append" with
       | Some passes -> expect "#451: append on a List[Int] takes an Int" (List.nth (types passes) 1) int
       | None -> check "addThrough appends" false);
       (match view p ~verb:"append" "push" with
-      | Some passes -> expect "#451: the instance of append pushes an Int" (List.nth (types passes) 1) ("^" ^ int)
+      | Some passes -> expect "#451: the instance of append pushes an Int" (List.nth (types passes) 1) int
       | None -> check "the instance of append pushes" false);
       (* A body's rows follow the signature's positions: `pick`'s instance
          has a row for `value` at position 1 and none for `T`. *)

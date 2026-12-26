@@ -1,0 +1,48 @@
+package app;
+
+/// `^T` stands over a parameter of any kind a reference type satisfies
+/// (generics.md §3.6). It takes an owner when `T` is a reference type, and is
+/// a borrow when `T` is a value type, so no call of one of these verbs is an
+/// error, whatever fills `T`.
+type Coffer = #struct { coins Int; }
+Coffer(coins Int) => init{ coins; }
+
+^T takenIn(value ^T Either) {
+	moved ^T = value;
+	return moved;
+}
+^T takenOwner(value ^T #Type) => value;
+Unit takenEach(values @concepts$Array[^T Either, n @concepts$Int]) => Unit();
+^T takenMade(make [^T Either|Int]) => make(Int(1));
+
+/// A body whose parameter is within `Type` passes its value to such a verb.
+T takenOn(value T Type) => takenIn(value);
+
+/// `T.Loot` is of the kind its requirement names, so a `^` stands over it
+/// too, in the body and at an instance that fills it with a value type.
+kind Strongroom = Type;
+alias Strongroom.Loot = Either;
+type Cellar = struct { depth Int; }
+Cellar(depth Int) => init{ depth; }
+alias Cellar.Loot = Int;
+type Attic = struct { height Int; }
+Attic(height Int) => init{ height; }
+alias Attic.Loot = Coffer;
+^T.Loot looted(vault T Strongroom, loot ^T.Loot) {
+	carried ^T.Loot = loot;
+	return carried;
+}
+
+Unit takes() {
+	a Int = takenIn(Int(1));
+	b ^Coffer = takenIn(Coffer(Int(2)));
+	c ^Coffer = takenOwner(Coffer(Int(3)));
+	takenEach([Int(4), Int(5)]);
+	takenEach([Coffer(Int(6))]);
+	d Int = takenMade(Int(n Int) => n);
+	e ^Coffer = takenMade(^Coffer(n Int) => Coffer(n));
+	f Int = takenOn(Int(7));
+	g Int = looted(Cellar(Int(8)), Int(9));
+	h ^Coffer = looted(Attic(Int(10)), Coffer(Int(11)));
+	return Unit();
+}

@@ -281,7 +281,7 @@ and Generic_arg : sig
     | Number of string
     | NumberRef of Name.t
     | Inferred of Param.t
-    (* `^T Type` or `&T Type` as a parameter's `@concepts$Array` element
+    (* `^T Either` or `&T #Type` as a parameter's `@concepts$Array` element
        (generics.md §8.4); always a [Param_type.InferredType]. *)
     | Moded of Param_type.t
 end = Generic_arg
@@ -449,7 +449,7 @@ and Ret_type : sig
     | Safe of Type_expr.t
     | Abort of { ok : Type_expr.t; abort : Type_expr.t }
     (* A function type's return slot that introduces its type parameter,
-       `^T Type[Int]` (generics.md §3.2): written only there. *)
+       `^T Either[Int]` (generics.md §3.2): written only there. *)
     | Introduced of { name : Name.t; concept : Concept.t; mode : Mode.t }
 end = Ret_type
 

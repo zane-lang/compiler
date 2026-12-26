@@ -152,6 +152,41 @@ let check_marker env span (marked : Ty.t) =
          error here; the type's own checks apply to it. *)
       | _ -> ())
 
+(* `&` written over [t], at [span]. *)
+let reference_to env span (t : Ty.t) =
+  let marked = Ty.Reference t in
+  check_marker env span marked;
+  marked
+
+(* `^` written over [t], at [span]. No reference type satisfies a kind within
+   `Type`, so a `^` over a type parameter of such a kind marks no owner
+   whatever fills the parameter (generics.md §3.6). It is reported where it
+   is written, and the type is then the plain [t], which is what `^T` stands
+   for over a value type, so nothing after it reports the mark again. A body's
+   `^T` is wrong even where every instance of the body is accepted, so it is
+   reported as a use of a veiled value is ([veiled_error]). A kind
+   that failed to resolve, or that no type satisfies, was reported at its
+   declaration. *)
+let roaming_owner env span (t : Ty.t) =
+  match t with
+  | Ty.Param p | Ty.Veiled p when Ty.kind_sides p.Ty.of_kind = (true, false) && not (Ty.has_error_kind p.Ty.of_kind) ->
+      (* `T.Item`, an associated alias reached through [T], is introduced nowhere: a kind requires it. *)
+      let introduced = not (String.contains p.Ty.name '.') in
+      veiled_error env span
+        (Diagnostic.Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+           "%s marks the type parameter %s, whose kind %s no reference type satisfies, and `^` marks \
+            only a roaming owner of a reference type; a value is never owned, only copied, so write a \
+            bare `%s`%s"
+           (quote (Ty.to_string (Ty.Roaming t))) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind))
+           p.Ty.name
+           (if introduced then Printf.sprintf ", or introduce it as `^%s Either` to take owners too" p.Ty.name else ""));
+      t
+  (* Default: any other type, a new one included, keeps its `^`, which [check_marker] checks. *)
+  | _ ->
+      let marked = Ty.Roaming t in
+      check_marker env span marked;
+      marked
+
 (* A reference-typed result is a roaming owner or a reference, written `^T`
    or `&T`: a bare reference type would hand back a borrow, which is never returned
    (memory.md §2.9, syntax.md §3.1). An abort hands its value to the

@@ -35,7 +35,7 @@ Unit lent(x &T #Type) {
     held &T = x;
     return Unit();
 }
-^T roamed(x ^T Type) {
+^T roamed(x ^T @kinds$Either) {
     kept ^T = x;
     return kept;
 }

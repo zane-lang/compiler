@@ -136,7 +136,7 @@ let param ?binds name ty = S.param ?binds name ty
 (* An intrinsic marks each type parameter where generics.md §8 writes it
    marked: at its explicit `T Type` parameter when it has one, and
    otherwise at the first parameter whose type mentions it, such as the
-   subject of `push(this @primitives$List[T Type], value ^T)`. Every other
+   subject of `push(this @primitives$List[T Type], value T)`. Every other
    occurrence is bare, so its argument converts to the type fixed there.
    A declared verb finds the same parameters with [Introductions], which
    scans written syntax and sits in passes/, above this module; an
@@ -748,15 +748,17 @@ let methods =
   (* A list's own methods, the same on a `List` of values, a `ListRef` of
      values and a `ListRef` of owners, one overload per subject: a verb's
      `T` is never a `^` type, so a list of owners is written
-     `ListRef[^T #Type]` (generics.md §3.10, §8.6). A value is copied in and
-     an owner moves in, each through the `^T` parameter. *)
+     `ListRef[^T #Type]` (generics.md §3.10, §8.6). An element is taken and
+     given back as the list's type argument writes it: a value as a bare
+     `T`, which copies it in, and an owner as a `^T`, which moves it. *)
   @ List.concat_map
       (fun (name, of_kind, held) ->
         let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind in
-        let list = prim name ~args:[ Ty.Type (held (Ty.Param list_element)) ] in
+        let element = held (Ty.Param list_element) in
+        let list = prim name ~args:[ Ty.Type element ] in
         [
           meth ~generics:[ list_element ] ~is_mut:true ~rests:[ (1, 0) ] "primitives" "push" I.Push
-            [ param "this" list; param "value" (Ty.Roaming (Ty.Param list_element)) ]
+            [ param "this" list; param "value" element ]
             (prim I.Unit);
           meth ~generics:[ list_element ] "primitives" "size" I.Size [ param "this" list ] (prim I.I64);
           (* The element at an index moves out and the list closes over its place
@@ -765,10 +767,10 @@ let methods =
              freed place. *)
           meth ~generics:[ list_element ] ~is_mut:true "primitives" "remove" I.Remove
             [ param "this" list; param "index" (prim I.I64) ]
-            (Ty.Roaming (Ty.Param list_element));
+            element;
           meth ~generics:[ list_element ] ~is_mut:true "primitives" "swapRemove" I.Swap_remove
             [ param "this" list; param "index" (prim I.I64) ]
-            (Ty.Roaming (Ty.Param list_element));
+            element;
         ])
       [
         (I.List, Ty.Value_kind, Fun.id);

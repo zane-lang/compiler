@@ -340,7 +340,6 @@ file against the code.
 - `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
 - `check_value_downstream` in `lib/tst/passes/type_decls.ml`
 - `define` in `lib/tst/passes/type_decls.ml`
-- `generic_arg` in `lib/tst/passes/type_decls.ml`
 - `list_element_reaches` in `lib/tst/passes/type_decls.ml`
 - `member_type` in `lib/tst/passes/type_decls.ml`
 - `reached_by` in `lib/tst/passes/type_decls.ml`
@@ -356,6 +355,7 @@ file against the code.
 - `describe_wrong_kind` in `lib/tst/passes/type_kinds.ml`
 - `filled_references` in `lib/tst/passes/type_kinds.ml`
 - `modes_agree` in `lib/tst/passes/type_kinds.ml`
+- `roaming_owner` in `lib/tst/passes/type_kinds.ml`
 - `unsatisfied_argument` in `lib/tst/passes/type_kinds.ml`
 - `unsatisfied_because` in `lib/tst/passes/type_kinds.ml`
 - `wrong_kind` in `lib/tst/passes/type_kinds.ml`

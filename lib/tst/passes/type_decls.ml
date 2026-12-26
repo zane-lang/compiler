@@ -470,21 +470,22 @@ let parse_number env span text =
 
 (* `^T` over a type parameter filled with a value type is an ordinary value
    (memory.md §2.1). In an instance [T] already stands for its argument, so
-   the `^` written over it marks nothing and the type is the plain value;
+   the `^` written over it marks nothing and the type is the plain value,
+   as it is over `T.Item`, an associated alias reached through the parameter;
    every other `^` is a roaming owner, checked as one. *)
 let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
+  let rec reached_by_param (name : N.Name_type.t) =
+    match name.N.Name_type.node with
+    | N.Name_type.Ident id -> List.mem_assoc id.N.Name.text scope.params
+    | N.Name_type.Member { owner; _ } -> reached_by_param owner
+    | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ -> false
+  in
   let over_param =
     match inner.N.Type_expr.node with
-    | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident id; _ }; generics = [] } ->
-        List.mem_assoc id.N.Name.text scope.params
+    | N.Type_expr.Path { name; generics = [] } -> reached_by_param name
     | _ -> false
   in
-  if over_param && is_value env t then t
-  else begin
-    let marked = Ty.Roaming t in
-    check_marker env span marked;
-    marked
-  end
+  if over_param && is_value env t then t else roaming_owner env span t
 
 (* A type that fills a type parameter, written in `[ ]` or passed to a call
    as an argument: a type parameter is never filled with a roaming owner, so
@@ -520,9 +521,7 @@ let rec resolve ?(param = false) env scope (te : N.Type_expr.t) : Ty.t =
   let span = te.N.Type_expr.span in
   match te.N.Type_expr.node with
   | N.Type_expr.Reference inner ->
-      let t = Ty.Reference (resolve env scope inner) in
-      check_marker env span t;
-      t
+      reference_to env span (resolve env scope inner)
   | N.Type_expr.Roaming inner -> roaming env scope span inner (resolve env scope inner)
   | N.Type_expr.Verb v -> Ty.Verb (verb_type env scope v)
   | N.Type_expr.Path { name; generics } -> apply ~param env scope span (resolve_head env scope name) name generics
@@ -566,20 +565,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
      passed in (§8.4). *)
   | N.Generic_arg.Moded t ->
       if element then Ty.Type (param_type env scope t)
-      else if Option.is_some scope.signature then begin
-        let marked = param_type env scope t in
-        (match marked with
-        | (Ty.Reference (Ty.Param p | Ty.Veiled p) | Ty.Roaming (Ty.Param p | Ty.Veiled p)) when not (Ty.within_reference p.Ty.of_kind) ->
-            error env span
-              (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
-                 "%s marks the type parameter %s, whose kind %s a value type satisfies; a `^` or `&` \
-                  in a type argument marks only a reference type, so the parameter's kind is within \
-                  `#Type`"
-                 (quote (Ty.to_string marked)) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
-        (* Default: any other marked type, a new one included, was checked where it resolved. *)
-        | _ -> ());
-        Ty.Type marked
-      end
+      else if Option.is_some scope.signature then Ty.Type (type_argument env span (param_type env scope t))
       else begin
         error env span
           "a marked introduction is written only in a verb's signature, where `[&T #Type]` \
@@ -853,8 +839,8 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
         | Some (Ty.Type t) -> (
             match mode with
             | N.Mode.Plain -> t
-            | N.Mode.Roaming -> Ty.Roaming t
-            | N.Mode.Reference -> Ty.Reference t)
+            | N.Mode.Roaming -> roaming_owner env p.N.Param_type.span t
+            | N.Mode.Reference -> reference_to env p.N.Param_type.span t)
         | _ -> Ty.Error)
 
 (* An alias is expanded where it is written (sem-D5), so it has no identity of

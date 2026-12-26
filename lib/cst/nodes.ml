@@ -418,7 +418,7 @@ and Generic_arg : sig
     | Number of string
     | NumberRef of Name.t
     | Inferred of Param.t
-    (* A marked introduction, `^T Type` or `&T Type`, as the element of a
+    (* A marked introduction, `^T Either` or `&T #Type`, as the element of a
        parameter's `@concepts$Array`: the mode each element is passed in
        (generics.md §8.4). Always a [Param_type.InferredType]. *)
     | Moded of Param_type.t
@@ -469,8 +469,8 @@ and Param_type : sig
   and node =
     | Concrete of Type_expr.t
     | Concept of Concept.t
-    (* [mode] is the passing mode written before the introduction: `^T Type`
-       takes an owner when [name] is filled with a reference type, and `&T Type`
+    (* [mode] is the passing mode written before the introduction: `^T Either`
+       takes an owner when [name] is filled with a reference type, and `&T #Type`
        takes a reference (memory.md §2.9). *)
     | InferredType of { name : Name.t; concept : Concept.t; mode : Mode.t }
 end = Param_type
@@ -595,7 +595,7 @@ and Ret_type : sig
     | Safe of Type_expr.t
     | Abort of { ok : Type_expr.t; abort : Type_expr.t }
     (* A function type's return slot that introduces its type parameter,
-       `[^T Type|Int]` (generics.md §3.2): written only there. *)
+       `[^T Either|Int]` (generics.md §3.2): written only there. *)
     | Introduced of { name : Name.t; concept : Concept.t; mode : Mode.t }
 end = Ret_type
 

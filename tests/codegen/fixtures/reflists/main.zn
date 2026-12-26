@@ -39,7 +39,7 @@ type Bench[T @kinds$Either] = #struct {
 Bench[T](T Type) => init{ _seats = @primitives$ListRef(T); }
 Bench[^T](^T #Type) => init{ _seats = @primitives$ListRef(^T); }
 
-Unit seat(this Bench[T Type], value ^T) mut {
+Unit seat(this Bench[T Type], value T) mut {
 	this._seats!push(value);
 	return Unit();
 }
