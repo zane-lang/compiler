@@ -26,6 +26,12 @@ module Cite : sig
   val design : string -> string -> string -> string
 end
 
+(** A text for a person, with the stamp left out of each package name:
+    `v0.8%f35c10ff8d86c042%core$String` becomes `core$String`. When the text
+    names one package under two different stamps, both stay, so that a reader
+    can tell the versions apart. [render] already applies it. *)
+val unstamped : string -> string
+
 (** A report as a person reads it at a terminal, against [source], the text
     of the file it points into. *)
 val render : source:string -> t -> string
