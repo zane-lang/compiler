@@ -1375,6 +1375,9 @@ let unstamped_messages () =
   check "two versions of one package keep their stamps"
     (contains (shown "v1%0123456789abcdef%core$Int is not v2%fedcba9876543210%core$Int")
        "v1%0123456789abcdef%core$Int is not v2%fedcba9876543210%core$Int");
+  check "two packages whose names share a first part are not two versions of one"
+    (contains (shown "v1%0123456789abcdef%gui$Size is not v2%fedcba9876543210%gui.opengl$Size")
+       "Error: gui$Size is not gui.opengl$Size");
   check "text that only looks like a stamp is kept"
     (contains (shown "50%0123456789abcdef% done; %primitives$String") "50%0123456789abcdef% done; %primitives$String")
 

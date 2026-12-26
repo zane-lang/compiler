@@ -299,7 +299,12 @@ let unstamped s =
       while !first > 0 && is_tag s.[!first - 1] do decr first done;
       let after = i + 18 in
       let last = ref after in
-      while !last < n && is_name s.[!last] do incr last done;
+      (* A `.` continues a package's name, as in `gui.opengl`, only before
+         another character of the name: otherwise it ends a sentence. *)
+      while
+        !last < n
+        && (is_name s.[!last] || (s.[!last] = '.' && !last > after && !last + 1 < n && is_name s.[!last + 1]))
+      do incr last done;
       if !first = i || !last = after then stamps (i + 1) acc
       else
         stamps after ((!first, after, String.sub s after (!last - after), String.sub s !first (after - !first)) :: acc)
