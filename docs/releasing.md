@@ -101,12 +101,12 @@ The release does not wait for macOS, because GitHub is often short of macOS
 runners. When the build for Apple Silicon or for Intel passes its checks, the
 workflow adds that archive to the published release and its checksum to
 `SHA256SUMS` (`.github/scripts/attach-assets`). When a build fails or never gets
-a runner, the release stays without that archive, the run is marked as failed,
-and **Re-run failed jobs** tries again. `zane toolchain install` takes the
+a runner, the release stays without that archive, and the run is marked as
+failed. To build it again, use **Re-run failed jobs**. `zane toolchain install` takes the
 newest release that has an archive for its platform.
 
-Two runs started at once work out the same version. The later one stops when
-it comes to publish.
+Two runs started at once work out the same version. The second run stops
+when it comes to publish.
 
 If publication fails after tagging, use **Re-run failed jobs** on the same
 run: its original commit and artifacts are retained, and a tag at that commit

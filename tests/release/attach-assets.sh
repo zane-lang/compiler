@@ -21,7 +21,7 @@ if [[ "$1" == api ]]; then
 else
     [[ "$1 $2 $3 $5" == "release upload $VERSION --clobber" ]]
     echo "${4##*/}" >> "$UPLOADS"
-    # Replacing a file deletes the old one before the upload can fail.
+    # Replacing a file deletes the old file before the upload can fail.
     rm -f "$RELEASE/${4##*/}"
     left=$(cat "$FAILURES")
     if [[ "$left" -gt 0 ]]; then echo $((left - 1)) > "$FAILURES"; exit 1; fi
