@@ -1929,17 +1929,25 @@ test passing.
     parameter and return types, and reports one still too large to move as
     one value as an internal error: the rule above makes it unreachable.
 - **Large aggregates as memory.** LLVM's code generator gives one value at
-  most 65,535 parts, and is slow well before that. Before the target machine
-  sees a module, `lib/codegen/big_moves.ml` turns each load of an aggregate of
-  4 KiB or more whose only uses are stores into a copy per store (a
-  `memmove` when it reads the source directly, since `xs[i] = xs[j]` may
-  name one element twice). A value of more than 65,535 parts read only for
-  its parts, as a match arm reads one field of a large payload, is read a
-  part at a time from its address, and one built a part at a time and only
-  stored, as a constructor builds its struct, is stored a part at a time;
-  so a struct past 1 MiB can be a variant's payload. A value still too
-  large to move whole inside a function is reported as a limit rather than
-  handed to LLVM.
+  most 65,535 parts. Well before that, `-O2` splits a value moved whole into
+  an instruction per part and reads all of them again in pass after pass.
+  Before LLVM's passes run, `lib/codegen/big_moves.ml` therefore takes apart
+  the moves of every aggregate of 4 KiB or more:
+  - A load whose only uses are stores becomes a copy per store (a `memmove`
+    when it reads the source directly, since `xs[i] = xs[j]` may name one
+    element twice).
+  - A part read out of a loaded value, as `this.count` reads one field of a
+    struct that holds an array, is loaded from its own address.
+  - A value built a part at a time and only stored, as a constructor builds
+    its struct, is stored a part at a time.
+  - A constant is stored as a `memset` when it is all zeros. An array of
+    other constants, such as an `Array.fill` the optimizer has evaluated, is
+    copied from one constant global. A constant struct is stored a field at a
+    time.
+
+  A struct past 1 MiB can thus be a variant's payload. A value that none of
+  these rules takes apart moves whole up to 65,535 parts, and the compiler
+  reports a larger one inside a function as a limit.
 - **A type's size is limited.** A type takes fewer than `2^48` bytes, the
   addresses the runtime's chunk map covers ([`platforms.md`](platforms.md),
   "Address range supported by the runtime"), and no more than the main

@@ -6377,6 +6377,140 @@
   (diff golden/lambdas.out lambdas.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/largeArrays))
+ (action
+  (with-stdout-to
+   largeArrays.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/largeArrays))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.cgt largeArrays.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/largeArrays))
+ (targets largeArrays.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build largeArrays.exe --package fixtures/largeArrays)))
+
+(rule
+ (deps (source_tree fixtures/largeArrays))
+ (targets largeArrays.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build largeArrays.optimized.exe --optimize --package fixtures/largeArrays)))
+
+(rule
+ (deps (source_tree fixtures/largeArrays))
+ (targets largeArrays.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build largeArrays.tiered.exe --tiered --package fixtures/largeArrays)))
+
+(rule
+ (deps (source_tree fixtures/largeArrays))
+ (targets largeArrays.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up largeArrays.tier1 --package fixtures/largeArrays)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    largeArrays.checked.out.actual
+    (run ./largeArrays.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    largeArrays.unchecked.out.actual
+    (run ./largeArrays.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    largeArrays.optimized.checked.out.actual
+    (run ./largeArrays.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    largeArrays.optimized.unchecked.out.actual
+    (run ./largeArrays.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.optimized.unchecked.out.actual)))
+
+(rule
+ (deps largeArrays.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./largeArrays.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    largeArrays.tiered.checked.out.actual
+    (run ./largeArrays.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.tiered.checked.out.actual)))
+
+(rule
+ (deps largeArrays.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./largeArrays.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    largeArrays.tiered.unchecked.out.actual
+    (run ./largeArrays.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/largeArrays.out largeArrays.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/lentArrays))
  (action
   (with-stdout-to

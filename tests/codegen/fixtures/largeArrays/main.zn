@@ -1,0 +1,82 @@
+/// Arrays of 2,000 elements, past the 4 KiB from which a value moves as
+/// memory and well under the 65,535 parts LLVM moves as one value: a field
+/// read beside the array, a struct built around it, a copy that later writes
+/// leave alone, and arrays of constants and of zeros. Each check prints `yes`
+/// when it holds and `no` when it does not.
+package largeArrays;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias Row = @primitives$Array[Int, 2000];
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
+	return Unit();
+}
+
+type Galaxy = struct {
+	before Int;
+	stars Row;
+	due Int;
+}
+
+Galaxy(before Int, stars Row, due Int) => init{ before; stars; due; }
+
+Int due(this Galaxy) => this.due;
+Row stars(this Galaxy) => this.stars;
+
+Unit step(this Galaxy) mut {
+	@controlflow$repeat(Int(2000), {
+		(i);
+		this.stars[i] = @operators$add(this.stars[i], this.due);
+	});
+	this.due = @operators$add(this.due, Int(1));
+	return Unit();
+}
+
+Int sum(row Row) {
+	total Int(0);
+	@controlflow$repeat(Int(2000), {
+		(i);
+		total = @operators$add(total, row[i]);
+	});
+	return total;
+}
+
+Unit main(out Out) {
+	counted Row = @primitives$Array.fill(2000, Int(i Int) => i);
+	zeros Row = @primitives$Array.fill(2000, Int(i Int) => Int(0));
+	out!check(@operators$equal(sum(counted), Int(2001000)));
+	out!check(@operators$equal(sum(zeros), Int(0)));
+
+	galaxy Galaxy(Int(7), counted, Int(3));
+	out!check(@operators$equal(galaxy:due(), Int(3)));
+	kept Galaxy = galaxy;
+	held Row = galaxy:stars();
+	galaxy!step();
+	galaxy!step();
+	out!check(@operators$equal(galaxy.before, Int(7)));
+	out!check(@operators$equal(galaxy:due(), Int(5)));
+	out!check(@operators$equal(sum(galaxy.stars), Int(2015000)));
+	out!check(@operators$equal(sum(kept.stars), Int(2001000)));
+	out!check(@operators$equal(kept:due(), Int(3)));
+	out!check(@operators$equal(sum(held), Int(2001000)));
+
+	galaxy.stars = zeros;
+	galaxy!step();
+	out!check(@operators$equal(sum(galaxy.stars), Int(10000)));
+	out!check(@operators$equal(sum(zeros), Int(0)));
+	out!check(@operators$equal(sum(counted), Int(2001000)));
+	return Unit();
+}

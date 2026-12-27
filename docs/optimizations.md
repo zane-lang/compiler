@@ -1622,15 +1622,20 @@ bytes. LLVM may merge identical literals.
 - **Where:** `lib/codegen/big_moves.ml`
 - **Design:** [`design/lowering.md`](design/lowering.md) §9, "Large
   aggregates as memory"
-- **Effect:** not measured
+- **Effect:** a program that simulates 2,000 stars, held as an array of four
+  `F64`s each beside one more field, builds with `--optimize` in 14 s rather
+  than 6 min 2 s, and runs in 4.0 s rather than 7.1 s
 
-A load of an aggregate of 4 KiB or more used only by stores becomes a
-`memcpy` (or `memmove`, when source and destination may overlap) per store,
-rather than a value of thousands of parts. A value of more than 65,535
-parts, which LLVM cannot move as one, is moved a part at a time when it is
-read only for its parts, as a match arm reads one field of a large payload,
-or built from parts and only stored, as a constructor builds its struct;
-each part is as aligned as its offset allows.
+LLVM never sees an aggregate of 4 KiB or more as one value of thousands of
+parts where the pass can take its moves apart. A load used only by stores
+becomes a `memcpy` (or `memmove`, when source and destination may overlap)
+per store. A part read out of a loaded value, as `this.count` reads one field
+of a struct that holds an array, is loaded alone. A value built from parts
+and only stored, as a constructor builds its struct, is stored a part at a
+time. Each part is as aligned as its offset allows. A constant of zeros is
+stored as a `memset`, and an array of other constants as a `memcpy` from one
+constant global, which all stores of that constant share. An optimized build
+reads that global directly where nothing writes the copy.
 
 ### `main` inlined into the start function
 

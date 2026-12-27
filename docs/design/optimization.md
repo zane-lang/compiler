@@ -103,7 +103,7 @@ work stands:
 | An `elif` after its `if` | LLVM's jump threading, run before the passes that make a branch a select, which makes the two one chain ([`lowering.md`](lowering.md) §9, "The passes") |
 | A truncation, exact math | LLVM intrinsics (`llvm.fptosi.sat`, `llvm.sqrt`, …), whose semantics match the spec's exactly |
 | Division | Codegen's guards around `sdiv`, which by itself does not give `operators.md` §2.6's results |
-| Large aggregates (`lib/codegen/big_moves.ml`) | Codegen, since LLVM's code generator cannot move one at all, at either optimization level |
+| Large aggregates (`lib/codegen/big_moves.ml`) | Codegen, since LLVM splits one moved whole into an instruction per part, and its code generator cannot move one of more than 65,535 parts at all |
 
 ---
 

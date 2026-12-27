@@ -375,10 +375,13 @@ then run it again, read the golden diff and promote that.
   runtime code at seventeen levels of empty prints, which pass the output
   cap, and stops at the cap at forty levels, behind a condition that is
   false when the program runs, rather than make 2^40 outputs.
+- `largeArrays` holds arrays of 2,000 elements in a struct, which codegen moves
+  as memory: a field read beside the array, copies that a later write leaves
+  alone, and arrays of constants and of zeros.
 - `lentArrays` is arrays of 600 elements given to verbs written out where they
   are called (docs/design/lowering.md low-L11): a loop over a field that writes
   the field beside it or returns early, a loop over a member of a list's
-  element, a block's binder copied and changed, and a pair assigned from its
+  element, a block's binder copied and changed, a pair assigned from its
   own halves swapped, a `mut` verb with a block, a constant, and a `match`
   binder. Each check prints `yes` when it holds.
 - `lentWriteBack` is a large field that a spawned call may write back, which a
