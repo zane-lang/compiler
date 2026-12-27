@@ -3,3 +3,31 @@
 
 (* The `llvm.loop` node codegen puts on such a loop. *)
 let mark ctx = Llvm_extra.loop_id ctx [| Llvm.mdnode ctx [| Llvm.mdstring ctx "zane.independent" |] |]
+
+(* [pipeline] cut before the function passes that hold LLVM's loop
+   vectorizer: every function is inlined and simplified by then, and no
+   loop is vectorized or partly unrolled yet. *)
+let cut pipeline =
+  let start = ",function<eager-inv>(float2int" in
+  let n = String.length start in
+  let rec find i =
+    if i + n > String.length pipeline then None
+    else if String.sub pipeline i n = start then
+      Some (String.sub pipeline 0 i, String.sub pipeline (i + 1) (String.length pipeline - i - 1))
+    else find (i + 1)
+  in
+  find 0
+
+external widen : Llvm.llmodule -> bool -> int = "zane_widen"
+
+(* Runs [pipeline] over [m], widening the marked loops at the cut. *)
+let run_passes m pipeline tm =
+  let run passes = Llvm_passbuilder.run_passes m passes tm (Llvm_passbuilder.create_passbuilder_options ()) in
+  match if Switches.get Switches.simd_map then cut pipeline else None with
+  | None -> run pipeline
+  | Some (before, after) ->
+      Result.bind (run before) (fun () ->
+          Option.iter (fun path -> Llvm.print_module (path ^ ".before") m) (Switches.get Switches.dump_opt);
+          ignore (widen m (Switches.get Switches.verbose));
+          Option.iter (fun path -> Llvm.print_module (path ^ ".widened") m) (Switches.get Switches.dump_opt);
+          run after)
