@@ -135,9 +135,9 @@ let map_stat_parts me ms (s : Stat.t) : Stat.t =
   | Stat.While { cond; body } ->
       let cond = me cond in
       Stat.While { cond; body = ms body }
-  | Stat.Repeat { count; pass; body } ->
+  | Stat.Repeat { count; pass; independent; body } ->
       let count = me count in
-      Stat.Repeat { count; pass; body = ms body }
+      Stat.Repeat { count; pass; independent; body = ms body }
   | Stat.Switch { value; cases } ->
       let value = me value in
       Stat.Switch { value; cases = List.map (fun (i, b) -> (i, ms b)) cases }

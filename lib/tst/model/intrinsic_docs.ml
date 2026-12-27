@@ -127,6 +127,10 @@ let control_flow =
     ( "@controlflow$branch",
       "Executes `body` when `condition` is true, and does nothing otherwise; the block receives \
        `@primitives$Unit`. A program writes the other case as `branch` on the complement (control-flow.md §4.1)." );
+    ( "@controlflow$independent",
+      "Runs its block as `@controlflow$repeat` does, for passes that are independent of each other \
+       (docs/experiments/simd-map)." );
+    ( "@primitives$Array.blank", "An `Array` whose elements hold nothing until each is placed (docs/experiments/simd-map)." );
     ( "@controlflow$repeat",
       "Executes `body` exactly `count` times and passes each pass its number, 1 through `count`; a `count` \
        below 1 executes it zero times (control-flow.md §4.1)." );

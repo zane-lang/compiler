@@ -255,6 +255,7 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
             {
               count = int n;
               pass = Some i;
+              independent = false;
               body =
                 [
                   Stat.Let { id = made; value = stored_ref ~slot:(ref_slot e) call };
@@ -352,6 +353,16 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
      lowering never builds, is one too. *)
   | (Ti.New_list | Ti.List_literal), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
+  | Ti.Blank, _ ->
+      let slot = fresh st and result = fresh st and label = fresh st in
+      let ty = ty st span t and layout = layout st span t in
+      let body =
+        [
+          Stat.Reserve { id = slot; scope = arena st ctx.scope; ty; layout };
+          Stat.assign result { Expr.node = Expr.Take { address = ptr (Expr.Address slot); layout }; ty };
+        ]
+      in
+      { Expr.node = Expr.Expand { label; body; result = Some result }; ty }
   | Ti.Fill, [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
   | Ti.Keys, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
   | Ti.Values, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t

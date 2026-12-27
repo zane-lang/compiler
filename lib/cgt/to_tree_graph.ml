@@ -237,11 +237,12 @@ and stat = function
   | Stat.Return e -> group "return" (expr e)
   | Stat.If { cond; body } ->
       group "if" (fields [ ("cond", expr cond); ("body", map_seq stat body) ])
-  | Stat.Repeat { count; pass; body } ->
+  | Stat.Repeat { count; pass; independent; body } ->
       group "repeat"
         (fields
            ([ ("count", expr count) ]
            @ (match pass with Some id -> [ ("pass", Leaf (Printf.sprintf "#%d" id)) ] | None -> [])
+           @ (if independent then [ ("independent", Leaf "true") ] else [])
            @ [ ("body", map_seq stat body) ]))
 
   | Stat.While { cond; body } ->

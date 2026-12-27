@@ -198,10 +198,14 @@ let verbose =
     | Some "" | None -> false
     | Some _ -> true)
 
-(* The two switches of docs/experiments/simd-map. *)
+(* The switches of docs/experiments/simd-map. *)
 let simd_map =
   off_unless_one "ZANE_SIMD_MAP" ~home:(Experiment "simd-map")
     ~about:"an optimized build runs several iterations of a `map` or `each` at once (Codegen.Widen)"
+
+let lend_held =
+  off_unless_one "ZANE_LEND_HELD" ~home:(Experiment "simd-map")
+    ~about:"a `!` call on an element reads a large argument in its caller's place rather than in a copy"
 
 let ordered_reductions =
   off_unless_one "ZANE_ORDERED_REDUCTIONS" ~home:(Experiment "simd-map")

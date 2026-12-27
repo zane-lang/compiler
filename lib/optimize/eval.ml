@@ -950,7 +950,7 @@ and stat run fr (s : Stat.t) =
         tick run;
         stats run fr body
       done
-  | Stat.Repeat { count; body; pass = None } ->
+  | Stat.Repeat { count; body; pass = None; _ } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = int_of (expr run fr count) in
       let i = ref 0L in

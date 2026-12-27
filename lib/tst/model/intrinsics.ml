@@ -464,6 +464,13 @@ let constructors =
           Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind,
           Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind );
       ]
+  @ (let e = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+     and n = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+     [
+       ctor ~generics:[ e; n ] ~member:"blank" I.Array I.Blank
+         [ param ~binds:n "n" (Ty.Concept Ty.Integer_lit); param ~binds:e "T" (Ty.Concept Ty.Type_value) ]
+         (fixed I.Array e n);
+     ])
   @ [
       ctor ~generics:[ list_element ] I.List I.New_list
         [ param ~binds:list_element "T" (Ty.Concept Ty.Type_value) ]
@@ -970,6 +977,9 @@ let control_functions =
   [
     f ~blocks:[ (1, I.Passes_unit) ] "branch" I.Branch [ param "condition" (prim I.Bool); param "body" (Ty.Concept (Ty.Block (prim I.Unit))) ];
     f ~blocks:[ (1, I.Pass_number) ] ~often:[ 1 ] "repeat" I.Repeat [ param "count" (prim I.I64); param "body" (Ty.Concept (Ty.Block (prim I.I64))) ];
+    (* `repeat` for a loop whose passes are independent of each other, so an
+       optimized build may run several at once (docs/experiments/simd-map). *)
+    f ~blocks:[ (1, I.Pass_number) ] ~often:[ 1 ] "independent" I.Independent [ param "count" (prim I.I64); param "body" (Ty.Concept (Ty.Block (prim I.I64))) ];
     f ~generics:[ t ] ~blocks:[ (1, I.Passes_argument 0) ] "run" I.Run [ param "value" (Ty.Param t); param "body" (Ty.Concept (Ty.Block (Ty.Param t))) ];
     (* `T` is never an `&` type, so a second overload passes the block a
        reference: chosen when the argument's type is an `&` type

@@ -996,13 +996,13 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
           let body = block fn (Hashtbl.copy env) body in
           forget env (writes ~reach:fn.reach (Stat.Eval cond :: body));
           [ Stat.While { cond; body } ])
-  | Stat.Repeat { count; pass; body } -> (
+  | Stat.Repeat { count; pass; independent; body } -> (
       let start = Hashtbl.copy env in
       let count = ex count in
       match known_value count with
       | Some (V.Int n) when Int64.compare n 1L < 0 -> before count
       | _ ->
-          control start (Stat.Repeat { count; pass; body }) (fun () ->
+          control start (Stat.Repeat { count; pass; independent; body }) (fun () ->
               (* What one pass writes is not known at the start of the
                  next, its pass number included. *)
               let passed () = Option.iter (Hashtbl.remove env) pass in
@@ -1011,7 +1011,7 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
               let body = block fn (Hashtbl.copy env) body in
               forget env (writes ~reach:fn.reach body);
               passed ();
-              [ Stat.Repeat { count; pass; body } ]))
+              [ Stat.Repeat { count; pass; independent; body } ]))
   | Stat.Switch { value; cases } -> (
       let start = Hashtbl.copy env in
       let value = ex value in

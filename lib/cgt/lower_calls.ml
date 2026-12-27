@@ -365,7 +365,20 @@ and held_last w ?direct st ctx span v subject rest =
   let pins, subject = pinned w st ctx span subject in
   let held =
     match pairs with
-    | _ :: pairs -> List.map (fun ((p : T.Parameter.t), a) -> held_argument w ?direct st ctx span v p.T.Parameter.local a) pairs
+    | _ :: pairs ->
+        (* When running the arguments writes nothing, a large value stays in
+           its caller's place, as [lends_large] leaves it for an expanded
+           verb (docs/experiments/simd-map). *)
+        let still =
+          Switches.get Switches.lend_held
+          && List.for_all (function _, T.Arg.Value e -> inert st ctx e || w.is_place e | _, T.Arg.Block _ -> false) pairs
+        in
+        List.map
+          (fun ((p : T.Parameter.t), a) ->
+            match a with
+            | T.Arg.Value e when still && lends_large w st span p.T.Parameter.local.T.Local.ty e -> ([], a)
+            | _ -> held_argument w ?direct st ctx span v p.T.Parameter.local a)
+          pairs
     | [] -> Diagnostic.bug ~span "lowering: a `!` call with no subject"
   in
   (pins @ List.concat_map fst held, T.Arg.Value subject :: List.map snd held)

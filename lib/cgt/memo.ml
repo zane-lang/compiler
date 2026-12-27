@@ -447,7 +447,7 @@ let version remembered outside next body =
   let rec stats body = Traverse.map_stats (fun _ -> None) loop body
   and loop (st : Stat.t) =
     match st with
-    | Stat.Repeat { count; body; pass } -> (
+    | Stat.Repeat { count; body; pass; _ } -> (
         match called_in remembered outside body with
         | [] -> None
         | _ when Option.is_some pass ->
@@ -477,7 +477,7 @@ let version remembered outside next body =
                       [
                         Stat.Eval
                           {
-                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; pass = None; body = checked } ]; result = None };
+                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; pass = None; independent = false; body = checked } ]; result = None };
                             ty = Ty.Void;
                           };
                       ];
@@ -486,6 +486,7 @@ let version remembered outside next body =
                   {
                     count = { Expr.node = Expr.Binary { op = Expr.Add; left = local n ty; right = { Expr.node = Expr.Flip (local d ty); ty } }; ty };
                     pass = None;
+                    independent = false;
                     body = off;
                   };
               ])

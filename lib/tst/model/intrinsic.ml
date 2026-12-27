@@ -213,7 +213,7 @@ let math_name = function
 (* ---------------------------------------------------------------------- *)
 
 (* The control-flow intrinsics (syntax.md §5.1, control-flow.md §4.1). *)
-type control = Branch | Repeat | Run | Exit_from_call | Work | Register
+type control = Branch | Repeat | Independent | Run | Exit_from_call | Work | Register
 
 (* The program's filesystem (effects.md §6.7). *)
 type file =
@@ -286,6 +286,9 @@ type construct =
   | New_list
   (* `Array.fill` and `ArrayRef.fill`. *)
   | Fill
+  (* `Array.blank`, whose elements hold nothing until `map` places each
+     (docs/experiments/simd-map). *)
+  | Blank
   (* `List.keys`, and `List.values`, `ListRef.values` and
      `ListRef.refValues`, of a map literal. *)
   | Keys

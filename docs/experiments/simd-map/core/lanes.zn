@@ -1,0 +1,38 @@
+package core;
+
+/// The results of `f` on each element, in order. `f` is a function value, so
+/// it captures nothing (functions.md §7.4); it may read `state`.
+Array[R, n] map(this Array[T Type, n @concepts$Int], state S Either, f [R Type|T, Int, S]) {
+	out @primitives$Array[R, n] = @primitives$Array.blank(n, R);
+	@controlflow$independent(Int(n), {
+		(pass);
+		out[pass] = f(this._value[pass], Int(pass), state);
+	});
+	return Array._of(out);
+}
+Array[R, n] map(this Array[T Type, n @concepts$Int], f [R Type|T]) {
+	out @primitives$Array[R, n] = @primitives$Array.blank(n, R);
+	@controlflow$independent(Int(n), {
+		(pass);
+		out[pass] = f(this._value[pass]);
+	});
+	return Array._of(out);
+}
+Array[T, n]._of(values @primitives$Array[T Type, n @concepts$Int]) => init{ _value = values; }
+
+/// Runs `step` on each element in place, in order.
+Unit each(this Array[T Type, n @concepts$Int], state S Either, step [Unit|this T, Int, S] mut) mut {
+	@controlflow$independent(Int(n), {
+		(pass);
+		i Int = Int(pass);
+		this._value[pass]!step(i, state);
+	});
+	return Unit();
+}
+Unit each(this Array[T Type, n @concepts$Int], step [Unit|this T] mut) mut {
+	@controlflow$independent(Int(n), {
+		(pass);
+		this._value[pass]!step();
+	});
+	return Unit();
+}

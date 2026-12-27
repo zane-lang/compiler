@@ -819,7 +819,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     @ [ Stat.Let { id = next; value = i64 0 }; Stat.Let { id = oldest; value = i64 0 }; Stat.Let { id = turn; value = i64 0 } ]
     @ List.concat (List.init w start)
     @ [
-        eval_expand driver [ Stat.Repeat { count = i64 max_int; pass = None; body = List.concat (List.init w turn_of) } ];
+        eval_expand driver [ Stat.Repeat { count = i64 max_int; pass = None; independent = false; body = List.concat (List.init w turn_of) } ];
         Stat.assign x (add (local x0 x_ty) (mul (g total) (i64 step)));
         Stat.Leave gate;
       ]
@@ -828,7 +828,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     prerr_endline (Printf.sprintf "interleaved %s, retired %s" symbol (if order_free then "in any order" else "in order"));
   [
     eval_expand gate
-      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; body = original } ];
+      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; independent = false; body = original } ];
   ]
 
 (* The interleaved form of the loop [Repeat { count; body }] in [f], when
@@ -857,7 +857,7 @@ let func (f : Func.t) =
     let rec stats ss = List.concat_map stat ss
     and stat (s : Stat.t) =
       match s with
-      | Stat.Repeat { count; pass; body } -> (
+      | Stat.Repeat { count; pass; independent; body } -> (
           (* The plan steps the counter in each copy, so a pass counter is
              written out first. *)
           let tried =
@@ -867,7 +867,7 @@ let func (f : Func.t) =
                loop unchanged. *)
             | _ -> attempt f ~fresh count body
           in
-          match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; body = stats body } ])
+          match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; independent; body = stats body } ])
       (* Default: any other statement is walked part by part. *)
       | _ -> [ Cgt.Traverse.map_stat_parts expr stats s ]
     and expr e = Cgt.Traverse.map_expr_parts expr stats e in

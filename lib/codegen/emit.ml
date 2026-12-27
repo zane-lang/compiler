@@ -986,7 +986,7 @@ and stat env fr b (s : Stat.t) =
       stats env fr b body;
       if not (has_terminator b) then ignore (Llvm.build_br top b);
       Llvm.position_at_end after b
-  | Stat.Repeat { count; body; pass = None } ->
+  | Stat.Repeat { count; body; pass = None; independent } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = value_of env fr b count in
       let looped = looped_pushes ~list_facts:env.list_facts body in
@@ -1096,7 +1096,8 @@ and stat env fr b (s : Stat.t) =
           let next = Llvm.build_nsw_add current (Llvm.const_int env.i64 1) "" b in
           ignore (Llvm.build_store next i b);
           let back = Llvm.build_br head b in
-          if twice then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (unroll_twice env)
+          if independent && Switches.get Switches.simd_map then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (Widen.mark env.ctx)
+          else if twice then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (unroll_twice env)
           else
             (* A loop of a constant count from 2 to [unrolled_whole] is
                unrolled whole, as C's `#pragma unroll` asks: LLVM's own

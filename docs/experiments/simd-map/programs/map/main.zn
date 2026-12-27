@@ -1,0 +1,35 @@
+/// The gravity step with `map` and `each`.
+package map;
+
+import core$;
+import stars$;
+
+Vec acceleration(star Star, stars Array[Star, 2000]) {
+	at Vec = star.pos;
+	sum Vec = pull(at, Vec(Float(0), Float(0)), Float(1.0));
+	in(stars) {
+		(other);
+		p Vec = pull(at, other.pos, Float(0.00005));
+		sum = Vec(sum.x + p.x, sum.y + p.y);
+	}
+	return sum;
+}
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	stars Array[Star, 2000] = scattered();
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		acc Array[Vec, 2000] = stars:map(stars, Vec(star Star, i Int, all Array[Star, 2000]) => acceleration(star, all));
+		stars!each(acc, Unit(this Star, i Int, acc Array[Vec, 2000]) mut {
+			this.vel = Vec(this.vel.x + acc[i].x * 0.005, this.vel.y + acc[i].y * 0.005);
+			return Unit();
+		});
+		stars!each(Unit(this Star) mut {
+			this.pos = Vec(this.pos.x + this.vel.x * 0.005, this.pos.y + this.vel.y * 0.005);
+			return Unit();
+		});
+	}
+	console!write(report(stars, clock:monotonicNanoseconds() - start));
+	return Unit();
+}

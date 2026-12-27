@@ -87,7 +87,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | Ti.Control (Ti.Work | Ti.Register), _ ->
           let body = stat st ctx { T.Stat.node = T.Stat.Expr e; span } in
           { Expr.node = Expr.Expand { label = fresh st; body; result = None }; ty = Nodes.Ty.Void }
-      | Ti.Control (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call), _ ->
+      | Ti.Control (Ti.Branch | Ti.Repeat | Ti.Independent | Ti.Run | Ti.Exit_from_call), _ ->
           refuse span (Printf.sprintf "lowering does not handle `%s` used as a value yet" spelling)
       | (Ti.Operation _ | Ti.Math _ | Ti.Pool _ | Ti.Equal_literal), Some _
       | (Ti.Construct _ | Ti.Subscript | Ti.Negate_literal | Ti.Stand_in), _ ->
@@ -854,7 +854,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             [ Stat.Let { id; value = unit_ } ]
           in
           [ Stat.If { cond; body = code ~pass st ctx span body } ]
-      | Ti.Repeat, [ T.Arg.Value count; body ] ->
+      | (Ti.Repeat | Ti.Independent), [ T.Arg.Value count; body ] ->
           let count = expr st ctx count in
           (* Each pass receives its number, `1` through `count`: a counter
              the block's binder reads in place, which the pass advances
@@ -867,7 +867,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             []
           in
           let run = code ~looping:true ~pass st ctx span body in
-          [ Stat.Repeat { count; pass = !counter; body = run } ]
+          [ Stat.Repeat { count; pass = !counter; independent = control = Ti.Independent; body = run } ]
       | Ti.Run, [ T.Arg.Value value; body ] ->
           (* The block runs once and receives [value] as a parameter of its
              type receives an argument (memory.md §2.9). A block without a
@@ -925,7 +925,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
                   body = [ Stat.assign deadline (runtime Runtime.Tick [ local every; local deadline ]) ];
                 };
             ]
-      | (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call | Ti.Work | Ti.Register), _ ->
+      | (Ti.Branch | Ti.Repeat | Ti.Independent | Ti.Run | Ti.Exit_from_call | Ti.Work | Ti.Register), _ ->
           wrong_arguments span spelling)
   (* A fresh value that nothing keeps is held here, so the drain ends it. A
      fresh value that owns no block has nothing to end, so nothing holds

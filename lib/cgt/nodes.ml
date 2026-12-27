@@ -607,8 +607,9 @@ module Expr = struct
        many times, none when it is below one. With a [pass], the local
        [pass] holds the pass's number, 1 on the first pass, as the block's
        binder reads it (control-flow.md §2.5); nothing in [body] assigns
-       it. *)
-    | Repeat of { count : t; pass : int option; body : stat list }
+       it. [independent] marks a loop whose passes do not read what another
+       pass writes (docs/experiments/simd-map). *)
+    | Repeat of { count : t; pass : int option; independent : bool; body : stat list }
     (* A worker (control-flow.md §3.7): [cond] is read, and [body] runs
        each time [cond] is true: [cond] calls the step, and [body] runs
        between one step and the next. No counter limits the loop, so it
@@ -723,7 +724,7 @@ module Stat = struct
     | Eval of Expr.t
     | Return of Expr.t
     | If of { cond : Expr.t; body : t list }
-    | Repeat of { count : Expr.t; pass : int option; body : t list }
+    | Repeat of { count : Expr.t; pass : int option; independent : bool; body : t list }
     | While of { cond : Expr.t; body : t list }
     | Switch of { value : Expr.t; cases : (int * t list) list }
     | Leave of int
@@ -753,10 +754,10 @@ module Stat = struct
      form, whose counter each copy steps itself. *)
   let explicit (s : t) : t list =
     match s with
-    | Repeat { count; pass = Some id; body } ->
+    | Repeat { count; pass = Some id; independent; body } ->
         let i64 node = { Expr.node; ty = Ty.I64 } in
         let next = i64 (Expr.Binary { op = Expr.Add; left = i64 (Expr.Local id); right = i64 (Expr.Int 1L) }) in
-        [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; body = body @ [ assign id next ] } ]
+        [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; independent; body = body @ [ assign id next ] } ]
     (* Default: only a loop with a pass counter is written out; any other statement is already
        explicit. *)
     | s -> [ s ]
