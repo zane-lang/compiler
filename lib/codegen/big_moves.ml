@@ -218,6 +218,8 @@ let rewrite data_layout m =
         (Llvm.build_call memset_type (Lazy.force memset)
            [| p; Llvm.const_int (Llvm.i8_type ctx) 0; Llvm.const_of_int64 i64 (size t) false; Llvm.const_int (Llvm.i1_type ctx) 0 |]
            "" b)
+    (* Only an array with every element defined has a constant global. *)
+    else if Hashtbl.mem tables c then copy b p (table c) (size t)
     else begin
       let n =
         match Llvm.classify_type t with
