@@ -61,6 +61,8 @@ type project = {
   listed_by_zane : bool;
   (* What `zane builds` reported when it failed. *)
   mutable listing_error : string option;
+  (* What the last `zane builds` read, also when it failed. *)
+  mutable listing : Listing.t;
 }
 
 type t = {
@@ -205,34 +207,49 @@ let project_root path =
   in
   up (Filename.dirname path)
 
-let load_project t root =
-  match t.zane with
-  | None ->
-      let p = { root; builds = []; listed_by_zane = false; listing_error = Some "no `zane` to list the project's builds" } in
-      t.projects <- p :: t.projects;
-      p
-  | Some zane ->
-      let p = { root; builds = []; listed_by_zane = true; listing_error = None } in
-      (match list_builds ~zane root with
-      | Ok builds -> p.builds <- builds
-      | Error message ->
-          t.log message;
-          p.listing_error <- Some message);
-      t.projects <- p :: t.projects;
-      p
+(* Lists the builds of [p] with `zane builds`, and records what the list was
+   made from. The project and the dependencies known so far are read before
+   the command runs, so a change made while it runs shows as a change later.
+   A dependency that the command names for the first time is read after it.
+   When the command fails, [p] keeps its previous builds. *)
+let list_project t (p : project) zane =
+  let known = Listing.read (List.sort_uniq String.compare (p.root :: List.map fst p.listing)) in
+  (match list_builds ~zane p.root with
+  | Ok builds ->
+      p.builds <- builds;
+      p.listing_error <- None
+  | Error message ->
+      t.log message;
+      p.listing_error <- Some message);
+  let roots =
+    List.concat_map (fun b -> List.filter_map project_root b.dirs) p.builds
+    |> List.map canonical_dir
+    |> List.cons p.root
+    |> List.sort_uniq String.compare
+  in
+  let known, added =
+    List.partition_map
+      (fun root -> match List.assoc_opt root known with Some entries -> Either.Left (root, entries) | None -> Either.Right root)
+      roots
+  in
+  p.listing <- known @ Listing.read added
 
-let reload_project t (p : project) =
-  if p.listed_by_zane then
-    match t.zane with
-    | None -> ()
-    | Some zane -> (
-        match list_builds ~zane p.root with
-        | Ok builds ->
-            p.builds <- builds;
-            p.listing_error <- None
-        | Error message ->
-            t.log message;
-            p.listing_error <- Some message)
+let load_project t root =
+  let p = { root; builds = []; listed_by_zane = Option.is_some t.zane; listing_error = None; listing = [] } in
+  (match t.zane with
+  | None -> p.listing_error <- Some "no `zane` to list the project's builds"
+  | Some zane -> list_project t p zane);
+  t.projects <- p :: t.projects;
+  p
+
+let reload_project t (p : project) = if p.listed_by_zane then Option.iter (list_project t p) t.zane
+
+(* Lists again the builds of each project whose manifests or package
+   directories changed since its last list, and returns whether any did. *)
+let relist t =
+  let changed = List.filter (fun p -> p.listed_by_zane && not (Listing.current p.listing)) t.projects in
+  List.iter (reload_project t) changed;
+  changed <> []
 
 let holds (b : build) path =
   let dir = canonical_dir (Filename.dirname path) in

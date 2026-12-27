@@ -431,12 +431,25 @@ let rename_edits st p key ~old_name ~new_name =
           Ok (`Assoc [ ("documentChanges", `List (List.map edit files)) ])
         else Ok (`Assoc [ ("changes", `Assoc (List.map (fun (path, es) -> (Text.uri_of_path path, es)) files)) ])
 
-(* Marks every build to be checked again when the client cannot tell the
-   server about changes on disk, so that a rename reads the files as they
+(* Lists the builds of each project again when its manifests or package
+   directories changed on disk (lsp-D3). A file that no build holds any more,
+   as in a package the user deleted, keeps no diagnostics. *)
+let relist st =
+  if P.relist st.project then
+    Hashtbl.fold (fun path () acc -> path :: acc) st.published []
+    |> List.filter (fun path -> (not (Hashtbl.mem st.project.P.documents path)) && P.build_of st.project path = None)
+    |> List.iter (fun path ->
+           publish st path [];
+           Hashtbl.remove st.published path)
+
+(* Lists changed projects again and marks every build to be checked again when
+   the client cannot tell the server about changes on disk, so that a rename reads the files as they
    are now, a new one included. *)
 let reread_disk st =
-  if not st.can_watch then
+  if not st.can_watch then begin
+    relist st;
     List.iter (fun (p : P.project) -> List.iter (fun (b : P.build) -> b.P.stale <- true) p.P.builds) (P.all_projects st.project)
+  end
 
 let rename st id params =
   reread_disk st;
@@ -549,7 +562,7 @@ let initialize st params =
             real
         | None -> Sys.getcwd ()
       in
-      st.project.P.given <- Some { P.root; builds = P.builds_of_json builds; listed_by_zane = false; listing_error = None }
+      st.project.P.given <- Some { P.root; builds = P.builds_of_json builds; listed_by_zane = false; listing_error = None; listing = [] }
   | None -> ());
   `Assoc [ ("capabilities", capabilities st); ("serverInfo", `Assoc [ ("name", `String "zanec") ]) ]
 
@@ -628,6 +641,7 @@ let notification st method_ params =
               let path = real_path path in
               let text = Option.value ~default:"" (string_field "text" doc) in
               let d = P.open_document st.project ~path ~text ~version:(Option.value ~default:0 (int_field "version" doc)) in
+              relist st;
               touch_document st d;
               ignore (P.project_of st.project path)
           | None -> ())
@@ -643,7 +657,9 @@ let notification st method_ params =
               P.touch_document st.project d
           | None -> ())
       | None -> ())
-  | "textDocument/didSave" -> Option.iter (changed_on_disk st) (document_path params)
+  | "textDocument/didSave" ->
+      Option.iter (changed_on_disk st) (document_path params);
+      relist st
   | "textDocument/didClose" -> (
       match document_path params with
       | Some path ->
@@ -661,7 +677,8 @@ let notification st method_ params =
       | Some (`List changes) ->
           List.iter
             (fun c -> Option.iter (fun p -> changed_on_disk st (P.canonical p)) (Option.bind (string_field "uri" c) Text.path_of_uri))
-            changes
+            changes;
+          relist st
       | _ -> ())
   | "exit" -> exit (if st.shutting_down then 0 else 1)
   | _ -> ()

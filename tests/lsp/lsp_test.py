@@ -3,13 +3,15 @@ docs/design/language-server.md.
 
 The fixture project has a library package (`lib/geo`) and a program
 (`bin/app`) that imports it. The builds are given in the initialization
-options, as an editor without `zane` gives them, so the tests need no `zane`.
+options, as an editor without `zane` gives them, so the tests need no `zane`;
+`ListingTest` runs a stand-in for it.
 """
 
 import contextlib
 import pathlib
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 import urllib.parse
@@ -266,6 +268,139 @@ class ReachedTest(unittest.TestCase):
         self.assertTrue(any("missing" in m for m in self.problems(self.broken)))
         line, character = position_of(text, "run()")
         self.assertIn("run", str(self.client.at("textDocument/hover", self.broken, line, character)))
+
+
+# A `zane` whose `builds` lists the packages in `lib/`, each of which may
+# import the others, and counts its runs. Each line of `zane.coda` is the root
+# of another project, whose packages it lists too. It fails for an empty package, as
+# `zane` does.
+FAKE_ZANE = """#!{python}
+import json, pathlib, sys
+root = pathlib.Path.cwd()
+with open(root / "runs", "a") as runs:
+    runs.write("run\\n")
+roots = [root, *map(pathlib.Path, (root / "zane.coda").read_text().splitlines())]
+libs = sorted(p for r in roots for p in (r / "lib").iterdir() if p.is_dir())
+if not all(list(p.glob("*.zn")) for p in libs):
+    sys.exit("a package has no sources")
+flags = ["--no-root"]
+for p in libs:
+    flags += ["--package", f"{{p.name}}={{p}}"]
+# Once a build gives any `--import`, its packages import through them alone,
+# so `zane` always gives one.
+flags += ["--import", f"{{libs[0].name}}:{{libs[0].name}}={{libs[0].name}}"]
+for p in libs:
+    for q in libs:
+        if p != q:
+            flags += ["--import", f"{{p.name}}:{{q.name}}={{q.name}}"]
+print(json.dumps({{"builds": [{{"label": "the library packages", "flags": flags}}]}}))
+"""
+
+
+@unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+@unittest.skipIf(sys.platform == "win32", "the stand-in for `zane` is a script")
+class ListingTest(unittest.TestCase):
+    """The server lists a project's builds again when its manifests or package
+    directories change (lsp-D3). The client offers no file watching."""
+
+    USE = "package widget;\n\nimport constants;\n\n@primitives$Unit run() {\n\tconstants$go();\n\treturn @primitives$Unit();\n}\n"
+    GO = "package constants;\n\n@primitives$Unit go() {\n\treturn @primitives$Unit();\n}\n"
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root)
+        zane = self.root / "zane"
+        zane.write_text(FAKE_ZANE.format(python=sys.executable))
+        zane.chmod(0o755)
+        (self.root / "zane.coda").write_text("")
+        self.widget = self.root / "lib" / "widget" / "widget.zn"
+        self.constants = self.root / "lib" / "constants" / "constants.zn"
+        self.write(self.widget, self.USE)
+        self.client = Client(["--zane", str(zane)])
+        self.addCleanup(self.client.close)
+        self.client.initialize(self.root)
+        self.client.open(self.widget)
+        # An answer shows that the server has made its first list.
+        self.assertTrue(self.problems(self.widget))
+
+    def write(self, path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def save(self, path):
+        self.client.notify("textDocument/didSave", {"textDocument": {"uri": uri(path)}})
+
+    def problems(self, path):
+        return [d["message"] for d in self.client.diagnostics(path) or []]
+
+    def runs(self):
+        return len((self.root / "runs").read_text().splitlines())
+
+    def test_a_new_package_can_be_imported_once_it_is_saved(self):
+        self.assertTrue(any("may not import `constants`" in m for m in self.problems(self.widget)))
+        self.client.open(self.constants, self.GO)
+        self.write(self.constants, self.GO)
+        self.save(self.constants)
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_package_made_outside_the_editor_is_found_on_a_save(self):
+        self.write(self.constants, self.GO)
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_directory_without_sources_keeps_the_builds(self):
+        self.write(self.constants, self.GO)
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+        (self.root / "lib" / "empty").mkdir()
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+        self.assertEqual(self.runs(), 3)
+        (self.root / "lib" / "empty").rmdir()
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+        self.assertEqual(self.runs(), 4)
+
+    def test_opening_a_document_finds_a_new_package(self):
+        self.write(self.constants, self.GO)
+        self.client.open(self.constants)
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_reported_change_on_disk_finds_a_new_package(self):
+        self.write(self.constants, self.GO)
+        change = {"uri": uri(self.constants), "type": 1}
+        self.client.notify("workspace/didChangeWatchedFiles", {"changes": [change]})
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_new_package_of_a_dependency_is_found(self):
+        other = self.root / "other"
+        self.write(other / "zane.coda", "")
+        self.write(other / "lib" / "first" / "first.zn", self.GO.replace("constants", "first"))
+        (self.root / "zane.coda").write_text(str(other))
+        self.save(self.widget)
+        self.assertTrue(self.problems(self.widget))
+        self.write(other / "lib" / "constants" / "constants.zn", self.GO)
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_deleted_package_keeps_no_diagnostics(self):
+        self.write(self.constants, self.GO.replace("\treturn", "\tmissing();\n\treturn"))
+        self.save(self.widget)
+        self.assertTrue(self.problems(self.constants))
+        shutil.rmtree(self.constants.parent)
+        self.save(self.widget)
+        self.assertTrue(any("may not import `constants`" in m for m in self.problems(self.widget)))
+        self.assertEqual(self.problems(self.constants), [])
+
+    def test_only_a_change_lists_the_builds_again(self):
+        self.save(self.widget)
+        self.problems(self.widget)
+        self.assertEqual(self.runs(), 1)
+        (self.root / "other" / "lib").mkdir(parents=True)
+        (self.root / "zane.coda").write_text(str(self.root / "other"))
+        self.save(self.widget)
+        self.problems(self.widget)
+        self.assertEqual(self.runs(), 2)
 
 
 class TransportTest(unittest.TestCase):
