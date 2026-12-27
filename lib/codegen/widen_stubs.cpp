@@ -9,7 +9,11 @@
    starts at 1, are first rewritten to start at 0, the only form the
    outer-loop vectorizer takes. LLVM refuses a branch or an inner loop that
    differs between passes itself, and the loop then stays scalar. A marked
-   loop with no loop inside it is left to LLVM's ordinary vectorizer. */
+   loop with no loop inside it is left to LLVM's ordinary vectorizer.
+
+   The outer-loop vectorizer makes a vector of every value, also of one that
+   is the same in all lanes, so an element the inner loop reads for every lane
+   becomes a gather from one address. [shared] makes each a load again. */
 
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/VectorUtils.h"
@@ -18,11 +22,16 @@
 #include "llvm/IR/Instructions.h"
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/Module.h"
+#include "llvm/Passes/PassBuilder.h"
+#include "llvm/Target/TargetMachine.h"
+#include "llvm/Transforms/Vectorize/LoopVectorize.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
 extern "C" {
+#include <caml/custom.h>
 #include <caml/mlvalues.h>
 }
 
@@ -181,9 +190,97 @@ static bool widen(Function &f, bool verbose) {
   return any;
 }
 
-extern "C" value zane_widen(value m, value verbose) {
+/* The scalar that every lane of [v] holds, computed beside it, or null. */
+static Value *lane(Value *v, std::map<Value *, Value *> &known) {
+  if (!v->getType()->isVectorTy()) return v;
+  if (auto *k = known.count(v) ? known[v] : nullptr) return k;
+  if (auto *s = getSplatValue(v)) return s;
+  auto *i = dyn_cast<Instruction>(v);
+  if (!i) return nullptr;
+  Value *made = nullptr;
+  IRBuilder<> b(i);
+  if (auto *phi = dyn_cast<PHINode>(i)) {
+    /* A counter: it starts the same in every lane and steps by a constant. */
+    if (!phi->getType()->getScalarType()->isIntegerTy() || phi->getNumIncomingValues() != 2) return nullptr;
+    for (unsigned k = 0; k < 2; k++) {
+      auto *next = dyn_cast<BinaryOperator>(phi->getIncomingValue(k));
+      Value *start = getSplatValue(phi->getIncomingValue(1 - k));
+      if (!next || !start || next->getOpcode() != Instruction::Add || next->getOperand(0) != phi) continue;
+      auto *by = dyn_cast<Constant>(next->getOperand(1));
+      if (!by || !by->getSplatValue()) continue;
+      auto *counter = b.CreatePHI(start->getType(), 2);
+      IRBuilder<> at(next);
+      counter->addIncoming(at.CreateAdd(counter, by->getSplatValue()), phi->getIncomingBlock(k));
+      counter->addIncoming(start, phi->getIncomingBlock(1 - k));
+      made = counter;
+      break;
+    }
+  } else if (isa<BinaryOperator>(i) || isa<GetElementPtrInst>(i) || isa<CastInst>(i) || isa<ICmpInst>(i)) {
+    std::vector<Value *> of;
+    for (Value *o : i->operands()) {
+      of.push_back(lane(o, known));
+      if (!of.back()) return nullptr;
+    }
+    if (auto *o = dyn_cast<BinaryOperator>(i)) made = b.CreateBinOp(o->getOpcode(), of[0], of[1]);
+    else if (auto *g = dyn_cast<GetElementPtrInst>(i))
+      made = b.CreateGEP(g->getSourceElementType(), of[0], ArrayRef(of).drop_front());
+    else if (auto *c = dyn_cast<CastInst>(i)) made = b.CreateCast(c->getOpcode(), of[0], c->getDestTy()->getScalarType());
+    else made = b.CreateICmp(cast<ICmpInst>(i)->getPredicate(), of[0], of[1]);
+    if (auto *n = dyn_cast<Instruction>(made)) n->copyIRFlags(i);
+  }
+  if (made) known[v] = made;
+  return made;
+}
+
+/* Each gather in [f] whose lanes all read one address made one load, and
+   each lane taken from a value that every lane shares made that value. */
+static void shared(Function &f) {
+  std::map<Value *, Value *> known;
+  std::vector<Instruction *> found;
+  for (auto &b : f)
+    for (auto &i : b) {
+      auto *call = dyn_cast<IntrinsicInst>(&i);
+      if ((call && call->getIntrinsicID() == Intrinsic::masked_gather) || isa<ExtractElementInst>(i)) found.push_back(&i);
+    }
+  for (auto *i : found) {
+    Value *all = nullptr;
+    if (auto *take = dyn_cast<ExtractElementInst>(i)) all = lane(take->getVectorOperand(), known);
+    else {
+      auto *mask = dyn_cast<Constant>(i->getOperand(2));
+      if (!mask || !mask->isAllOnesValue()) continue;
+      Value *address = lane(i->getOperand(0), known);
+      if (!address) continue;
+      IRBuilder<> b(i);
+      auto *type = cast<VectorType>(i->getType());
+      auto align = cast<ConstantInt>(i->getOperand(1))->getMaybeAlignValue();
+      auto *load = b.CreateAlignedLoad(type->getElementType(), address, align);
+      all = b.CreateVectorSplat(type->getElementCount(), load);
+    }
+    if (!all) continue;
+    i->replaceAllUsesWith(all);
+    i->eraseFromParent();
+  }
+}
+
+extern "C" value zane_widen(value m, value machine, value verbose) {
+  TargetMachine *tm = *reinterpret_cast<TargetMachine **>(Data_custom_val(machine));
+  LoopAnalysisManager loops;
+  FunctionAnalysisManager functions;
+  CGSCCAnalysisManager components;
+  ModuleAnalysisManager modules;
+  PassBuilder builder(tm);
+  builder.registerModuleAnalyses(modules);
+  builder.registerCGSCCAnalyses(components);
+  builder.registerFunctionAnalyses(functions);
+  builder.registerLoopAnalyses(loops);
+  builder.crossRegisterProxies(loops, functions, components, modules);
   int n = 0;
   for (auto &f : *module_from(m))
-    if (!f.isDeclaration()) n += widen(f, Bool_val(verbose));
+    if (!f.isDeclaration() && widen(f, Bool_val(verbose))) {
+      LoopVectorizePass().run(f, functions);
+      functions.invalidate(f, PreservedAnalyses::none());
+      shared(f);
+      n++;
+    }
   return Val_int(n);
 }

@@ -18,7 +18,7 @@ let cut pipeline =
   in
   find 0
 
-external widen : Llvm.llmodule -> bool -> int = "zane_widen"
+external widen : Llvm.llmodule -> Llvm_target.TargetMachine.t -> bool -> int = "zane_widen"
 
 (* Runs [pipeline] over [m], widening the marked loops at the cut. *)
 let run_passes m pipeline tm =
@@ -28,6 +28,6 @@ let run_passes m pipeline tm =
   | Some (before, after) ->
       Result.bind (run before) (fun () ->
           Option.iter (fun path -> Llvm.print_module (path ^ ".before") m) (Switches.get Switches.dump_opt);
-          ignore (widen m (Switches.get Switches.verbose));
+          ignore (widen m tm (Switches.get Switches.verbose));
           Option.iter (fun path -> Llvm.print_module (path ^ ".widened") m) (Switches.get Switches.dump_opt);
           run after)
