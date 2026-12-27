@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (179)
+### With a default arm (178)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -269,7 +269,6 @@ file against the code.
 - `match_` in `lib/tst/check/matches.ml`
 - `member` in `lib/tst/check/members.ml`
 - `type_member` in `lib/tst/check/members.ml`
-- `any_type` in `lib/tst/check/method_calls.ml`
 - `method_call` in `lib/tst/check/method_calls.ml`
 - `flip` in `lib/tst/check/operator_calls.ml`
 - `bind_explicit` in `lib/tst/check/overloads.ml`
@@ -287,11 +286,11 @@ file against the code.
 - `escapes` in `lib/tst/check/statements.ml`
 - `param_ids` in `lib/tst/check/subscripts.ml`
 - `pool_method` in `lib/tst/check/supplied.ml`
-- `build` in `lib/tst/index.ml`
 - `is_concept` in `lib/tst/model/call.ml`
 - `of_expr` in `lib/tst/model/call.ml`
 - `takes_block` in `lib/tst/model/call.ml`
 - `explicit_text` in `lib/tst/model/signature.ml`
+- `takes_any_subject` in `lib/tst/model/signature.ml`
 - `to_string` in `lib/tst/model/signature.ml`
 - `Growth.step` in `lib/tst/model/ty.ml`
 - `free_params_of` in `lib/tst/model/ty.ml`

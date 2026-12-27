@@ -37,8 +37,9 @@ type entry = {
   detail : string;
 }
 
-(* What a member completion offers. *)
-type member_kind = Field_member | Case_member | Enum_member | Map_member | Method_member
+(* What a member completion offers. A method has the signature a call of it
+   reaches. *)
+type member_kind = Field_member | Case_member | Enum_member | Map_member | Method_member of S.t
 
 type t = {
   uses : Uses.use list;
@@ -53,6 +54,14 @@ type t = {
      fields, cases, enum maps and methods, each with its [member_kind] and a
      description, under the rules the checker reads them by. *)
   members_of : Ty.t -> package:string -> path:string -> (string * member_kind * string) list;
+  (* The methods of the package [of_] that `value:of_$name(...)` reaches in a
+     file of [package], for a value of this type. *)
+  package_methods : Ty.t -> of_:string -> package:string -> (string * member_kind * string) list;
+  (* The members of the package [of_] that a file of [package] names after
+     `of_$`, or in an import of [of_], which may also name a method of any
+     subject: each with its [kind] and description. None when the build does
+     not hold [of_]. *)
+  package_members : of_:string -> package:string -> (string * kind * string) list;
   (* The members of a type itself: an enum's members and a variant's
      cases. *)
   type_members_of : Ty.t -> (string * member_kind * string) list;
@@ -212,6 +221,12 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     |> (function None -> List.find_opt filled copies | found -> found)
     |> function None -> List.nth_opt copies 0 | found -> found
   in
+  let add_method name (s : S.t) acc =
+    let detail = S.to_string s in
+    if List.exists (fun (n, _, d) -> String.equal n name && String.equal d detail) acc then acc
+    else (name, Method_member s, detail) :: acc
+  in
+  let by_name = List.sort_uniq (fun (n, _, d) (n', _, d') -> compare (n, d) (n', d')) in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -240,17 +255,15 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     let subject_fits s = subject_fits s t in
     (* Method_calls.method_call reaches a method of the subject's home package or
        of the current package, and Context.accessible_sig hides another
-       package's private method. *)
+       package's private method. A method of any subject is reached in the
+       current package or through an import alone. *)
     let reachable (s : S.t) =
       match s.S.home with
-      | S.Package p -> (Some s.S.home = home || p = package) && (p = package || not (is_private s.S.name))
-      | S.Namespace _ -> Some s.S.home = home
-    in
-    let add name (s : S.t) acc =
-      if List.exists (fun (n, _, d) -> n = name && d = S.to_string s) acc then acc else (name, Method_member, S.to_string s) :: acc
+      | S.Package p -> p = package || (Some s.S.home = home && not (S.takes_any_subject s || is_private s.S.name))
+      | S.Namespace _ -> Some s.S.home = home && not (S.takes_any_subject s)
     in
     let methods =
-      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add name s acc else acc) (Env.verbs env) []
+      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add_method name s acc else acc) (Env.verbs env) []
     in
     (* A method of any subject that the file imports, under the file's
        spelling of it, as Method_calls.any_subject finds it: among the methods of
@@ -265,18 +278,34 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
           let any_subject (b : bare) (s : S.t) =
             s.S.home = S.Package b.from
             && (b.from = package || not (is_private s.S.name))
-            (* Default: only a type parameter first parameter makes a verb apply to any subject; any
-               other type, a new one included, does not. *)
-            && match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> true | [] | _ :: _ -> false
+            && S.takes_any_subject s
           in
           Hashtbl.fold
             (fun spelling (b : bare) acc ->
               List.fold_left
-                (fun acc s -> if any_subject b s then add spelling s acc else acc)
+                (fun acc s -> if any_subject b s then add_method spelling s acc else acc)
                 acc (Verbs.methods (Env.verbs env) b.member))
             file.bare []
     in
-    own @ List.rev maps @ List.sort_uniq compare (methods @ imported)
+    own @ List.rev maps @ by_name (methods @ imported)
+  in
+  let package_methods (t : Ty.t) ~of_ ~package =
+    Verbs.fold_methods
+      (fun name (s : S.t) acc ->
+        if s.S.home = S.Package of_ && (of_ = package || not (is_private name)) && subject_fits s t then add_method name s acc else acc)
+      (Env.verbs env) []
+    |> by_name
+  in
+  let package_members ~of_ ~package:from =
+    if not (List.mem of_ (Names.package_order (Env.names env))) then []
+    else
+      let target = package env of_ in
+      Env.importable_names env of_
+      |> List.concat_map (fun name ->
+             package_types env of_ name @ package_values env of_ name @ Hashtbl.find_all target.any_methods name
+             |> List.filter (accessible ~from)
+             |> List.filter_map (fun (d : decl) ->
+                    Option.map (fun (e : entry) -> (name, e.kind, e.detail)) (Hashtbl.find_opt decls d.id)))
   in
   let type_members_of (t : Ty.t) =
     match Context.definition env t with
@@ -320,6 +349,8 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     params = uses.Uses.params;
     probes = uses.Uses.probes;
     members_of;
+    package_methods;
+    package_members;
     type_members_of;
     in_scope;
     packages = Names.package_order (Env.names env);

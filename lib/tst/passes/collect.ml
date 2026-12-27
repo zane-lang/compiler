@@ -438,15 +438,8 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
     if record id (All_members names) span then begin
       List.iter (fun (m : N.Import_member.t) -> mark_uses id m.N.Import_member.name [ m.N.Import_member.span ]) hidden;
       List.iter (fun n -> Hashtbl.add file.hidden n id) names;
-      let target = package env id in
-      Hashtbl.fold (fun n _ acc -> n :: acc) target.types []
-      @ Hashtbl.fold (fun n _ acc -> n :: acc) target.values []
-      (* A method is found through its subject's type, except a method
-         whose subject is a type parameter, which is found by its name
-         (functions.md §6.1). *)
-      @ Hashtbl.fold (fun n _ acc -> n :: acc) target.any_methods []
-      |> List.filter (fun n -> not (is_private n || List.mem n names))
-      |> List.sort_uniq String.compare
+      importable_names env id
+      |> List.filter (fun n -> not (List.mem n names))
       |> List.iter (fun n -> Hashtbl.add file.bare n { from = id; member = n; at = span })
     end
   in

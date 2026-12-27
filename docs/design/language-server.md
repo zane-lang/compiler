@@ -23,7 +23,7 @@ The server offers:
 | Find references | Every use of the target, across the files and builds of the project |
 | Rename | An edit of each use's identifier |
 | Document symbols | The declarations of a file, with a type's fields and cases under it |
-| Completion | The fields, cases, enum maps and methods after `.` and `:`, the intrinsic namespaces after `@` and their names after `@namespace$`, and the names in scope elsewhere |
+| Completion | The fields, cases, enum maps and methods after `.` and `:`, the intrinsic namespaces after `@` and their names after `@namespace$`, the members of a package after `pkg$`, the packages and members an import may name (lsp-D20), and the names in scope elsewhere |
 | Semantic tokens | The kind of each identifier, which Tree-sitter cannot tell from syntax alone; intrinsics get none (lsp-D13) |
 
 The code lives in `lib/language_server/`; semantics records what the server
@@ -154,9 +154,13 @@ stand at the cursor, the server writes a placeholder identifier there and
 checks the build. When the check reaches the placeholder it records what it
 found: after `.`, `:` or `!`, the type of the value before it, which a
 method name after `subject:@namespace$` records too; in a type, the type
-parameters in scope; elsewhere, the locals in scope and the file's package.
+parameters in scope; after a package's qualifier, as in `math$`, the
+package; elsewhere, the locals in scope and the file's package.
 The server offers that type's members, the type parameters with the file's
-types, or the locals with the file's declarations and imports. lsp-D17 says how
+types, the package's members, or the locals with the file's declarations and
+imports. After `!` it offers the `mut` methods and after `:` the others, as
+the checker requires, and a method of any subject only where the file's
+package declares it or an import brings it (functions.md §6.1). lsp-D17 says how
 the intrinsic namespaces use what the check records. When the
 text with the placeholder does not parse, the server tries again with the
 placeholder closed into a statement, and offers nothing when no attempt
@@ -287,6 +291,25 @@ after each edit, so the server leaves out work whose result it already has:
   (lsp-D12).
 - **A file is parsed once.** The server keeps the tree of each file it has read,
   and parses a file again only when its text changes.
+
+**lsp-D20. An import is completed from the build's flags.** An unfinished
+import seldom parses, and the packages a file may import do not depend on its
+text, so the server reads the import from the characters before the cursor.
+After `import` or `export` it offers the import paths of the file's package:
+the keys that `--import` gives it, or the names of the build's packages when
+the build gives no keys. It offers a dependency's package by its whole path,
+`std.math`, which an editor also finds by typing `math`; after `std.` it offers
+`math`. After `std.math$`, and in the list of members that may follow, the
+server offers the public members of the package that an import may name. A check
+reads only the packages that imports reach (lsp-D19), so the server checks the
+file with `import std.math;` in place of the unfinished import.
+
+**lsp-D21. A method of any subject sorts last.** A method such as
+`Unit register(this T Type)` is offered on every value, and sorted by name alone it
+would stand between the methods of the value's own type. Each member's
+`sortText` places the methods whose subject is a type parameter after the
+fields, cases, enum maps and methods of the value's type, and orders each of the
+two groups by name.
 
 ---
 

@@ -508,6 +508,7 @@ val key_message : string -> key -> string option
 val accessible : from:String.t -> decl -> bool
 val package_types : [> `Names ] t -> string -> string -> decl list
 val package_values : [> `Names ] t -> string -> string -> decl list
+val importable_names : [> `Names ] t -> string -> string list
 val lookup_types : [> `Names ] t -> file -> string -> decl list
 val lookup_values : [> `Names ] t -> file -> string -> decl list
 val bare_values : [> `Names ] t -> file -> string -> decl list

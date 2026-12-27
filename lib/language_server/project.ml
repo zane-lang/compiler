@@ -275,6 +275,26 @@ let build_of t path =
   | None -> None
   | Some p -> Option.map (fun b -> (p, b)) (List.find_opt (fun b -> holds b path) p.builds)
 
+(* The packages that the package of the file at [path] may import in [b],
+   each as the import path that names it (packages.md §3.1) and its identity,
+   read from the build's flags as [Env.resolve_key] reads a path: by the
+   package's import keys when the build gives any, and by name otherwise. *)
+let importable (b : build) path =
+  let { Driver.Build_flags.packages; stamps; imports; root; _ } = b.flags in
+  let id (r : Assembly.request) =
+    match r.Assembly.stamp with
+    | Some _ -> Assembly.id_of r
+    | None -> Assembly.id_of { r with Assembly.stamp = List.assoc_opt (Assembly.path_of r) stamps }
+  in
+  let dir = canonical_dir (Filename.dirname path) in
+  match List.find_opt (fun (r : Assembly.request) -> String.equal r.Assembly.directory dir) packages with
+  | None -> []
+  | Some own when imports <> [] ->
+      List.filter_map (fun (from, key, target) -> if from = id own && target <> from then Some (key, target) else None) imports
+  | Some own ->
+      List.filteri (fun i _ -> i > 0 || root = Some false) packages
+      |> List.filter_map (fun r -> if id r = id own then None else Some (Assembly.name_of r, id r))
+
 (* ---------------------------------------------------------------------- *)
 (* Analysis                                                               *)
 (* ---------------------------------------------------------------------- *)

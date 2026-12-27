@@ -18,12 +18,8 @@ open Function_calls
 (* The methods named [text] whose subject is a type parameter
    (generics.md §3.7) that the file writes bare: the methods of its own
    package, and those an import spells [text] (functions.md §6.1, step 3). *)
-(* Default: only a type parameter first parameter makes a verb apply to any subject; any other type,
-   a new one included, does not. *)
-let any_type (s : S.t) = match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> true | _ -> false
-
 let any_subject env ctx text =
-  let generic (s : S.t) = any_type s && accessible_sig ctx s in
+  let generic (s : S.t) = S.takes_any_subject s && accessible_sig ctx s in
   let declared pkg name =
     Verbs.methods (Env.verbs env) name |> List.filter (fun (s : S.t) -> s.home = S.Package pkg && generic s)
   in
@@ -52,7 +48,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
      step 3 and a qualified call reach it. *)
   let named_in ?(any = false) home name =
     Verbs.methods (Env.verbs env) name
-    |> List.filter (fun (s : S.t) -> s.home = home && accessible_sig ctx s && (any || not (any_type s)))
+    |> List.filter (fun (s : S.t) -> s.home = home && accessible_sig ctx s && (any || not (S.takes_any_subject s)))
     |> List.rev
   in
   let check_marker (s : S.t) =
@@ -79,7 +75,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
         Verbs.methods (Env.verbs env) name
         |> List.filter_map (fun (s : S.t) ->
                match s.home with
-               | S.Package p when any_type s && accessible_sig ctx s && p <> ctx.package -> Some p
+               | S.Package p when S.takes_any_subject s && accessible_sig ctx s && p <> ctx.package -> Some p
                | _ -> None)
         |> List.sort_uniq String.compare
       in
@@ -145,6 +141,9 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
           invalid span
       | Ok pkg ->
           Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);
+          if Uses.is_placeholder (Env.uses env) ident.N.Name.text then
+            Uses.probe (Env.uses env) ident.N.Name.span
+              (Uses.Package_method { ty = subject.aty; of_ = pkg; package = ctx.package });
           resolve_in ~at:ident.N.Name.span [ named_in ~any:true (S.Package pkg) ident.N.Name.text ] ident.N.Name.text)
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Intrinsic { package = ns; ident }; _ } -> (
       if Uses.is_placeholder (Env.uses env) ident.N.Name.text then

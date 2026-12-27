@@ -1090,6 +1090,16 @@ let package_types env pkg name =
 let package_values env pkg name =
   Option.value ~default:[] (Hashtbl.find_opt (package env pkg).values name)
 
+(* The names of the members that `import pkg$` brings: the public types and
+   values, and the public methods of a subject of any type. A method of
+   another subject is found through its subject's type (functions.md §6.1). *)
+let importable_names env pkg =
+  let target = package env pkg in
+  let names table acc = Hashtbl.fold (fun n _ acc -> n :: acc) table acc in
+  names target.types (names target.values (names target.any_methods []))
+  |> List.filter (fun n -> not (is_private n))
+  |> List.sort_uniq String.compare
+
 (* The declarations a bare identifier stands for in a file: its own package's
    declarations of that identifier, and every member its imports bring under
    that spelling (packages.md §3.2–§3.3). *)

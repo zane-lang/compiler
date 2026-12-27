@@ -358,8 +358,16 @@ let at_use = { visiting = []; reach = None }
 let arguments env ~reach (file : file) args =
   all (arg env ~reading:{ visiting = []; reach = Some reach } file) args
 
-(* [qualified_in] outside a type being read. *)
-let qualified env file q written name ~members = qualified_in env ~reading:at_use file q written name ~members
+(* [qualified_in] outside a type being read. Every use site of `q$name`
+   resolves here, so a completion's placeholder after a qualifier is recorded
+   here. *)
+let qualified env (file : file) (q : N.Name.t) written name ~members =
+  let found = qualified_in env ~reading:at_use file q written name ~members in
+  (match found with
+  | Ok (of_, _, _) when Uses.is_placeholder (Env.uses env) name ->
+      Uses.probe (Env.uses env) q.N.Name.span (Uses.Package_member { of_; package = file.package })
+  | Ok _ | Error _ -> ());
+  found
 
 (* The package `q$` or `q[args]$` names in [file], as [Env.qualified_package]
    finds it. *)

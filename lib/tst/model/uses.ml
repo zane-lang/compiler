@@ -44,6 +44,12 @@ type probe =
   | Member_of of { ty : Ty.t; package : string; path : string }
   (* A member of this type itself: `Type.placeholder`. *)
   | Type_member_of of Ty.t
+  (* A name after a package's qualifier, `pkg$placeholder`: the member of
+     [of_] that a file of [package] names. *)
+  | Package_member of { of_ : string; package : string }
+  (* A method named with its package, `value:pkg$placeholder(...)`, on a value
+     of type [ty]. *)
+  | Package_method of { ty : Ty.t; of_ : string; package : string }
   (* A bare name: the locals in scope, innermost first. *)
   | Name_in of { locals : Nodes.Local.t list; package : string; path : string }
   (* A type name, bare or after an intrinsic namespace. *)

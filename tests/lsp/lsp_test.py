@@ -869,6 +869,111 @@ class CompletionTest(ServerTest):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:by|\n\treturn Unit();"))
         self.assertEqual(found, {"byteAt", "byteCount"})
 
+    def test_an_import_offers_the_packages_it_may_name(self):
+        for typed in ("import |", "import g|", "import g|;"):
+            found = self.complete(self.main, self.text.replace("alias Unit", f"{typed}\n\nalias Unit", 1))
+            self.assertEqual(found, {"geo"}, typed)
+        # A build without import keys gives no library to name.
+        self.assertEqual(self.complete(self.main, self.text.replace("alias Unit", "import geo.|\n\nalias Unit", 1)), set())
+
+    def test_an_import_offers_the_members_of_its_package(self):
+        single = "import geo$Pair as Twin;"
+        found = self.items(self.main, self.text.replace(single, "import geo$|"))
+        self.assertTrue({"Point", "Color", "dist", "pick", "itself"} <= set(found), found)
+        # A method of `Point` is no member an import may name.
+        self.assertNotIn("norm", found)
+        self.assertIn("dist(geo$Point, geo$Point)", found["dist"]["detail"])
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$Po|;")), {"Point"})
+        listed = self.text.replace("import geo$[Point, dist,", "import geo$[Point, di|,")
+        self.assertEqual(self.complete(self.main, listed), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$[\n\tPoint,\n\tdi|\n];")), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$ hide [di|];")), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo a|")), {"as"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo as g|")), set())
+
+    def test_a_comment_that_mentions_an_import_is_no_import(self):
+        found = self.complete(self.main, self.text.replace("return Unit();", "// import geo\n\to|\n\treturn Unit();"))
+        self.assertIn("origin", found)
+
+    def test_a_qualifier_offers_the_members_of_its_package(self):
+        extra = self.root / "bin" / "app" / "extra.zn"
+        text = self.client.open(extra)
+        found = self.complete(extra, text.replace("g$pick(a, b)", "g$|"))
+        self.assertTrue({"Point", "Color", "dist", "pick"} <= found, found)
+        # `itself` is a method, `either` a function of the file's own package.
+        self.assertFalse({"itself", "either", "a"} & found, found)
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "g$pi|(a, b)")), {"pick"})
+        # A type position offers only types.
+        found = self.complete(extra, text.replace("either(a Float", "either(a g$|"))
+        self.assertIn("Point", found)
+        self.assertNotIn("dist", found)
+        # A method named with its package has a subject that takes the value.
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a:g$|")), {"itself"})
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a!g$|")), set())
+
+    def test_a_method_of_any_subject_sorts_last(self):
+        found = self.items(self.main, self.text.replace("far:norm()", "far:|"))
+        ordered = sorted(found, key=lambda label: found[label]["sortText"])
+        self.assertEqual(ordered, ["norm", "itself"])
+
+    def test_a_method_is_offered_after_the_marker_that_calls_it(self):
+        geo = self.client.open(self.geo)
+        self.client.change(self.geo, geo + "\nUnit reset(this Point) mut { return Unit(); }\n")
+        self.assertEqual(self.complete(self.main, self.text.replace("far:norm()", "far!|")), {"reset"})
+        self.assertNotIn("reset", self.complete(self.main, self.text.replace("far:norm()", "far:|")))
+
+    def test_an_unimported_method_of_any_subject_is_not_offered(self):
+        # `itself` is declared in the home package of `Point`, which does not
+        # bring it into scope (functions.md §6.1).
+        text = self.text.replace("scaled, itself,", "scaled,")
+        self.assertEqual(self.complete(self.main, text.replace("far:norm()", "far:|")), {"norm"})
+
+
+class ImportKeysTest(unittest.TestCase):
+    """A build that gives each package its import keys: a completion offers
+    the packages the keys name, also those that no import reaches yet."""
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_import_offers_the_packages_of_the_projects_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            stamp = "v1.0.1%3f9a1c02b7e4d6a8%"
+            files = {
+                "app": "package app;\n\n@primitives$Unit main() { return @primitives$Unit(); }\n",
+                "constants": "package constants;\n\ngravity @primitives$F64 = @primitives$F64(1.0);\n",
+                "math": "package math;\n\n@primitives$I64 cosine() => @primitives$I64(1);\n@primitives$I64 _hidden() => cosine();\n",
+                "secret": "package secret;\n",
+            }
+            flags = ["--root"]
+            for name, text in files.items():
+                (root / name).mkdir()
+                (root / name / f"{name}.zn").write_text(text)
+                flags += ["--package", f"{stamp if name in ('math', 'secret') else ''}{name}={root / name}"]
+            flags += ["--import", "app:constants=constants", "--import", f"app:std.math={stamp}math"]
+            flags += ["--import", f"{stamp}math:secret={stamp}secret"]
+            app = root / "app" / "app.zn"
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "app", "flags": flags}])
+                text = client.open(app)
+
+                def complete(typed):
+                    changed = text.replace("app;\n", f"app;\n\n{typed}\n", 1)
+                    line, character = position_of(changed, "|")
+                    client.change(app, changed.replace("|", ""), version=5)
+                    return client.at("textDocument/completion", app, line, character)["items"]
+
+                self.assertEqual(labels(complete("import |")), {"constants", "std.math"})
+                self.assertEqual(labels(complete("import co|")), {"constants"})
+                self.assertEqual(labels(complete("import std.|")), {"math"})
+                # A dependency's package is found by its own name too.
+                (found,) = complete("import ma|")
+                self.assertEqual((found["label"], found["filterText"]), ("std.math", "math"))
+                self.assertEqual(labels(complete("import std.math$|")), {"cosine"})
+                self.assertEqual(labels(complete("import constants$gr|;")), {"gravity"})
+            finally:
+                client.close()
+
 
 class Utf8Test(ServerTest):
     encodings = ("utf-8", "utf-16")
