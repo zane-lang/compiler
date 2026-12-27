@@ -186,10 +186,44 @@ Not verified: other processors, ARM, tiered builds, and what ordered
 reductions do to other programs (`tests/perf` was not run). With the switches
 off, the `tests/codegen`, `tests/semantics` and `tests/unit` suites pass.
 
+## Step 5: ordered reductions as a default
+
+**Design.** `defaults/build.py` built all 47 `tests/perf` programs
+(optimized, and their tier-1 library) and all 18 langbench programs, each
+without and with `ZANE_ORDERED_REDUCTIONS=1`, and compared the machine code.
+`defaults/time.py` timed the programs whose code changed, alternating the two
+builds. Both scripts hold the paths of the session that ran them. Compiler:
+`main` at aafe4f1 with the switch added, `std` v0.29, target x86-64 (SSE2).
+
+**Results.** The code of 3 of the 112 builds changed. Medians, one Intel Xeon:
+
+| program | off | on | off / on |
+| --- | --- | --- | --- |
+| galaxy (300 frames, not in either suite) | 3503 ms | 2093 ms | 1.67x |
+| langbench nbody 5000000 | 201.6 ms | 207.2 ms | 0.97x |
+| langbench spectralnorm 1000 | 45.3 ms | 71.8 ms | 0.63x |
+| tests/perf stress | 171.4 ms | 174.3 ms | 0.98x |
+
+All outputs are the same. The fastest runs of nbody and stress differ by less
+than 1%, so their medians may be noise. The spectralnorm loss repeated in two
+sets of runs.
+
+**Why spectralnorm loses.** Its loop multiplies 64-bit integers and converts
+them to floats. SSE2 has an instruction for neither on two values at once, so
+LLVM builds the multiplications from `pmuludq`, shifts and additions (48
+`pmuludq` in the program, against 0 without the option) and converts one value
+at a time. LLVM's cost estimate still picks the vector loop. This reading
+comes from the machine code; no experiment isolated it.
+
+**Conclusion.** The option should not be a default for every loop. A version
+that leaves out loops with 64-bit integer multiplications or conversions
+to floats would keep gravity's gain and leave spectralnorm's code as it is. It
+has not been built.
+
 ## What remains
 
-- Ordered reductions as a default: measure them over `tests/perf` and
-  langbench. This needs no language change.
+- Ordered reductions for chosen loops only (step 5). This needs no language
+  change.
 - The state copy that `ZANE_LEND_HELD` removes, as an ordinary fix.
 - `List`, which was not built.
 - Relying on an experimental LLVM path. It crashed once here, and every LLVM
