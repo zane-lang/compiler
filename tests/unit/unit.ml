@@ -903,6 +903,65 @@ let backstop () =
   Llvm.dispose_module m;
   Llvm.dispose_context ctx
 
+(* A value of 4 KiB or more is taken apart well below LLVM's limit of 65,535
+   parts, since `-O2` splits one moved whole into an instruction per part. *)
+let large_apart () =
+  let ctx = Llvm.create_context () in
+  let f64 = Llvm.double_type ctx and ptr = Llvm.pointer_type ctx and void = Llvm.void_type ctx in
+  let layout = Llvm_target.DataLayout.of_string "e-m:e-i64:64-n8:16:32:64-S128" in
+  let rows = Codegen__Llvm_extra.array_type f64 512 and few = Codegen__Llvm_extra.array_type f64 511 in
+  let galaxy = Llvm.struct_type ctx [| rows; f64 |] in
+  let m = Llvm.create_module ctx "large" in
+  let fn name ret params =
+    let f = Llvm.define_function name (Llvm.function_type ret params) m in
+    (f, Llvm.builder_at_end ctx (Llvm.entry_block f))
+  in
+  let ops f =
+    let all = ref [] in
+    Llvm.iter_blocks (Llvm.iter_instrs (fun i -> all := i :: !all)) f;
+    List.rev_map (fun i -> (Llvm.instr_opcode i, i)) !all
+  in
+  let moved f op = List.filter_map (fun (o, i) -> if o = op then Some i else None) (ops f) in
+  let calls f = List.map (fun c -> Llvm.value_name (Llvm.operand c (Llvm.num_operands c - 1))) (moved f Llvm.Opcode.Call) in
+  let stores name value =
+    let f, b = fn name void [| ptr |] in
+    ignore (Llvm.build_store value (Llvm.param f 0) b);
+    ignore (Llvm.build_ret_void b);
+    f
+  in
+  let numbers t n = Llvm.const_array t (Array.init n (fun i -> Llvm.const_float t (float_of_int i))) in
+  (* One field read, and the array beside it copied out of the same load. *)
+  let read, b = fn "read" f64 [| ptr; ptr |] in
+  let whole = Llvm.build_load galaxy (Llvm.param read 0) "" b in
+  ignore (Llvm.build_store (Llvm.build_extractvalue whole 0 "" b) (Llvm.param read 1) b);
+  ignore (Llvm.build_ret (Llvm.build_extractvalue whole 1 "" b) b);
+  (* One field read from a load that is also stored whole. *)
+  let both, b = fn "both" f64 [| ptr; ptr |] in
+  let whole = Llvm.build_load galaxy (Llvm.param both 0) "" b in
+  ignore (Llvm.build_store whole (Llvm.param both 1) b);
+  ignore (Llvm.build_ret (Llvm.build_extractvalue whole 1 "" b) b);
+  let zeros = stores "zeros" (Llvm.const_null rows) in
+  let constant = stores "constant" (numbers f64 512) and again = stores "again" (numbers f64 512) in
+  let mixed = stores "mixed" (Llvm.const_struct ctx [| numbers f64 512; Llvm.const_float f64 1.0 |]) in
+  let small = stores "small" (numbers f64 511) in
+  check "values of 4 KiB move apart" (Codegen__Big_moves.rewrite layout m = Ok ());
+  let loaded f = List.map Llvm.type_of (moved f Llvm.Opcode.Load) in
+  let stored f = List.map (fun i -> Llvm.type_of (Llvm.operand i 0)) (moved f Llvm.Opcode.Store) in
+  check "reading a field loads the field alone" (loaded read = [ f64 ]);
+  check "the array beside it is copied as memory" (calls read = [ "llvm.memmove.p0.p0.i64" ] && stored read = []);
+  check "so is a value both stored and read for a part"
+    (loaded both = [ f64 ] && calls both = [ "llvm.memmove.p0.p0.i64" ]);
+  check "zeros are set" (calls zeros = [ "llvm.memset.p0.i64" ] && stored zeros = []);
+  check "a constant array is copied" (calls constant = [ "llvm.memcpy.p0.p0.i64" ] && stored constant = []);
+  let source f = Llvm.operand (List.hd (moved f Llvm.Opcode.Call)) 1 in
+  check "from one constant global, however often it is stored"
+    (Llvm.is_global_constant (source constant) && source constant == source again && source mixed == source constant);
+  check "a constant struct's small fields are stored" (stored mixed = [ f64 ]);
+  check "an array under 4 KiB still moves whole" (stored small = [ few ] && calls small = []);
+  check "the module is valid" (Llvm_analysis.verify_module m = None);
+  Llvm.dispose_module m;
+  Llvm.dispose_context ctx
+
 (* A value too large to move as one LLVM value is moved a part at a time
    when it is only read for its parts or only built from them and stored,
    each part as aligned as its offset allows. *)
@@ -1595,6 +1654,7 @@ let () =
   returnings ();
   backstop ();
   parts_apart ();
+  large_apart ();
   fixture_pairing ();
   escaped_locations ();
   unstamped_messages ();

@@ -3,15 +3,21 @@
    Emit moves a value as one LLVM value, a load and then a store, which
    suits a small value. LLVM's code generator gives a value at most
    65,535 parts, though, and crashes on a larger one, such as an
-   `@primitives$ArrayRef[Int, 65536]` moved into its slot; well below that
-   it still takes seconds per move. So a load of a large aggregate whose
-   only uses are stores becomes a `memcpy` per store. A value of more parts
-   than that read only for its parts, as a match arm reads one field of a
-   large payload, is read a part at a time, and one built a part at a time
-   and stored, as a constructor builds its struct, is stored a part at a
-   time, so a struct past 1 MiB can be a variant's payload. A large
-   aggregate left anywhere else is reported as a limit rather than
-   crashing LLVM. *)
+   `@primitives$ArrayRef[Int, 65536]` moved into its slot. Well below that,
+   `-O2` splits the value into an instruction per part and reads all of
+   them again in pass after pass, which takes seconds per move. So no move
+   of a large aggregate this pass can take apart reaches LLVM whole:
+
+   - A load whose only uses are stores becomes a `memcpy` per store.
+   - A load read for its parts, as `this.count` reads one field of a struct
+     that holds an array, is read a part at a time.
+   - A value built a part at a time and stored, as a constructor builds its
+     struct, is stored a part at a time.
+   - A constant is stored as a `memset` when it is all zeros, and otherwise
+     as a `memcpy` from a constant global.
+
+   A large aggregate left anywhere else moves whole while LLVM can move it,
+   and past that is reported as a limit rather than crashing LLVM. *)
 
 (* Aggregates of this many bytes or more are moved as memory. *)
 let large = Int64.of_int Emit.large
@@ -83,15 +89,12 @@ let rewrite data_layout m =
   in
   let copy = call memcpy and move = call memmove in
   let size t = Llvm_target.DataLayout.store_size t data_layout in
+  let is_large t = aggregate t && Int64.compare (size t) large >= 0 in
   let large_loads f =
     let found = ref [] in
     Llvm.iter_blocks
       (Llvm.iter_instrs (fun i ->
-           if
-             Llvm.instr_opcode i = Llvm.Opcode.Load
-             && aggregate (Llvm.type_of i)
-             && Int64.compare (size (Llvm.type_of i)) large >= 0
-           then found := i :: !found))
+           if Llvm.instr_opcode i = Llvm.Opcode.Load && is_large (Llvm.type_of i) then found := i :: !found))
       f;
     !found
   in
@@ -123,10 +126,10 @@ let rewrite data_layout m =
       Llvm.delete_instruction load
     end
   in
-  (* A load of more parts than LLVM moves as one value whose every use
-     takes one part out of it, as a match arm reading one field of a large
-     payload does, becomes a load of each such part from its address,
-     where the whole was loaded, and so on into each part still too large. *)
+  (* Each part taken out of a large load, as a match arm reads one field of
+     a large payload, becomes a load of that part from its address, where
+     the whole was loaded, and so on into each part that is large itself.
+     The whole load goes once nothing else uses it. *)
   let i32 = Llvm.i32_type ctx in
   (* The alignment of the part at [path] in a value of type [t] that is
      [whole]-aligned: the largest power of two dividing both [whole] and
@@ -161,14 +164,10 @@ let rewrite data_layout m =
     Llvm.build_in_bounds_gep t p (Array.of_list (Llvm.const_int i64 0 :: go t (Array.to_list path))) "" b
   in
   let rec split load =
-    let users = uses load in
-    if
-      parts (Llvm.type_of load) > most_parts
-      && users <> []
-      && List.for_all (fun u -> Llvm.instr_opcode u = Llvm.Opcode.ExtractValue) users
-    then begin
-      let t = Llvm.type_of load and src = Llvm.operand load 0 in
-      let b = Llvm.builder_before ctx load in
+    let t = Llvm.type_of load in
+    if is_large t then begin
+      let src = Llvm.operand load 0 and b = Llvm.builder_before ctx load in
+      let taken, others = List.partition (fun u -> Llvm.instr_opcode u = Llvm.Opcode.ExtractValue) (uses load) in
       List.iter
         (fun x ->
           let at = address b t src (Llvm.indices x) in
@@ -177,8 +176,8 @@ let rewrite data_layout m =
           Llvm.replace_all_uses_with x part;
           Llvm.delete_instruction x;
           split part)
-        users;
-      Llvm.delete_instruction load
+        taken;
+      if taken <> [] && others = [] then Llvm.delete_instruction load
     end
   in
   let memset_type = Llvm.function_type (Llvm.void_type ctx) [| ptr; Llvm.i8_type ctx; i64; Llvm.i1_type ctx |] in
@@ -188,39 +187,57 @@ let rewrite data_layout m =
       | Some f -> f
       | None -> Llvm.declare_function "llvm.memset.p0.i64" memset_type m)
   in
+  (* The constant global that holds [c]: one for each constant, however many
+     stores write it. *)
+  let tables = Hashtbl.create 4 in
+  let table c =
+    match Hashtbl.find_opt tables c with
+    | Some g -> g
+    | None ->
+        let g = Llvm.define_global "zane.const.value" c m in
+        Llvm.set_linkage Llvm.Linkage.Private g;
+        Llvm.set_global_constant true g;
+        Llvm.set_unnamed_addr true g;
+        Llvm.set_alignment 16 g;
+        Hashtbl.add tables c g;
+        g
+  in
+  let undefined c = Llvm.is_undef c || Llvm.is_poison c in
   (* A constant [c] of type [t] stored [align]-aligned at [p] by [b]: whole
-     while LLVM can move it as one value, else nothing where it is
-     undefined, zeros where it is all zeros, and otherwise each part at
-     its address, and so on into each part still too large. A constant
-     part is what `insertvalue` folds to when the first part put in is a
-     constant. *)
+     when it is small, else nothing where it is undefined, zeros where it
+     is all zeros, and a copy of a constant global where it is an array
+     with every element defined. A struct, or an array with undefined
+     elements, is stored a part at a time, so that a large undefined part
+     is not copied. Such a constant is what `insertvalue` folds to when the
+     first part put in is a constant. *)
   let rec put_constant b c t p align =
-    if Llvm.is_undef c || Llvm.is_poison c then ()
-    else if parts t <= most_parts then Llvm.set_alignment align (Llvm.build_store c p b)
+    if undefined c then ()
+    else if not (is_large t) then Llvm.set_alignment align (Llvm.build_store c p b)
     else if Llvm.is_null c then
       ignore
         (Llvm.build_call memset_type (Lazy.force memset)
            [| p; Llvm.const_int (Llvm.i8_type ctx) 0; Llvm.const_of_int64 i64 (size t) false; Llvm.const_int (Llvm.i1_type ctx) 0 |]
            "" b)
-    else
+    else begin
       let n =
         match Llvm.classify_type t with
         | Llvm.TypeKind.Struct -> Array.length (Llvm_extra.struct_element_types t)
         | _ -> Llvm_extra.array_length t
       in
-      for i = 0 to n - 1 do
-        match Llvm.aggregate_element c i with
-        | None -> ()
-        | Some e ->
-            put_constant b e (Llvm.type_of e) (address b t p [| i |]) (aligned_at t [| i |] align)
-      done
+      let elements = List.init n (Llvm.aggregate_element c) in
+      let whole = List.for_all (function Some e -> not (undefined e) | None -> false) elements in
+      if whole && Llvm.classify_type t = Llvm.TypeKind.Array then copy b p (table c) (size t)
+      else List.iteri (fun i e -> Option.iter (put_part b t p align i) e) elements
+    end
+  and put_part b t p align i e =
+    put_constant b e (Llvm.type_of e) (address b t p [| i |]) (aligned_at t [| i |] align)
   in
-  (* A store of more parts than LLVM moves as one value, built by putting
-     parts into another value one by one, as a constructor builds its
-     struct, becomes a store of that other value, a part at a time when it
-     is a constant, and then a store of each part at its address, in the
-     order they were put in; and so on into each part still too large. A
-     constant stored whole is put a part at a time too. *)
+  (* A store of a large value built by putting parts into another value one
+     by one, as a constructor builds its struct, becomes a store of that
+     other value, by [put_constant] when it is a constant, and then a store
+     of each part at its address, in the order they were put in; and so on
+     into each part that is large itself. A large constant stored whole is
+     stored by [put_constant] too. *)
   let rec scatter store =
     let v = Llvm.operand store 0 and p = Llvm.operand store 1 in
     let rec unchain v puts =
@@ -230,7 +247,7 @@ let rewrite data_layout m =
       | _ | (exception _) -> (v, puts)
     in
     let base, puts = unchain v [] in
-    if parts (Llvm.type_of v) > most_parts && (puts <> [] || Llvm.is_constant base) then begin
+    if is_large (Llvm.type_of v) && (puts <> [] || Llvm.is_constant base) then begin
       let t = Llvm.type_of v in
       let b = Llvm.builder_before ctx store in
       let put value at align =
@@ -258,11 +275,8 @@ let rewrite data_layout m =
     let found = ref [] in
     Llvm.iter_blocks
       (Llvm.iter_instrs (fun i ->
-           if
-             Llvm.instr_opcode i = Llvm.Opcode.Store
-             && aggregate (Llvm.type_of (Llvm.operand i 0))
-             && parts (Llvm.type_of (Llvm.operand i 0)) > most_parts
-           then found := i :: !found))
+           if Llvm.instr_opcode i = Llvm.Opcode.Store && is_large (Llvm.type_of (Llvm.operand i 0)) then
+             found := i :: !found))
       f;
     !found
   in

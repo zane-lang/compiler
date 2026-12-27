@@ -1,0 +1,538 @@
+└── program:
+    ├── entry: zane.start
+    ├── layouts[0] > layout:
+    │   ├── type: largeArrays$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
+    │   ├── type: %primitives$Array[%primitives$I64, 2000]
+    │   └── positions:
+    ├── layouts[2] > layout:
+    │   ├── type: %primitives$I64
+    │   └── positions:
+    ├── layouts[3] > layout:
+    │   ├── type: %primitives$String
+    │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane_self : i64, imported
+    ├── callbacks[0] > callback:
+    │   ├── symbol: largeArrays$main()$lambda1
+    │   ├── entry: largeArrays$entry largeArrays$main()$lambda1
+    │   ├── takes[0]: i64
+    │   └── gives: i64
+    ├── callbacks[1] > callback:
+    │   ├── symbol: largeArrays$main()$lambda3
+    │   ├── entry: largeArrays$entry largeArrays$main()$lambda3
+    │   ├── takes[0]: i64
+    │   └── gives: i64
+    ├── funcs[0] > func:
+    │   ├── symbol: zane.start
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > eval > call:
+    │       ├── type: void
+    │       ├── fn: largeArrays$main()
+    │       └── args:
+    ├── funcs[1] > func:
+    │   ├── symbol: largeArrays$main()
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: largeArrays$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: largeArrays$Out
+    │       ├── body[1] > let:
+    │       │   ├── local: #11
+    │       │   └── value > expand:
+    │       │       ├── type: [2000 x i64]
+    │       │       ├── label: @9
+    │       │       ├── result: #10
+    │       │       ├── body[0] > reserve:
+    │       │       │   ├── local: #6
+    │       │       │   ├── scope: %5
+    │       │       │   ├── type: [2000 x i64]
+    │       │       │   └── layout: %primitives$Array[%primitives$I64, 2000]
+    │       │       ├── body[1] > repeat:
+    │       │       │   ├── count: 2000 : i64
+    │       │       │   ├── pass: #7
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #8
+    │       │       │   │   └── value > call value:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── fn: function largeArrays$main()$lambda1
+    │       │       │   │       └── args[0]: local #7 : i64
+    │       │       │   └── body[1] > place:
+    │       │       │       ├── address > runtime:
+    │       │       │       │   ├── type: ptr
+    │       │       │       │   ├── fn: zane_array_at
+    │       │       │       │   ├── args[0]: address of #6 : ptr
+    │       │       │       │   ├── args[1]: local #7 : i64
+    │       │       │       │   ├── args[2]: 2000 : i64
+    │       │       │       │   └── args[3]: 8 : i64
+    │       │       │       ├── value: local #8 : i64
+    │       │       │       └── layout: %primitives$I64
+    │       │       └── body[2] > assign:
+    │       │           ├── place: #10
+    │       │           └── value > take:
+    │       │               ├── type: [2000 x i64]
+    │       │               ├── address: address of #6 : ptr
+    │       │               └── layout: %primitives$Array[%primitives$I64, 2000]
+    │       ├── body[2] > let:
+    │       │   ├── local: #17
+    │       │   └── value > expand:
+    │       │       ├── type: [2000 x i64]
+    │       │       ├── label: @15
+    │       │       ├── result: #16
+    │       │       ├── body[0] > reserve:
+    │       │       │   ├── local: #12
+    │       │       │   ├── scope: %5
+    │       │       │   ├── type: [2000 x i64]
+    │       │       │   └── layout: %primitives$Array[%primitives$I64, 2000]
+    │       │       ├── body[1] > repeat:
+    │       │       │   ├── count: 2000 : i64
+    │       │       │   ├── pass: #13
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #14
+    │       │       │   │   └── value > call value:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── fn: function largeArrays$main()$lambda3
+    │       │       │   │       └── args[0]: local #13 : i64
+    │       │       │   └── body[1] > place:
+    │       │       │       ├── address > runtime:
+    │       │       │       │   ├── type: ptr
+    │       │       │       │   ├── fn: zane_array_at
+    │       │       │       │   ├── args[0]: address of #12 : ptr
+    │       │       │       │   ├── args[1]: local #13 : i64
+    │       │       │       │   ├── args[2]: 2000 : i64
+    │       │       │       │   └── args[3]: 8 : i64
+    │       │       │       ├── value: local #14 : i64
+    │       │       │       └── layout: %primitives$I64
+    │       │       └── body[2] > assign:
+    │       │           ├── place: #16
+    │       │           └── value > take:
+    │       │               ├── type: [2000 x i64]
+    │       │               ├── address: address of #12 : ptr
+    │       │               └── layout: %primitives$Array[%primitives$I64, 2000]
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0]: local #11 : [2000 x i64]
+    │       │       └── right: 2001000 : i64
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0]: local #17 : [2000 x i64]
+    │       │       └── right: 0 : i64
+    │       ├── body[5] > let:
+    │       │   ├── local: #22
+    │       │   └── value > expand:
+    │       │       ├── type: {i64, [2000 x i64], i64}
+    │       │       ├── label: @20
+    │       │       ├── result: #21
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #18
+    │       │       │   └── value: 7 : i64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #19
+    │       │       │   └── value: 3 : i64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #21
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {i64, [2000 x i64], i64}
+    │       │       │       ├── members[0] > member 0: local #18 : i64
+    │       │       │       ├── members[1] > member 1: local #11 : [2000 x i64]
+    │       │       │       └── members[2] > member 2: local #19 : i64
+    │       │       └── body[3]: leave @20
+    │       ├── body[6] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 2
+    │       │       │   └── value: local #22 : {i64, [2000 x i64], i64}
+    │       │       └── right: 3 : i64
+    │       ├── body[7] > let:
+    │       │   ├── local: #25
+    │       │   └── value: local #22 : {i64, [2000 x i64], i64}
+    │       ├── body[8] > let:
+    │       │   ├── local: #28
+    │       │   └── value > member:
+    │       │       ├── type: [2000 x i64]
+    │       │       ├── index: 1
+    │       │       └── value: local #22 : {i64, [2000 x i64], i64}
+    │       ├── body[9] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$step(this largeArrays$Galaxy)
+    │       │   └── args[0]: address of #22 : ptr
+    │       ├── body[10] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$step(this largeArrays$Galaxy)
+    │       │   └── args[0]: address of #22 : ptr
+    │       ├── body[11] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 0
+    │       │       │   └── value: local #22 : {i64, [2000 x i64], i64}
+    │       │       └── right: 7 : i64
+    │       ├── body[12] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 2
+    │       │       │   └── value: local #22 : {i64, [2000 x i64], i64}
+    │       │       └── right: 5 : i64
+    │       ├── body[13] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0] > member:
+    │       │       │       ├── type: [2000 x i64]
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #22 : {i64, [2000 x i64], i64}
+    │       │       └── right: 2015000 : i64
+    │       ├── body[14] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0] > member:
+    │       │       │       ├── type: [2000 x i64]
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #25 : {i64, [2000 x i64], i64}
+    │       │       └── right: 2001000 : i64
+    │       ├── body[15] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 2
+    │       │       │   └── value: local #25 : {i64, [2000 x i64], i64}
+    │       │       └── right: 3 : i64
+    │       ├── body[16] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0]: local #28 : [2000 x i64]
+    │       │       └── right: 2001000 : i64
+    │       ├── body[17] > assign:
+    │       │   ├── place: #22.1
+    │       │   └── value: local #17 : [2000 x i64]
+    │       ├── body[18] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$step(this largeArrays$Galaxy)
+    │       │   └── args[0]: address of #22 : ptr
+    │       ├── body[19] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0] > member:
+    │       │       │       ├── type: [2000 x i64]
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #22 : {i64, [2000 x i64], i64}
+    │       │       └── right: 10000 : i64
+    │       ├── body[20] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0]: local #17 : [2000 x i64]
+    │       │       └── right: 0 : i64
+    │       ├── body[21] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │       │       │   └── args[0]: local #11 : [2000 x i64]
+    │       │       └── right: 2001000 : i64
+    │       └── body[22] > return: unit : void
+    ├── funcs[2] > func:
+    │   ├── symbol: largeArrays$main()$lambda1
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return: local #1 : i64
+    ├── funcs[3] > func:
+    │   ├── symbol: largeArrays$main()$lambda3
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return: 0 : i64
+    ├── funcs[4] > func:
+    │   ├── symbol: largeArrays$sum(%primitives$Array[%primitives$I64, 2000])
+    │   ├── params[0]: local #1 : [2000 x i64]
+    │   ├── ret: i64
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value: 0 : i64
+    │   ├── body[1] > repeat:
+    │   │   ├── count: 2000 : i64
+    │   │   ├── pass: #4
+    │   │   └── body[0] > assign:
+    │   │       ├── place: #2
+    │   │       └── value > binary:
+    │   │           ├── type: i64
+    │   │           ├── op: +
+    │   │           ├── left: local #2 : i64
+    │   │           └── right > deref:
+    │   │               ├── type: i64
+    │   │               └── ptr > runtime:
+    │   │                   ├── type: ptr
+    │   │                   ├── fn: zane_array_at
+    │   │                   ├── args[0]: address of #1 : ptr
+    │   │                   ├── args[1]: local #4 : i64
+    │   │                   ├── args[2]: 2000 : i64
+    │   │                   └── args[3]: 8 : i64
+    │   └── body[2] > return: local #2 : i64
+    ├── funcs[5] > func:
+    │   ├── symbol: largeArrays$check(this largeArrays$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %4
+    │       ├── body[0] > hold:
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
+    │       │   ├── value: "yes\n" : handle
+    │       │   └── layout: %primitives$String
+    │       ├── body[1] > hold:
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
+    │       │   ├── value: "no\n" : handle
+    │       │   └── layout: %primitives$String
+    │       ├── body[2] > if:
+    │       │   ├── cond: local #2 : i1
+    │       │   └── body[0] > eval > runtime:
+    │       │       ├── type: void
+    │       │       ├── fn: zane_print
+    │       │       └── args[0]: local #3 : handle
+    │       ├── body[3] > if:
+    │       │   ├── cond > flip:
+    │       │   │   ├── type: i1
+    │       │   │   └── value: local #2 : i1
+    │       │   └── body[0] > eval > runtime:
+    │       │       ├── type: void
+    │       │       ├── fn: zane_print
+    │       │       └── args[0]: local #5 : handle
+    │       └── body[4] > return: unit : void
+    ├── funcs[6] > func:
+    │   ├── symbol: largeArrays$step(this largeArrays$Galaxy)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > repeat:
+    │   │   ├── count: 2000 : i64
+    │   │   ├── pass: #3
+    │   │   ├── body[0] > let:
+    │   │   │   ├── local: #4
+    │   │   │   └── value: local #3 : i64
+    │   │   ├── body[1] > let:
+    │   │   │   ├── local: #5
+    │   │   │   └── value > binary:
+    │   │   │       ├── type: i64
+    │   │   │       ├── op: +
+    │   │   │       ├── left > deref:
+    │   │   │       │   ├── type: i64
+    │   │   │       │   └── ptr > runtime:
+    │   │   │       │       ├── type: ptr
+    │   │   │       │       ├── fn: zane_array_at
+    │   │   │       │       ├── args[0] > offset:
+    │   │   │       │       │   ├── within: {i64, [2000 x i64], i64}
+    │   │   │       │       │   ├── path: 1
+    │   │   │       │       │   └── base: local #1 : ptr
+    │   │   │       │       ├── args[1]: local #3 : i64
+    │   │   │       │       ├── args[2]: 2000 : i64
+    │   │   │       │       └── args[3]: 8 : i64
+    │   │   │       └── right > member:
+    │   │   │           ├── type: i64
+    │   │   │           ├── index: 2
+    │   │   │           └── value > deref:
+    │   │   │               ├── type: {i64, [2000 x i64], i64}
+    │   │   │               └── ptr: local #1 : ptr
+    │   │   └── body[2] > store:
+    │   │       ├── address > runtime:
+    │   │       │   ├── type: ptr
+    │   │       │   ├── fn: zane_array_at
+    │   │       │   ├── args[0] > offset:
+    │   │       │   │   ├── within: {i64, [2000 x i64], i64}
+    │   │       │   │   ├── path: 1
+    │   │       │   │   └── base: local #1 : ptr
+    │   │       │   ├── args[1]: local #4 : i64
+    │   │       │   ├── args[2]: 2000 : i64
+    │   │       │   └── args[3]: 8 : i64
+    │   │       └── value: local #5 : i64
+    │   ├── body[1] > assign:
+    │   │   ├── place: *#1.2
+    │   │   └── value > binary:
+    │   │       ├── type: i64
+    │   │       ├── op: +
+    │   │       ├── left > member:
+    │   │       │   ├── type: i64
+    │   │       │   ├── index: 2
+    │   │       │   └── value > deref:
+    │   │       │       ├── type: {i64, [2000 x i64], i64}
+    │   │       │       └── ptr: local #1 : ptr
+    │   │       └── right: 1 : i64
+    │   └── body[2] > return: unit : void
+    ├── funcs[7] > func:
+    │   ├── symbol: largeArrays$main()$lambda1.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > store:
+    │   │   ├── address: local #1 : ptr
+    │   │   └── value > call:
+    │   │       ├── type: i64
+    │   │       ├── fn: largeArrays$main()$lambda1
+    │   │       └── args[0] > deref:
+    │   │           ├── type: i64
+    │   │           └── ptr > deref:
+    │   │               ├── type: ptr
+    │   │               └── ptr > offset:
+    │   │                   ├── within: {ptr}
+    │   │                   ├── path: 0
+    │   │                   └── base: local #0 : ptr
+    │   └── body[3] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    └── funcs[8] > func:
+        ├── symbol: largeArrays$main()$lambda3.adapter
+        ├── linkage: shared
+        ├── params[0]: local #0 : ptr
+        ├── params[1]: local #1 : ptr
+        ├── ret: void
+        ├── body[0] > let:
+        │   ├── local: #2
+        │   └── value > binary:
+        │       ├── type: i1
+        │       ├── op: ==
+        │       ├── left > deref:
+        │       │   ├── type: i64
+        │       │   └── ptr: global zane_self
+        │       └── right: 0 : i64
+        ├── body[1] > if:
+        │   ├── cond: local #2 : i1
+        │   └── body[0] > eval > runtime:
+        │       ├── type: void
+        │       ├── fn: zane_callback_attach
+        │       └── args:
+        ├── body[2] > store:
+        │   ├── address: local #1 : ptr
+        │   └── value > call:
+        │       ├── type: i64
+        │       ├── fn: largeArrays$main()$lambda3
+        │       └── args[0] > deref:
+        │           ├── type: i64
+        │           └── ptr > deref:
+        │               ├── type: ptr
+        │               └── ptr > offset:
+        │                   ├── within: {ptr}
+        │                   ├── path: 0
+        │                   └── base: local #0 : ptr
+        └── body[3] > if:
+            ├── cond: local #2 : i1
+            └── body[0] > eval > runtime:
+                ├── type: void
+                ├── fn: zane_callback_detach
+                └── args:
