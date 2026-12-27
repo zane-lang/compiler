@@ -210,6 +210,7 @@ let project_root path =
 (* Lists the builds of [p] with `zane builds`, and records what the list was
    made from. The project and the dependencies known so far are read before
    the command runs, so a change made while it runs shows as a change later.
+   A dependency that the command names for the first time is read after it.
    When the command fails, [p] keeps the builds it had. *)
 let list_project t (p : project) zane =
   let known = Listing.read (List.sort_uniq String.compare (p.root :: List.map fst p.listing)) in
@@ -226,7 +227,11 @@ let list_project t (p : project) zane =
     |> List.cons p.root
     |> List.sort_uniq String.compare
   in
-  let known, added = List.partition_map (fun root -> match List.assoc_opt root known with Some e -> Left (root, e) | None -> Right root) roots in
+  let known, added =
+    List.partition_map
+      (fun root -> match List.assoc_opt root known with Some entries -> Either.Left (root, entries) | None -> Either.Right root)
+      roots
+  in
   p.listing <- known @ Listing.read added
 
 let load_project t root =

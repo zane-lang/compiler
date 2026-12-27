@@ -442,8 +442,8 @@ let relist st =
            publish st path [];
            Hashtbl.remove st.published path)
 
-(* Marks every build to be checked again when the client cannot tell the
-   server about changes on disk, so that a rename reads the files as they
+(* Lists changed projects again and marks every build to be checked again when
+   the client cannot tell the server about changes on disk, so that a rename reads the files as they
    are now, a new one included. *)
 let reread_disk st =
   if not st.can_watch then begin

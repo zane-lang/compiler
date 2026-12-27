@@ -16,6 +16,10 @@ let file path = File { path; digest = (try Some (Digest.file path) with Sys_erro
 let is_directory path =
   match Unix.lstat path with { Unix.st_kind = S_DIR; _ } -> true | _ -> false | exception Unix.Unix_error _ -> false
 
+(* Whether [path] is a file, or a link to one. *)
+let is_file path =
+  match Unix.stat path with { Unix.st_kind = S_REG; _ } -> true | _ -> false | exception Unix.Unix_error _ -> false
+
 (* The directory [path] and those below it, each with whether a source file
    is in it, and the `c.coda` files, which name the C archives to download. *)
 let rec directories path =
@@ -25,9 +29,7 @@ let rec directories path =
       let names = List.sort String.compare (Array.to_list names) in
       let below = List.map (Filename.concat path) names in
       let directories_below = List.filter is_directory below in
-      let has_sources =
-        List.exists (fun p -> Filename.check_suffix p ".zn" && Sys.file_exists p && not (Sys.is_directory p)) below
-      in
+      let has_sources = List.exists (fun p -> Filename.check_suffix p ".zn" && is_file p) below in
       let manifests = if List.mem "c.coda" names then [ file (Filename.concat path "c.coda") ] else [] in
       (Directory { path; has_sources } :: manifests) @ List.concat_map directories directories_below
 

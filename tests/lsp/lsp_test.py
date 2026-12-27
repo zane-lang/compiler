@@ -271,14 +271,16 @@ class ReachedTest(unittest.TestCase):
 
 
 # A `zane` whose `builds` lists the packages in `lib/`, each of which may
-# import the others, and counts its runs. It fails for an empty package, as
+# import the others, and counts its runs. Each line of `zane.coda` is the root
+# of another project, whose packages it lists too. It fails for an empty package, as
 # `zane` does.
 FAKE_ZANE = """#!{python}
 import json, pathlib, sys
 root = pathlib.Path.cwd()
 with open(root / "runs", "a") as runs:
     runs.write("run\\n")
-libs = sorted(p for p in (root / "lib").iterdir() if p.is_dir())
+roots = [root, *map(pathlib.Path, (root / "zane.coda").read_text().splitlines())]
+libs = sorted(p for r in roots for p in (r / "lib").iterdir() if p.is_dir())
 if not all(list(p.glob("*.zn")) for p in libs):
     sys.exit("a package has no sources")
 flags = ["--no-root"]
@@ -318,6 +320,8 @@ class ListingTest(unittest.TestCase):
         self.addCleanup(self.client.close)
         self.client.initialize(self.root)
         self.client.open(self.widget)
+        # An answer shows that the server has made its first list.
+        self.assertTrue(self.problems(self.widget))
 
     def write(self, path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -340,7 +344,6 @@ class ListingTest(unittest.TestCase):
         self.assertEqual(self.problems(self.widget), [])
 
     def test_a_package_made_outside_the_editor_is_found_on_a_save(self):
-        self.assertTrue(self.problems(self.widget))
         self.write(self.constants, self.GO)
         self.save(self.widget)
         self.assertEqual(self.problems(self.widget), [])
@@ -348,7 +351,35 @@ class ListingTest(unittest.TestCase):
     def test_a_directory_without_sources_keeps_the_builds(self):
         self.write(self.constants, self.GO)
         self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
         (self.root / "lib" / "empty").mkdir()
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+        self.assertEqual(self.runs(), 3)
+        (self.root / "lib" / "empty").rmdir()
+        self.save(self.widget)
+        self.assertEqual(self.problems(self.widget), [])
+        self.assertEqual(self.runs(), 4)
+
+    def test_opening_a_document_finds_a_new_package(self):
+        self.write(self.constants, self.GO)
+        self.client.open(self.constants)
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_reported_change_on_disk_finds_a_new_package(self):
+        self.write(self.constants, self.GO)
+        change = {"uri": uri(self.constants), "type": 1}
+        self.client.notify("workspace/didChangeWatchedFiles", {"changes": [change]})
+        self.assertEqual(self.problems(self.widget), [])
+
+    def test_a_new_package_of_a_dependency_is_found(self):
+        other = self.root / "other"
+        self.write(other / "zane.coda", "")
+        self.write(other / "lib" / "first" / "first.zn", self.GO.replace("constants", "first"))
+        (self.root / "zane.coda").write_text(str(other))
+        self.save(self.widget)
+        self.assertTrue(self.problems(self.widget))
+        self.write(other / "lib" / "constants" / "constants.zn", self.GO)
         self.save(self.widget)
         self.assertEqual(self.problems(self.widget), [])
 
@@ -362,11 +393,11 @@ class ListingTest(unittest.TestCase):
         self.assertEqual(self.problems(self.constants), [])
 
     def test_only_a_change_lists_the_builds_again(self):
-        self.problems(self.widget)
         self.save(self.widget)
         self.problems(self.widget)
         self.assertEqual(self.runs(), 1)
-        (self.root / "zane.coda").write_text("changed")
+        (self.root / "other" / "lib").mkdir(parents=True)
+        (self.root / "zane.coda").write_text(str(self.root / "other"))
         self.save(self.widget)
         self.problems(self.widget)
         self.assertEqual(self.runs(), 2)

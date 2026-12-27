@@ -50,8 +50,8 @@ the builds itself (lsp-D3).
 editor opens, the server runs `zane builds` in the project's root. It prints
 the builds `zane check` checks, each with the label `zane check` shows and
 the compiler flags it passes. So the server sees a project's packages,
-imports and dependencies exactly as a check does, and it reads no manifest
-itself. An editor without `zane` can name the builds instead, in the
+imports and dependencies exactly as a check does, and it interprets no
+manifest itself. An editor without `zane` can name the builds instead, in the
 `initialize` request:
 
 ```json
@@ -66,7 +66,10 @@ depends on, whose packages may lie in a directory the user edits. The server
 compares these files and directories with its last reading of them when the
 editor opens or saves a document or reports a change on disk, and before a
 rename when the editor does not report such changes. When `zane builds` fails,
-the server keeps the builds it had.
+the server keeps the builds it had, and runs it again after the next such
+change. A new list starts every build of the project afresh, its C code
+included (lsp-D12), and clears the problems of files that no build holds any
+more.
 
 **lsp-D4. A file is checked in the first build that holds it.** A build holds a
 file when one of its `--package` directories is the file's directory. A
