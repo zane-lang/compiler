@@ -58,8 +58,15 @@ itself. An editor without `zane` can name the builds instead, in the
 {"initializationOptions": {"builds": [{"label": "bin/app/", "flags": ["--root", "--package", "app=/p/bin/app"]}]}}
 ```
 
-The server lists a project's builds again when its `zane.coda` or
-`zane-lock.coda` changes on disk.
+The server lists a project's builds again when what `zane builds` read
+changes on disk: the project's `zane.coda` or `zane-lock.coda`, a `c.coda`, or
+the directories in `lib/`, `bin/` and `test/`. So a new package can be
+imported once its first source file is saved. The same holds for the projects it
+depends on, whose packages may lie in a directory the user edits. The server
+compares these files and directories with its last reading of them when the
+editor opens or saves a document or reports a change on disk, and before a
+rename when the editor does not report such changes. When `zane builds` fails,
+the server keeps the builds it had.
 
 **lsp-D4. A file is checked in the first build that holds it.** A build holds a
 file when one of its `--package` directories is the file's directory. A
@@ -285,5 +292,5 @@ after each edit, so the server leaves out work whose result it already has:
 `tests/lsp/lsp_test.py` starts `zanec --lsp` and drives it with the client in
 `tests/lsp/client.py`, against the project in `tests/lsp/fixtures/project/`:
 a library package and a program that imports it. The tests give the builds in
-the `initialize` request (lsp-D3), so they need no `zane`. `just test-compiler`
-runs them.
+the `initialize` request (lsp-D3), or list them with a stand-in for `zane`, so
+they need no `zane`. `just test-compiler` runs them.
