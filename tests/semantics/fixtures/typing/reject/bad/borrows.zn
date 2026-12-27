@@ -235,3 +235,18 @@ Unit coffers() {
 	m Int = weighBale(other[Int(1)], Bale(other));
 	return Unit();
 }
+
+/// A verb with a block, and `run`, read a large field in its place, so a
+/// block may not write the field it is given a part of.
+type Cubby = struct { slots @primitives$Array[Int, 600]; used Int; }
+Unit each(slots @primitives$Array[Int, 600], body @concepts$Block[Int]) {
+	@controlflow$run(slots[Int(1)], body);
+	return Unit();
+}
+
+Unit restock(this Cubby) mut {
+	each(this.slots, { (slot); this.used = slot; });
+	each(this.slots, { (slot); this.slots[Int(2)] = slot; });
+	@controlflow$run(this.slots, { (slots); this.slots[Int(1)] = slots[Int(2)]; });
+	return Unit();
+}

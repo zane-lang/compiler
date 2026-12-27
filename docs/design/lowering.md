@@ -298,7 +298,8 @@ local of its own that holds 1 on the first pass and one more on each later
 one, and the binder reads it in place; a block without a binder gives the
 loop no `pass`. `@controlflow$run` runs its block once, binding the
 binder to the value as a value argument binds a parameter of the block's
-type (`Lower_calls.bind_value`): an owner is borrowed in place and an `&`
+type (`Lower_calls.bind_value`): an owner is borrowed in place, a large value
+is read where the caller keeps it, and an `&`
 value is held as itself. A block without a binder still evaluates the value
 once.
 
@@ -393,7 +394,14 @@ binding rules hold, with one more: a verb that writes none of its parameters
 reads a local it is given where the caller keeps it, since nothing else in
 the call writes what the call borrows
 ([`memory.md`](https://github.com/zane-lang/spec/blob/ae25c51/spec/memory.md)
-§2.9.1) and nothing its body runs can. A verb qualifies when it declares no
+§2.9.1) and nothing its body runs can. Any other place that holds a value of
+more than 128 bytes (`Lower_calls.largest_copy`), such as the field in
+`in(this.stars, { ... })`, is lent by its address too (`lends_large`), as a
+call lends it (low-L6), in every verb expanded here, one that takes a block
+included. A smaller value is copied into a slot of its own, whose members
+LLVM can keep in registers while the body writes elsewhere. A place that a
+spawned call may write back is also copied, as a snapshot (§9). A verb
+qualifies when it declares no
 abort and nothing it would write out spawns or holds a lambda, whose
 function is named after the verb it is written in. Its size counts what it
 writes out with it: each expression verb it calls, and the whole body of a

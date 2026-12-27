@@ -375,6 +375,11 @@ then run it again, read the golden diff and promote that.
   runtime code at seventeen levels of empty prints, which pass the output
   cap, and stops at the cap at forty levels, behind a condition that is
   false when the program runs, rather than make 2^40 outputs.
+- `lentArrays` is arrays of 600 elements given to verbs written out where they
+  are called (docs/design/lowering.md low-L11): a loop over a field that writes
+  the field beside it or returns early, a loop over a member of a list's
+  element, a block's binder copied and changed, and a pair assigned from its
+  own halves swapped. Each check prints `yes` when it holds.
 - `stringArrays` is arrays of strings described by one position each
   (docs/design/lowering.md §9, "Each type's walks"): an `ArrayRef` of
   100,000 strings filled, moved and dropped twenty times over, one of 50,000
