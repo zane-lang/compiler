@@ -50,8 +50,9 @@ type verb = {
 (* What a TST local stands for where lowering reads it. A verb that is
    expanded (low-L11) binds its parameters to these: a slot of the function it is
    expanded into, a literal its concept parameter was given, or the code of a
-   block argument. A `mut` subject is a [Pointer]: a slot holding the address
-   of the caller's place (low-L6). A local bound to a spawned call's result is a
+   block argument. A `mut` subject, a borrowed owner and a large value read
+   where the caller keeps it (Lower_calls.lends_large) are each a [Pointer]: a
+   slot holding the address of the caller's place (low-L6). A local bound to a spawned call's result is a
    [Future]: the code that waits for the call and settles how it ended, and
    the address of its result, which is absent when the result is `Unit`. *)
 type binding =

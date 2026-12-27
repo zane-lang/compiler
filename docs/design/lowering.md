@@ -340,8 +340,10 @@ such as `values @concepts$Array[@concepts$Int, n]`, is passed on the same
 way (`Build.stored_elements`): its elements have no storage until a call
 converts them to a fixed element type. In an
 expanded body the subject names the caller's own place, so a `mut` method
-such as `to` advances the caller's counter; every other argument is stored in
-a new slot first, in the order it was written. A `return` in the body itself
+such as `to` advances the caller's counter. Every other argument is evaluated
+before the body, in the order it was written: a large one that names a place
+is lent by that place's address (`lends_large`, below), and any other is
+stored in a new slot. A `return` in the body itself
 stores the call's result and leaves the expansion.
 
 `Capture.classify` decides once how each argument reaches a concept-typed
@@ -495,8 +497,9 @@ have checked for `f(x._value)`:
   so nothing outside the caller's own slot can reach them. A conversion of a conversion is taken
   apart the same way, the inner conversion's path becoming the outer's root.
 
-A verb written out where it is called is left as it is: its argument
-binds a slot of its own, whose body the rules above do not cover.
+A verb written out where it is called is left as it is: the conversion's
+result is a fresh value there, which binds a slot of its own, and the rules
+above do not cover the verb's body.
 
 **low-L12. A verb has up to three outcomes, and a call checks for them.** A
 function returns a small outcome tag when it can end other than by finishing:

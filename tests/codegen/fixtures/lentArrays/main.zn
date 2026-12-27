@@ -56,6 +56,21 @@ Unit add(this Sky) mut {
 	return Unit();
 }
 
+/// A row the program keeps in a constant.
+ones Row = @primitives$Array.fill(600, Int(i Int) => Int(1));
+
+/// Writes its subject for each element of a row it is lent.
+Unit gather(this Int, values Row, body @concepts$Block[Int]) mut {
+	in(values, {
+		(value);
+		this = @operators$add(this, value);
+		@controlflow$run(value, body);
+	});
+	return Unit();
+}
+
+type Held = variant { row Row; none Unit; }
+
 /// Leaves from inside the loop over a field.
 Int past(this Sky, least Int) {
 	in(this.stars, {
@@ -95,5 +110,29 @@ Unit main(out Out) {
 	sky.pair = swap(sky.pair);
 	out!check(@operators$equal(sky.pair.left[Int(600)], Int(2)));
 	out!check(@operators$equal(sky.pair.right[Int(600)], Int(600)));
+
+	seen Int(0);
+	total = Int(0);
+	total!gather(sky.pair.right, {
+		(value);
+		seen = value;
+	});
+	out!check(@operators$equal(total, Int(180300)));
+	out!check(@operators$equal(seen, Int(600)));
+
+	total = Int(0);
+	in(ones, { (value); total = @operators$add(total, value); });
+	out!check(@operators$equal(total, Int(600)));
+
+	holder Held = Held.row(counted);
+	found Int = match (holder) {
+		row row {
+			sum Int(0);
+			in(row, { (value); sum = @operators$add(sum, value); });
+			return sum;
+		}
+		none none => Int(0);
+	}
+	out!check(@operators$equal(found, Int(180300)));
 	return Unit();
 }

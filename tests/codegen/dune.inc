@@ -6511,6 +6511,140 @@
   (diff golden/lentArrays.out lentArrays.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/lentWriteBack))
+ (action
+  (with-stdout-to
+   lentWriteBack.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/lentWriteBack))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.cgt lentWriteBack.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/lentWriteBack))
+ (targets lentWriteBack.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentWriteBack.exe --package fixtures/lentWriteBack)))
+
+(rule
+ (deps (source_tree fixtures/lentWriteBack))
+ (targets lentWriteBack.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentWriteBack.optimized.exe --optimize --package fixtures/lentWriteBack)))
+
+(rule
+ (deps (source_tree fixtures/lentWriteBack))
+ (targets lentWriteBack.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentWriteBack.tiered.exe --tiered --package fixtures/lentWriteBack)))
+
+(rule
+ (deps (source_tree fixtures/lentWriteBack))
+ (targets lentWriteBack.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up lentWriteBack.tier1 --package fixtures/lentWriteBack)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentWriteBack.checked.out.actual
+    (run ./lentWriteBack.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentWriteBack.unchecked.out.actual
+    (run ./lentWriteBack.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentWriteBack.optimized.checked.out.actual
+    (run ./lentWriteBack.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentWriteBack.optimized.unchecked.out.actual
+    (run ./lentWriteBack.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.optimized.unchecked.out.actual)))
+
+(rule
+ (deps lentWriteBack.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lentWriteBack.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentWriteBack.tiered.checked.out.actual
+    (run ./lentWriteBack.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.tiered.checked.out.actual)))
+
+(rule
+ (deps lentWriteBack.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lentWriteBack.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentWriteBack.tiered.unchecked.out.actual
+    (run ./lentWriteBack.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentWriteBack.out lentWriteBack.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/lightReferences))
  (targets lightReferences.exe)
  (action

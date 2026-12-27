@@ -22,7 +22,9 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── globals[0]: zane.value.@instance$console : i64
-    ├── globals[1]: zane_self : i64, imported
+    ├── globals[1]: lentArrays$ones.value : [600 x i64]
+    ├── globals[2]: lentArrays$ones.state : i64
+    ├── globals[3]: zane_self : i64, imported
     ├── callbacks[0] > callback:
     │   ├── symbol: lentArrays$main()$lambda1
     │   ├── entry: lentArrays$entry lentArrays$main()$lambda1
@@ -33,11 +35,20 @@
     │   ├── entry: lentArrays$entry lentArrays$main()$lambda3
     │   ├── takes[0]: i64
     │   └── gives: i64
+    ├── callbacks[2] > callback:
+    │   ├── symbol: lentArrays$ones$lambda1
+    │   ├── entry: lentArrays$entry lentArrays$ones$lambda1
+    │   ├── takes[0]: i64
+    │   └── gives: i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
     │   ├── ret: void
-    │   └── body[0] > eval > call:
+    │   ├── body[0] > eval > call:
+    │   │   ├── type: ptr
+    │   │   ├── fn: lentArrays$ones
+    │   │   └── args:
+    │   └── body[1] > eval > call:
     │       ├── type: void
     │       ├── fn: lentArrays$main()
     │       └── args:
@@ -437,7 +448,195 @@
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 600 : i64
-    │       └── body[23] > return: unit : void
+    │       ├── body[23] > let:
+    │       │   ├── local: #46
+    │       │   └── value: 0 : i64
+    │       ├── body[24] > assign:
+    │       │   ├── place: #27
+    │       │   └── value: 0 : i64
+    │       ├── body[25] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @48
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #47
+    │       │   │   └── value > offset:
+    │       │   │       ├── within: {[600 x i64], [600 x i64]}
+    │       │   │       ├── path: 1
+    │       │   │       └── base > offset:
+    │       │   │           ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
+    │       │   │           ├── path: 1
+    │       │   │           └── base: address of #26 : ptr
+    │       │   ├── body[1] > eval > expand:
+    │       │   │   ├── type: void
+    │       │   │   ├── label: @49
+    │       │   │   ├── body[0] > repeat:
+    │       │   │   │   ├── count: 600 : i64
+    │       │   │   │   ├── pass: #51
+    │       │   │   │   ├── body[0] > let:
+    │       │   │   │   │   ├── local: #52
+    │       │   │   │   │   └── value > deref:
+    │       │   │   │   │       ├── type: i64
+    │       │   │   │   │       └── ptr > runtime:
+    │       │   │   │   │           ├── type: ptr
+    │       │   │   │   │           ├── fn: zane_array_at
+    │       │   │   │   │           ├── args[0]: local #47 : ptr
+    │       │   │   │   │           ├── args[1]: local #51 : i64
+    │       │   │   │   │           ├── args[2]: 600 : i64
+    │       │   │   │   │           └── args[3]: 8 : i64
+    │       │   │   │   ├── body[1] > assign:
+    │       │   │   │   │   ├── place: #27
+    │       │   │   │   │   └── value > binary:
+    │       │   │   │   │       ├── type: i64
+    │       │   │   │   │       ├── op: +
+    │       │   │   │   │       ├── left: local #27 : i64
+    │       │   │   │   │       └── right: local #52 : i64
+    │       │   │   │   └── body[2] > assign:
+    │       │   │   │       ├── place: #46
+    │       │   │   │       └── value: local #52 : i64
+    │       │   │   ├── body[1] > eval: unit : void
+    │       │   │   └── body[2]: leave @49
+    │       │   ├── body[2] > eval: unit : void
+    │       │   └── body[3]: leave @48
+    │       ├── body[26] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #27 : i64
+    │       │       └── right: 180300 : i64
+    │       ├── body[27] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #46 : i64
+    │       │       └── right: 600 : i64
+    │       ├── body[28] > assign:
+    │       │   ├── place: #27
+    │       │   └── value: 0 : i64
+    │       ├── body[29] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @56
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #55
+    │       │   │   └── value > call:
+    │       │   │       ├── type: ptr
+    │       │   │       ├── fn: lentArrays$ones
+    │       │   │       └── args:
+    │       │   ├── body[1] > repeat:
+    │       │   │   ├── count: 600 : i64
+    │       │   │   ├── pass: #58
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #59
+    │       │   │   │   └── value > deref:
+    │       │   │   │       ├── type: i64
+    │       │   │   │       └── ptr > runtime:
+    │       │   │   │           ├── type: ptr
+    │       │   │   │           ├── fn: zane_array_at
+    │       │   │   │           ├── args[0]: local #55 : ptr
+    │       │   │   │           ├── args[1]: local #58 : i64
+    │       │   │   │           ├── args[2]: 600 : i64
+    │       │   │   │           └── args[3]: 8 : i64
+    │       │   │   └── body[1] > assign:
+    │       │   │       ├── place: #27
+    │       │   │       └── value > binary:
+    │       │   │           ├── type: i64
+    │       │   │           ├── op: +
+    │       │   │           ├── left: local #27 : i64
+    │       │   │           └── right: local #59 : i64
+    │       │   ├── body[2] > eval: unit : void
+    │       │   └── body[3]: leave @56
+    │       ├── body[30] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #27 : i64
+    │       │       └── right: 600 : i64
+    │       ├── body[31] > let:
+    │       │   ├── local: #61
+    │       │   └── value > case:
+    │       │       ├── type: packed <[600 x i64] | void>
+    │       │       ├── index: 0
+    │       │       └── payload: local #11 : [600 x i64]
+    │       ├── body[32] > let:
+    │       │   ├── local: #73
+    │       │   └── value > expand:
+    │       │       ├── type: i64
+    │       │       ├── label: @62
+    │       │       ├── result: #63
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #64
+    │       │       │   └── value: address of #61 : ptr
+    │       │       └── body[1] > switch:
+    │       │           ├── value > deref:
+    │       │           │   ├── type: packed <[600 x i64] | void>
+    │       │           │   └── ptr: local #64 : ptr
+    │       │           ├── cases[0] > case 0[0] > let:
+    │       │           │   ├── local: #65
+    │       │           │   └── value > offset:
+    │       │           │       ├── within: packed <[600 x i64] | void>
+    │       │           │       ├── path: 0
+    │       │           │       └── base: local #64 : ptr
+    │       │           ├── cases[0] > case 0[1] > let:
+    │       │           │   ├── local: #66
+    │       │           │   └── value: 0 : i64
+    │       │           ├── cases[0] > case 0[2] > eval > expand:
+    │       │           │   ├── type: void
+    │       │           │   ├── label: @67
+    │       │           │   ├── body[0] > repeat:
+    │       │           │   │   ├── count: 600 : i64
+    │       │           │   │   ├── pass: #69
+    │       │           │   │   ├── body[0] > let:
+    │       │           │   │   │   ├── local: #70
+    │       │           │   │   │   └── value > deref:
+    │       │           │   │   │       ├── type: i64
+    │       │           │   │   │       └── ptr > runtime:
+    │       │           │   │   │           ├── type: ptr
+    │       │           │   │   │           ├── fn: zane_array_at
+    │       │           │   │   │           ├── args[0]: local #65 : ptr
+    │       │           │   │   │           ├── args[1]: local #69 : i64
+    │       │           │   │   │           ├── args[2]: 600 : i64
+    │       │           │   │   │           └── args[3]: 8 : i64
+    │       │           │   │   └── body[1] > assign:
+    │       │           │   │       ├── place: #66
+    │       │           │   │       └── value > binary:
+    │       │           │   │           ├── type: i64
+    │       │           │   │           ├── op: +
+    │       │           │   │           ├── left: local #66 : i64
+    │       │           │   │           └── right: local #70 : i64
+    │       │           │   ├── body[1] > eval: unit : void
+    │       │           │   └── body[2]: leave @67
+    │       │           ├── cases[0] > case 0[3] > assign:
+    │       │           │   ├── place: #63
+    │       │           │   └── value: local #66 : i64
+    │       │           ├── cases[0] > case 0[4]: leave @62
+    │       │           ├── cases[1] > case 1[0] > let:
+    │       │           │   ├── local: #72
+    │       │           │   └── value > offset:
+    │       │           │       ├── within: packed <[600 x i64] | void>
+    │       │           │       ├── path: 1
+    │       │           │       └── base: local #64 : ptr
+    │       │           ├── cases[1] > case 1[1] > assign:
+    │       │           │   ├── place: #63
+    │       │           │   └── value: 0 : i64
+    │       │           └── cases[1] > case 1[2]: leave @62
+    │       ├── body[33] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #73 : i64
+    │       │       └── right: 180300 : i64
+    │       └── body[34] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: lentArrays$main()$lambda1
     │   ├── params[0]: local #1 : i64
@@ -561,6 +760,69 @@
     │   │   └── body[3]: leave @4
     │   └── body[1] > return: 0 : i64
     ├── funcs[7] > func:
+    │   ├── symbol: lentArrays$ones
+    │   ├── params:
+    │   ├── ret: ptr
+    │   ├── body[0] > if:
+    │   │   ├── cond > binary:
+    │   │   │   ├── type: i1
+    │   │   │   ├── op: ==
+    │   │   │   ├── left > runtime:
+    │   │   │   │   ├── type: i64
+    │   │   │   │   ├── fn: zane_constant_begin
+    │   │   │   │   └── args[0]: global lentArrays$ones.state
+    │   │   │   └── right: 1 : i64
+    │   │   └── body[0] > scope:
+    │   │       ├── id: %6
+    │   │       ├── body[0] > store:
+    │   │       │   ├── address: global lentArrays$ones.value
+    │   │       │   └── value > expand:
+    │   │       │       ├── type: [600 x i64]
+    │   │       │       ├── label: @4
+    │   │       │       ├── result: #5
+    │   │       │       ├── body[0] > reserve:
+    │   │       │       │   ├── local: #1
+    │   │       │       │   ├── scope: %6
+    │   │       │       │   ├── type: [600 x i64]
+    │   │       │       │   └── layout: %primitives$Array[%primitives$I64, 600]
+    │   │       │       ├── body[1] > repeat:
+    │   │       │       │   ├── count: 600 : i64
+    │   │       │       │   ├── pass: #2
+    │   │       │       │   ├── body[0] > let:
+    │   │       │       │   │   ├── local: #3
+    │   │       │       │   │   └── value > call value:
+    │   │       │       │   │       ├── type: i64
+    │   │       │       │   │       ├── fn: function lentArrays$ones$lambda1
+    │   │       │       │   │       └── args[0]: local #2 : i64
+    │   │       │       │   └── body[1] > place:
+    │   │       │       │       ├── address > runtime:
+    │   │       │       │       │   ├── type: ptr
+    │   │       │       │       │   ├── fn: zane_array_at
+    │   │       │       │       │   ├── args[0]: address of #1 : ptr
+    │   │       │       │       │   ├── args[1]: local #2 : i64
+    │   │       │       │       │   ├── args[2]: 600 : i64
+    │   │       │       │       │   └── args[3]: 8 : i64
+    │   │       │       │       ├── value: local #3 : i64
+    │   │       │       │       └── layout: %primitives$I64
+    │   │       │       └── body[2] > assign:
+    │   │       │           ├── place: #5
+    │   │       │           └── value > take:
+    │   │       │               ├── type: [600 x i64]
+    │   │       │               ├── address: address of #1 : ptr
+    │   │       │               └── layout: %primitives$Array[%primitives$I64, 600]
+    │   │       └── body[1] > eval > runtime:
+    │   │           ├── type: void
+    │   │           ├── fn: zane_constant_end
+    │   │           ├── args[0]: global lentArrays$ones.state
+    │   │           ├── args[1]: global lentArrays$ones.value
+    │   │           └── args[2]: layout %primitives$Array[%primitives$I64, 600]
+    │   └── body[1] > return: global lentArrays$ones.value
+    ├── funcs[8] > func:
+    │   ├── symbol: lentArrays$ones$lambda1
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return: 1 : i64
+    ├── funcs[9] > func:
     │   ├── symbol: lentArrays$main()$lambda1.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
@@ -600,8 +862,48 @@
     │           ├── type: void
     │           ├── fn: zane_callback_detach
     │           └── args:
-    └── funcs[8] > func:
-        ├── symbol: lentArrays$main()$lambda3.adapter
+    ├── funcs[10] > func:
+    │   ├── symbol: lentArrays$main()$lambda3.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > store:
+    │   │   ├── address: local #1 : ptr
+    │   │   └── value > call:
+    │   │       ├── type: i64
+    │   │       ├── fn: lentArrays$main()$lambda3
+    │   │       └── args[0] > deref:
+    │   │           ├── type: i64
+    │   │           └── ptr > deref:
+    │   │               ├── type: ptr
+    │   │               └── ptr > offset:
+    │   │                   ├── within: {ptr}
+    │   │                   ├── path: 0
+    │   │                   └── base: local #0 : ptr
+    │   └── body[3] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    └── funcs[11] > func:
+        ├── symbol: lentArrays$ones$lambda1.adapter
         ├── linkage: shared
         ├── params[0]: local #0 : ptr
         ├── params[1]: local #1 : ptr
@@ -625,7 +927,7 @@
         │   ├── address: local #1 : ptr
         │   └── value > call:
         │       ├── type: i64
-        │       ├── fn: lentArrays$main()$lambda3
+        │       ├── fn: lentArrays$ones$lambda1
         │       └── args[0] > deref:
         │           ├── type: i64
         │           └── ptr > deref:
