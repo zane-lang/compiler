@@ -31,12 +31,15 @@
     │   ├── type: %primitives$ListRef[heldArguments$Planet]
     │   └── positions[0]: list @0 of heldArguments$Planet (4808 bytes apart)
     ├── layouts[10] > layout:
-    │   ├── type: %primitives$I64
+    │   ├── type: heldArguments$Port
     │   └── positions:
     ├── layouts[11] > layout:
+    │   ├── type: %primitives$I64
+    │   └── positions:
+    ├── layouts[12] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[12] > layout:
+    ├── layouts[13] > layout:
     │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── globals[0]: zane.value.@instance$console : i64
@@ -1177,79 +1180,324 @@
     │       │       ├── op: ==
     │       │       ├── left: local #33 : i64
     │       │       └── right: 12 : i64
-    │       ├── body[58] > let:
-    │       │   ├── local: #121
+    │       ├── body[58] > hold:
+    │       │   ├── local: #124
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {i64}
+    │       │   │   ├── label: @122
+    │       │   │   ├── result: #123
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #121
+    │       │   │   │   └── value: 4 : i64
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #123
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @122
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {i64}
+    │       │   │   │       │   └── members[0] > member 0: local #121 : i64
+    │       │   │   │       └── layout: heldArguments$Port
+    │       │   │   └── body[2]: leave @122
+    │       │   └── layout: heldArguments$Port
+    │       ├── body[59] > let:
+    │       │   ├── local: #125
+    │       │   └── value: address of #124 : ptr
+    │       ├── body[60] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @129
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #126
+    │       │   │   └── value: 1 : i64
+    │       │   ├── body[1] > let:
+    │       │   │   ├── local: #127
+    │       │   │   └── value: address of #124 : ptr
+    │       │   ├── body[2] > let:
+    │       │   │   ├── local: #128
+    │       │   │   └── value: address of #124 : ptr
+    │       │   └── body[3] > eval > call:
+    │       │       ├── type: void
+    │       │       ├── fn: heldArguments$dock(this heldArguments$Star, &heldArguments$Port, heldArguments$Port)
+    │       │       ├── args[0] > runtime:
+    │       │       │   ├── type: ptr
+    │       │       │   ├── fn: zane_list_at
+    │       │       │   ├── args[0]: address of #11 : ptr
+    │       │       │   ├── args[1]: local #126 : i64
+    │       │       │   └── args[2]: 4808 : i64
+    │       │       ├── args[1]: local #127 : ptr
+    │       │       └── args[2]: local #128 : ptr
+    │       ├── body[61] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 0
+    │       │       │   └── value > deref:
+    │       │       │       ├── type: {i64, [600 x i64]}
+    │       │       │       └── ptr > runtime:
+    │       │       │           ├── type: ptr
+    │       │       │           ├── fn: zane_list_at
+    │       │       │           ├── args[0]: address of #11 : ptr
+    │       │       │           ├── args[1]: 1 : i64
+    │       │       │           └── args[2]: 4808 : i64
+    │       │       └── right: 44 : i64
+    │       ├── body[62] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @133
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #130
+    │       │   │   └── value: 1 : i64
+    │       │   ├── body[1] > let:
+    │       │   │   ├── local: #131
+    │       │   │   └── value: local #125 : ptr
+    │       │   ├── body[2] > let:
+    │       │   │   ├── local: #132
+    │       │   │   └── value: local #125 : ptr
+    │       │   └── body[3] > eval > call:
+    │       │       ├── type: void
+    │       │       ├── fn: heldArguments$dock(this heldArguments$Star, &heldArguments$Port, heldArguments$Port)
+    │       │       ├── args[0] > runtime:
+    │       │       │   ├── type: ptr
+    │       │       │   ├── fn: zane_list_at
+    │       │       │   ├── args[0]: address of #11 : ptr
+    │       │       │   ├── args[1]: local #130 : i64
+    │       │       │   └── args[2]: 4808 : i64
+    │       │       ├── args[1]: local #131 : ptr
+    │       │       └── args[2]: local #132 : ptr
+    │       ├── body[63] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 0
+    │       │       │   └── value > deref:
+    │       │       │       ├── type: {i64, [600 x i64]}
+    │       │       │       └── ptr > runtime:
+    │       │       │           ├── type: ptr
+    │       │       │           ├── fn: zane_list_at
+    │       │       │           ├── args[0]: address of #11 : ptr
+    │       │       │           ├── args[1]: 1 : i64
+    │       │       │           └── args[2]: 4808 : i64
+    │       │       └── right: 44 : i64
+    │       ├── body[64] > assign:
+    │       │   ├── place: #33
+    │       │   └── value: 0 : i64
+    │       ├── body[65] > let:
+    │       │   ├── local: #140
+    │       │   └── value > expand:
+    │       │       ├── type: {i64, [600 x i64]}
+    │       │       ├── label: @138
+    │       │       ├── result: #139
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #134
+    │       │       │   └── value > runtime:
+    │       │       │       ├── type: ptr
+    │       │       │       ├── fn: zane_list_at
+    │       │       │       ├── args[0] > offset:
+    │       │       │       │   ├── within: {[600 x i64], handle16, i64}
+    │       │       │       │   ├── path: 1
+    │       │       │       │   └── base: address of #10 : ptr
+    │       │       │       ├── args[1] > call:
+    │       │       │       │   ├── type: i64
+    │       │       │       │   ├── fn: heldArguments$step(this %primitives$I64, %primitives$I64)
+    │       │       │       │   ├── args[0]: address of #33 : ptr
+    │       │       │       │   └── args[1]: 2 : i64
+    │       │       │       └── args[2]: 4800 : i64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #135
+    │       │       │   └── value > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: heldArguments$step(this %primitives$I64, %primitives$I64)
+    │       │       │       ├── args[0]: address of #33 : ptr
+    │       │       │       └── args[1]: 3 : i64
+    │       │       └── body[2] > assign:
+    │       │           ├── place: #139
+    │       │           └── value > record:
+    │       │               ├── type: {i64, [600 x i64]}
+    │       │               ├── members[0] > member 0: local #135 : i64
+    │       │               └── members[1] > member 1 > deref:
+    │       │                   ├── type: [600 x i64]
+    │       │                   └── ptr: local #134 : ptr
+    │       ├── body[66] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #33 : i64
+    │       │       └── right: 23 : i64
+    │       ├── body[67] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > binary:
+    │       │       │   ├── type: i64
+    │       │       │   ├── op: +
+    │       │       │   ├── left > member:
+    │       │       │   │   ├── type: i64
+    │       │       │   │   ├── index: 0
+    │       │       │   │   └── value: local #140 : {i64, [600 x i64]}
+    │       │       │   └── right > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: heldArguments$sum(%primitives$Array[%primitives$I64, 600])
+    │       │       │       └── args[0] > member:
+    │       │       │           ├── type: [600 x i64]
+    │       │       │           ├── index: 1
+    │       │       │           └── value: local #140 : {i64, [600 x i64]}
+    │       │       └── right: 1803 : i64
+    │       ├── body[68] > assign:
+    │       │   ├── place: #33
+    │       │   └── value: 0 : i64
+    │       ├── body[69] > hold:
+    │       │   ├── local: #145
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {{i64, [600 x i64]}}
+    │       │   │   ├── label: @143
+    │       │   │   ├── result: #144
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #141
+    │       │   │   │   └── value > runtime:
+    │       │   │   │       ├── type: ptr
+    │       │   │   │       ├── fn: zane_list_at
+    │       │   │   │       ├── args[0] > offset:
+    │       │   │   │       │   ├── within: {[600 x i64], handle16, i64}
+    │       │   │   │       │   ├── path: 1
+    │       │   │   │       │   └── base: address of #10 : ptr
+    │       │   │   │       ├── args[1] > call:
+    │       │   │   │       │   ├── type: i64
+    │       │   │   │       │   ├── fn: heldArguments$step(this %primitives$I64, %primitives$I64)
+    │       │   │   │       │   ├── args[0]: address of #33 : ptr
+    │       │   │   │       │   └── args[1]: 2 : i64
+    │       │   │   │       └── args[2]: 4800 : i64
+    │       │   │   ├── body[1] > let:
+    │       │   │   │   ├── local: #142
+    │       │   │   │   └── value > call:
+    │       │   │   │       ├── type: i64
+    │       │   │   │       ├── fn: heldArguments$step(this %primitives$I64, %primitives$I64)
+    │       │   │   │       ├── args[0]: address of #33 : ptr
+    │       │   │   │       └── args[1]: 4 : i64
+    │       │   │   └── body[2] > assign:
+    │       │   │       ├── place: #144
+    │       │   │       └── value > call:
+    │       │   │           ├── type: {{i64, [600 x i64]}}
+    │       │   │           ├── fn: heldArguments$Planet{base %primitives$I64; sky %primitives$Array[%primitives$I64, 600]}
+    │       │   │           ├── args[0]: local #142 : i64
+    │       │   │           └── args[1] > deref:
+    │       │   │               ├── type: [600 x i64]
+    │       │   │               └── ptr: local #141 : ptr
+    │       │   └── layout: heldArguments$Planet
+    │       ├── body[70] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #33 : i64
+    │       │       └── right: 24 : i64
+    │       ├── body[71] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > deref:
+    │       │       │   ├── type: i64
+    │       │       │   └── ptr > offset:
+    │       │       │       ├── within: {i64, [600 x i64]}
+    │       │       │       ├── path: 0
+    │       │       │       └── base > offset:
+    │       │       │           ├── within: {{i64, [600 x i64]}}
+    │       │       │           ├── path: 0
+    │       │       │           └── base: address of #145 : ptr
+    │       │       └── right: 1804 : i64
+    │       ├── body[72] > let:
+    │       │   ├── local: #146
     │       │   └── value > offset:
     │       │       ├── within: {[600 x i64], handle16, i64}
     │       │       ├── path: 0
     │       │       └── base: address of #10 : ptr
-    │       ├── body[59] > let:
-    │       │   ├── local: #122
+    │       ├── body[73] > let:
+    │       │   ├── local: #147
     │       │   └── value: 1 : i64
-    │       ├── body[60] > let:
-    │       │   ├── local: #126
+    │       ├── body[74] > let:
+    │       │   ├── local: #151
     │       │   └── value: 4 : i64
-    │       ├── body[61] > let:
-    │       │   ├── local: #127
+    │       ├── body[75] > let:
+    │       │   ├── local: #152
     │       │   └── value: 1 : i64
-    │       ├── body[62] > let:
-    │       │   ├── local: #131
+    │       ├── body[76] > let:
+    │       │   ├── local: #156
     │       │   └── value: 8 : i64
-    │       ├── body[63] > let:
-    │       │   ├── local: #132
+    │       ├── body[77] > let:
+    │       │   ├── local: #157
     │       │   └── value: true : i1
-    │       ├── body[64] > let:
-    │       │   ├── local: #133
+    │       ├── body[78] > let:
+    │       │   ├── local: #158
     │       │   └── value: 0 : i64
-    │       ├── body[65] > let:
-    │       │   ├── local: #134
+    │       ├── body[79] > let:
+    │       │   ├── local: #159
     │       │   └── value: true : i1
-    │       ├── body[66] > let:
-    │       │   ├── local: #135
+    │       ├── body[80] > let:
+    │       │   ├── local: #160
     │       │   └── value: 1 : i64
-    │       ├── body[67] > if:
+    │       ├── body[81] > if:
     │       │   ├── cond > binary:
     │       │   │   ├── type: i1
     │       │   │   ├── op: *
-    │       │   │   ├── left: local #134 : i1
-    │       │   │   └── right: local #132 : i1
+    │       │   │   ├── left: local #159 : i1
+    │       │   │   └── right: local #157 : i1
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #137
-    │       │   │   └── value: local #122 : i64
+    │       │   │   ├── local: #162
+    │       │   │   └── value: local #147 : i64
     │       │   ├── body[1] > let:
-    │       │   │   ├── local: #138
-    │       │   │   └── value: local #127 : i64
+    │       │   │   ├── local: #163
+    │       │   │   └── value: local #152 : i64
     │       │   └── body[2] > if:
     │       │       ├── cond > binary:
     │       │       │   ├── type: i1
     │       │       │   ├── op: ==
-    │       │       │   ├── left: local #137 : i64
-    │       │       │   └── right: local #138 : i64
+    │       │       │   ├── left: local #162 : i64
+    │       │       │   └── right: local #163 : i64
     │       │       ├── body[0] > assign:
-    │       │       │   ├── place: #133
-    │       │       │   └── value: local #135 : i64
+    │       │       │   ├── place: #158
+    │       │       │   └── value: local #160 : i64
     │       │       └── body[1] > assign:
-    │       │           ├── place: #134
+    │       │           ├── place: #159
     │       │           └── value: false : i1
-    │       ├── body[68] > spawn:
-    │       │   ├── task: #151
+    │       ├── body[82] > spawn:
+    │       │   ├── task: #176
     │       │   ├── scope: %5
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │       │   ├── args[0] > deref:
     │       │   │   ├── type: [600 x i64]
-    │       │   │   └── ptr: local #121 : ptr
-    │       │   ├── args[1]: local #122 : i64
-    │       │   ├── args[2]: local #126 : i64
-    │       │   ├── args[3]: local #127 : i64
-    │       │   ├── args[4]: local #131 : i64
-    │       │   ├── args[5]: local #132 : i1
-    │       │   ├── args[6]: local #133 : i64
-    │       │   ├── args[7]: local #134 : i1
-    │       │   ├── args[8]: local #135 : i64
-    │       │   ├── dest: #152
+    │       │   │   └── ptr: local #146 : ptr
+    │       │   ├── args[1]: local #147 : i64
+    │       │   ├── args[2]: local #151 : i64
+    │       │   ├── args[3]: local #152 : i64
+    │       │   ├── args[4]: local #156 : i64
+    │       │   ├── args[5]: local #157 : i1
+    │       │   ├── args[6]: local #158 : i64
+    │       │   ├── args[7]: local #159 : i1
+    │       │   ├── args[8]: local #160 : i64
+    │       │   ├── dest: #177
     │       │   └── layout: %primitives$I64
-    │       ├── body[69] > eval > call:
+    │       ├── body[83] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: heldArguments$check(this heldArguments$Out, %primitives$Bool)
     │       │   ├── args[0]: address of #4 : ptr
@@ -1258,16 +1506,16 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @153
-    │       │       │   ├── result: #154
-    │       │       │   ├── body[0]: join #151
+    │       │       │   ├── label: @178
+    │       │       │   ├── result: #179
+    │       │       │   ├── body[0]: join #176
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #154
+    │       │       │       ├── place: #179
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #152 : ptr
+    │       │       │           └── ptr: address of #177 : ptr
     │       │       └── right: 608 : i64
-    │       └── body[70] > return: unit : void
+    │       └── body[84] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: heldArguments$filled(%primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -1504,6 +1752,94 @@
     │       ├── left: local #3 : i64
     │       └── right: local #4 : i64
     ├── funcs[11] > func:
+    │   ├── symbol: heldArguments$dock(this heldArguments$Star, &heldArguments$Port, heldArguments$Port)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : ptr
+    │   ├── params[2]: local #3 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > assign:
+    │   │   ├── place: *#1.0
+    │   │   └── value > binary:
+    │   │       ├── type: i64
+    │   │       ├── op: +
+    │   │       ├── left > binary:
+    │   │       │   ├── type: i64
+    │   │       │   ├── op: *
+    │   │       │   ├── left > deref:
+    │   │       │   │   ├── type: i64
+    │   │       │   │   └── ptr > offset:
+    │   │       │   │       ├── within: {i64}
+    │   │       │   │       ├── path: 0
+    │   │       │   │       └── base: local #2 : ptr
+    │   │       │   └── right: 10 : i64
+    │   │       └── right > deref:
+    │   │           ├── type: i64
+    │   │           └── ptr > offset:
+    │   │               ├── within: {i64}
+    │   │               ├── path: 0
+    │   │               └── base: local #3 : ptr
+    │   └── body[1] > return: unit : void
+    ├── funcs[12] > func:
+    │   ├── symbol: heldArguments$sum(%primitives$Array[%primitives$I64, 600])
+    │   ├── params[0]: local #1 : [600 x i64]
+    │   ├── ret: i64
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value: 0 : i64
+    │   ├── body[1] > repeat:
+    │   │   ├── count: 600 : i64
+    │   │   ├── pass: #4
+    │   │   └── body[0] > assign:
+    │   │       ├── place: #2
+    │   │       └── value > binary:
+    │   │           ├── type: i64
+    │   │           ├── op: +
+    │   │           ├── left: local #2 : i64
+    │   │           └── right > deref:
+    │   │               ├── type: i64
+    │   │               └── ptr > runtime:
+    │   │                   ├── type: ptr
+    │   │                   ├── fn: zane_array_at
+    │   │                   ├── args[0]: address of #1 : ptr
+    │   │                   ├── args[1]: local #4 : i64
+    │   │                   ├── args[2]: 600 : i64
+    │   │                   └── args[3]: 8 : i64
+    │   └── body[2] > return: local #2 : i64
+    ├── funcs[13] > func:
+    │   ├── symbol: heldArguments$Planet{base %primitives$I64; sky %primitives$Array[%primitives$I64, 600]}
+    │   ├── params[0]: local #1 : i64
+    │   ├── params[1]: local #2 : [600 x i64]
+    │   ├── ret: {{i64, [600 x i64]}}
+    │   ├── body[0] > let:
+    │   │   ├── local: #3
+    │   │   └── value > call:
+    │   │       ├── type: i64
+    │   │       ├── fn: heldArguments$sum(%primitives$Array[%primitives$I64, 600])
+    │   │       └── args[0]: local #2 : [600 x i64]
+    │   └── body[1] > return > escape:
+    │       ├── exit: function
+    │       ├── value > record:
+    │       │   ├── type: {{i64, [600 x i64]}}
+    │       │   └── members[0] > member 0 > expand:
+    │       │       ├── type: {i64, [600 x i64]}
+    │       │       ├── label: @5
+    │       │       ├── result: #6
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #4
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i64
+    │       │       │       ├── op: +
+    │       │       │       ├── left: local #1 : i64
+    │       │       │       └── right: local #3 : i64
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #6
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {i64, [600 x i64]}
+    │       │       │       ├── members[0] > member 0: local #4 : i64
+    │       │       │       └── members[1] > member 1: local #2 : [600 x i64]
+    │       │       └── body[2]: leave @5
+    │       └── layout: heldArguments$Planet
+    ├── funcs[14] > func:
     │   ├── symbol: zane.expanded.1
     │   ├── params[0]: local #1 : [600 x i64]
     │   ├── params[1]: local #2 : i64
@@ -1584,46 +1920,20 @@
     │                   ├── args[0]: address of #11 : ptr
     │                   ├── args[1]: 1 : i64
     │                   └── args[2]: 8 : i64
-    ├── funcs[12] > func:
+    ├── funcs[15] > func:
     │   ├── symbol: heldArguments$filled(%primitives$I64)$lambda1
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
     │   └── body[0] > return: 0 : i64
-    ├── funcs[13] > func:
-    │   ├── symbol: heldArguments$sum(%primitives$Array[%primitives$I64, 600])
-    │   ├── params[0]: local #1 : [600 x i64]
-    │   ├── ret: i64
-    │   ├── body[0] > let:
-    │   │   ├── local: #2
-    │   │   └── value: 0 : i64
-    │   ├── body[1] > repeat:
-    │   │   ├── count: 600 : i64
-    │   │   ├── pass: #4
-    │   │   └── body[0] > assign:
-    │   │       ├── place: #2
-    │   │       └── value > binary:
-    │   │           ├── type: i64
-    │   │           ├── op: +
-    │   │           ├── left: local #2 : i64
-    │   │           └── right > deref:
-    │   │               ├── type: i64
-    │   │               └── ptr > runtime:
-    │   │                   ├── type: ptr
-    │   │                   ├── fn: zane_array_at
-    │   │                   ├── args[0]: address of #1 : ptr
-    │   │                   ├── args[1]: local #4 : i64
-    │   │                   ├── args[2]: 600 : i64
-    │   │                   └── args[3]: 8 : i64
-    │   └── body[2] > return: local #2 : i64
-    ├── funcs[14] > func:
+    ├── funcs[16] > func:
     │   ├── symbol: zane.spawn.1
-    │   ├── params[0]: local #150 : ptr
+    │   ├── params[0]: local #175 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #150 : ptr
+    │       │   └── base: local #175 : ptr
     │       └── value > call:
     │           ├── type: i64
     │           ├── fn: zane.expanded.1
@@ -1632,56 +1942,56 @@
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 1
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[1] > deref:
     │           │   ├── type: i64
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 2
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[2] > deref:
     │           │   ├── type: i64
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 3
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[3] > deref:
     │           │   ├── type: i64
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 4
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[4] > deref:
     │           │   ├── type: i64
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 5
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[5] > deref:
     │           │   ├── type: i1
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 6
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[6] > deref:
     │           │   ├── type: i64
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 7
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           ├── args[7] > deref:
     │           │   ├── type: i1
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │           │       ├── path: 8
-    │           │       └── base: local #150 : ptr
+    │           │       └── base: local #175 : ptr
     │           └── args[8] > deref:
     │               ├── type: i64
     │               └── ptr > offset:
     │                   ├── within: {i64, [600 x i64], i64, i64, i64, i64, i1, i64, i1, i64}
     │                   ├── path: 9
-    │                   └── base: local #150 : ptr
-    └── funcs[15] > func:
+    │                   └── base: local #175 : ptr
+    └── funcs[17] > func:
         ├── symbol: heldArguments$filled(%primitives$I64)$lambda1.adapter
         ├── linkage: shared
         ├── params[0]: local #0 : ptr

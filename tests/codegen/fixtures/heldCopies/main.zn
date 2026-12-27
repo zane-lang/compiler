@@ -1,10 +1,10 @@
 /// Large values that the compiler still copies when a `!` call on an element
-/// runs its operands before it finds the element, because something may write
-/// the value's place before the call has read it: a field that a spawned call
-/// writes back, which the compiled program reads as a snapshot
-/// (concurrency.md §4.4), and the index of the subject, or of an element store's
-/// destination, which a later argument may write (memory.md §2.12). Each check prints `yes` when it holds
-/// and `no` when it does not.
+/// runs its operands before it finds the element, because another call or
+/// argument may write the value's place before the call has read it. They are
+/// a field that a spawned call writes back, which the compiled program reads
+/// as a snapshot (concurrency.md §4.4), and the index of the subject, or of an
+/// element store's destination, which a later argument may write (memory.md
+/// §2.12). Each check prints `yes` when it holds and `no` when it does not.
 package heldCopies;
 
 alias Int = @primitives$I64;

@@ -1,7 +1,9 @@
 /// Large arguments of calls that run their arguments before they find their
 /// subject: `!` calls on elements, a comparison that runs its operands in the
 /// other order, and a spawned call with a map literal. The compiler holds the
-/// address of each such argument's place, and copies none of them. The
+/// address of each such argument's place, and copies none of them, and it
+/// does the same for a field constructor whose entries the program writes in
+/// another order than the constructor declares its fields. The
 /// arguments still run once, in written order, before the subject is found, and
 /// a value that the callee keeps is a copy of its own. Each check prints `yes`
 /// when it holds and `no` when it does not.
@@ -29,6 +31,10 @@ Unit check(this Out, ok Bool) mut {
 	return Unit();
 }
 
+/// An owner, borrowed and referred to.
+type Port = #struct { n Int; }
+Port(n Int) => init{ n; }
+
 /// 600 cells of `n`.
 Row filled(n Int) {
 	made Row = @primitives$Array.fill(600, Int(i Int) => Int(0));
@@ -43,11 +49,18 @@ Int sum(cells Row) {
 }
 
 type Star = struct { heat Int; seen Row; }
+Star{ heat Int; seen Row; } => init{ heat; seen; }
 Star(heat Int, seen Row) => init{ heat; seen; }
 
 /// Adds the sum of `sky`, and `more`, to the star's heat.
 Unit warm(this Star, sky Row, more Int) mut {
 	this.heat = @operators$add(this.heat, @operators$add(sum(sky), more));
+	return Unit();
+}
+
+/// Reads an owner it refers to, and one it borrows.
+Unit dock(this Star, to &Port, by Port) mut {
+	this.heat = @operators$add(@operators$multiply(to.n, Int(10)), by.n);
 	return Unit();
 }
 
@@ -70,6 +83,11 @@ Unit through(this Star, sky Row, body @concepts$Block[Int]) mut {
 /// An owner, for a list whose elements are owners.
 type Planet = #struct { star Star; }
 Planet(star Star) => init{ star; }
+/// A body of statements, which stays a call.
+Planet{ base Int; sky Row; } {
+	total Int = sum(sky);
+	return init{ star = Star(@operators$add(base, total), sky); }
+}
 Unit warmed(this Planet, sky Row) mut {
 	this.star.heat = sum(sky);
 	return Unit();
@@ -184,6 +202,26 @@ Unit main(out Out) {
 	order = Int(0);
 	out!check(@operators$not(pair[order!step(Int(1))] > pair[order!step(Int(2))]));
 	out!check(@operators$equal(order, Int(12)));
+
+	// An owner and a reference, each given to an `&` parameter and to a
+	// borrow. Every pairing passes the owner's address.
+	port Port(Int(4));
+	other &Port = port;
+	stars[Int(1)]!dock(port, port);
+	out!check(@operators$equal(stars[Int(1)].heat, Int(44)));
+	stars[Int(1)]!dock(other, other);
+	out!check(@operators$equal(stars[Int(1)].heat, Int(44)));
+
+	// Entries written out of the constructor's order run as written.
+	order = Int(0);
+	made Star = Star{ seen = sky.rows[order!step(Int(2))]; heat = order!step(Int(3)); }
+	out!check(@operators$equal(order, Int(23)));
+	out!check(@operators$equal(@operators$add(made.heat, sum(made.seen)), Int(1803)));
+
+	order = Int(0);
+	planet Planet{ sky = sky.rows[order!step(Int(2))]; base = order!step(Int(4)); }
+	out!check(@operators$equal(order, Int(24)));
+	out!check(@operators$equal(planet.star.heat, Int(1804)));
 
 	// A spawned call groups a map literal after the argument written before it.
 	later Int = spawn keyed(sky.now, { Key(Int(1)), Int(4); Key(Int(1)), Int(8); });

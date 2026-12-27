@@ -438,6 +438,14 @@ File "fixtures/typing/reject/bad/borrows.zn", line 250, characters 45-63:
 250 |     @controlflow$run(this.slots, { (slots); this.slots[Int(1)] = slots[Int(2)]; });
     |                                             ^^^^^^^^^^^^^^^^^^
 Error: this writes `this.slots[]`, which overlaps `this.slots`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 263, characters 26-47:
+263 |     cubbies[Int(1)]!load(cubbies[Int(1)].slots, Int(1));
+    |                          ^^^^^^^^^^^^^^^^^^^^^
+Error: `cubbies[].slots` is borrowed by this call, and its `mut` subject `cubbies[]` overlaps it: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 264, characters 38-42:
+264 |     cubbies[Int(1)]!load(mine.slots, mine!spill());
+    |                                      ^^^^
+Error: this writes `mine`, which overlaps `mine.slots`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
 42 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
    |                                           ^^^^^

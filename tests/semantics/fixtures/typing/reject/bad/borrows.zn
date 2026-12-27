@@ -250,3 +250,18 @@ Unit restock(this Cubby) mut {
 	@controlflow$run(this.slots, { (slots); this.slots[Int(1)] = slots[Int(2)]; });
 	return Unit();
 }
+
+/// A `!` call on an element reads a large argument in its place, so the
+/// argument may not be part of the list that holds the subject, and a later
+/// argument may not write the argument's place.
+Unit load(this Cubby, from @primitives$Array[Int, 600], more Int) mut => Unit();
+Int spill(this Cubby) mut => this.used;
+Unit loads(cubby Cubby) {
+	cubbies @primitives$List[Cubby] = @primitives$List(Cubby);
+	cubbies!push(cubby);
+	mine Cubby = cubby;
+	cubbies[Int(1)]!load(cubbies[Int(1)].slots, Int(1));
+	cubbies[Int(1)]!load(mine.slots, mine!spill());
+	cubbies[Int(1)]!load(mine.slots, cubbies[Int(1)]!spill());
+	return Unit();
+}
