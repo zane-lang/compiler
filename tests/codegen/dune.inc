@@ -5475,6 +5475,274 @@
   (diff golden/headers.out headers.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/heldArguments))
+ (action
+  (with-stdout-to
+   heldArguments.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/heldArguments))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.cgt heldArguments.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/heldArguments))
+ (targets heldArguments.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldArguments.exe --package fixtures/heldArguments)))
+
+(rule
+ (deps (source_tree fixtures/heldArguments))
+ (targets heldArguments.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldArguments.optimized.exe --optimize --package fixtures/heldArguments)))
+
+(rule
+ (deps (source_tree fixtures/heldArguments))
+ (targets heldArguments.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldArguments.tiered.exe --tiered --package fixtures/heldArguments)))
+
+(rule
+ (deps (source_tree fixtures/heldArguments))
+ (targets heldArguments.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up heldArguments.tier1 --package fixtures/heldArguments)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldArguments.checked.out.actual
+    (run ./heldArguments.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldArguments.unchecked.out.actual
+    (run ./heldArguments.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldArguments.optimized.checked.out.actual
+    (run ./heldArguments.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldArguments.optimized.unchecked.out.actual
+    (run ./heldArguments.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.optimized.unchecked.out.actual)))
+
+(rule
+ (deps heldArguments.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./heldArguments.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldArguments.tiered.checked.out.actual
+    (run ./heldArguments.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.tiered.checked.out.actual)))
+
+(rule
+ (deps heldArguments.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./heldArguments.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldArguments.tiered.unchecked.out.actual
+    (run ./heldArguments.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldArguments.out heldArguments.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/heldCopies))
+ (action
+  (with-stdout-to
+   heldCopies.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/heldCopies))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.cgt heldCopies.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/heldCopies))
+ (targets heldCopies.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldCopies.exe --package fixtures/heldCopies)))
+
+(rule
+ (deps (source_tree fixtures/heldCopies))
+ (targets heldCopies.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldCopies.optimized.exe --optimize --package fixtures/heldCopies)))
+
+(rule
+ (deps (source_tree fixtures/heldCopies))
+ (targets heldCopies.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build heldCopies.tiered.exe --tiered --package fixtures/heldCopies)))
+
+(rule
+ (deps (source_tree fixtures/heldCopies))
+ (targets heldCopies.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up heldCopies.tier1 --package fixtures/heldCopies)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldCopies.checked.out.actual
+    (run ./heldCopies.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldCopies.unchecked.out.actual
+    (run ./heldCopies.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldCopies.optimized.checked.out.actual
+    (run ./heldCopies.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldCopies.optimized.unchecked.out.actual
+    (run ./heldCopies.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.optimized.unchecked.out.actual)))
+
+(rule
+ (deps heldCopies.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./heldCopies.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    heldCopies.tiered.checked.out.actual
+    (run ./heldCopies.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.tiered.checked.out.actual)))
+
+(rule
+ (deps heldCopies.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./heldCopies.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    heldCopies.tiered.unchecked.out.actual
+    (run ./heldCopies.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldCopies.out heldCopies.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/heldFolds))
  (action
   (with-stdout-to

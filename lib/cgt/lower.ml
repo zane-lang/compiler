@@ -100,43 +100,34 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | Some p -> loaded_ref ~slot:(ref_slot e.T.Expr.ty) { Expr.node = Expr.Deref p; ty = ty st span e.T.Expr.ty }
       | None -> Diagnostic.bug ~span "lowering: a subscript with no address")
   | T.Expr.Op { op; impl = { owner; instance; _ } as impl; left; right; swapped; handler } -> (
-      let t = ty st span e.T.Expr.ty in
-      (* [left] and [right] are in written order, and run in it
-         (operators.md §2.3). When the desugaring swapped them, they are passed
-         the other way round: `a > b` calls `<` with `b` first. *)
-      let operands l r apply =
-        if swapped then in_order st t l r (fun l r -> apply r l)
-        else
-          let l = l () in
-          apply l (r ())
-      in
       match owner with
       | S.Intrinsic _ -> Diagnostic.bug ~span "lowering: an operator no package declared"
       | S.Declared id -> (
           let written = if swapped then [ T.Arg.Value right; T.Arg.Value left ] else [ T.Arg.Value left; T.Arg.Value right ] in
           let passed = passed impl written in
+          (* [left] and [right] are in written order, and run in it
+             (operators.md §2.3). When the desugaring swapped them, they are
+             passed the other way round, as `a > b` calls `<` with `b` first,
+             so the written left operand is held first. *)
+          let ordered v pr call =
+            if swapped then
+              let lets, held = Lower_calls.held_argument walk st ctx span v pr (T.Arg.Value left) in
+              Lower_calls.held_in st lets (call [ T.Arg.Value right; held ])
+            else call [ T.Arg.Value left; T.Arg.Value right ]
+          in
           match Option.map (fun v -> (v, bound span v passed)) (verb_of st id instance) with
-          | Some (v, [ ({ T.Parameter.local = pl; _ }, _); ({ T.Parameter.local = pr; _ }, _) ])
+          | Some (v, [ _; ({ T.Parameter.local = pr; _ }, _) ])
             when not (Lower_calls.writes_out walk st ctx span v passed) ->
-              let for_left, for_right = if swapped then (pr, pl) else (pl, pr) in
-              operands
-                (fun () -> Lower_calls.argument walk st ctx span v for_left left)
-                (fun () -> Lower_calls.argument walk st ctx span v for_right right)
-                (fun l r -> Lower_calls.invoke walk st ctx span v [ l; r ] handler)
-          (* An operator that takes a literal, or whose body is one
-             expression, is expanded where it is called (low-L11). Its operands
-             still run in written order: when the desugaring swapped them,
-             the written left operand is held first. *)
+              ordered v pr (fun args ->
+                  Lower_calls.invoke walk st ctx span v (Lower_calls.arguments walk st ctx span v args) handler)
           (* A type operand picks the instance and passes nothing
              (operators.md §2.8), so the operator's body takes the other
              operand alone, and only that operand runs. *)
           | Some (v, [ _ ]) -> Lower_calls.call walk st ctx span (Some v) passed handler e.T.Expr.ty
+          (* An operator that takes a literal, or whose body is one
+             expression, is expanded where it is called (low-L11). *)
           | Some (v, [ _; ({ T.Parameter.local = pr; _ }, _) ]) ->
-              let call args = Lower_calls.call walk st ctx span (Some v) args handler e.T.Expr.ty in
-              if swapped then
-                let lets, held = Lower_calls.held_argument walk st ctx span v pr (T.Arg.Value left) in
-                Lower_calls.held_in st lets (call [ T.Arg.Value right; held ])
-              else call [ T.Arg.Value left; T.Arg.Value right ]
+              ordered v pr (fun args -> Lower_calls.call walk st ctx span (Some v) args handler e.T.Expr.ty)
           | _ -> Diagnostic.bug ~span "lowering: an operator with no verb to call"))
   | T.Expr.Flip { impl = { owner = S.Declared id; instance; _ }; value; handler } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) [ T.Arg.Value value ] handler
@@ -206,28 +197,6 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   (* Default: the checker gives lowering no other expression, so any other node, a new one included,
      is a compiler bug and stops the build. *)
   | _ -> no_case span
-
-(* Two operands stored in the order they are given, then combined. *)
-and in_order st t first second combine =
-  let store make =
-    let (v : Expr.t) = make () in
-    let id = fresh st in
-    ({ Expr.node = Expr.Local id; ty = v.Expr.ty }, Stat.Let { id; value = v })
-  in
-  let a, let_a = store first in
-  let b, let_b = store second in
-  let label = fresh st in
-  let result = fresh st in
-  {
-    Expr.node =
-      Expr.Expand
-        {
-          label;
-          body = [ let_a; let_b; Stat.assign result (combine a b) ];
-          result = Some result;
-        };
-    ty = t;
-  }
 
 (* A spawned call's result, read once the call has returned (concurrency.md
    §3.2). *)

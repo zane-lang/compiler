@@ -1,0 +1,122 @@
+/// Large values that the compiler still copies when a `!` call on an element
+/// runs its operands before it finds the element, because something may write
+/// the value's place before the call has read it: a field that a spawned call
+/// writes back, which the compiled program reads as a snapshot
+/// (concurrency.md §4.4), and the index of the subject, or of an element store's
+/// destination, which a later argument may write (memory.md §2.12). Each check prints `yes` when it holds
+/// and `no` when it does not.
+package heldCopies;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+alias Row = @primitives$Array[Int, 600];
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
+	return Unit();
+}
+
+/// 600 cells of `n`.
+Row filled(n Int) {
+	made Row = @primitives$Array.fill(600, Int(i Int) => Int(0));
+	@controlflow$repeat(Int(600), { (i); made[i] = n; });
+	return made;
+}
+
+type Track = struct { cells Row; }
+Track(cells Row) => init{ cells; }
+
+/// Adds 1 to each cell, and returns the last.
+Int raise(this Track) mut {
+	@controlflow$repeat(Int(600), { (i); this.cells[i] = @operators$add(this.cells[i], Int(1)); });
+	return this.cells[Int(600)];
+}
+
+type Sky = #struct { moving Track; }
+Sky(moving Track) => init{ moving; }
+
+type Star = struct { heat Int; }
+Star(heat Int) => init{ heat; }
+
+/// Adds 1 when two cells differ, which they never do in a value read whole.
+Unit whole(this Star, cells Row) mut {
+	odd Int(0);
+	@controlflow$repeat(Int(600), {
+		(i);
+		@controlflow$branch(@operators$not(@operators$equal(cells[i], cells[Int(1)])), { odd = Int(1); });
+	});
+	this.heat = @operators$add(this.heat, odd);
+	return Unit();
+}
+
+/// Gives the field to a `!` call on an element `n` times, and returns how many
+/// of them saw part of a write.
+Int watch(sky &Sky, n Int) {
+	stars List[Star] = @primitives$List(Star);
+	stars!push(Star(Int(0)));
+	@controlflow$repeat(n, { stars[Int(1)]!whole(sky.moving.cells); });
+	return stars[Int(1)].heat;
+}
+
+/// A large index: the first cell picks the star.
+type Chart = struct { stars List[Star]; }
+Chart(stars List[Star]) => init{ stars; }
+(this Chart)[key Row] => this.stars[key[Int(1)]];
+
+/// Writes the first cell, and returns 7.
+Int point(this Row, n Int) mut {
+	this[Int(1)] = n;
+	return Int(7);
+}
+
+Unit heated(this Star, more Int) mut {
+	this.heat = more;
+	return Unit();
+}
+
+Unit main(out Out) {
+	stars List[Star] = @primitives$List(Star);
+	stars!push(Star(Int(0)));
+	stars!push(Star(Int(0)));
+
+	// One spawned call writes a field back while another reads it. Each read
+	// is a snapshot, so the callee never sees part of the write.
+	odd Int(0);
+	@controlflow$repeat(Int(40), {
+		sky Sky(Track(filled(Int(1))));
+		seer &Sky = sky;
+		@controlflow$branch(true, {
+			broken Int = spawn watch(seer, Int(200));
+			spawn sky.moving!raise();
+			odd = @operators$add(odd, broken);
+		});
+		@controlflow$branch(@operators$not(@operators$equal(sky.moving.cells[Int(1)], Int(2))), { odd = Int(1); });
+	});
+	out!check(@operators$equal(odd, Int(0)));
+
+	// The subject's index runs before the argument that writes the index's
+	// place, so the call writes star 1.
+	chart Chart(stars);
+	key Row = filled(Int(1));
+	chart[key]!heated(key!point(Int(2)));
+	out!check(@operators$equal(chart.stars[Int(1)].heat, Int(7)));
+	out!check(@operators$equal(chart.stars[Int(2)].heat, Int(0)));
+
+	// So does an element store.
+	key[Int(1)] = Int(1);
+	chart[key] = Star(key!point(Int(2)));
+	out!check(@operators$equal(chart.stars[Int(2)].heat, Int(0)));
+	return Unit();
+}
