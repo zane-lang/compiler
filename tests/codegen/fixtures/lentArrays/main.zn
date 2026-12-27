@@ -47,7 +47,7 @@ Unit in(values Row, body @concepts$Block[Int]) {
 	return Unit();
 }
 
-/// Writes a field beside the one the loop reads, once for each element.
+/// Writes `total` once for each element of `stars`, the field the loop reads.
 Unit add(this Sky) mut {
 	in(this.stars, {
 		(star);

@@ -781,7 +781,7 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
 
 (* Whether an expansion reads a value argument [a], for a parameter of type
    [t], where the caller keeps it rather than in a copy, as a call passes it
-   (low-L6): [a] names a place, the value is larger than [largest_copy], and
+   (low-L6): the argument is a place, its value is larger than [largest_copy], and
    no spawned call may write the place back while the body reads it
    ([snapshots]). Nothing else in a call writes what the call borrows
    (memory.md §2.9.1), so the body reads the same bytes either way. *)
