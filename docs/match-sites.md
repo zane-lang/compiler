@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (178)
+### With a default arm (179)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -286,6 +286,7 @@ file against the code.
 - `escapes` in `lib/tst/check/statements.ml`
 - `param_ids` in `lib/tst/check/subscripts.ml`
 - `pool_method` in `lib/tst/check/supplied.ml`
+- `build` in `lib/tst/index.ml`
 - `is_concept` in `lib/tst/model/call.ml`
 - `of_expr` in `lib/tst/model/call.ml`
 - `takes_block` in `lib/tst/model/call.ml`

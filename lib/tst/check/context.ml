@@ -181,7 +181,7 @@ let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   in
   go Types.distinct_start t
 
-let accessible_sig ctx (s : S.t) =
+let accessible_sig_from package (s : S.t) =
   let hidden =
     match s.kind with
     (* `Point._hidden` is private by its member's name, `_Point` by its type's. *)
@@ -190,5 +190,7 @@ let accessible_sig ctx (s : S.t) =
     | _ -> is_private s.name
   in
   match s.home with
-  | S.Package p -> String.equal p ctx.package || not hidden
+  | S.Package p -> String.equal p package || not hidden
   | S.Namespace _ -> true
+
+let accessible_sig ctx s = accessible_sig_from ctx.package s

@@ -795,7 +795,7 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
   in
   let parses candidate = match Cst.parse d.P.path candidate with Ok _ -> true | Error _ -> false | exception _ -> false in
   (* The placeholder takes the case of the name typed so far. With no name
-     typed after `@namespace$` or `pkg$`, the server tries a lower-case placeholder
+     typed after `@namespace$`, `pkg$` or `Type.`, the server tries a lower-case placeholder
      first, which parses in an expression, and then an upper-case one, the
      only case the grammar takes there in a type. *)
   let placeholders =
@@ -803,7 +803,7 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
     else
       match intrinsic_site text start with
       | Some (Namespace_member { call = None; _ }) -> [ placeholder_lower; placeholder_upper ]
-      | None when trigger = Some '$' -> [ placeholder_lower; placeholder_upper ]
+      | None when trigger = Some '$' || trigger = Some '.' -> [ placeholder_lower; placeholder_upper ]
       | _ -> [ placeholder_lower ]
   in
   let placeholder, found =
@@ -848,7 +848,11 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
       | Index.Case_member -> `Member
       | Index.Enum_member -> `Member
       | Index.Map_member -> `Property
-      | Index.Method_member _ -> `Method)
+      | Index.Method_member _ -> `Method
+      | Index.Constant_member -> `Constant
+      | Index.Function_member -> `Function
+      | Index.Constructor_member -> `Constructor
+      | Index.Alias_member -> `Struct)
   in
   let intrinsics site =
     let types_only = match probe with Some (_, Uses.Type_in _) -> true | _ -> false in
@@ -862,7 +866,9 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
         let offered = function
           | Index.Method_member s -> (
               match trigger with Some ':' -> called_with `Read s | Some '!' -> called_with `Mut s | _ -> false)
-          | Index.Field_member | Index.Case_member | Index.Enum_member | Index.Map_member -> trigger <> Some ':' && trigger <> Some '!'
+          | Index.Field_member | Index.Case_member | Index.Enum_member | Index.Map_member | Index.Constant_member | Index.Function_member
+          | Index.Constructor_member | Index.Alias_member ->
+              trigger <> Some ':' && trigger <> Some '!'
         in
         index.Index.members_of ty ~package ~path |> List.filter (fun (_, k, _) -> offered k) |> List.map member_item
     | None, Some (index, Uses.Package_member { of_; package }), _ ->
@@ -875,7 +881,11 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
         |> List.filter (fun (_, k, _) ->
                match k with Index.Method_member s -> called_with (if mut then `Mut else `Read) s | _ -> false)
         |> List.map member_item
-    | None, Some (index, Uses.Type_member_of ty), _ -> List.map member_item (index.Index.type_members_of ty)
+    | None, Some (index, Uses.Type_member_of { ty; open_; package }), _ ->
+        (* Only an alias stands where the grammar takes an upper-case name alone. *)
+        index.Index.type_members_of ty ~open_ ~package
+        |> List.filter (fun (_, k, _) -> (match k with Index.Alias_member -> true | _ -> not upper))
+        |> List.map member_item
     | None, Some (index, Uses.Name_in { locals; package; _ }), _ ->
         List.map (fun (l : Tst.Nodes.Local.t) -> item ~detail:(Ty.to_string l.Tst.Nodes.Local.ty) l.Tst.Nodes.Local.name `Variable) locals
         @ names ~of_package:package index ~types:false @ keywords

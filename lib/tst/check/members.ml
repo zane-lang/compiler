@@ -120,8 +120,11 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
    constructor is called. *)
 let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   let m = member.N.Name.text in
-  let t = Type_decls.apply env (type_scope ctx) span (Type_decls.resolve_head env (type_scope ctx) type_) type_ [] in
-  if Uses.is_placeholder (Env.uses env) m then Uses.probe (Env.uses env) member.N.Name.span (Uses.Type_member_of t);
+  let scope = type_scope ctx in
+  let head = Type_decls.resolve_head env scope type_ in
+  let t = Type_decls.apply env scope span head type_ [] in
+  let named, open_ = Option.value ~default:(t, []) (Type_decls.bare_type env head) in
+  Type_decls.probe_type_member env scope type_ member ~open_ named;
   let constant =
     match t with
     | Ty.Named (tid, _) -> (

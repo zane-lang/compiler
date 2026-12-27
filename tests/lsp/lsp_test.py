@@ -793,8 +793,85 @@ class CompletionTest(ServerTest):
         self.assertNotIn("_spare", found)
 
     def test_the_members_of_an_enum_type(self):
-        found = self.complete(self.main, self.text.replace("Color.red", "Color.|"))
-        self.assertEqual(found, {"red", "green", "blue"})
+        found = self.items(self.main, self.text.replace("Color.red", "Color.|"))
+        # `Color.background()` is a named constructor (types.md §3.4).
+        self.assertEqual(set(found), {"red", "green", "blue", "background"})
+        self.assertEqual(found["background"]["kind"], 4)
+
+    # Every sort of associated member (types.md §3.4), on a type, a generic
+    # type and a kind.
+    ASSOCIATED = """
+
+type Synth = struct { voices Float; }
+Synth.name Float(1.0);
+Synth._secret Float(2.0);
+Float Synth.maxVoices() => Float(16.0);
+Synth.mono() => init{ voices = Float(1.0); }
+Synth._hidden() => init{ voices = Float(1.0); }
+alias Synth.Dsp = Point;
+
+type Box[T Type] = struct { value T; }
+Box[T].of(value T Type) => init{ value; }
+
+kind Named = Type;
+Named.title Float;
+Named.make();
+"""
+
+    def associated(self, typed, declarations=""):
+        """The completion at `|` in `typed`, written in the body of `main`
+        or, with `declarations`, after them."""
+        geo = self.geo.read_text()
+        self.client.open(self.geo)
+        self.client.change(self.geo, geo + self.ASSOCIATED)
+        if declarations:
+            return self.items(self.main, self.text + declarations)
+        return self.items(self.main, self.text.replace("return Unit();", f"{typed}\n\treturn Unit();"))
+
+    def test_the_associated_members_of_a_type(self):
+        found = self.associated("v = geo$Synth.|".replace("geo$", "g$").replace("g$", ""), "")
+        self.assertEqual(found, {})  # `Synth` is not imported yet.
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        public = {"name", "maxVoices", "mono", "Dsp"}
+        for typed in ("v = Synth.|", "v = Synth.|;", "v Synth.|", "v Synth.|();"):
+            self.assertEqual(set(self.associated(typed)), public, typed)
+        found = self.associated("v = Synth.|")
+        self.assertEqual({label: i["kind"] for label, i in found.items()}, {"name": 21, "maxVoices": 3, "mono": 4, "Dsp": 22})
+        self.assertIn("F64", found["maxVoices"]["detail"].split("Synth")[0])
+        self.assertEqual(set(self.associated("v = Synth.m|")), {"maxVoices", "mono"})
+        # Through an alias, and to a member of the type it names.
+        self.assertIn("zero", self.associated("v = Synth.Dsp.|"))
+        # A generic type is written bare.
+        self.assertEqual(set(self.associated("v = Box.|")), {"of"})
+
+    def test_a_private_associated_member_is_offered_in_its_package(self):
+        found = self.complete(self.client.open(self.geo) and self.geo, self.geo.read_text() + self.ASSOCIATED + "\nFloat f() => Synth._|;\n")
+        self.assertEqual(found, {"_secret", "_hidden"})
+
+    def test_a_type_position_offers_only_associated_aliases(self):
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        for typed in ("Float f(a Synth.|) => Float(1.0);", "Float f(a Synth.D|) => Float(1.0);"):
+            self.assertEqual(set(self.associated("", "\n" + typed + "\n")), {"Dsp"}, typed)
+
+    def test_a_type_parameter_offers_the_members_its_kind_requires(self):
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        # An instance's check binds `T` to `Mine`, which has a member that
+        # `Named` does not require, so the body cannot name it.
+        instance = """
+type Mine = struct { x Float; }
+Mine.title Float(1.0);
+Mine.make() => init{ x = Float(1.0); }
+Mine.extra() => init{ x = Float(1.0); }
+Mine g() => f(Mine);
+"""
+        for call in ("", instance):
+            found = self.associated("", "\nT f(T Named) => T.|;\n" + call)
+            self.assertEqual(set(found), {"title", "make"})
+
+    def test_the_members_of_a_type_named_through_its_package(self):
+        extra = self.root / "bin" / "app" / "extra.zn"
+        text = self.client.open(extra)
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "g$Point.|")), {"zero"})
 
     def test_an_imported_method_of_any_subject(self):
         found = self.complete(self.main, self.text.replace("far:norm()", "far:i|"))

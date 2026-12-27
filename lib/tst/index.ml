@@ -38,8 +38,17 @@ type entry = {
 }
 
 (* What a member completion offers. A method has the signature a call of it
-   reaches. *)
-type member_kind = Field_member | Case_member | Enum_member | Map_member | Method_member of S.t
+   reaches. The last four are a type's associated members (types.md §3.4). *)
+type member_kind =
+  | Field_member
+  | Case_member
+  | Enum_member
+  | Map_member
+  | Method_member of S.t
+  | Constant_member
+  | Function_member
+  | Constructor_member
+  | Alias_member
 
 type t = {
   uses : Uses.use list;
@@ -62,9 +71,12 @@ type t = {
      subject: each with its [kind] and description. None when the build does
      not hold [of_]. *)
   package_members : of_:string -> package:string -> (string * kind * string) list;
-  (* The members of a type itself: an enum's members and a variant's
-     cases. *)
-  type_members_of : Ty.t -> (string * member_kind * string) list;
+  (* The members of a type itself that a file of [package] reaches: an
+     enum's members, a variant's cases, and the associated constants,
+     functions and aliases, named constructors included. [open_] holds the
+     parameters of a generic type written bare. A veiled type
+     parameter `T Named` has the associated members `Named` requires. *)
+  type_members_of : Ty.t -> open_:Ty.param list -> package:string -> (string * member_kind * string) list;
   (* The names a file can write: the declarations of its own package and the
      members its imports bring bare, each with its [kind] and description,
      and the qualifiers it may write before `$`. [of_package] picks among
@@ -92,6 +104,14 @@ let params_to_string (ps : Ty.param list) =
       ^ "]"
 
 let fields_to_string fs = String.concat "; " (List.map (fun (n, t) -> n ^ " " ^ Ty.to_string t) fs)
+
+(* A signature as its declaration writes it. [S.to_string] leaves out the
+   return type of an associated function, which this puts first. *)
+let signature_text (s : S.t) =
+  match s.S.kind with
+  | S.Constructor { associated = Some _; _ } -> Ty.ret_to_string s.S.ret s.S.abort ^ " " ^ S.to_string s
+  (* Default: any other verb's text is complete. *)
+  | _ -> S.to_string s
 
 let describe env (d : decl) : (kind * string) option =
   let name = decl_name d in
@@ -133,7 +153,7 @@ let describe env (d : decl) : (kind * string) option =
             | S.Associated_constant _ -> Constant
             | S.Associated_alias _ -> Alias
           in
-          Some (kind, S.to_string s))
+          Some (kind, signature_text s))
 
 let type_entry (info : type_info) =
   let header = info.tid.Ty.name ^ params_to_string info.params in
@@ -307,11 +327,65 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
              |> List.filter_map (fun (d : decl) ->
                     Option.map (fun (e : entry) -> (name, e.kind, e.detail)) (Hashtbl.find_opt decls d.id)))
   in
-  let type_members_of (t : Ty.t) =
-    match Context.definition env t with
-    | Some (tid, Enum ms) -> List.map (fun m -> (m, Enum_member, tid.Ty.name)) ms
-    | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
-    | _ -> []
+  (* An associated member as a completion offers it, from its signature. *)
+  let associated (s : S.t) =
+    match s.S.kind with
+    | S.Constructor { member = Some m; associated; _ } ->
+        Some (m, (if Option.is_some associated then Function_member else Constructor_member), signature_text s)
+    | S.Associated_constant { member; _ } -> Some (member, Constant_member, signature_text s)
+    | S.Associated_alias { member; _ } -> Some (member, Alias_member, signature_text s)
+    | S.Constructor { member = None; _ } | S.Function | S.Method | S.Operator | S.Flip | S.Subscript -> None
+  in
+  (* The associated constants and aliases of [tid], which its home package
+     alone declares. *)
+  let constants_and_aliases (tid : Ty.type_id) ~package:from =
+    let prefix = tid.Ty.name ^ "." in
+    let member (d : decl) =
+      let name = decl_name d in
+      if String.starts_with ~prefix name then
+        Some (String.sub name (String.length prefix) (String.length name - String.length prefix))
+      else None
+    in
+    let one (d : decl) =
+      match (d.kind, member d) with
+      | Constant { owner = Some _; _ }, Some m -> Some (d, m, Constant_member)
+      | Type_decl { owner = Some _; _ }, Some m -> Some (d, m, Alias_member)
+      (* Default: any other declaration, a new one included, is no associated constant or alias. *)
+      | _ -> None
+    in
+    List.filter_map one (package env tid.Ty.package).decls
+    |> List.filter (fun ((d : decl), m, _) -> String.equal d.package from || not (is_private m))
+    |> List.filter_map (fun ((d : decl), m, kind) -> Option.map (fun (e : entry) -> (m, kind, e.detail)) (Hashtbl.find_opt decls d.id))
+  in
+  let type_members_of (t : Ty.t) ~open_ ~package =
+    let own =
+      match Context.definition env t with
+      | Some (tid, Enum ms) -> List.map (fun m -> (m, Enum_member, tid.Ty.name)) ms
+      | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
+      | Some (_, (Struct _ | Handle _ | Distinct _)) | None -> []
+    in
+    (* As Constructor_calls.constructors_reached: a function declared on an
+       applied type, as `Int Box[Int].tag()`, belongs to the types it fits. *)
+    let fits (s : S.t) =
+      match s.S.kind with
+      | S.Constructor { associated = Some owner; _ } when open_ = [] -> Option.is_some (Ty.unify ~open_:s.S.generics [] owner t)
+      (* Default: any other constructor is selected by its arguments. *)
+      | _ -> true
+    in
+    let functions =
+      Option.fold ~none:[] ~some:(Verbs.constructors (Env.verbs env)) (Verb_signatures.type_key t)
+      |> List.filter (fun s -> Context.accessible_sig_from package s && fits s)
+      |> List.filter_map associated
+    in
+    let others =
+      match t with
+      | Ty.Named (tid, _) -> constants_and_aliases tid ~package
+      | Ty.Veiled p -> Requirements.through env p ~wanted:(fun _ -> true) |> List.filter_map associated
+      (* Default: only a declared type has constants and aliases of its own, and only a type
+         parameter has a kind's; any other type, a new one included, has neither. *)
+      | _ -> []
+    in
+    own @ by_name (functions @ others)
   in
   let in_scope ?of_package ~path () =
     match analyzed ?of_package path with

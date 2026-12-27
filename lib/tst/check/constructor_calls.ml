@@ -355,20 +355,15 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
     match head with
     | Type_decls.Unknown -> `None
     | Type_decls.Declared d -> (
-        match Type_table.type_info (Env.types env) d.id with
-        | Some info -> `Type (Ty.Named (info.tid, List.map Type_decls.param_arg info.params), info.params)
-        | None -> (
-            match Type_table.alias_info (Env.types env) d.id with
-            | Some a when a.alias_params = [] -> `Type (Type_decls.alias_target env a, [])
-            | Some _ ->
-                error env span "a generic alias cannot name a constructor; name the type it stands for";
-                `None
-            | None -> `None))
-    | Type_decls.Intrinsic_type info ->
-        let params =
-          List.map2 (fun k of_kind -> Env.fresh_param env ~name:"_" ~kind:k ~of_kind) info.params info.of_kinds
-        in
-        `Type (Ty.Intrinsic { namespace = info.namespace; name = info.name; args = List.map Type_decls.param_arg params }, params)
+        match (Type_decls.bare_type env head, Type_table.alias_info (Env.types env) d.id) with
+        | Some bare, _ -> `Type bare
+        | None, Some a when a.alias_params = [] -> `Type (Type_decls.alias_target env a, [])
+        | None, Some _ ->
+            error env span "a generic alias cannot name a constructor; name the type it stands for";
+            `None
+        | None, None -> `None)
+    | Type_decls.Intrinsic_type _ ->
+        Option.fold ~none:`None ~some:(fun bare -> `Type bare) (Type_decls.bare_type env head)
     (* A type parameter bound to a type holding the error type builds either
        a type whose error was already reported, or, in a body that nothing
        instantiates (which Program checks with its type parameters bound to
@@ -394,6 +389,10 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
         error env span (Printf.sprintf "%s is a concept type, which has no constructor" (quote (Intrinsic.concept_spelling c)));
         `None
   in
+  (match (target, name.N.Constructor_name.member) with
+  | `Type (t, open_), Some m -> Type_decls.probe_type_member env sc name.N.Constructor_name.type_ m ~open_ t
+  | `Veiled t, Some m -> Type_decls.probe_type_member env sc name.N.Constructor_name.type_ m t
+  | `None, _ | _, None -> ());
   match target with
   | `None ->
       type_args ();

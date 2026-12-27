@@ -42,8 +42,11 @@ type probe =
      `value:placeholder(...)` or `value:@namespace$placeholder(...)`, in a
      file of [package]. *)
   | Member_of of { ty : Ty.t; package : string; path : string }
-  (* A member of this type itself: `Type.placeholder`. *)
-  | Type_member_of of Ty.t
+  (* A member of this type itself, `Type.placeholder`, in a file of
+     [package]. [open_] holds the parameters of a generic type written bare,
+     as in `Box.placeholder`. A type parameter `T Named` is veiled, also
+     in an instance's check, since a body reaches only what `Named` requires. *)
+  | Type_member_of of { ty : Ty.t; open_ : Ty.param list; package : string }
   (* A name after a package's qualifier, `pkg$placeholder`: the member of
      [of_] that a file of [package] names. *)
   | Package_member of { of_ : string; package : string }
