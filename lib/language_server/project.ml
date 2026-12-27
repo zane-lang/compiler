@@ -211,7 +211,7 @@ let project_root path =
    made from. The project and the dependencies known so far are read before
    the command runs, so a change made while it runs shows as a change later.
    A dependency that the command names for the first time is read after it.
-   When the command fails, [p] keeps the builds it had. *)
+   When the command fails, [p] keeps its previous builds. *)
 let list_project t (p : project) zane =
   let known = Listing.read (List.sort_uniq String.compare (p.root :: List.map fst p.listing)) in
   (match list_builds ~zane p.root with

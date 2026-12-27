@@ -40,5 +40,5 @@ let project root =
 
 let read roots : t = List.map (fun root -> (root, project root)) roots
 
-(* Whether the projects of [t] still read as they did. *)
+(* Whether reading the projects of [t] again gives the same entries. *)
 let current (t : t) = t = read (List.map fst t)

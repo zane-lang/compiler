@@ -66,7 +66,7 @@ depends on, whose packages may lie in a directory the user edits. The server
 compares these files and directories with its last reading of them when the
 editor opens or saves a document or reports a change on disk, and before a
 rename when the editor does not report such changes. When `zane builds` fails,
-the server keeps the builds it had, and runs it again after the next such
+the server keeps the previous builds, and runs it again after the next such
 change. A new list starts every build of the project afresh, its C code
 included (lsp-D12), and clears the problems of files that no build holds any
 more.
