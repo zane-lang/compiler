@@ -110,6 +110,24 @@ so codegen's loop analyses see its reads, and a `return` from inside its
 loop leaves only the copy. Nothing inside a walk is written out as one
 again, and the function stays for every call outside a loop.
 
+### Large arguments lent to written-out verbs
+
+- **Builds:** every build
+- **Where:** `lib/cgt/lower_calls.ml` (`lends_large`, `bind_value`)
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11
+- **Effect:** 200,000 searches of a 2,000-element array field that each end
+  within a few elements take about 1 ms rather than 85 ms, optimized; a
+  gravity step over 2,000 stars in a field, 300 frames of it, takes 3.4 s
+  rather than 4.0 s. No other golden tree changes
+
+A verb written out where it is called, such as `core`'s `in`, reads an
+argument of more than 128 bytes in the place that holds it: a field, an
+element or a constant, as in `in(this.stars) { ... }`. Without this, the
+caller copies the whole array each time it reaches the loop. Nothing else in
+a call writes what the call borrows (spec memory.md §2.9.1), so the verb
+reads the same bytes either way. A place that a spawned call may write back
+is still copied.
+
 ### Conversions lent rather than copied
 
 - **Builds:** every build

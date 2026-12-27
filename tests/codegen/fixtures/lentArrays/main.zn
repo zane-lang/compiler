@@ -1,0 +1,138 @@
+/// Large values given to verbs that are written out where they are called.
+/// The verb reads such a value in its place: a field, an element, a member of
+/// an element, or a block's binder. A copy the program declares stays its
+/// own, and a place assigned from a verb that reads it is read before it is
+/// written. Each check prints `yes` when it holds and `no` when it does not.
+package lentArrays;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias Row = @primitives$Array[Int, 600];
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
+	return Unit();
+}
+
+type Pair = struct { left Row; right Row; }
+Pair(left Row, right Row) => init{ left; right; }
+Pair swap(pair Pair) => Pair(pair.right, pair.left);
+
+type Sky = #struct {
+	stars Row;
+	pair Pair;
+	pairs @primitives$List[Pair];
+	total Int;
+}
+
+Sky(stars Row, pair Pair, pairs @primitives$List[Pair]) => init{ stars; pair; pairs; total = Int(0); }
+
+/// Passes each element to `body`, first to last.
+Unit in(values Row, body @concepts$Block[Int]) {
+	@controlflow$repeat(Int(600), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+/// Writes `total` once for each element of `stars`, the field the loop reads.
+Unit add(this Sky) mut {
+	in(this.stars, {
+		(star);
+		this.total = @operators$add(this.total, star);
+	});
+	return Unit();
+}
+
+/// A row the program keeps in a constant.
+ones Row = @primitives$Array.fill(600, Int(i Int) => Int(1));
+
+/// Writes its subject for each element of a row it is lent.
+Unit gather(this Int, values Row, body @concepts$Block[Int]) mut {
+	in(values, {
+		(value);
+		this = @operators$add(this, value);
+		@controlflow$run(value, body);
+	});
+	return Unit();
+}
+
+type Held = variant { row Row; none Unit; }
+
+/// Leaves from inside the loop over a field.
+Int past(this Sky, least Int) {
+	in(this.stars, {
+		(star);
+		@controlflow$branch(@operators$lessThan(least, star), { return star; });
+	});
+	return Int(0);
+}
+
+Unit main(out Out) {
+	counted Row = @primitives$Array.fill(600, Int(i Int) => i);
+	twos Row = @primitives$Array.fill(600, Int(i Int) => Int(2));
+	pairs @primitives$List[Pair] = @primitives$List(Pair);
+	pairs!push(Pair(counted, twos));
+	sky Sky(counted, Pair(counted, twos), pairs);
+
+	sky!add();
+	out!check(@operators$equal(sky.total, Int(180300)));
+	out!check(@operators$equal(sky:past(Int(41)), Int(42)));
+
+	total Int(0);
+	in(sky.pairs[Int(1)].right, {
+		(value);
+		total = @operators$add(total, value);
+	});
+	out!check(@operators$equal(total, Int(1200)));
+
+	@controlflow$run(sky.stars, {
+		(row);
+		mine Row = row;
+		mine[Int(2)] = Int(77);
+		out!check(@operators$equal(mine[Int(2)], Int(77)));
+		out!check(@operators$equal(row[Int(2)], Int(2)));
+	});
+	out!check(@operators$equal(sky.stars[Int(2)], Int(2)));
+
+	sky.pair = swap(sky.pair);
+	out!check(@operators$equal(sky.pair.left[Int(600)], Int(2)));
+	out!check(@operators$equal(sky.pair.right[Int(600)], Int(600)));
+
+	seen Int(0);
+	total = Int(0);
+	total!gather(sky.pair.right, {
+		(value);
+		seen = value;
+	});
+	out!check(@operators$equal(total, Int(180300)));
+	out!check(@operators$equal(seen, Int(600)));
+
+	total = Int(0);
+	in(ones, { (value); total = @operators$add(total, value); });
+	out!check(@operators$equal(total, Int(600)));
+
+	holder Held = Held.row(counted);
+	found Int = match (holder) {
+		row row {
+			sum Int(0);
+			in(row, { (value); sum = @operators$add(sum, value); });
+			return sum;
+		}
+		none none => Int(0);
+	}
+	out!check(@operators$equal(found, Int(180300)));
+	return Unit();
+}

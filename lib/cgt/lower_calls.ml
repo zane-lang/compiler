@@ -285,6 +285,12 @@ let lent_arguments st ctx span (v : verb) args =
   if v.signature.S.is_mut || not (List.for_all lendable (bound span v args)) then args
   else List.mapi lent_at args
 
+(* The largest value, in bytes, that an expansion copies out of a place to bind
+   it to a parameter. LLVM keeps the members of a small copy in registers,
+   where a read through the caller's place could be repeated after each store
+   the body makes. *)
+let largest_copy = 128
+
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
   | None -> no_body span
@@ -773,11 +779,24 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
       lets
   | Capture.Value _ -> bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
 
+(* Whether an expansion reads a value argument [a], for a parameter of type
+   [t], where the caller keeps it rather than in a copy, as a call passes it
+   (low-L6): the argument is a place, its value is larger than [largest_copy], and
+   no spawned call may write the place back while the body reads it
+   ([snapshots]). Nothing else in a call writes what the call borrows
+   (memory.md §2.9.1), so the body reads the same bytes either way. *)
+and lends_large w st span t (a : T.Expr.t) =
+  (not (Tty.is_ref t))
+  && w.is_place a
+  && fst (Nodes.Ty.size_align (ty st span t)) > largest_copy
+  && not (through_owner st a && snapshots st a)
+
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
    (low-L11), or to a block's binder, which receives its value as a parameter
    does (control-flow.md §2.5): the subject or a borrowed owner to the
    caller's place, a `^T` argument to a slot this scope holds the moved value
-   in, and any other argument to a new slot holding its value (low-L6). [is_mut]
+   in, a large value to the caller's place too ([lends_large]), and any other
+   argument to a new slot holding its value (low-L6). [is_mut]
    holds when the verb writes its parameters, and [viewed] when [p] is lent
    as a pooled variant's node. *)
 and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t) =
@@ -828,22 +847,26 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
       let id = fresh st in
       bind p (slot st p.T.Local.ty id);
       [ Build.bind st ctx.scope span p.T.Local.ty id value ]
-  (* Default: any other argument is lent: as a reference to it for a reference parameter, borrowed
+  (* Default: any other argument is a reference for a reference parameter, and a borrowed value
      otherwise. *)
-  | a ->
-      let value =
-        if Tty.is_ref p.T.Local.ty then w.reference_to st ctx span a
-        else w.borrow st ctx span a
-      in
-      let id = fresh st in
-      bind p (slot st p.T.Local.ty id);
-      [ Stat.Let { id; value } ]
+  | a -> (
+      let t = p.T.Local.ty in
+      match if lends_large w st span t a then w.addr st ctx span a else None with
+      | Some at ->
+          let id = fresh st in
+          bind p (Pointer id);
+          [ Stat.Let { id; value = at } ]
+      | None ->
+          let value = if Tty.is_ref t then w.reference_to st ctx span a else w.borrow st ctx span a in
+          let id = fresh st in
+          bind p (slot st t id);
+          [ Stat.Let { id; value } ])
 
 (* low-L11. A parameter is bound to the code or storage it stands for in the body: a block
    argument to its code, a literal to itself, the subject or a borrowed
    owner to the caller's place, a `^T` argument to a slot this scope holds
-   the moved value in, and any other argument to a new slot holding its
-   value (low-L6). *)
+   the moved value in, a large value to the caller's place ([lends_large]),
+   and any other argument to a new slot holding its value (low-L6). *)
 and expand w st ctx span v args handler ret =
   if List.exists (fun (_, key) -> String.equal key v.key) ctx.expanding then
     Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` expands into itself" v.signature.S.name);
