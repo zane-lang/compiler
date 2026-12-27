@@ -199,7 +199,7 @@ let written_nodes () =
     func "summed" []
       [
         C.Stat.Let { id = 1; value = i64 0L };
-        C.Stat.Repeat { count = i64 4L; pass = Some 2; body = [ C.Stat.assign 1 add ] };
+        C.Stat.Repeat { count = i64 4L; pass = Some 2; independent = false; body = [ C.Stat.assign 1 add ] };
         C.Stat.Return sum;
       ]
   in
@@ -230,7 +230,7 @@ let evaluated () =
   let twice =
     func "twice" [ (1, C.Ty.I64) ]
       [
-        C.Stat.Repeat { count = i64 1L; pass = None; body = [] };
+        C.Stat.Repeat { count = i64 1L; pass = None; independent = false; body = [] };
         C.Stat.Return (e (C.Expr.Call { fn = "double"; args = [ e (C.Expr.Local 1) C.Ty.I64 ] }) C.Ty.I64);
       ]
   in
@@ -297,7 +297,7 @@ let evaluated () =
   let again = Eval.start prog in
   ignore (Eval.call again "twice" [ Value.VInt 21L ]);
   check "a remembered call outputs again" (List.rev again.Eval.outputs = printed [ "a"; "b" ]);
-  let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; body = [] } in
+  let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; independent = false; body = [] } in
   let fr = { Eval.locals = Eval.Locals.create (); outer = None } in
   check "a spent budget stops the run" (stops (fun () -> Eval.stat (Eval.start prog) fr forever));
   let state = e (C.Expr.Global "k.state") C.Ty.Ptr in
@@ -394,7 +394,7 @@ let folded_function () =
     [
       C.Stat.Let { id = 1; value = i64 2L };
       C.Stat.Repeat
-        { count = i64 3L; pass = None; body = [ C.Stat.assign 1 (e (C.Expr.Binary { op = C.Expr.Mul; left = local; right = i64 2L }) C.Ty.I64) ] };
+        { count = i64 3L; pass = None; independent = false; body = [ C.Stat.assign 1 (e (C.Expr.Binary { op = C.Expr.Mul; left = local; right = i64 2L }) C.Ty.I64) ] };
       C.Stat.Return local;
     ]
   in
@@ -460,7 +460,7 @@ let boxes_stored_back () =
   let boxed v = e (C.Expr.Box { value = v; layout = "chain" }) C.Ty.Ptr in
   let none = case 0 (e C.Expr.Unit C.Ty.Void) in
   let deeper = C.Stat.assign 1 (case 1 (boxed (case 1 (boxed none)))) in
-  let loop = C.Stat.Repeat { count = i64 1L; pass = None; body = [ deeper ] } in
+  let loop = C.Stat.Repeat { count = i64 1L; pass = None; independent = false; body = [ deeper ] } in
   let use =
     C.Stat.Eval (e (C.Expr.Call { fn = "use"; args = [ e (C.Expr.Local 1) sum ] }) C.Ty.Void)
   in
@@ -500,7 +500,7 @@ let capped_replacement () =
 let bounded_allocation () =
   let s = e (C.Expr.Local 1) C.Ty.Handle in
   let double = e (C.Expr.Runtime { fn = Cgt.Runtime.Text_join; args = [ s; s ] }) C.Ty.Handle in
-  let loop = C.Stat.Repeat { count = i64 40L; pass = None; body = [ C.Stat.assign 1 double ] } in
+  let loop = C.Stat.Repeat { count = i64 40L; pass = None; independent = false; body = [ C.Stat.assign 1 double ] } in
   let body = [ C.Stat.Let { id = 1; value = e (C.Expr.Text "x") C.Ty.Handle }; loop; C.Stat.Return s ] in
   let f = Fold.func (program []) (Value.Key.create 1) (func "huge" [] body) in
   check "a string doubled past the budget stays a loop" (List.mem loop f.C.Func.body)

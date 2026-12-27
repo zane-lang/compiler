@@ -58,3 +58,153 @@ All checksums match.
 
 The ceiling is above the 1.3x limit set for stopping, so the experiment goes
 on, with the LLVM option as the variant `map` has to beat.
+
+## Switches
+
+All are read by `zanec` at build time and off by default.
+
+| switch | effect |
+| --- | --- |
+| `ZANE_SIMD_MAP=1` | runs several elements of a `map` or `each` at once |
+| `ZANE_ORDERED_REDUCTIONS=1` | passes LLVM `-force-ordered-reductions=true` |
+| `ZANE_LEND_HELD=1` | removes a copy `each` made of its state (step 2) |
+| `ZANE_TARGET_CPU=x86-64-v3` | builds for another processor |
+
+`programs/` holds the Zane programs. `STD=... programs/build.sh NAME OUT`
+builds one against a checkout of `zane-lang/std` v0.29, whose `core` gets
+`core/lanes.zn` added. With `ZANE_VERBOSE=1` a build reports each independent
+loop it widened, and why it left the others scalar.
+
+## Step 2: plain `map` and `each`
+
+**Design.** `core/lanes.zn` declares both verbs with the agreed signatures,
+which type-check as sketched.
+
+- **`each` can be ordinary `core` code**: a loop that calls the lambda on
+  each element.
+- **`map` needs an intrinsic.** A `core` verb cannot make an `Array[R, n]`
+  whose values it only has once it runs: `Array.fill` calls a lambda that
+  receives the position alone and captures nothing. The prototype adds
+  `@primitives$Array.blank(n, R)`, an array whose elements hold nothing yet.
+  A real version should not expose such an array, and would be one `map`
+  intrinsic built as `fill` is.
+- Both verbs loop with a second new intrinsic,
+  `@controlflow$independent(count, block)`. It is `@controlflow$repeat` with a
+  mark that the passes are independent, which only widening reads.
+
+Independence follows from rules the checker already enforces: a lambda
+captures nothing, the state is read-only, and a call whose `mut` subject
+overlaps another argument is an error. `stars!each(stars, ...)` is rejected
+under memory.md §2.9.1.
+
+**Results.** Gravity, ms per step: hand-written loop 10.83, `map` and `each`
+10.85. They cost nothing, after one fix. At first the program took 12.2 ms,
+because `each` copied its whole 32 KB state once per element: lowering a `!`
+call on an indexed element copies every argument into a slot first.
+`ZANE_LEND_HELD=1` leaves a large argument in place when no argument of the
+call writes anything. This copy is not specific to `each`.
+
+`stars = stars:map(...)` also zeroes and copies whole arrays. That is nothing
+next to gravity, but in the `pull` kernel below it decides the result.
+
+## Step 3: widening
+
+**LLVM's outer-loop vectorizer does it, with help.** LLVM 21 has an
+experimental one (`-enable-vplan-native-path`). On the `map` loop as Zane
+emits it, it answers "loop control flow is not understood by vectorizer". The
+cause is that Zane's counters start at 1 and LLVM accepts only 0:
+`ceiling/map-loop.ll` is refused and `ceiling/map-loop-from-0.ll` is
+vectorized. Hints on the loop alone are not enough.
+
+**Design.** The widening works on LLVM IR (`lib/codegen/widen.ml`, 36 lines,
+and `widen_stubs.cpp`, 357 lines). The pass pipeline is cut just before LLVM's
+loop vectorizer, when `Star`, `Vec` and `Float` are already plain numbers in
+registers, so no code has to widen a struct. At the cut, for each marked loop
+that holds another loop, the pass:
+
+1. inlines what the lambda calls, when all of it can be inlined;
+2. leaves the loop scalar if it holds a call, a loop that is not counted or
+   can end early, or a store to a place that all elements share;
+3. shifts the counters to start at 0 and asks LLVM to vectorize the loop;
+4. runs the vectorizer, then turns each gather that reads one address for all
+   lanes back into one load.
+
+LLVM picks the lane count and makes the scalar loop for leftover elements.
+
+**What did not work at first.**
+
+- LLVM widened the calls that declare alias scopes, producing invalid IR and a
+  crash. The pass removes them and the alias facts that depend on them.
+- Without point 4, gravity took 6.06 ms instead of 5.50.
+- LLVM did not inline a helper with several callers, and fully unrolled short
+  arrays before the cut. Either silently prevented widening.
+
+**Checks.** `check_edges.sh` builds `programs/edges` plain and widened for
+SSE2, AVX2 and AVX-512, with 13 elements so that every width has leftovers.
+All outputs are identical. Four of its loops are widened, two of them with a
+cheap `if` inside, which LLVM had made a select. Left scalar are an inner loop
+whose length differs per element, one that can end early, and a lambda that
+makes strings.
+
+## Step 4: measurements
+
+`measure.py run` and `measure.py build`, medians of 11 and 5 rounds; the full
+tables are `results/run.txt` and `results/build.txt`. Microseconds per step
+over 2000 stars. Within a kernel every variant printed the same checksum.
+
+| kernel | target | plain loop | loop, ordered reductions | plain `map`/`each` | SIMD `map`/`each` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| gravity | x86-64 | 10830 | 5934, 1.83x | 10850 | 5502, **1.97x** |
+| gravity | AVX2 | 10880 | 5438, 1.99x | 10900 | 5271, **2.06x** |
+| swing: 100 dependent steps per star | x86-64 | 475 | 475, 1.00x | 474 | 289, **1.64x** |
+| swing | AVX2 | 475 | 475, 1.00x | 474 | 149, **3.19x** |
+| pull: one pull per star, `each` | x86-64 | 5.42 | 5.41 | 5.43 | 5.42, 1.00x |
+| pull | AVX2 | 2.65 | 2.64 | 2.65 | 2.65, 2.05x |
+| drift: `pos += vel * step`, `each` | x86-64 | 1.12 | 1.12 | 1.12 | 1.12, 1.00x |
+| drift | AVX2 | 1.84 | 1.84 | 1.84 | 1.84, 0.61x |
+
+The factors compare with the plain loop at x86-64. AVX-512 is within 2% of
+AVX2 everywhere.
+
+**Build time.** Gravity as a loop 1.49 s, with ordered reductions 1.51 s, as a
+plain `map` 1.53 s, as a SIMD `map` 1.50 s: no difference beyond the noise.
+
+**Reading.**
+
+1. SIMD `map` reaches the ceiling of step 1 on gravity.
+2. On gravity it is only 8% faster than the unchanged loop with ordered
+   reductions (4% with AVX2), which is one LLVM option.
+3. Its own case is `swing`, where each element runs a chain of dependent
+   steps. Nothing in the inner loop can run side by side, so only lanes
+   across elements help, and AVX2 nearly doubles the gain.
+4. A lambda without an inner loop gains nothing from `map`: LLVM already
+   treats the plain loop the same way. The pass leaves these loops to LLVM.
+5. LLVM's choice can lose: with AVX2 it makes `drift` 1.6 times *slower* than
+   the default build, with or without `map`.
+
+Not verified: other processors, ARM, tiered builds, and what ordered
+reductions do to other programs (`tests/perf` was not run). With the switches
+off, the `tests/codegen`, `tests/semantics` and `tests/unit` suites pass.
+
+## What remains
+
+- Ordered reductions as a default: measure them over `tests/perf` and
+  langbench. This needs no language change.
+- The state copy that `ZANE_LEND_HELD` removes, as an ordinary fix.
+- `List`, which was not built.
+- Relying on an experimental LLVM path. It crashed once here, and every LLVM
+  upgrade would need `check_edges.sh` run again.
+
+Questions a spec change would have to answer:
+
+1. Is the order in which `map` and `each` visit elements unspecified? It can
+   be seen when a lambda stops the program.
+2. May the state hold references or capabilities, and does read-only then
+   exclude every effect through them?
+3. Is widening only an optimization, or can a program ask why a `map` stayed
+   scalar? Small changes to a lambda, such as an early `return`, lose the
+   gain without notice.
+4. What does `List` do: does `each` forbid changing the list's length, and
+   does `map` reserve its result once?
+5. Can a build choose its processor? The default loses half the gain on
+   `swing`.

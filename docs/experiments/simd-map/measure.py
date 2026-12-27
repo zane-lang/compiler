@@ -35,9 +35,9 @@ def spread(values, scale):
     return mid, f"{low:.3g}-{high:.3g}"
 
 
-def rounds(keys, once):
+def rounds(keys, once, times=ROUNDS):
     seen = {k: [] for k in keys}
-    for _ in range(ROUNDS):
+    for _ in range(times):
         for key in random.sample(keys, len(keys)):
             seen[key].append(once(key))
     return seen
@@ -75,7 +75,7 @@ def build_times(tmp):
         return time.monotonic() - start
 
     keys = [("loop", "plain"), ("loop", "ordered"), ("map", "plain"), ("map", "simd")]
-    seen = rounds(keys, once)
+    seen = rounds(keys, once, 5)
     print("| program | mode | build, s | quartiles |\n| --- | --- | ---: | --- |")
     for key in keys:
         mid, around = spread(seen[key], 1)

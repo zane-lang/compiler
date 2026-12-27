@@ -47,7 +47,7 @@ let push_runs () =
     = [ (1, 2) ]);
   check "not a list made with pushes of its own" (runs [ made [ push three ]; push three; push three ] = []);
   check "not one push" (runs [ made []; push three ] = []);
-  let loop = C.Stat.Repeat { count = three; pass = Some 5; body = [ C.Stat.Eval three ] } in
+  let loop = C.Stat.Repeat { count = three; pass = Some 5; independent = false; body = [ C.Stat.Eval three ] } in
   match C.Stat.explicit loop with
   | [ C.Stat.Let { id = 5; _ }; C.Stat.Repeat { pass = None; body; _ } ] ->
       let f = Codegen__Loop_shapes.facts body in
@@ -194,7 +194,7 @@ let searches () =
   check "a scan that returns is a search" (searches [ read (local 5); leave; up ]);
   check "not one that never leaves" (not (searches [ read (local 5); up ]));
   check "nor one that holds a loop"
-    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; body = [] }; up ]));
+    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; independent = false; body = [] }; up ]));
   check "nor one whose index jumps while it reads its counter"
     (not (searches [ read (local 5); read (local 7); leave; set 5 (local 6) ]));
   (* A field of the subject, which a method the loop calls moves. *)

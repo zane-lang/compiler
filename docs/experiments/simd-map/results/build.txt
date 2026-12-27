@@ -1,0 +1,6 @@
+| program | mode | build, s | quartiles |
+| --- | --- | ---: | --- |
+| loop | plain | 1.494 | 1.49-1.51 |
+| loop | ordered | 1.514 | 1.5-1.52 |
+| map | plain | 1.532 | 1.5-1.54 |
+| map | simd | 1.502 | 1.49-1.51 |

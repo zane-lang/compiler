@@ -309,7 +309,7 @@ let cgt_stat_samples () =
     parts (C.Stat.Eval a) ([ a ], []);
     parts (C.Stat.Return a) ([ a ], []);
     parts (C.Stat.If { cond = a; body = b1 }) ([ a ], [ b1 ]);
-    (C.Stat.Repeat { count = a; pass = Some 1; body = b1 }, ([ a ], [ b1 ]), [ 1 ], [ 1 ]);
+    (C.Stat.Repeat { count = a; pass = Some 1; independent = false; body = b1 }, ([ a ], [ b1 ]), [ 1 ], [ 1 ]);
     parts (C.Stat.While { cond = a; body = b1 }) ([ a ], [ b1 ]);
     parts (C.Stat.Switch { value = a; cases = [ (0, b1); (1, b2) ] }) ([ a ], [ b1; b2 ]);
     none (C.Stat.Leave 1) [ 1 ] [];
