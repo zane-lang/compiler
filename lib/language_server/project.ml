@@ -278,7 +278,8 @@ let build_of t path =
 (* The packages that the package of the file at [path] may import in [b],
    each as the import path that names it (packages.md §3.1) and its identity,
    read from the build's flags as [Env.resolve_key] reads a path: by the
-   package's import keys when the build gives any, and by name otherwise. *)
+   package's import keys when the build gives any, and by name otherwise. The
+   first package of a build with a root is the root, which no package imports. *)
 let importable (b : build) path =
   let { Driver.Build_flags.packages; stamps; imports; root; _ } = b.flags in
   let id (r : Assembly.request) =

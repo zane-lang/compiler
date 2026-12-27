@@ -437,6 +437,9 @@ let placeholder_upper = "ZaneLanguageServerCompletion"
 
 let is_identifier_byte c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | c -> Char.code c >= 0x80
 
+(* Where the identifier that ends at [i] in [text] starts. *)
+let rec identifier_start text i = if i > 0 && is_identifier_byte text.[i - 1] then identifier_start text (i - 1) else i
+
 (* LSP's numbers for the kinds of completion item. *)
 let item_kind = function
   | `Method -> 2
@@ -486,11 +489,10 @@ type intrinsic_site =
    the characters before it. A method's name follows `:` or `!` before the
    `@`. *)
 let intrinsic_site text start =
-  let rec back i = if i > 0 && is_identifier_byte text.[i - 1] then back (i - 1) else i in
   let char_at i = if i >= 0 && i < String.length text then Some text.[i] else None in
   (* The namespace whose `$` sits at [dollar], and where its `@` is. *)
   let namespace_before dollar =
-    let ns_start = back dollar in
+    let ns_start = identifier_start text dollar in
     if ns_start < dollar && char_at (ns_start - 1) = Some '@' then Some (String.sub text ns_start (dollar - ns_start), ns_start - 1)
     else None
   in
@@ -504,7 +506,7 @@ let intrinsic_site text start =
       | None -> None)
   | Some '.' -> (
       let dot = start - 1 in
-      let type_start = back dot in
+      let type_start = identifier_start text dot in
       if type_start < dot && char_at (type_start - 1) = Some '$' then
         match namespace_before (type_start - 1) with
         | Some (namespace, _) -> Some (Named_constructor { namespace; type_ = String.sub text type_start (dot - type_start) })
@@ -765,10 +767,9 @@ let qualified_marker text start =
       | '[' -> if depth = 1 then i else opening (depth - 1) (i - 1)
       | _ -> opening depth (i - 1)
   in
-  let rec back i = if i > 0 && is_identifier_byte text.[i - 1] then back (i - 1) else i in
   let dollar = start - 1 in
   let name_end = if dollar > 0 && text.[dollar - 1] = ']' then opening 0 (dollar - 1) else dollar in
-  let name = back (max 0 name_end) in
+  let name = identifier_start text (max 0 name_end) in
   if name > 0 then Some text.[name - 1] else None
 
 (* What may stand at the cursor, whose name starts at [start] with [prefix]
@@ -899,8 +900,7 @@ let name_items t (d : P.document) ~start ~cursor ~prefix =
 let completion encoding t (d : P.document) (line, character) =
   let text = d.P.text in
   let cursor = Text.offset encoding (Text.lines text) (line, character) in
-  let rec back i = if i > 0 && is_identifier_byte text.[i - 1] then back (i - 1) else i in
-  let start = back cursor in
+  let start = identifier_start text cursor in
   let prefix = String.sub text start (cursor - start) in
   let items =
     match import_site text start with

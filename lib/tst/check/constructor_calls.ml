@@ -62,13 +62,7 @@ let constructors_reached env ctx built open_ member actuals =
   let types = built :: List.map (fun a -> a.aty) actuals in
   let homes = List.filter_map Verb_signatures.home types in
   let named_member (s : S.t) = match s.kind with S.Constructor c -> c.member = member | _ -> false in
-  let fits (s : S.t) =
-    match s.S.kind with
-    | S.Constructor { associated = Some owner; _ } when open_ = [] ->
-        Option.is_some (Ty.unify ~open_:s.S.generics [] owner built)
-    (* Default: any other constructor is selected by its arguments. *)
-    | _ -> true
-  in
+  let fits s = belongs_to_type ~open_ s built in
   let key = Verb_signatures.type_key built in
   let declared =
     Option.fold ~none:[] ~some:(Verbs.constructors (Env.verbs env)) key

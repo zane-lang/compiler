@@ -68,8 +68,8 @@ type t = {
   package_methods : Ty.t -> of_:string -> package:string -> (string * member_kind * string) list;
   (* The members of the package [of_] that a file of [package] names after
      `of_$`, or in an import of [of_], which may also name a method of any
-     subject: each with its [kind] and description. None when the build does
-     not hold [of_]. *)
+     subject: each with its [kind] and description. The list is empty when the
+     build does not hold [of_]. *)
   package_members : of_:string -> package:string -> (string * kind * string) list;
   (* The members of a type itself that a file of [package] reaches: an
      enum's members, a variant's cases, and the associated constants,
@@ -312,7 +312,7 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
   let package_methods (t : Ty.t) ~of_ ~package =
     Verbs.fold_methods
       (fun name (s : S.t) acc ->
-        if s.S.home = S.Package of_ && (of_ = package || not (is_private name)) && subject_fits s t then add_method name s acc else acc)
+        if s.S.home = S.Package of_ && Context.accessible_sig_from package s && subject_fits s t then add_method name s acc else acc)
       (Env.verbs env) []
     |> by_name
   in
@@ -364,17 +364,9 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
       | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
       | Some (_, (Struct _ | Handle _ | Distinct _)) | None -> []
     in
-    (* As Constructor_calls.constructors_reached: a function declared on an
-       applied type, as `Int Box[Int].tag()`, belongs to the types it fits. *)
-    let fits (s : S.t) =
-      match s.S.kind with
-      | S.Constructor { associated = Some owner; _ } when open_ = [] -> Option.is_some (Ty.unify ~open_:s.S.generics [] owner t)
-      (* Default: any other constructor is selected by its arguments. *)
-      | _ -> true
-    in
     let functions =
       Option.fold ~none:[] ~some:(Verbs.constructors (Env.verbs env)) (Verb_signatures.type_key t)
-      |> List.filter (fun s -> Context.accessible_sig_from package s && fits s)
+      |> List.filter (fun s -> Context.accessible_sig_from package s && Context.belongs_to_type ~open_ s t)
       |> List.filter_map associated
     in
     let others =

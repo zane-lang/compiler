@@ -296,11 +296,12 @@ after each edit, so the server leaves out work whose result it already has:
 import seldom parses, and the packages a file may import do not depend on its
 text, so the server reads the import from the characters before the cursor.
 After `import` or `export` it offers the import paths of the file's package:
-the keys that `--import` gives it, or the names of the build's packages when
-the build gives no keys. It offers a dependency's package by its whole path,
+the keys that `--import` gives it, or the names of the build's other packages,
+without its root, when the build gives no keys. It offers a dependency's package by its whole path,
 `std.math`, which an editor also finds by typing `math`; after `std.` it offers
 `math`. After `std.math$`, and in the list of members that may follow, the
-server offers the public members of the package that an import may name. A check
+server offers the public members of the package that an import may name; an
+export line names no member. A check
 reads only the packages that imports reach (lsp-D19), so the server checks the
 file with `import std.math;` in place of the unfinished import.
 
