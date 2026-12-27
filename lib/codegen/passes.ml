@@ -114,6 +114,7 @@ let llvm_options =
      of the first r + 1 of 7 to 12 elements, r mostly 1 or 2, made a call
      into the C library per permutation. *)
   @ [ "-disable-loop-idiom-memcpy" ]
+  @ if Switches.get Switches.ordered_reductions then [ "-force-ordered-reductions=true" ] else []
 
 (* [unoptimized], [optimized] when *optimize*, or [tier1] for *tier1*,
    for [triple]. *)

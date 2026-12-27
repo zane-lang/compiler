@@ -1,0 +1,73 @@
+/// What every variant of the gravity program shares: the stars, the pull of
+/// one body on another, and the checksum.
+package stars;
+
+import core$;
+import math;
+import encoding;
+
+type Vec = struct {
+	x Float;
+	y Float;
+}
+Vec(x Float, y Float) => init{ x; y; }
+
+type Star = struct {
+	pos Vec;
+	vel Vec;
+}
+Star(pos Vec, vel Vec) => init{ pos; vel; }
+
+Vec pull(from Vec, to Vec, mass Float) {
+	dx Float = to.x - from.x;
+	dy Float = to.y - from.y;
+	d2 Float = dx * dx + dy * dy + Float(0.03) * Float(0.03);
+	f Float = Float(1.0) * mass / (d2 * math$sqrt(d2));
+	return Vec(dx * f, dy * f);
+}
+
+/// The generator of gravity.c, so every variant starts from its stars.
+type Random = #struct {
+	_seed Int;
+}
+Random(seed Int) => init{ _seed = seed; }
+Float next(this Random) mut {
+	this._seed = math$bitAnd(this._seed * 1103515245 + 12345, 2147483647);
+	return Float(this._seed) / 2147483648.0 * 2.0 - 1.0;
+}
+Star star(this Random) mut {
+	x Float = this!next();
+	y Float = this!next();
+	vx Float = this!next();
+	vy Float = this!next();
+	return Star(Vec(x, y), Vec(vx, vy));
+}
+
+Array[Star, 2000] scattered() {
+	random Random(Int(12345));
+	stars Array[Star, 2000] = Array.fill(2000, Star(i Int) => Star(Vec(Float(0), Float(0)), Vec(Float(0), Float(0))));
+	loop(2000) {
+		(i);
+		stars[i] = random!star();
+	}
+	return stars;
+}
+
+/// The checksum of gravity.c over the bits of every position.
+Int checksum(stars Array[Star, 2000]) {
+	sum Int(0);
+	in(stars) {
+		(star);
+		sum = (sum * 31 + encoding$floatBits(star.pos.x)) * 31 + encoding$floatBits(star.pos.y);
+	}
+	return sum;
+}
+
+/// The number of steps: the program's first argument.
+Int steps(arguments Arguments) {
+	args List[String] = arguments:arguments();
+	return args[1]:parseInt(10) ?? Int(1);
+}
+
+/// The checksum, and the nanoseconds the steps took.
+String report(stars Array[Star, 2000], nanoseconds Int) => String(checksum(stars)) + " " + String(nanoseconds) + "\n";

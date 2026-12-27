@@ -198,6 +198,15 @@ let verbose =
     | Some "" | None -> false
     | Some _ -> true)
 
+(* The two switches of docs/experiments/simd-map. *)
+let simd_map =
+  off_unless_one "ZANE_SIMD_MAP" ~home:(Experiment "simd-map")
+    ~about:"an optimized build runs several iterations of a `map` or `each` at once (Codegen.Widen)"
+
+let ordered_reductions =
+  off_unless_one "ZANE_ORDERED_REDUCTIONS" ~home:(Experiment "simd-map")
+    ~about:"LLVM vectorizes a loop that adds floats, making the additions one by one in order"
+
 let dump_opt =
   text "ZANE_DUMP_OPT" ~home:Tooling ~about:"the path the optimized module is printed to as LLVM IR"
     ~default:"none"

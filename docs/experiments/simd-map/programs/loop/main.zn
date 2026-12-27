@@ -1,0 +1,35 @@
+/// The gravity step as hand-written loops.
+package loop;
+
+import core$;
+import stars$;
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	stars Array[Star, 2000] = scattered();
+	acc Array[Vec, 2000] = Array.fill(2000, Vec(i Int) => Vec(Float(0), Float(0)));
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		loop(2000) {
+			(i);
+			at Vec = stars[i].pos;
+			sum Vec = pull(at, Vec(Float(0), Float(0)), Float(1.0));
+			loop(2000) {
+				(j);
+				p Vec = pull(at, stars[j].pos, Float(0.00005));
+				sum = Vec(sum.x + p.x, sum.y + p.y);
+			}
+			acc[i] = sum;
+		}
+		loop(2000) {
+			(i);
+			stars[i].vel = Vec(stars[i].vel.x + acc[i].x * 0.005, stars[i].vel.y + acc[i].y * 0.005);
+		}
+		loop(2000) {
+			(i);
+			stars[i].pos = Vec(stars[i].pos.x + stars[i].vel.x * 0.005, stars[i].pos.y + stars[i].vel.y * 0.005);
+		}
+	}
+	console!write(report(stars, clock:monotonicNanoseconds() - start));
+	return Unit();
+}

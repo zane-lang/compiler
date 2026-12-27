@@ -44,6 +44,10 @@ val runtime_objects : string option t
 val cache_dir : string option t
 val verbose : bool t
 val dump_opt : string option t
+
+(* The two switches of docs/experiments/simd-map. *)
+val simd_map : bool t
+val ordered_reductions : bool t
 val all : variable list
 val get : 'a t -> 'a
 
