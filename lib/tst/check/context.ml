@@ -181,7 +181,7 @@ let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   in
   go Types.distinct_start t
 
-let accessible_sig ctx (s : S.t) =
+let accessible_sig_from package (s : S.t) =
   let hidden =
     match s.kind with
     (* `Point._hidden` is private by its member's name, `_Point` by its type's. *)
@@ -190,5 +190,17 @@ let accessible_sig ctx (s : S.t) =
     | _ -> is_private s.name
   in
   match s.home with
-  | S.Package p -> String.equal p ctx.package || not hidden
+  | S.Package p -> String.equal p package || not hidden
   | S.Namespace _ -> true
+
+let accessible_sig ctx s = accessible_sig_from ctx.package s
+
+(* Whether a constructor or an associated function belongs to [t] as a call
+   writes it. One declared on an applied type, as `Int Box[Int].tag()`, belongs
+   only to a type it fits (types.md §3.4); [open_], the parameters of a generic
+   type written bare, fits each. *)
+let belongs_to_type ~open_ (s : S.t) t =
+  match s.S.kind with
+  | S.Constructor { associated = Some owner; _ } when open_ = [] -> Option.is_some (Ty.unify ~open_:s.S.generics [] owner t)
+  (* Default: any other constructor is selected by its arguments. *)
+  | _ -> true

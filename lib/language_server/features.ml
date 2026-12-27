@@ -437,6 +437,9 @@ let placeholder_upper = "ZaneLanguageServerCompletion"
 
 let is_identifier_byte c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | c -> Char.code c >= 0x80
 
+(* Where the identifier that ends at [i] in [text] starts. *)
+let rec identifier_start text i = if i > 0 && is_identifier_byte text.[i - 1] then identifier_start text (i - 1) else i
+
 (* LSP's numbers for the kinds of completion item. *)
 let item_kind = function
   | `Method -> 2
@@ -456,14 +459,24 @@ let item_kind = function
   | `Type_parameter -> 25
 
 (* A completion item, whose [detail] names packages without their stamps. *)
-let item ?detail ?documentation ?insert label kind =
+let item ?detail ?documentation ?insert ?sort ?filter label kind =
   `Assoc
     ([ ("label", `String label); ("kind", `Int (item_kind kind)) ]
     @ (match detail with Some d -> [ ("detail", `String (Diagnostic.unstamped d)) ] | None -> [])
     @ (match documentation with
       | Some d -> [ ("documentation", `Assoc [ ("kind", `String "markdown"); ("value", `String d) ]) ]
       | None -> [])
+    @ (match sort with Some t -> [ ("sortText", `String t) ] | None -> [])
+    @ (match filter with Some t -> [ ("filterText", `String t) ] | None -> [])
     @ match insert with Some t -> [ ("insertText", `String t) ] | None -> [])
+
+(* The text an editor sorts a member by: a method of any subject comes after
+   every member the value's own type has, and names order each group. *)
+let member_sort ~any_subject label = (if any_subject then "1" else "0") ^ label
+
+(* Whether a method is called with the marker before its name: `!` exactly
+   when it is `mut`, and `:` otherwise. *)
+let called_with marker (s : Tst.Signature.t) = s.Tst.Signature.is_mut = (marker = `Mut)
 
 (* Where the cursor's name stands after an intrinsic's namespace. *)
 type intrinsic_site =
@@ -476,11 +489,10 @@ type intrinsic_site =
    the characters before it. A method's name follows `:` or `!` before the
    `@`. *)
 let intrinsic_site text start =
-  let rec back i = if i > 0 && is_identifier_byte text.[i - 1] then back (i - 1) else i in
   let char_at i = if i >= 0 && i < String.length text then Some text.[i] else None in
   (* The namespace whose `$` sits at [dollar], and where its `@` is. *)
   let namespace_before dollar =
-    let ns_start = back dollar in
+    let ns_start = identifier_start text dollar in
     if ns_start < dollar && char_at (ns_start - 1) = Some '@' then Some (String.sub text ns_start (dollar - ns_start), ns_start - 1)
     else None
   in
@@ -494,13 +506,91 @@ let intrinsic_site text start =
       | None -> None)
   | Some '.' -> (
       let dot = start - 1 in
-      let type_start = back dot in
+      let type_start = identifier_start text dot in
       if type_start < dot && char_at (type_start - 1) = Some '$' then
         match namespace_before (type_start - 1) with
         | Some (namespace, _) -> Some (Named_constructor { namespace; type_ = String.sub text type_start (dot - type_start) })
         | None -> None
       else None)
   | _ -> None
+
+(* Where the cursor's name stands in an import or an export line. *)
+type import_site =
+  | Import_path of string option  (** the import path; after `lib.`, with the library's key *)
+  | Import_member of { path : string; dollar : int }  (** after `path$`, whose `$` is at [dollar], or in the list after it *)
+  | Import_alias  (** a new name, after `as` *)
+  | Import_end  (** after the path and a space, where only `as` may stand *)
+
+(* The import site of a name that starts at [start] in [text], read from the
+   characters before it. The grammar takes no placeholder for an unfinished
+   import, and no check needs to run to list the packages. *)
+let import_site text start =
+  let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
+  let rec skip p i = if i < start && p text.[i] then skip p (i + 1) else i in
+  (* The nearest `import` or `export` before [i] that begins a declaration,
+     with only characters an import may hold between it and the cursor. *)
+  let rec keyword i =
+    if i < 0 then None
+    else
+      let c = text.[i] in
+      if not (is_identifier_byte c || is_space c || String.contains ".,$[]@" c) then None
+      else
+        let word = if i + 6 < start && is_space text.[i + 6] then String.sub text i 6 else "" in
+        let rec begins j = j < 0 || match text.[j] with ' ' | '\t' -> begins (j - 1) | '\n' | ';' -> true | _ -> false in
+        if (word = "import" || word = "export") && begins (i - 1) then Some (i, word) else keyword (i - 1)
+  in
+  (* The offset after the `]` that closes the `[` at [i]. *)
+  let rec closing depth i =
+    if i >= start then None
+    else
+      match text.[i] with
+      | '[' -> closing (depth + 1) (i + 1)
+      | ']' -> if depth = 1 then Some (i + 1) else closing (depth - 1) (i + 1)
+      | _ -> closing depth (i + 1)
+  in
+  let between i j = String.sub text i (j - i) in
+  let after_path ~path i =
+    (* Space may stand between the path and its `$`. *)
+    let separator = skip is_space i in
+    let i = if separator < start && text.[separator] = '$' then separator else i in
+    let rest = between i start in
+    let words = String.split_on_char ' ' (String.map (fun c -> if is_space c then ' ' else c) rest) |> List.filter (( <> ) "") in
+    if rest <> "" && is_space rest.[String.length rest - 1] && words <> [] && List.nth words (List.length words - 1) = "as" then
+      Some Import_alias
+    else if String.contains rest '\n' && not (String.contains rest '[') then None
+    else if rest <> "" && rest.[0] = '$' then
+      let list = String.trim (between (i + 1) start) in
+      let list =
+        if String.starts_with ~prefix:"hide" list then String.trim (String.sub list 4 (String.length list - 4)) else list
+      in
+      let in_list = String.starts_with ~prefix:"[" list && not (String.contains list ']') in
+      if in_list || i + 1 = start then Some (Import_member { path; dollar = i })
+      else if words = [ "$" ] || String.starts_with ~prefix:"[" list then None
+      else Some Import_end
+    else if rest <> "" && words = [] then Some Import_end
+    else None
+  in
+  match keyword (start - 7) with
+  | None -> None
+  | Some (line, word) -> (
+      let first = skip is_space (line + 6) in
+      let first_end = skip is_identifier_byte first in
+      let site =
+        if first = start then Some (Import_path None)
+        else if first_end < start && text.[first_end] = '.' && first_end + 1 = start then
+          Some (Import_path (Some (between first first_end)))
+        else
+          let path_end =
+            if first_end < start && text.[first_end] = '.' then skip is_identifier_byte (first_end + 1) else first_end
+          in
+          let path = between first path_end in
+          if path_end < start && text.[path_end] = '[' then
+            Option.bind (closing 0 path_end) (after_path ~path)
+          else after_path ~path path_end
+      in
+      match (word, site) with
+      | "export", Some (Import_member _ | Import_alias | Import_end) -> None
+      | _ -> site)
 
 (* A completion item's detail: the first of the declaration lines, and how
    many more there are. *)
@@ -519,10 +609,9 @@ let intrinsic_items site ~types_only ~subject =
       List.map (fun ns -> item ?documentation:(doc ("@" ^ ns ^ "$")) ~insert:(ns ^ "$") ns `Module) I.namespaces
   | Namespace_member { namespace; call } ->
       let method_ = Option.is_some call in
-      (* A method is called with `!` exactly when it is `mut`, and its subject
-         takes the value before the `!` or `:`. *)
+      (* The method's subject takes the value before the `!` or `:`. *)
       let callable (s : Tst.Signature.t) =
-        s.Tst.Signature.is_mut = (call = Some `Mut)
+        (match call with Some marker -> called_with marker s | None -> false)
         && match subject with Some t -> Index.subject_fits s t | None -> true
       in
       List.filter_map
@@ -548,7 +637,13 @@ let intrinsic_items site ~types_only ~subject =
               | I.Type_entry -> intrinsic_lines spelling
               | I.Function_entry | I.Method_entry -> List.sort_uniq compare (List.map I.signature_text e.I.signatures)
             in
-            Some (item ?detail:(intrinsic_detail lines) ?documentation:(doc spelling) e.I.name kind))
+            let sort =
+              if method_ then
+                let own = List.filter (fun s -> callable s && not (Tst.Signature.takes_any_subject s)) e.I.signatures in
+                Some (member_sort ~any_subject:(own = []) e.I.name)
+              else None
+            in
+            Some (item ?detail:(intrinsic_detail lines) ?documentation:(doc spelling) ?sort e.I.name kind))
         (I.find_entries namespace)
   | Named_constructor { namespace; type_ } ->
       List.map
@@ -591,12 +686,117 @@ let attempts text ~start ~stop ~placeholder =
     with_rest ("());" ^ after_line);
   ]
 
-let completion encoding t (d : P.document) (line, character) =
+(* The packages an import path may name in the file, for the name [prefix]
+   typed at the cursor. A dependency's package is offered by its whole path,
+   `std.math`, and is also found by its own name, `math`. *)
+let import_path_items paths ~library ~prefix =
+  let package_name path = match String.index_opt path '.' with Some i -> String.sub path (i + 1) (String.length path - i - 1) | None -> path in
+  let offer label filter =
+    if String.starts_with ~prefix label then Some (item ~detail:"package" label `Module)
+    else if String.starts_with ~prefix filter then Some (item ~detail:"package" ~filter label `Module)
+    else None
+  in
+  List.sort_uniq compare paths
+  |> List.filter_map (fun path ->
+         match library with
+         | None -> offer path (package_name path)
+         | Some key when String.starts_with ~prefix:(key ^ ".") path -> offer (package_name path) (package_name path)
+         | Some _ -> None)
+
+(* The members of a package, as [Index.package_members] lists them.
+   Overloads are one item each. *)
+let package_member_items ~methods entries =
+  List.filter_map
+    (fun (name, kind, detail) ->
+      match kind with
+      | Index.Struct | Index.Variant | Index.Enum | Index.Handle | Index.Distinct | Index.Alias | Index.Kind | Index.Constant
+      | Index.Function ->
+          (* `Type.Member` is reached through its type. *)
+          if String.contains name '.' then None else Some (item ~detail name (kind_of_entry kind))
+      | Index.Method -> if methods then Some (item ~detail name `Method) else None
+      | Index.Operator | Index.Constructor | Index.Subscript | Index.Flip | Index.Enum_map -> None)
+    entries
+
+(* The members an import of the package [id] may name. The server checks the
+   file with the unfinished import, whose `$` is at [dollar], written as an import of the whole package, so that the check
+   reaches a package that no other import names yet (lsp-D19). *)
+let import_member_items t (b : P.build) (d : P.document) ~id ~dollar ~cursor =
   let text = d.P.text in
-  let cursor = Text.offset encoding (Text.lines text) (line, character) in
-  let rec back i = if i > 0 && is_identifier_byte text.[i - 1] then back (i - 1) else i in
-  let start = back cursor in
-  let prefix = String.sub text start (cursor - start) in
+  let length = String.length text in
+  let from i = String.sub text i (length - i) in
+  let whole rest = String.sub text 0 dollar ^ " as " ^ placeholder_lower ^ ";" ^ rest in
+  let line_end = Option.value ~default:length (String.index_from_opt text cursor '\n') in
+  let candidates =
+    match String.index_from_opt text cursor ';' with
+    | Some semi when semi < line_end -> [ whole (from (semi + 1)); whole (from line_end) ]
+    | Some semi -> [ whole (from line_end); whole (from (semi + 1)) ]
+    | None -> [ whole (from line_end) ]
+  in
+  let parses candidate = match Cst.parse d.P.path candidate with Ok _ -> true | Error _ -> false | exception _ -> false in
+  let analysis =
+    match List.find_opt parses candidates with
+    | Some candidate -> (
+        try Some (P.analyze ~override:[ (d.P.path, candidate) ] ~placeholder:placeholder_lower t b) with _ -> None)
+    | None -> P.ensure t b
+  in
+  match Option.bind analysis index_of with
+  | None -> []
+  | Some index ->
+      (* The file's own package is not among those it imports, so only public
+         members are offered. *)
+      (* The placeholder is the import's qualifier. It names the instance that an
+         import with arguments makes, whose signatures hold those arguments.
+         Where another import already brings part of the package, the checker
+         refuses the qualifier, and the members come from [id]. *)
+      let of_ = Option.value ~default:id (index.Index.qualified ~path:d.P.path placeholder_lower) in
+      package_member_items ~methods:true (index.Index.package_members ~of_ ~package:"")
+
+(* The items whose label starts with the name typed so far, without the
+   placeholders. *)
+let typed prefix items =
+  List.filter
+    (function
+      | `Assoc fields -> (
+          match List.assoc_opt "label" fields with
+          | Some (`String l) -> String.starts_with ~prefix l && l <> placeholder_lower && l <> placeholder_upper
+          | _ -> false)
+      | _ -> false)
+    items
+
+(* The marker of a method call whose name follows a package's qualifier,
+   `value!pkg$name` or `value!pkg[args]$name`, for a name that starts at
+   [start]. *)
+let qualified_marker text start =
+  let rec opening depth i =
+    if i < 0 then -1
+    else match text.[i] with
+      | ']' -> opening (depth + 1) (i - 1)
+      | '[' -> if depth = 1 then i else opening (depth - 1) (i - 1)
+      | _ -> opening depth (i - 1)
+  in
+  let dollar = start - 1 in
+  let name_end = if dollar > 0 && text.[dollar - 1] = ']' then opening 0 (dollar - 1) else dollar in
+  let rec before_space i = if i > 0 && String.contains " \t\r\n" text.[i - 1] then before_space (i - 1) else i in
+  let marker_end = before_space (identifier_start text (max 0 (before_space name_end))) in
+  if marker_end > 0 then Some text.[marker_end - 1] else None
+
+(* What may stand at the cursor, whose name starts at [start] with [prefix]
+   typed, in an import or an export line. *)
+let import_items t (d : P.document) site ~prefix ~cursor =
+  let build = Option.map snd (P.build_of t d.P.path) in
+  let paths = match build with Some b -> P.importable b d.P.path | None -> [] in
+  match (site, build) with
+  | Import_path library, _ -> import_path_items (List.map fst paths) ~library ~prefix
+  | Import_member { path; dollar }, Some b -> (
+      match List.assoc_opt path paths with
+      | Some id -> typed prefix (import_member_items t b d ~id ~dollar ~cursor)
+      | None -> [])
+  | Import_end, _ -> typed prefix [ item "as" `Keyword ]
+  | Import_member _, None | Import_alias, _ -> []
+
+(* What may stand at the cursor anywhere else. *)
+let name_items t (d : P.document) ~start ~cursor ~prefix =
+  let text = d.P.text in
   let trigger = if start > 0 then Some text.[start - 1] else None in
   let stop =
     let rec forward i = if i < String.length text && is_identifier_byte text.[i] then forward (i + 1) else i in
@@ -604,7 +804,7 @@ let completion encoding t (d : P.document) (line, character) =
   in
   let parses candidate = match Cst.parse d.P.path candidate with Ok _ -> true | Error _ -> false | exception _ -> false in
   (* The placeholder takes the case of the name typed so far. With no name
-     typed after `@namespace$`, the server tries a lower-case placeholder
+     typed after `@namespace$`, `pkg$` or `Type.`, the server tries a lower-case placeholder
      first, which parses in an expression, and then an upper-case one, the
      only case the grammar takes there in a type. *)
   let placeholders =
@@ -612,6 +812,7 @@ let completion encoding t (d : P.document) (line, character) =
     else
       match intrinsic_site text start with
       | Some (Namespace_member { call = None; _ }) -> [ placeholder_lower; placeholder_upper ]
+      | None when trigger = Some '$' || trigger = Some '.' -> [ placeholder_lower; placeholder_upper ]
       | _ -> [ placeholder_lower ]
   in
   let placeholder, found =
@@ -649,13 +850,18 @@ let completion encoding t (d : P.document) (line, character) =
   let keywords = List.map (fun k -> item k `Keyword) Cst.keywords in
   let probe = Option.bind index (fun (index : Index.t) -> match index.Index.probes with (_, p) :: _ -> Some (index, p) | [] -> None) in
   let member_item (name, k, detail) =
-    item ~detail name
+    let any_subject = match k with Index.Method_member s -> Tst.Signature.takes_any_subject s | _ -> false in
+    item ~detail ~sort:(member_sort ~any_subject name) name
       (match k with
       | Index.Field_member -> `Field
       | Index.Case_member -> `Member
       | Index.Enum_member -> `Member
       | Index.Map_member -> `Property
-      | Index.Method_member -> `Method)
+      | Index.Method_member _ -> `Method
+      | Index.Constant_member -> `Constant
+      | Index.Function_member -> `Function
+      | Index.Constructor_member -> `Constructor
+      | Index.Alias_member -> `Struct)
   in
   let intrinsics site =
     let types_only = match probe with Some (_, Uses.Type_in _) -> true | _ -> false in
@@ -666,28 +872,48 @@ let completion encoding t (d : P.document) (line, character) =
     match (intrinsic_site text start, probe, trigger) with
     | Some site, _, _ -> intrinsics site
     | None, Some (index, Uses.Member_of { ty; package; path }), _ ->
-        let methods = trigger = Some ':' || trigger = Some '!' in
-        index.Index.members_of ty ~package ~path
-        |> List.filter (fun (_, k, _) -> if methods then k = Index.Method_member else k <> Index.Method_member)
+        let offered = function
+          | Index.Method_member s -> (
+              match trigger with Some ':' -> called_with `Read s | Some '!' -> called_with `Mut s | _ -> false)
+          | Index.Field_member | Index.Case_member | Index.Enum_member | Index.Map_member | Index.Constant_member | Index.Function_member
+          | Index.Constructor_member | Index.Alias_member ->
+              trigger <> Some ':' && trigger <> Some '!'
+        in
+        index.Index.members_of ty ~package ~path |> List.filter (fun (_, k, _) -> offered k) |> List.map member_item
+    | None, Some (index, Uses.Package_member { of_; package }), _ ->
+        index.Index.package_members ~of_ ~package
+        |> List.filter (fun (_, kind, _) -> is_type_kind kind || not upper)
+        |> package_member_items ~methods:false
+    | None, Some (index, Uses.Package_method { ty; of_; package }), _ ->
+        let mut = qualified_marker text start = Some '!' in
+        index.Index.package_methods ty ~of_ ~package
+        |> List.filter (fun (_, k, _) ->
+               match k with Index.Method_member s -> called_with (if mut then `Mut else `Read) s | _ -> false)
         |> List.map member_item
-    | None, Some (index, Uses.Type_member_of ty), _ -> List.map member_item (index.Index.type_members_of ty)
+    | None, Some (index, Uses.Type_member_of { ty; open_; package }), _ ->
+        (* Only an alias stands where the grammar takes an upper-case name alone. *)
+        index.Index.type_members_of ty ~open_ ~package
+        |> List.filter (fun (_, k, _) -> (match k with Index.Alias_member -> true | _ -> not upper))
+        |> List.map member_item
     | None, Some (index, Uses.Name_in { locals; package; _ }), _ ->
         List.map (fun (l : Tst.Nodes.Local.t) -> item ~detail:(Ty.to_string l.Tst.Nodes.Local.ty) l.Tst.Nodes.Local.name `Variable) locals
         @ names ~of_package:package index ~types:false @ keywords
     | None, Some (index, Uses.Type_in { params; package; _ }), _ ->
         List.map (fun p -> item p `Type_parameter) params @ names ~of_package:package index ~types:true
-    | None, None, Some ('.' | ':' | '!') -> []
+    | None, None, Some ('.' | ':' | '!' | '$') -> []
     | None, None, _ -> (match fallback () with Some index -> names index ~types:upper | None -> []) @ keywords
   in
+  typed prefix items
+
+let completion encoding t (d : P.document) (line, character) =
+  let text = d.P.text in
+  let cursor = Text.offset encoding (Text.lines text) (line, character) in
+  let start = identifier_start text cursor in
+  let prefix = String.sub text start (cursor - start) in
   let items =
-    List.filter
-      (function
-        | `Assoc fields -> (
-            match List.assoc_opt "label" fields with
-            | Some (`String l) -> String.starts_with ~prefix l && not (String.equal l placeholder)
-            | _ -> false)
-        | _ -> false)
-      items
+    match import_site text start with
+    | Some site -> import_items t d site ~prefix ~cursor
+    | None -> name_items t d ~start ~cursor ~prefix
   in
   let seen = Hashtbl.create 64 in
   let items = List.filter (fun i -> if Hashtbl.mem seen i then false else (Hashtbl.add seen i (); true)) items in

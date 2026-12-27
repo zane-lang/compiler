@@ -260,6 +260,53 @@ let associated_decl env (tid : Ty.type_id) m =
     (fun (d : decl) -> match d.kind with Type_decl { owner = Some _; _ } -> true | _ -> false)
     (package_types env tid.Ty.package (tid.Ty.name ^ "." ^ m))
 
+let param_arg (p : Ty.param) =
+  match p.kind with
+  | Ty.Type_kind -> Ty.Type (Ty.Param p)
+  | Ty.Number_kind -> Ty.Number (Ty.Number_param p)
+
+(* The type [d] declares, with its own parameters as its arguments. None for
+   an alias. *)
+let declared_type env (d : decl) =
+  Type_table.type_info (Env.types env) d.id
+  |> Option.map (fun (info : type_info) -> (Ty.Named (info.tid, List.map param_arg info.params), info.params))
+
+(* The type a head names before any arguments: a generic type written bare,
+   with its parameters, which a call then infers (generics.md §5.1). None for
+   a head that names no type declaration. *)
+let bare_type env = function
+  | Declared d -> declared_type env d
+  | Intrinsic_type info ->
+      let params = List.map2 (fun k of_kind -> Env.fresh_param env ~name:"_" ~kind:k ~of_kind) info.params info.of_kinds in
+      Some (Ty.Intrinsic { namespace = info.namespace; name = info.name; args = List.map param_arg params }, params)
+  | Member_of _ | Bound _ | Concept_type _ | Unknown -> None
+
+(* The type parameter that [text] names in [scope]: one that the verb around
+   it declares, then one of the package's header, then one of the header of the
+   type being declared, which stands for itself there. *)
+let written_parameter scope text =
+  let of_type_header () =
+    match List.assoc_opt text scope.params with
+    | Some (Ty.Type (Ty.Param p)) -> Some p
+    (* Default: any other argument, a new type included, fills a parameter. *)
+    | _ -> None
+  in
+  List.find_map (fun find -> find ())
+    [ (fun () -> List.assoc_opt text scope.generics); (fun () -> List.assoc_opt text scope.file.header); of_type_header ]
+
+(* Records the type [ty] for the language server where [member], written after
+   the type [owner], is a completion's placeholder. [ty] is the type [owner]
+   names, with the parameters [open_] when it is generic and written bare. *)
+let probe_type_member env scope (owner : N.Name_type.t) (member : N.Name.t) ?(open_ = []) ty =
+  if Uses.is_placeholder (Env.uses env) member.N.Name.text then
+    let parameter =
+      match owner.N.Name_type.node with
+      | N.Name_type.Ident id -> written_parameter scope id.N.Name.text
+      | N.Name_type.Qualified _ | N.Name_type.Intrinsic _ | N.Name_type.Member _ -> None
+    in
+    let ty = match parameter with Some p -> Ty.Veiled p | None -> ty in
+    Uses.probe (Env.uses env) member.N.Name.span (Uses.Type_member_of { ty; open_; package = scope.file.package })
+
 let resolve_head env scope (name : N.Name_type.t) : head =
   let span = name.N.Name_type.span in
   match name.N.Name_type.node with
@@ -619,7 +666,15 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
       if generics <> [] then
         error env span
           (Cite.spec "types.md" [ "3.4" ] "an associated alias takes no type arguments: it names one type");
-      let t = apply env scope owner.N.Name_type.span (resolve_head env scope owner) owner [] in
+      let owner_head = resolve_head env scope owner in
+      let t = apply env scope owner.N.Name_type.span owner_head owner [] in
+      let bare =
+        match owner_head with
+        | Declared d -> declared_type env d
+        | Intrinsic_type _ | Member_of _ | Bound _ | Concept_type _ | Unknown -> None
+      in
+      let named, open_ = Option.value ~default:(t, []) bare in
+      probe_type_member env scope owner member ~open_ named;
       associated_member env scope span name t member
   | Bound (Ty.Type t) ->
       if generics <> [] then
@@ -883,11 +938,6 @@ and alias_target env (alias : alias_info) =
             t
         | Some t -> t
       end
-
-and param_arg (p : Ty.param) =
-  match p.kind with
-  | Ty.Type_kind -> Ty.Type (Ty.Param p)
-  | Ty.Number_kind -> Ty.Number (Ty.Number_param p)
 
 (* ---------------------------------------------------------------------- *)
 (* Pass 3                                                                 *)

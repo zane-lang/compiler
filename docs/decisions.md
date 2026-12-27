@@ -76,6 +76,9 @@ date, or when a file cites a label no note defines.
 - **lsp-D17** Intrinsics are answered from a table, as declarations are from source.
 - **lsp-D18** An editor shows package names without stamps.
 - **lsp-D19** An edit costs only what it changes.
+- **lsp-D20** An import is completed from the build's flags.
+- **lsp-D21** A method of any subject sorts last.
+- **lsp-D22** `Type.` offers every member written after a type.
 
 ## [`lowering.md`](design/lowering.md)
 

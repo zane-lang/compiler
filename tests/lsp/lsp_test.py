@@ -793,8 +793,91 @@ class CompletionTest(ServerTest):
         self.assertNotIn("_spare", found)
 
     def test_the_members_of_an_enum_type(self):
-        found = self.complete(self.main, self.text.replace("Color.red", "Color.|"))
-        self.assertEqual(found, {"red", "green", "blue"})
+        found = self.items(self.main, self.text.replace("Color.red", "Color.|"))
+        # `Color.background()` is a named constructor (types.md §3.4).
+        self.assertEqual(set(found), {"red", "green", "blue", "background"})
+        self.assertEqual(found["background"]["kind"], 4)
+
+    # Every sort of associated member (types.md §3.4), on a type, a generic
+    # type and a kind.
+    ASSOCIATED = """
+
+type Synth = struct { voices Float; }
+Synth.name Float(1.0);
+Synth._secret Float(2.0);
+Float Synth.maxVoices() => Float(16.0);
+Synth.mono() => init{ voices = Float(1.0); }
+Synth._hidden() => init{ voices = Float(1.0); }
+alias Synth.Dsp = Point;
+
+type Box[T Type] = struct { value T; }
+Box[T].of(value T Type) => init{ value; }
+alias Box.Item = Float;
+
+kind Named = Type;
+Named.title Float;
+Named.make();
+alias Named.Part = Type;
+"""
+
+    def associated(self, typed, declarations=""):
+        """The completion at `|` in `typed`, written in the body of `main`
+        or, with `declarations`, after them."""
+        geo = self.geo.read_text()
+        self.client.open(self.geo)
+        self.client.change(self.geo, geo + self.ASSOCIATED)
+        if declarations:
+            return self.items(self.main, self.text + declarations)
+        return self.items(self.main, self.text.replace("return Unit();", f"{typed}\n\treturn Unit();"))
+
+    def test_the_associated_members_of_a_type(self):
+        found = self.associated("v = geo$Synth.|".replace("geo$", "g$").replace("g$", ""), "")
+        self.assertEqual(found, {})  # `Synth` is not imported yet.
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        public = {"name", "maxVoices", "mono", "Dsp"}
+        for typed in ("v = Synth.|", "v = Synth.|;", "v Synth.|", "v Synth.|();"):
+            self.assertEqual(set(self.associated(typed)), public, typed)
+        found = self.associated("v = Synth.|")
+        self.assertEqual({label: i["kind"] for label, i in found.items()}, {"name": 21, "maxVoices": 3, "mono": 4, "Dsp": 22})
+        self.assertIn("F64", found["maxVoices"]["detail"].split("Synth")[0])
+        self.assertEqual(set(self.associated("v = Synth.m|")), {"maxVoices", "mono"})
+        # Through an alias, and to a member of the type it names.
+        self.assertIn("zero", self.associated("v = Synth.Dsp.|"))
+        # A generic type is written bare.
+        self.assertEqual(set(self.associated("v = Box.|")), {"of", "Item"})
+
+    def test_a_private_associated_member_is_offered_in_its_package(self):
+        found = self.complete(self.client.open(self.geo) and self.geo, self.geo.read_text() + self.ASSOCIATED + "\nFloat f() => Synth._|;\n")
+        self.assertEqual(found, {"_secret", "_hidden"})
+
+    def test_a_type_position_offers_only_associated_aliases(self):
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        for typed in ("Float f(a Synth.|) => Float(1.0);", "Float f(a Synth.D|) => Float(1.0);"):
+            self.assertEqual(set(self.associated("", "\n" + typed + "\n")), {"Dsp"}, typed)
+        # A generic type written bare, and a parameter of a type's header.
+        self.assertEqual(set(self.associated("", "\nFloat f(a Box.|) => Float(1.0);\n")), {"Item"})
+        self.assertEqual(set(self.associated("", "\ntype Held[T Named] = struct { part T.|; }\n")), {"Part"})
+
+    def test_a_type_parameter_offers_the_members_its_kind_requires(self):
+        self.text = self.text.replace("[Point, dist,", "[Synth, Box, Named, Point, dist,")
+        # An instance's check binds `T` to `Mine`, which has a member that
+        # `Named` does not require, so the body cannot name it.
+        instance = """
+type Mine = struct { x Float; }
+Mine.title Float(1.0);
+Mine.make() => init{ x = Float(1.0); }
+alias Mine.Part = Float;
+Mine.extra() => init{ x = Float(1.0); }
+Mine g() => f(Mine);
+"""
+        for call in ("", instance):
+            found = self.associated("", "\nT f(T Named) => T.|;\n" + call)
+            self.assertEqual(set(found), {"title", "make", "Part"})
+
+    def test_the_members_of_a_type_named_through_its_package(self):
+        extra = self.root / "bin" / "app" / "extra.zn"
+        text = self.client.open(extra)
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "g$Point.|")), {"zero"})
 
     def test_an_imported_method_of_any_subject(self):
         found = self.complete(self.main, self.text.replace("far:norm()", "far:i|"))
@@ -868,6 +951,138 @@ class CompletionTest(ServerTest):
     def test_the_methods_of_an_intrinsic_type(self):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:by|\n\treturn Unit();"))
         self.assertEqual(found, {"byteAt", "byteCount"})
+
+    def test_an_import_offers_the_packages_it_may_name(self):
+        for typed in ("import |", "import g|", "import g|;"):
+            found = self.complete(self.main, self.text.replace("alias Unit", f"{typed}\n\nalias Unit", 1))
+            self.assertEqual(found, {"geo"}, typed)
+        # A build without import keys gives no library to name.
+        self.assertEqual(self.complete(self.main, self.text.replace("alias Unit", "import geo.|\n\nalias Unit", 1)), set())
+
+    def test_an_import_offers_the_members_of_its_package(self):
+        single = "import geo$Pair as Twin;"
+        found = self.items(self.main, self.text.replace(single, "import geo$|"))
+        self.assertTrue({"Point", "Color", "dist", "pick", "itself"} <= set(found), found)
+        # A method of `Point` is no member an import may name.
+        self.assertNotIn("norm", found)
+        self.assertIn("dist(geo$Point, geo$Point)", found["dist"]["detail"])
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$Po|;")), {"Point"})
+        self.assertIn("Point", self.complete(self.main, self.text.replace(single, "import geo $|")))
+        listed = self.text.replace("import geo$[Point, dist,", "import geo$[Point, di|,")
+        self.assertEqual(self.complete(self.main, listed), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$[\n\tPoint,\n\tdi|\n];")), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo$ hide [di|];")), {"dist"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo a|")), {"as"})
+        self.assertEqual(self.complete(self.main, self.text.replace(single, "import geo as g|")), set())
+
+    def test_a_comment_that_mentions_an_import_is_no_import(self):
+        found = self.complete(self.main, self.text.replace("return Unit();", "// import geo\n\to|\n\treturn Unit();"))
+        self.assertIn("origin", found)
+
+    def test_a_qualifier_offers_the_members_of_its_package(self):
+        extra = self.root / "bin" / "app" / "extra.zn"
+        text = self.client.open(extra)
+        found = self.complete(extra, text.replace("g$pick(a, b)", "g$|"))
+        self.assertTrue({"Point", "Color", "dist", "pick"} <= found, found)
+        # `itself` is a method, `either` a function of the file's own package.
+        self.assertFalse({"itself", "either", "a"} & found, found)
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "g$pi|(a, b)")), {"pick"})
+        # A type position offers only types.
+        found = self.complete(extra, text.replace("either(a Float", "either(a g$|"))
+        self.assertIn("Point", found)
+        self.assertNotIn("dist", found)
+        # A method named with its package has a subject that takes the value.
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a:g$|")), {"itself"})
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a!g$|")), set())
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a! g$|")), set())
+        self.assertEqual(self.complete(extra, text.replace("g$pick(a, b)", "a: g$|")), {"itself"})
+
+    def test_a_method_of_any_subject_sorts_last(self):
+        found = self.items(self.main, self.text.replace("far:norm()", "far:|"))
+        ordered = sorted(found, key=lambda label: found[label]["sortText"])
+        self.assertEqual(ordered, ["norm", "itself"])
+
+    def test_a_method_is_offered_after_the_marker_that_calls_it(self):
+        geo = self.client.open(self.geo)
+        self.client.change(self.geo, geo + "\nUnit reset(this Point) mut { return Unit(); }\n")
+        self.assertEqual(self.complete(self.main, self.text.replace("far:norm()", "far!|")), {"reset"})
+        self.assertNotIn("reset", self.complete(self.main, self.text.replace("far:norm()", "far:|")))
+
+    def test_an_unimported_method_of_any_subject_is_not_offered(self):
+        # `itself` is declared in the home package of `Point`, which does not
+        # bring it into scope (functions.md §6.1).
+        text = self.text.replace("scaled, itself,", "scaled,")
+        self.assertEqual(self.complete(self.main, text.replace("far:norm()", "far:|")), {"norm"})
+
+
+class ImportKeysTest(unittest.TestCase):
+    """A build that gives each package its import keys: a completion offers
+    the packages the keys name, also those that no import reaches yet."""
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_import_offers_the_packages_of_the_projects_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            stamp = "v1.0.1%3f9a1c02b7e4d6a8%"
+            files = {
+                "app": "package app;\n\n@primitives$Unit main() { return @primitives$Unit(); }\n",
+                "constants": "package constants;\n\ngravity @primitives$F64 = @primitives$F64(1.0);\n",
+                "math": "package math;\n\n@primitives$I64 cosine() => @primitives$I64(1);\n@primitives$I64 _hidden() => cosine();\n",
+                "secret": "package secret;\n",
+            }
+            flags = ["--root"]
+            for name, text in files.items():
+                (root / name).mkdir()
+                (root / name / f"{name}.zn").write_text(text)
+                flags += ["--package", f"{stamp if name in ('math', 'secret') else ''}{name}={root / name}"]
+            flags += ["--import", "app:constants=constants", "--import", f"app:std.math={stamp}math"]
+            flags += ["--import", f"{stamp}math:secret={stamp}secret"]
+            app = root / "app" / "app.zn"
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "app", "flags": flags}])
+                text = client.open(app)
+
+                def complete(typed):
+                    changed = text.replace("app;\n", f"app;\n\n{typed}\n", 1)
+                    line, character = position_of(changed, "|")
+                    client.change(app, changed.replace("|", ""), version=5)
+                    return client.at("textDocument/completion", app, line, character)["items"]
+
+                self.assertEqual(labels(complete("import |")), {"constants", "std.math"})
+                self.assertEqual(labels(complete("import co|")), {"constants"})
+                self.assertEqual(labels(complete("import std.|")), {"math"})
+                # A dependency's package is found by its own name too.
+                (found,) = complete("import ma|")
+                self.assertEqual((found["label"], found["filterText"]), ("std.math", "math"))
+                self.assertEqual(labels(complete("import std.math$|")), {"cosine"})
+                self.assertEqual(labels(complete("import constants$gr|;")), {"gravity"})
+            finally:
+                client.close()
+
+
+class SharedNameTest(unittest.TestCase):
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_a_name_that_two_packages_share_is_not_offered(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            flags = ["--root"]
+            for path, identity in (("app", "app"), ("one", "v1.0.1%3f9a1c02b7e4d6a8%math"), ("two", "v2.0.0%3f9a1c02b7e4d6a8%math")):
+                (root / path).mkdir()
+                (root / path / "main.zn").write_text(f"package {identity.split('%')[-1]};\n\n@primitives$Unit main() {{ return @primitives$Unit(); }}\n")
+                flags += ["--package", f"{identity}={root / path}"]
+            app = root / "app" / "main.zn"
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "app", "flags": flags}])
+                text = client.open(app)
+                for typed in ("import |", "import math$|"):
+                    changed = text.replace("app;\n", f"app;\n\n{typed}\n", 1)
+                    line, character = position_of(changed, "|")
+                    client.change(app, changed.replace("|", ""), version=5)
+                    self.assertEqual(client.at("textDocument/completion", app, line, character)["items"], [], typed)
+            finally:
+                client.close()
 
 
 class Utf8Test(ServerTest):
@@ -997,6 +1212,35 @@ class ParameterizedPackageTest(unittest.TestCase):
                 client.change(box, text.replace("|", ""), version=5)
                 items = labels(client.at("textDocument/completion", box, line, character)["items"])
                 self.assertTrue({"keep", "sprout", "grown", "x"} <= items, items)
+            finally:
+                client.close()
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_import_with_arguments_offers_the_members_of_its_instance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            files = {"box": self.BOX, "seed": self.SEED + "type Grain = struct { n @primitives$I64; }\n", "app": self.APP}
+            flags = ["--root"]
+            for name in ("app", "box", "seed"):
+                (root / name).mkdir()
+                (root / name / f"{name}.zn").write_text(files[name])
+                flags += ["--package", f"{name}={root / name}"]
+            app = root / "app" / "app.zn"
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "app", "flags": flags}])
+                client.open(app)
+
+                def items(imports):
+                    text = self.APP.replace("import box[@primitives$I64] as b;", imports)
+                    line, character = position_of(text, "|")
+                    client.change(app, text.replace("|", ""), version=5)
+                    return {i["label"]: i for i in client.at("textDocument/completion", app, line, character)["items"]}
+
+                found = items("import box[@primitives$F32]$|")
+                self.assertIn("@primitives$F32 keep(@primitives$F32)", found["keep"]["detail"])
+                # A qualifier inside the argument list names a member too.
+                self.assertIn("Grain", items("import seed;\nimport box[seed$|] as b;"))
             finally:
                 client.close()
 

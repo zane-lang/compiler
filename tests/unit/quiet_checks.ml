@@ -56,7 +56,7 @@ let dirty env =
   Env.veiled_error env span "a veiled use";
   ignore (Overloads.defer_block env (fun _ -> { T.Block.binder = None; stats = []; span }));
   Tst.Uses.add (Env.uses env) written (Tst.Uses.Package "app");
-  Tst.Uses.probe (Env.uses env) written (Tst.Uses.Type_member_of int)
+  Tst.Uses.probe (Env.uses env) written (Tst.Uses.Type_member_of { ty = int; open_ = []; package = "app" })
 
 (* A check that records the names it resolves, as the language server's
    does, so that [quietly] has a recording to turn off. *)

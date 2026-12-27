@@ -37,8 +37,18 @@ type entry = {
   detail : string;
 }
 
-(* What a member completion offers. *)
-type member_kind = Field_member | Case_member | Enum_member | Map_member | Method_member
+(* What a member completion offers. A method has the signature a call of it
+   reaches. The last four are a type's associated members (types.md §3.4). *)
+type member_kind =
+  | Field_member
+  | Case_member
+  | Enum_member
+  | Map_member
+  | Method_member of S.t
+  | Constant_member
+  | Function_member
+  | Constructor_member
+  | Alias_member
 
 type t = {
   uses : Uses.use list;
@@ -53,14 +63,27 @@ type t = {
      fields, cases, enum maps and methods, each with its [member_kind] and a
      description, under the rules the checker reads them by. *)
   members_of : Ty.t -> package:string -> path:string -> (string * member_kind * string) list;
-  (* The members of a type itself: an enum's members and a variant's
-     cases. *)
-  type_members_of : Ty.t -> (string * member_kind * string) list;
+  (* The methods of the package [of_] that `value:of_$name(...)` reaches in a
+     file of [package], for a value of this type. *)
+  package_methods : Ty.t -> of_:string -> package:string -> (string * member_kind * string) list;
+  (* The members of the package [of_] that a file of [package] names after
+     `of_$`, or in an import of [of_], which may also name a method of any
+     subject: each with its [kind] and description. The list is empty when the
+     build does not hold [of_]. *)
+  package_members : of_:string -> package:string -> (string * kind * string) list;
+  (* The members of a type itself that a file of [package] reaches: an
+     enum's members, a variant's cases, and the associated constants,
+     functions and aliases, named constructors included. [open_] holds the
+     parameters of a generic type written bare. A veiled type
+     parameter `T Named` has the associated members `Named` requires. *)
+  type_members_of : Ty.t -> open_:Ty.param list -> package:string -> (string * member_kind * string) list;
   (* The names a file can write: the declarations of its own package and the
      members its imports bring bare, each with its [kind] and description,
      and the qualifiers it may write before `$`. [of_package] picks among
      the copies of the file that the instances of a parameterized package hold. *)
   in_scope : ?of_package:string -> path:string -> unit -> (string * kind * string) list * string list;
+  (* The package that the qualifier [q] of the file at [path] names. *)
+  qualified : path:string -> string -> string option;
   (* The package identities of the build, the root first. *)
   packages : string list;
   (* The place of each error in a generic body that the diagnostic reports
@@ -83,6 +106,14 @@ let params_to_string (ps : Ty.param list) =
       ^ "]"
 
 let fields_to_string fs = String.concat "; " (List.map (fun (n, t) -> n ^ " " ^ Ty.to_string t) fs)
+
+(* A signature as its declaration writes it. [S.to_string] leaves out the
+   return type of an associated function, which this puts first. *)
+let signature_text (s : S.t) =
+  match s.S.kind with
+  | S.Constructor { associated = Some _; _ } -> Ty.ret_to_string s.S.ret s.S.abort ^ " " ^ S.to_string s
+  (* Default: any other verb's text is complete. *)
+  | _ -> S.to_string s
 
 let describe env (d : decl) : (kind * string) option =
   let name = decl_name d in
@@ -124,7 +155,7 @@ let describe env (d : decl) : (kind * string) option =
             | S.Associated_constant _ -> Constant
             | S.Associated_alias _ -> Alias
           in
-          Some (kind, S.to_string s))
+          Some (kind, signature_text s))
 
 let type_entry (info : type_info) =
   let header = info.tid.Ty.name ^ params_to_string info.params in
@@ -212,6 +243,12 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     |> (function None -> List.find_opt filled copies | found -> found)
     |> function None -> List.nth_opt copies 0 | found -> found
   in
+  let add_method name (s : S.t) acc =
+    let detail = S.to_string s in
+    if List.exists (fun (n, _, d) -> String.equal n name && String.equal d detail) acc then acc
+    else (name, Method_member s, detail) :: acc
+  in
+  let by_name = List.sort_uniq (fun (n, _, d) (n', _, d') -> compare (n, d) (n', d')) in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -240,17 +277,15 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     let subject_fits s = subject_fits s t in
     (* Method_calls.method_call reaches a method of the subject's home package or
        of the current package, and Context.accessible_sig hides another
-       package's private method. *)
+       package's private method. A method of any subject is reached in the
+       current package or through an import alone. *)
     let reachable (s : S.t) =
       match s.S.home with
-      | S.Package p -> (Some s.S.home = home || p = package) && (p = package || not (is_private s.S.name))
-      | S.Namespace _ -> Some s.S.home = home
-    in
-    let add name (s : S.t) acc =
-      if List.exists (fun (n, _, d) -> n = name && d = S.to_string s) acc then acc else (name, Method_member, S.to_string s) :: acc
+      | S.Package p -> p = package || (Some s.S.home = home && not (S.takes_any_subject s || is_private s.S.name))
+      | S.Namespace _ -> Some s.S.home = home && not (S.takes_any_subject s)
     in
     let methods =
-      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add name s acc else acc) (Env.verbs env) []
+      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add_method name s acc else acc) (Env.verbs env) []
     in
     (* A method of any subject that the file imports, under the file's
        spelling of it, as Method_calls.any_subject finds it: among the methods of
@@ -265,24 +300,86 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
           let any_subject (b : bare) (s : S.t) =
             s.S.home = S.Package b.from
             && (b.from = package || not (is_private s.S.name))
-            (* Default: only a type parameter first parameter makes a verb apply to any subject; any
-               other type, a new one included, does not. *)
-            && match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> true | [] | _ :: _ -> false
+            && S.takes_any_subject s
           in
           Hashtbl.fold
             (fun spelling (b : bare) acc ->
               List.fold_left
-                (fun acc s -> if any_subject b s then add spelling s acc else acc)
+                (fun acc s -> if any_subject b s then add_method spelling s acc else acc)
                 acc (Verbs.methods (Env.verbs env) b.member))
             file.bare []
     in
-    own @ List.rev maps @ List.sort_uniq compare (methods @ imported)
+    own @ List.rev maps @ by_name (methods @ imported)
   in
-  let type_members_of (t : Ty.t) =
-    match Context.definition env t with
-    | Some (tid, Enum ms) -> List.map (fun m -> (m, Enum_member, tid.Ty.name)) ms
-    | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
-    | _ -> []
+  let package_methods (t : Ty.t) ~of_ ~package =
+    Verbs.fold_methods
+      (fun name (s : S.t) acc ->
+        if s.S.home = S.Package of_ && Context.accessible_sig_from package s && subject_fits s t then add_method name s acc else acc)
+      (Env.verbs env) []
+    |> by_name
+  in
+  let package_members ~of_ ~package:from =
+    if not (List.mem of_ (Names.package_order (Env.names env))) then []
+    else
+      let target = package env of_ in
+      Env.importable_names env of_
+      |> List.concat_map (fun name ->
+             package_types env of_ name @ package_values env of_ name @ Hashtbl.find_all target.any_methods name
+             |> List.filter (accessible ~from)
+             |> List.filter_map (fun (d : decl) ->
+                    Option.map (fun (e : entry) -> (name, e.kind, e.detail)) (Hashtbl.find_opt decls d.id)))
+  in
+  (* An associated member as a completion offers it, from its signature. *)
+  let associated (s : S.t) =
+    match s.S.kind with
+    | S.Constructor { member = Some m; associated; _ } ->
+        Some (m, (if Option.is_some associated then Function_member else Constructor_member), signature_text s)
+    | S.Associated_constant { member; _ } -> Some (member, Constant_member, signature_text s)
+    | S.Associated_alias { member; _ } -> Some (member, Alias_member, signature_text s)
+    | S.Constructor { member = None; _ } | S.Function | S.Method | S.Operator | S.Flip | S.Subscript -> None
+  in
+  (* The associated constants and aliases of [tid], which its home package
+     alone declares. *)
+  let constants_and_aliases (tid : Ty.type_id) ~package:from =
+    let prefix = tid.Ty.name ^ "." in
+    let member (d : decl) =
+      let name = decl_name d in
+      if String.starts_with ~prefix name then
+        Some (String.sub name (String.length prefix) (String.length name - String.length prefix))
+      else None
+    in
+    let one (d : decl) =
+      match (d.kind, member d) with
+      | Constant { owner = Some _; _ }, Some m -> Some (d, m, Constant_member)
+      | Type_decl { owner = Some _; _ }, Some m -> Some (d, m, Alias_member)
+      (* Default: any other declaration, a new one included, is no associated constant or alias. *)
+      | _ -> None
+    in
+    List.filter_map one (package env tid.Ty.package).decls
+    |> List.filter (fun ((d : decl), m, _) -> String.equal d.package from || not (is_private m))
+    |> List.filter_map (fun ((d : decl), m, kind) -> Option.map (fun (e : entry) -> (m, kind, e.detail)) (Hashtbl.find_opt decls d.id))
+  in
+  let type_members_of (t : Ty.t) ~open_ ~package =
+    let own =
+      match Context.definition env t with
+      | Some (tid, Enum ms) -> List.map (fun m -> (m, Enum_member, tid.Ty.name)) ms
+      | Some (_, Variant cs) -> List.map (fun (n, ct) -> (n, Case_member, Ty.to_string ct)) cs
+      | Some (_, (Struct _ | Handle _ | Distinct _)) | None -> []
+    in
+    let functions =
+      Option.fold ~none:[] ~some:(Verbs.constructors (Env.verbs env)) (Verb_signatures.type_key t)
+      |> List.filter (fun s -> Context.accessible_sig_from package s && Context.belongs_to_type ~open_ s t)
+      |> List.filter_map associated
+    in
+    let others =
+      match t with
+      | Ty.Named (tid, _) -> constants_and_aliases tid ~package
+      | Ty.Veiled p -> Requirements.through env p ~wanted:(fun _ -> true) |> List.filter_map associated
+      (* Default: only a declared type has constants and aliases of its own, and only a type
+         parameter has a kind's; any other type, a new one included, has neither. *)
+      | _ -> []
+    in
+    own @ by_name (functions @ others)
   in
   let in_scope ?of_package ~path () =
     match analyzed ?of_package path with
@@ -311,6 +408,9 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
         let qualifiers = Hashtbl.fold (fun q _ acc -> q :: acc) file.qualifiers [] in
         (own @ bare, List.sort_uniq compare qualifiers)
   in
+  let qualified ~path q =
+    Option.bind (analyzed path) (fun (file : file) -> Option.map fst (Hashtbl.find_opt file.qualifiers q))
+  in
   {
     uses = uses.Uses.uses;
     decls;
@@ -320,8 +420,11 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     params = uses.Uses.params;
     probes = uses.Uses.probes;
     members_of;
+    package_methods;
+    package_members;
     type_members_of;
     in_scope;
+    qualified;
     packages = Names.package_order (Env.names env);
     errors_in_instances;
   }

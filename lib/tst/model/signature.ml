@@ -95,6 +95,12 @@ let home_to_string = function Package p -> p | Namespace n -> "@" ^ n
 
 let is_method s = match s.kind with Method | Subscript -> true | _ -> false
 
+(* Whether the verb is a method of a subject of any type, `f(this T Type)`,
+   which belongs to no single type (functions.md §6.1). *)
+(* Default: only a type parameter first parameter makes a verb apply to any subject; any other type,
+   a new one included, does not. *)
+let takes_any_subject s = match s.params with { ty = Ty.Param _; _ } :: _ -> true | _ -> false
+
 (* The type a constructor or an associated function belongs to: the type it is
    named after, which only an associated function that writes a return type
    does not return (types.md §3.4). *)

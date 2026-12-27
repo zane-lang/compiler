@@ -325,10 +325,17 @@ and qualifier_in env ~reading (file : file) (q : N.Name.t) written =
 
 (* `q$name` or `q[args]$name`: [Env.qualified], where an instance's
    arguments, read in [file]'s scope, join [q] in the qualifier the file's
-   import registered (packages.md §3.10). *)
+   import registered (packages.md §3.10). Every `q$name` resolves here, an
+   import's argument included, so a completion's placeholder after a
+   qualifier is recorded here. *)
 and qualified_in env ~reading (file : file) (q : N.Name.t) written name ~members =
   let* key = qualifier_in env ~reading file q written in
-  Result.map_error (located file q key) (qualified env file key name ~members)
+  let found = Result.map_error (located file q key) (qualified env file key name ~members) in
+  (match found with
+  | Ok (of_, _, _) when Uses.is_placeholder (Env.uses env) name ->
+      Uses.probe (Env.uses env) q.N.Name.span (Uses.Package_member { of_; package = file.package })
+  | Ok _ | Error _ -> ());
+  found
 
 (* A character of a package's name, which a key ending a longer id may not
    follow. *)
