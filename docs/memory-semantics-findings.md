@@ -93,7 +93,7 @@ found at `5bc7684`, and the `.out` files show what they print now.
 | 5 | The runtime's copy, overwrite, move and end walk a heap stack instead of the C stack |
 | 6 | A `^T` is never filled with an `&` type, so `List[&T]` is ill-formed (`generics.md` §3.6, §8.3); an `ArrayRef` of references stays legal |
 | 7 | The `&` element read is built from the element's storage, not its address |
-| 8 | A load of an aggregate of 4 KiB or more that is only stored becomes a `memcpy` (`design/lowering.md` §9) |
+| 8 | An aggregate of 4 KiB or more is copied, read and stored as memory, not as one LLVM value (`design/lowering.md` §9) |
 | 10 | A block run at most once is walked once by the read-only analysis, and one run more than once is settled silently before the walk that reports |
 | 11 | A type written through a generic alias is kind-checked like one written directly |
 | 12 | Inference from `&Port` binds `T` to `Port`, and the mode stays on the parameter; the spec needed no change, and the remaining confusion was the diagnostic, which is 15 |

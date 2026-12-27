@@ -375,6 +375,9 @@ then run it again, read the golden diff and promote that.
   runtime code at seventeen levels of empty prints, which pass the output
   cap, and stops at the cap at forty levels, behind a condition that is
   false when the program runs, rather than make 2^40 outputs.
+- `largeArrays` holds arrays of 2,000 elements in a struct, which codegen moves
+  as memory: a field read beside the array, copies that a later write leaves
+  alone, and arrays of constants and of zeros.
 - `stringArrays` is arrays of strings described by one position each
   (docs/design/lowering.md §9, "Each type's walks"): an `ArrayRef` of
   100,000 strings filled, moved and dropped twenty times over, one of 50,000
