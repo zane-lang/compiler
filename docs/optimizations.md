@@ -137,7 +137,7 @@ is still copied.
   of 2,000 elements, through a function value, takes about 2 µs rather than
   1.3 ms; a gravity step over 2,000 stars that ends in such a loop takes
   10.8 ms rather than 12.1 ms; 1,999 comparisons `a > b` of 512-byte values
-  take about 2 µs rather than 34 µs. No other golden tree changes
+  take about 1.4 µs rather than 33 µs. No other golden tree changes
 
 A `!` call on an element, as in `stars[i]!move(state)`, runs its arguments
 before it locates the element, since an argument may grow the list that holds
