@@ -401,17 +401,31 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
       if lets = [] then ([], a) else (lets, T.Arg.Value lit)
   | Capture.Block | Capture.Held _ -> ([], a)
   | Capture.Value e ->
-      let id, binding, held =
-        if borrows_value st v p then held_borrow w st ctx span p.T.Local.ty e
-        else
-          let value = argument w ?direct st ctx span v p e in
-          let id = fresh st in
-          (id, (if by_address st v p then pointer_binding st v p id else slot st p.T.Local.ty id), Stat.Let { id; value })
-      in
-      let l = { p with T.Local.id = -id } in
-      Hashtbl.replace ctx.env l.T.Local.id binding;
-      let read = { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) } in
+      let held, _, read = held_value w ?direct st ctx span v p e in
       ([ held ], T.Arg.Value read)
+
+(* A value argument [e] for the parameter [p] of [v], run now, as
+   [argument] passes it: returns the statement that holds it, the value the
+   call takes, and a local that names it for a verb expanded where it is
+   called. The local has the parameter's type: an owner given to an `&T`
+   parameter is held as the reference already minted, and a reference given
+   to a borrow as the owner's address. *)
+and held_value w ?direct st ctx span v (p : T.Local.t) (e : T.Expr.t) =
+  let id, binding, held, passed =
+    if borrows_value st v p then
+      let id, binding, held = held_borrow w st ctx span p.T.Local.ty e in
+      let at = { Expr.node = Expr.Local id; ty = Nodes.Ty.Ptr } and t = ty st span p.T.Local.ty in
+      let read = match binding with Pointer _ -> Expr.Deref at | _ -> Expr.Local id in
+      (id, binding, held, { Expr.node = read; ty = t })
+    else
+      let value = argument w ?direct st ctx span v p e in
+      let id = fresh st in
+      let binding = if by_address st v p then pointer_binding st v p id else slot st p.T.Local.ty id in
+      (id, binding, Stat.Let { id; value }, { Expr.node = Expr.Local id; ty = value.Expr.ty })
+  in
+  let l = { p with T.Local.id = -id } in
+  Hashtbl.replace ctx.env l.T.Local.id binding;
+  (held, passed, { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty })
 
 (* A literal given to a concept parameter, with each of its leaves (each
    value interpolated into a string literal, each entry of an array or map

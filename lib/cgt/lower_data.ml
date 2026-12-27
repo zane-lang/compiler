@@ -433,17 +433,8 @@ let record w st ctx span t (fields : T.Field_value.t list) =
      anything else is a compiler bug and stops the build. *)
   | _ -> expected span "a value for every member"
 
-(* The local a stored entry is passed through when the constructor is
-   expanded where it is called: a parameter of its own, numbered apart from
-   the store [id] it names, and typed as the parameter it fills. *)
-let named_store st ctx v (p : T.Local.t) (e : T.Expr.t) id =
-  let l = { p with T.Local.id = -id } in
-  Hashtbl.replace ctx.env l.T.Local.id
-    (if by_address st v p then pointer_binding st v p id else Type_layout.slot st p.T.Local.ty id);
-  `Arg (T.Arg.Value { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty })
-
 (* One entry of a field constructor called out of slot order: the lets that
-   store the entry's value as it runs, and the value passed in its slot. A
+   hold the entry's value as it runs, and the value passed in its slot. A
    literal for a constructor expanded where it is called (low-L11) is passed
    unchanged, with its leaves captured in its turn (Capture.walk). *)
 let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
@@ -455,19 +446,12 @@ let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
       let lets, lit = Lower_calls.captured w st ctx span ~into:ctx.env (literal_of ctx e) in
       (slot, lets, `Arg (T.Arg.Value (if lets = [] then e else lit)))
   | Capture.Value _ ->
-      let value = Lower_calls.argument w st ctx span v p e in
-      let id = fresh st in
-      let named =
-        if out then named_store st ctx v p e id
-        else `Value { Expr.node = Expr.Local id; ty = value.Expr.ty }
-      in
-      (slot, [ Stat.Let { id; value } ], named)
+      let held, passed, read = Lower_calls.held_value w st ctx span v p e in
+      (slot, [ held ], if out then `Arg (T.Arg.Value read) else `Value passed)
 
-(* Each value is stored as the constructor takes it, in the order it runs,
-   and passed in its slot. A stored value reaches an expanded constructor
-   through a local of its own that names the store ([named_store]): an `&T`
-   entry's store already holds the reference, not a place to mint a
-   reference from. *)
+(* Each value is held as the constructor takes it, in the order it runs,
+   and passed in its slot. A held value reaches an expanded constructor
+   through a local of its own (Lower_calls.held_value). *)
 let construct_reordered w st ctx span v given handler ret =
   let in_slots = List.sort (fun (a, _) (b, _) -> compare a b) given in
   let out =
