@@ -1,0 +1,62 @@
+| kernel | program | mode | target | us per step | quartiles | against the plain loop, x86-64 |
+| --- | --- | --- | --- | ---: | --- | ---: |
+| gravity | loop | plain | x86-64 | 1.083e+04 | 1.08e+04-1.08e+04 | 1.00x |
+| gravity | loop | plain | x86-64-v3 | 1.088e+04 | 1.09e+04-1.09e+04 | 1.00x |
+| gravity | loop | plain | x86-64-v4 | 1.084e+04 | 1.08e+04-1.09e+04 | 1.00x |
+| gravity | loop | ordered | x86-64 | 5934 | 5.87e+03-6.01e+03 | 1.83x |
+| gravity | loop | ordered | x86-64-v3 | 5438 | 5.43e+03-5.47e+03 | 1.99x |
+| gravity | loop | ordered | x86-64-v4 | 5417 | 5.41e+03-5.44e+03 | 2.00x |
+| gravity | map | plain | x86-64 | 1.085e+04 | 1.08e+04-1.09e+04 | 1.00x |
+| gravity | map | plain | x86-64-v3 | 1.09e+04 | 1.09e+04-1.09e+04 | 0.99x |
+| gravity | map | plain | x86-64-v4 | 1.084e+04 | 1.08e+04-1.09e+04 | 1.00x |
+| gravity | map | simd | x86-64 | 5502 | 5.5e+03-5.51e+03 | 1.97x |
+| gravity | map | simd | x86-64-v3 | 5271 | 5.26e+03-5.28e+03 | 2.06x |
+| gravity | map | simd | x86-64-v4 | 5256 | 5.25e+03-5.26e+03 | 2.06x |
+| swing | swingLoop | plain | x86-64 | 475.2 | 473-476 | 1.00x |
+| swing | swingLoop | plain | x86-64-v3 | 474.8 | 474-476 | 1.00x |
+| swing | swingLoop | plain | x86-64-v4 | 473.7 | 473-474 | 1.00x |
+| swing | swingLoop | ordered | x86-64 | 475.1 | 475-477 | 1.00x |
+| swing | swingLoop | ordered | x86-64-v3 | 475 | 473-476 | 1.00x |
+| swing | swingLoop | ordered | x86-64-v4 | 473.9 | 473-475 | 1.00x |
+| swing | swingMap | plain | x86-64 | 474 | 473-475 | 1.00x |
+| swing | swingMap | plain | x86-64-v3 | 473.8 | 473-474 | 1.00x |
+| swing | swingMap | plain | x86-64-v4 | 473.6 | 472-474 | 1.00x |
+| swing | swingMap | simd | x86-64 | 289.4 | 289-291 | 1.64x |
+| swing | swingMap | simd | x86-64-v3 | 149 | 149-149 | 3.19x |
+| swing | swingMap | simd | x86-64-v4 | 146.8 | 147-147 | 3.24x |
+| pull | pullLoop | plain | x86-64 | 5.415 | 5.41-5.42 | 1.00x |
+| pull | pullLoop | plain | x86-64-v3 | 2.646 | 2.64-2.65 | 2.05x |
+| pull | pullLoop | plain | x86-64-v4 | 2.643 | 2.64-2.65 | 2.05x |
+| pull | pullLoop | ordered | x86-64 | 5.413 | 5.41-5.42 | 1.00x |
+| pull | pullLoop | ordered | x86-64-v3 | 2.644 | 2.64-2.65 | 2.05x |
+| pull | pullLoop | ordered | x86-64-v4 | 2.645 | 2.64-2.66 | 2.05x |
+| pull | pullEach | plain | x86-64 | 5.428 | 5.42-5.44 | 1.00x |
+| pull | pullEach | plain | x86-64-v3 | 2.645 | 2.64-2.65 | 2.05x |
+| pull | pullEach | plain | x86-64-v4 | 2.649 | 2.64-2.65 | 2.04x |
+| pull | pullEach | simd | x86-64 | 5.417 | 5.41-5.43 | 1.00x |
+| pull | pullEach | simd | x86-64-v3 | 2.648 | 2.64-2.65 | 2.04x |
+| pull | pullEach | simd | x86-64-v4 | 2.647 | 2.64-2.65 | 2.05x |
+| pull | pullMap | plain | x86-64 | 4.873 | 4.86-4.91 | 1.11x |
+| pull | pullMap | plain | x86-64-v3 | 4.705 | 4.68-4.77 | 1.15x |
+| pull | pullMap | plain | x86-64-v4 | 4.72 | 4.71-4.78 | 1.15x |
+| pull | pullMap | simd | x86-64 | 4.862 | 4.85-4.87 | 1.11x |
+| pull | pullMap | simd | x86-64-v3 | 4.693 | 4.68-4.77 | 1.15x |
+| pull | pullMap | simd | x86-64-v4 | 4.721 | 4.62-4.76 | 1.15x |
+| drift | driftLoop | plain | x86-64 | 1.122 | 0.999-1.12 | 1.00x |
+| drift | driftLoop | plain | x86-64-v3 | 1.836 | 1.83-1.84 | 0.61x |
+| drift | driftLoop | plain | x86-64-v4 | 1.861 | 1.86-1.86 | 0.60x |
+| drift | driftLoop | ordered | x86-64 | 1.122 | 0.997-1.12 | 1.00x |
+| drift | driftLoop | ordered | x86-64-v3 | 1.835 | 1.83-1.84 | 0.61x |
+| drift | driftLoop | ordered | x86-64-v4 | 1.863 | 1.86-1.87 | 0.60x |
+| drift | driftEach | plain | x86-64 | 1.118 | 1-1.13 | 1.00x |
+| drift | driftEach | plain | x86-64-v3 | 1.835 | 1.83-1.84 | 0.61x |
+| drift | driftEach | plain | x86-64-v4 | 1.862 | 1.86-1.87 | 0.60x |
+| drift | driftEach | simd | x86-64 | 1.116 | 0.996-1.13 | 1.00x |
+| drift | driftEach | simd | x86-64-v3 | 1.836 | 1.83-1.84 | 0.61x |
+| drift | driftEach | simd | x86-64-v4 | 1.861 | 1.86-1.86 | 0.60x |
+
+Every variant of a kernel printed one checksum.
+
+real	1m11.174s
+user	2m8.889s
+sys	0m7.355s

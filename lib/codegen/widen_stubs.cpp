@@ -24,6 +24,7 @@
 #include "llvm/IR/Module.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Target/TargetMachine.h"
+#include "llvm/Transforms/Utils/Cloning.h"
 #include "llvm/Transforms/Vectorize/LoopVectorize.h"
 
 #include <map>
@@ -42,7 +43,7 @@ static Module *module_from(value v) { return reinterpret_cast<Module *>(v & ~(va
 
 static bool marked(const Loop *l) {
   MDNode *id = l->getLoopID();
-  if (!id) return false;
+  if (!id || !l->getLoopLatch()) return false;
   for (unsigned i = 1; i < id->getNumOperands(); i++)
     if (auto *n = dyn_cast<MDNode>(id->getOperand(i)))
       if (n->getNumOperands() > 0)
@@ -52,13 +53,14 @@ static bool marked(const Loop *l) {
 }
 
 /* The counter of [l]: a phi of an integer that starts at a value known before
-   the loop and steps by one, whose step the latch compares with a bound known
-   before the loop. */
+   the loop and steps by one. The latch compares its step, or the phi itself
+   ([early]), with a bound known before the loop. */
 struct Counter {
   PHINode *phi;
   Instruction *next;
   ICmpInst *test;
   unsigned bound; /* the operand of [test] that is the bound */
+  bool early;
 };
 
 static bool counter_of(Loop *l, Counter &c) {
@@ -74,10 +76,11 @@ static bool counter_of(Loop *l, Counter &c) {
     auto *one = dyn_cast<ConstantInt>(next->getOperand(1));
     if (!one || !one->isOne()) continue;
     for (unsigned i = 0; i < 2; i++)
-      if (c.test->getOperand(i) == next && l->isLoopInvariant(c.test->getOperand(1 - i))) {
+      if ((c.test->getOperand(i) == next || c.test->getOperand(i) == &p) && l->isLoopInvariant(c.test->getOperand(1 - i))) {
         c.phi = &p;
         c.next = next;
         c.bound = 1 - i;
+        c.early = c.test->getOperand(i) == &p;
         return true;
       }
   }
@@ -89,7 +92,7 @@ static void from_zero(Loop *l, Counter &c) {
   auto *before = l->getLoopPreheader();
   Value *start = c.phi->getIncomingValueForBlock(before);
   if (auto *k = dyn_cast<ConstantInt>(start))
-    if (k->isZero()) return;
+    if (k->isZero() && !c.early) return;
   Type *t = c.phi->getType();
   auto *phi = PHINode::Create(t, 2, "from0", c.phi->getIterator());
   IRBuilder<> in(&*l->getHeader()->getFirstInsertionPt());
@@ -97,7 +100,8 @@ static void from_zero(Loop *l, Counter &c) {
   IRBuilder<> at(c.test);
   Value *next = at.CreateAdd(phi, ConstantInt::get(t, 1), "", true, true);
   IRBuilder<> ahead(before->getTerminator());
-  c.test->setOperand(c.bound, ahead.CreateSub(c.test->getOperand(c.bound), start));
+  Value *bound = ahead.CreateSub(c.test->getOperand(c.bound), start);
+  c.test->setOperand(c.bound, c.early ? ahead.CreateAdd(bound, ConstantInt::get(t, 1)) : bound);
   c.test->setOperand(1 - c.bound, next);
   phi->addIncoming(ConstantInt::get(t, 0), before);
   phi->addIncoming(next, l->getLoopLatch());
@@ -164,17 +168,68 @@ static void unscoped(Loop *l) {
     }
 }
 
-static bool widen(Function &f, bool verbose) {
+/* Whether [f] and what it calls can be written out in a marked loop: every
+   call in it is of an intrinsic or of such a function, [depth] calls deep, and
+   the instructions fit in [room]. */
+static bool written_out(Function *f, int &room, int depth) {
+  if (!f || f->isDeclaration() || depth == 0 || f->hasFnAttribute(Attribute::NoInline)) return false;
+  for (auto &b : *f)
+    for (auto &i : b) {
+      if (--room < 0) return false;
+      if (isa<IntrinsicInst>(i)) continue;
+      if (auto *call = dyn_cast<CallBase>(&i))
+        if (!written_out(call->getCalledFunction(), room, depth - 1)) return false;
+    }
+  return true;
+}
+
+/* Inlines every call in the marked loops of [f] whose calls can all be
+   written out, whatever LLVM's inliner made of their size: a loop that calls a
+   function stays scalar. */
+static bool inlined(Function &f) {
+  bool any = false;
+  for (int round = 0; round < 8; round++) {
+    DominatorTree dt(f);
+    LoopInfo li(dt);
+    std::vector<CallBase *> calls;
+    for (Loop *l : li.getLoopsInPreorder()) {
+      if (!marked(l)) continue;
+      std::vector<CallBase *> here;
+      int room = 2000;
+      bool all = true;
+      for (auto *b : l->blocks())
+        for (auto &i : *b)
+          if (auto *call = dyn_cast<CallBase>(&i)) {
+            if (isa<IntrinsicInst>(call)) continue;
+            here.push_back(call);
+            all = all && call->getCalledFunction() != &f && written_out(call->getCalledFunction(), room, 8);
+          }
+      if (all) calls.insert(calls.end(), here.begin(), here.end());
+    }
+    if (calls.empty()) break;
+    for (auto *call : calls) {
+      InlineFunctionInfo info;
+      any |= InlineFunction(*call, info).isSuccess();
+    }
+  }
+  return any;
+}
+
+static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked) {
   DominatorTree dt(f);
   LoopInfo li(dt);
   bool any = false;
   for (Loop *l : li.getLoopsInPreorder()) {
-    if (!marked(l) || l->isInnermost()) continue;
+    if (!marked(l)) continue;
+    if (l->isInnermost()) {
+      l->getLoopLatch()->getTerminator()->setMetadata(LLVMContext::MD_loop, nullptr);
+      if (verbose) errs() << "independent loop with no loop in it left to LLVM in " << f.getName() << "\n";
+      continue;
+    }
     std::vector<std::pair<Loop *, Counter>> counters;
     std::string why = refused(l, counters);
-    if (verbose)
-      errs() << (why.empty() ? "independent loop widened in " : "independent loop left scalar in ") << f.getName()
-             << (why.empty() ? "" : ": it holds " + why) << "\n";
+    if (verbose && !why.empty()) errs() << "independent loop left scalar in " << f.getName() << ": it holds " << why << "\n";
+    l->getLoopLatch()->getTerminator()->setMetadata(LLVMContext::MD_loop, nullptr);
     if (!why.empty()) continue;
     for (auto &[inner, c] : counters) from_zero(inner, c);
     unscoped(l);
@@ -185,6 +240,7 @@ static bool widen(Function &f, bool verbose) {
     MDNode *id = MDNode::getDistinct(x, ops);
     id->replaceOperandWith(0, id);
     l->setLoopID(id);
+    asked.push_back(l->getLoopLatch()->getTerminator());
     any = true;
   }
   return any;
@@ -275,12 +331,27 @@ extern "C" value zane_widen(value m, value machine, value verbose) {
   builder.registerLoopAnalyses(loops);
   builder.crossRegisterProxies(loops, functions, components, modules);
   int n = 0;
-  for (auto &f : *module_from(m))
-    if (!f.isDeclaration() && widen(f, Bool_val(verbose))) {
+  for (auto &f : *module_from(m)) {
+    if (f.isDeclaration()) continue;
+    if (inlined(f)) {
+      builder.buildFunctionSimplificationPipeline(OptimizationLevel::O2, ThinOrFullLTOPhase::None).run(f, functions);
+      functions.invalidate(f, PreservedAnalyses::none());
+    }
+    std::vector<WeakTrackingVH> asked;
+    if (widen(f, Bool_val(verbose), asked)) {
       LoopVectorizePass().run(f, functions);
       functions.invalidate(f, PreservedAnalyses::none());
       shared(f);
+      /* LLVM marks the scalar loop that it leaves for the last passes. */
+      for (auto &back : asked) {
+        auto *id = back ? cast<Instruction>(back)->getMetadata(LLVMContext::MD_loop) : nullptr;
+        bool done = !back || (id && findOptionMDForLoopID(id, "llvm.loop.isvectorized"));
+        if (!done) cast<Instruction>(back)->setMetadata(LLVMContext::MD_loop, nullptr);
+        if (Bool_val(verbose))
+          errs() << (done ? "independent loop widened in " : "independent loop refused by LLVM in ") << f.getName() << "\n";
+      }
       n++;
     }
+  }
   return Val_int(n);
 }

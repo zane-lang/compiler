@@ -1,8 +1,11 @@
 (* Loops whose passes are independent (Stat.Repeat's [independent]) run
    several passes at once (docs/experiments/simd-map; `ZANE_SIMD_MAP=1`). *)
 
-(* The `llvm.loop` node codegen puts on such a loop. *)
-let mark ctx = Llvm_extra.loop_id ctx [| Llvm.mdnode ctx [| Llvm.mdstring ctx "zane.independent" |] |]
+(* The `llvm.loop` node codegen puts on such a loop. LLVM must not unroll it
+   before it is widened; widen_stubs.cpp takes the node off again. *)
+let mark ctx =
+  let note name = Llvm.mdnode ctx [| Llvm.mdstring ctx name |] in
+  Llvm_extra.loop_id ctx [| note "zane.independent"; note "llvm.loop.unroll.disable" |]
 
 (* [pipeline] cut before the function passes that hold LLVM's loop
    vectorizer: every function is inlined and simplified by then, and no

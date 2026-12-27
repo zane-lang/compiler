@@ -203,6 +203,10 @@ let simd_map =
   off_unless_one "ZANE_SIMD_MAP" ~home:(Experiment "simd-map")
     ~about:"an optimized build runs several iterations of a `map` or `each` at once (Codegen.Widen)"
 
+let target_cpu =
+  text "ZANE_TARGET_CPU" ~home:(Experiment "simd-map") ~default:"the target's baseline"
+    ~about:"the processor an optimized build is for, by LLVM's name (Codegen.Build.cpu)"
+
 let lend_held =
   off_unless_one "ZANE_LEND_HELD" ~home:(Experiment "simd-map")
     ~about:"a `!` call on an element reads a large argument in its caller's place rather than in a copy"

@@ -1,0 +1,31 @@
+/// A recurrence per element, with `map`.
+package swingMap;
+
+import core$;
+import stars$;
+
+/// A hundred steps of an oscillator, each made from the step before.
+Star swung(star Star) {
+	x Float = star.pos.x;
+	y Float = star.pos.y;
+	vx Float = star.vel.x;
+	vy Float = star.vel.y;
+	loop(100) {
+		vx = vx - x * 0.005;
+		vy = vy - y * 0.005;
+		x = x + vx * 0.005;
+		y = y + vy * 0.005;
+	}
+	return Star(Vec(x, y), Vec(vx, vy));
+}
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	stars Array[Star, 2000] = scattered();
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		stars = stars:map(Star(star Star) => swung(star));
+	}
+	console!write(report(stars, clock:monotonicNanoseconds() - start));
+	return Unit();
+}

@@ -1,0 +1,25 @@
+/// One pull per element, with `each`.
+package pullEach;
+
+import core$;
+import stars$;
+
+/// One pull towards the origin: a `sqrt` and a division, and no inner loop.
+Star pulled(star Star) {
+	p Vec = pull(star.pos, Vec(Float(0), Float(0)), Float(0.001));
+	return Star(Vec(star.pos.x + p.x, star.pos.y + p.y), star.vel);
+}
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	stars Array[Star, 2000] = scattered();
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		stars!each(Unit(this Star) mut {
+			this.pos = pulled(this).pos;
+			return Unit();
+		});
+	}
+	console!write(report(stars, clock:monotonicNanoseconds() - start));
+	return Unit();
+}

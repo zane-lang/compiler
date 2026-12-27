@@ -1,0 +1,19 @@
+/// The cheap case, `pos += vel * step`, with `each`.
+package driftEach;
+
+import core$;
+import stars$;
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	stars Array[Star, 2000] = scattered();
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		stars!each(Unit(this Star) mut {
+			this.pos = Vec(this.pos.x + this.vel.x * 0.005, this.pos.y + this.vel.y * 0.005);
+			return Unit();
+		});
+	}
+	console!write(report(stars, clock:monotonicNanoseconds() - start));
+	return Unit();
+}

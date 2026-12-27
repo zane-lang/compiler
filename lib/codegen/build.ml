@@ -16,6 +16,9 @@ external llvm_options : string array -> unit = "zane_llvm_options"
    when both 64-bit operands fit, which makes trialdiv 1.4 times slower
    (#203). *)
 let cpu triple =
+  match Switches.get Switches.target_cpu with
+  | Some cpu -> cpu
+  | None ->
   match String.split_on_char '-' triple with
   | "x86_64" :: _ | "amd64" :: _ -> "x86-64"
   | "x86_64h" :: _ -> "core-avx2"

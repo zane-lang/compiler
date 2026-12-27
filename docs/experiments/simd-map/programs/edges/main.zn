@@ -1,0 +1,99 @@
+/// Lambdas at the edges of what widening takes. Each line must be the same
+/// with ZANE_SIMD_MAP on and off: a length the lane count does not divide, a
+/// branch that differs between elements, an inner loop whose length does, an
+/// inner branch every element takes alike, integers, a call that can end the
+/// loop early, strings, and an element the state indexes by position.
+package edges;
+
+import core$;
+import math;
+
+type Pair = struct {
+	a Float;
+	b Int;
+}
+Pair(a Float, b Int) => init{ a; b; }
+
+Float series(x Float, terms Int) {
+	sum Float(0);
+	loop(terms) {
+		(k);
+		sum = sum + math$sqrt(x + Float(k)) / Float(k);
+	}
+	return sum;
+}
+
+Float branchy(x Float, i Int) {
+	sum Float(0);
+	loop(200) {
+		(k);
+		if(x * Float(k) < 300.0) {
+			sum = sum + math$sqrt(x + Float(k));
+		}
+	}
+	return sum;
+}
+
+Float alike(x Float) {
+	sum Float(0);
+	loop(200) {
+		(k);
+		if(math$rem(k, 3) == 0) {
+			sum = sum + math$sqrt(x + Float(k));
+		}
+	}
+	return sum;
+}
+
+Float early(x Float) {
+	loop(400) {
+		(k);
+		if(x < Float(k)) {
+			return math$sqrt(Float(k));
+		}
+	}
+	return x;
+}
+
+Int mixed(x Int) {
+	h Int = x;
+	loop(300) {
+		(k);
+		h = math$bitXor(h * 1099511628211, k) + x;
+	}
+	return h;
+}
+
+String shown(values Array[Float, 13]) {
+	out List[String] = List(String);
+	in(values) {
+		(v);
+		out!push(String(v));
+	}
+	return out:join(" ");
+}
+
+Unit main(console Console, arguments Arguments) {
+	seed Float = Float(arguments:arguments():size());
+	xs Array[Float, 13] = Array.fill(13, Float(i Int) => Float(i) * 0.75);
+	xs!each(seed, Unit(this Float, i Int, seed Float) mut {
+		this = this + seed;
+		return Unit();
+	});
+	console!print("uneven  " + shown(xs:map(Float(x Float) => series(x, 170))));
+	console!print("branch  " + shown(xs:map(seed, Float(x Float, i Int, s Float) => branchy(x, i))));
+	console!print("lengths " + shown(xs:map(seed, Float(x Float, i Int, s Float) => series(x, i * 40))));
+	console!print("alike   " + shown(xs:map(Float(x Float) => alike(x))));
+	console!print("early   " + shown(xs:map(Float(x Float) => early(x))));
+	pairs Array[Pair, 13] = xs:map(xs, Pair(x Float, i Int, all Array[Float, 13]) => Pair(series(all[14 - i], 190), mixed(i)));
+	in(pairs) {
+		(p);
+		console!print("pair    " + String(p.a) + " " + String(p.b));
+	}
+	words Array[String, 13] = xs:map(String(x Float) => "<" + String(series(x, 130)) + ">");
+	in(words) {
+		(word);
+		console!print("text    " + word);
+	}
+	return Unit();
+}
