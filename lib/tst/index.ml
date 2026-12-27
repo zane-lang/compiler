@@ -82,6 +82,8 @@ type t = {
      and the qualifiers it may write before `$`. [of_package] picks among
      the copies of the file that the instances of a parameterized package hold. *)
   in_scope : ?of_package:string -> path:string -> unit -> (string * kind * string) list * string list;
+  (* The package that the qualifier [q] of the file at [path] names. *)
+  qualified : path:string -> string -> string option;
   (* The package identities of the build, the root first. *)
   packages : string list;
   (* The place of each error in a generic body that the diagnostic reports
@@ -406,6 +408,9 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
         let qualifiers = Hashtbl.fold (fun q _ acc -> q :: acc) file.qualifiers [] in
         (own @ bare, List.sort_uniq compare qualifiers)
   in
+  let qualified ~path q =
+    Option.bind (analyzed path) (fun (file : file) -> Option.map fst (Hashtbl.find_opt file.qualifiers q))
+  in
   {
     uses = uses.Uses.uses;
     decls;
@@ -419,6 +424,7 @@ let build (env : reads Env.t) ~errors_in_instances (uses : Uses.t) : t =
     package_members;
     type_members_of;
     in_scope;
+    qualified;
     packages = Names.package_order (Env.names env);
     errors_in_instances;
   }

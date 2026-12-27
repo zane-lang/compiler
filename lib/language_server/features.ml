@@ -550,6 +550,9 @@ let import_site text start =
   in
   let between i j = String.sub text i (j - i) in
   let after_path ~path i =
+    (* Space may stand between the path and its `$`. *)
+    let separator = skip is_space i in
+    let i = if separator < start && text.[separator] = '$' then separator else i in
     let rest = between i start in
     let words = String.split_on_char ' ' (String.map (fun c -> if is_space c then ' ' else c) rest) |> List.filter (( <> ) "") in
     if rest <> "" && is_space rest.[String.length rest - 1] && words <> [] && List.nth words (List.length words - 1) = "as" then
@@ -721,7 +724,7 @@ let import_member_items t (b : P.build) (d : P.document) ~id ~dollar ~cursor =
   let text = d.P.text in
   let length = String.length text in
   let from i = String.sub text i (length - i) in
-  let whole rest = String.sub text 0 dollar ^ ";" ^ rest in
+  let whole rest = String.sub text 0 dollar ^ " as " ^ placeholder_lower ^ ";" ^ rest in
   let line_end = Option.value ~default:length (String.index_from_opt text cursor '\n') in
   let candidates =
     match String.index_from_opt text cursor ';' with
@@ -733,7 +736,6 @@ let import_member_items t (b : P.build) (d : P.document) ~id ~dollar ~cursor =
   let analysis =
     match List.find_opt parses candidates with
     | Some candidate -> (
-        (* The placeholder marks the check as a completion's: it names nothing here. *)
         try Some (P.analyze ~override:[ (d.P.path, candidate) ] ~placeholder:placeholder_lower t b) with _ -> None)
     | None -> P.ensure t b
   in
@@ -742,7 +744,12 @@ let import_member_items t (b : P.build) (d : P.document) ~id ~dollar ~cursor =
   | Some index ->
       (* The file's own package is not among those it imports, so only public
          members are offered. *)
-      package_member_items ~methods:true (index.Index.package_members ~of_:id ~package:"")
+      (* The placeholder is the import's qualifier. It names the instance that an
+         import with arguments makes, whose signatures hold those arguments.
+         Where another import already brings part of the package, the checker
+         refuses the qualifier, and the members come from [id]. *)
+      let of_ = Option.value ~default:id (index.Index.qualified ~path:d.P.path placeholder_lower) in
+      package_member_items ~methods:true (index.Index.package_members ~of_ ~package:"")
 
 (* The items whose label starts with the name typed so far, without the
    placeholders. *)
@@ -769,8 +776,9 @@ let qualified_marker text start =
   in
   let dollar = start - 1 in
   let name_end = if dollar > 0 && text.[dollar - 1] = ']' then opening 0 (dollar - 1) else dollar in
-  let name = identifier_start text (max 0 name_end) in
-  if name > 0 then Some text.[name - 1] else None
+  let rec before_space i = if i > 0 && String.contains " \t\r\n" text.[i - 1] then before_space (i - 1) else i in
+  let marker_end = before_space (identifier_start text (max 0 (before_space name_end))) in
+  if marker_end > 0 then Some text.[marker_end - 1] else None
 
 (* What may stand at the cursor, whose name starts at [start] with [prefix]
    typed, in an import or an export line. *)

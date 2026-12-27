@@ -293,8 +293,11 @@ let importable (b : build) path =
   | Some own when imports <> [] ->
       List.filter_map (fun (from, key, target) -> if from = id own && target <> from then Some (key, target) else None) imports
   | Some own ->
+      let named name = List.filter (fun r -> String.equal (Assembly.name_of r) name) packages in
+      (* A name that two packages share imports neither of them. *)
+      let unique r = List.length (named (Assembly.name_of r)) = 1 in
       List.filteri (fun i _ -> i > 0 || root = Some false) packages
-      |> List.filter_map (fun r -> if id r = id own then None else Some (Assembly.name_of r, id r))
+      |> List.filter_map (fun r -> if id r = id own || not (unique r) then None else Some (Assembly.name_of r, id r))
 
 (* ---------------------------------------------------------------------- *)
 (* Analysis                                                               *)

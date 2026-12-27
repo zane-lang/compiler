@@ -191,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (179)
+### With a default arm (180)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -347,6 +347,7 @@ file against the code.
 - `report_marks` in `lib/tst/passes/type_decls.ml`
 - `roaming` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
+- `written_parameter` in `lib/tst/passes/type_decls.ml`
 - `written_spelling` in `lib/tst/passes/type_decls.ml`
 - `bare_results` in `lib/tst/passes/type_kinds.ml`
 - `check_marker` in `lib/tst/passes/type_kinds.ml`

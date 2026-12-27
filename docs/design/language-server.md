@@ -303,7 +303,9 @@ without its root, when the build gives no keys. It offers a dependency's package
 server offers the public members of the package that an import may name; an
 export line names no member. A check
 reads only the packages that imports reach (lsp-D19), so the server checks the
-file with `import std.math;` in place of the unfinished import.
+file with an import of the whole package in place of the unfinished import. An
+import with arguments, `import box[Int]$`, offers the signatures of that instance.
+A name that two packages share imports neither, so the server offers neither.
 
 **lsp-D21. A method of any subject sorts last.** A method such as
 `Unit register(this T Type)` is offered on every value, and sorted by name alone it
