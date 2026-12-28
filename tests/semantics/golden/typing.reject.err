@@ -458,6 +458,14 @@ File "fixtures/typing/reject/bad/borrows.zn", line 308, characters 17-18:
 308 |         h Int = g;
     |                 ^
 Error: this read settles a spawned call, whose handler writes `row`, which overlaps `row`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 326, characters 16-17:
+326 |     tallied(t, a);
+    |                ^
+Error: this read settles a spawned call, whose handler writes `t.count`, which overlaps `t`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 332, characters 30-31:
+332 |     tallies[Int(1)]!blend(t, b);
+    |                              ^
+Error: this read settles a spawned call, whose handler writes `t.count`, which overlaps `t`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
 42 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
    |                                           ^^^^^

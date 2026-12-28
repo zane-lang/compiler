@@ -309,3 +309,27 @@ Unit settling(board Board) {
 	});
 	return Unit();
 }
+
+/// The same holds for an ordinary call and for a `!` call on an element.
+Int tallied(other Tally, more Int) => other.count;
+Unit blend(this Tally, other Tally, more Int) mut {
+	this.count = other.count;
+	return Unit();
+}
+Unit settlingCalls() {
+	tallies ListRef[Tally] = @primitives$ListRef(Tally);
+	t Tally = Tally(Int(1));
+	a Int = spawn tried(Int(3)) ? e {
+		t.count = Int(2);
+		resolve Int(0);
+	}
+	tallied(t, a);
+	tallied(t, a);
+	b Int = spawn tried(Int(3)) ? e {
+		t.count = Int(2);
+		resolve Int(0);
+	}
+	tallies[Int(1)]!blend(t, b);
+	tallies[Int(1)]!blend(t, b);
+	return Unit();
+}
