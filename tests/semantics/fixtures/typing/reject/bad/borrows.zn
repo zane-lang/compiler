@@ -280,3 +280,32 @@ Unit indices(board Board) {
 	c Int = board[row!advance(), row];
 	return Unit();
 }
+
+/// The first read of a spawn's result runs the spawn's handler, so an
+/// argument that reads the result writes what the handler writes. A read
+/// after the first runs no handler.
+Int?String tried(n Int) => n;
+Unit settling(board Board) {
+	row Int = Int(1);
+	col Int = Int(2);
+	a Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	b Int = board[row, a];
+	c Int = board[row, a];
+	d Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	f Int = board[col, d];
+	g Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	@controlflow$repeat(row, {
+		(i);
+		h Int = g;
+	});
+	return Unit();
+}

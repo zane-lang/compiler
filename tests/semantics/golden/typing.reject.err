@@ -425,11 +425,11 @@ Error: this writes `ints`, which overlaps `ints[]`, which an earlier argument of
 File "fixtures/typing/reject/bad/borrows.zn", line 233, characters 53-58:
 233 |     n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
     |                                                     ^^^^^
-Error: this writes `spare`, which overlaps `spare[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+Error: this takes `spare`, while a call that this is part of borrows `spare`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/borrows.zn", line 235, characters 43-48:
 235 |     m Int = weighBale(other[Int(1)], Bale(other));
     |                                           ^^^^^
-Error: this writes `other`, which overlaps `other[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+Error: this takes `other`, while a call that this is part of borrows `other`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/borrows.zn", line 249, characters 32-50:
 249 |     each(this.slots, { (slot); this.slots[Int(2)] = slot; });
     |                                ^^^^^^^^^^^^^^^^^^
@@ -450,6 +450,14 @@ File "fixtures/typing/reject/bad/borrows.zn", line 278, characters 24-27:
 278 |     a Int = board[row, row!advance()];
     |                        ^^^
 Error: this writes `row`, which overlaps `row`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 295, characters 24-25:
+295 |     b Int = board[row, a];
+    |                        ^
+Error: this read settles a spawned call, whose handler writes `row`, which overlaps `row`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 308, characters 17-18:
+308 |         h Int = g;
+    |                 ^
+Error: this read settles a spawned call, whose handler writes `row`, which overlaps `row`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
 42 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
    |                                           ^^^^^
@@ -893,11 +901,11 @@ Error: no `Pointer` accepts ([@primitives$I64|@primitives$I64], @primitives$I64)
 File "fixtures/typing/reject/bad/conventions.zn", line 27, characters 16-17:
 27 |     observe(p, p);
    |                ^
-Error: this takes `p`, while an earlier argument of the same call borrows `p`, and a borrow lasts for the whole call
+Error: this takes `p`, while a call that this is part of borrows `p`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/conventions.zn", line 29, characters 15-16:
 29 |     q:inspect(q);
    |               ^
-Error: this takes `q`, while an earlier argument of the same call borrows `q`, and a borrow lasts for the whole call
+Error: this takes `q`, while a call that this is part of borrows `q`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/conventions.zn", line 41, characters 10-11:
 41 |     keep(p);
    |          ^
@@ -1550,6 +1558,10 @@ File "fixtures/typing/reject/bad/moves.zn", line 128, characters 58-62:
 128 | (this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];
     |                                                          ^^^^
 Error: `this` is a borrow of the object the method was called on, and a method never moves it
+File "fixtures/typing/reject/bad/moves.zn", line 128, characters 58-62:
+128 | (this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];
+    |                                                          ^^^^
+Error: this takes `this`, while a call that this is part of borrows `this.slots`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/moves.zn", line 136, characters 21-27:
 136 |     return poured > poured;
     |                     ^^^^^^
@@ -1558,6 +1570,26 @@ File "fixtures/typing/reject/bad/moves.zn", line 147, characters 5-16:
 147 |     board.slots[Int(0)] = stashAway(board);
     |     ^^^^^^^^^^^
 Error: `board` was moved on line 147, and is spent until a store refills it
+File "fixtures/typing/reject/bad/moves.zn", line 168, characters 23-24:
+168 |     weighed(a, pantry[a]);
+    |                       ^
+Error: this takes `a`, while a call that this is part of borrows `a`, and a borrow lasts for the whole call
+File "fixtures/typing/reject/bad/moves.zn", line 170, characters 33-34:
+170 |     weighed(b, sorted(Order.hot(b)));
+    |                                 ^
+Error: this takes `b`, while a call that this is part of borrows `b`, and a borrow lasts for the whole call
+File "fixtures/typing/reject/bad/moves.zn", line 172, characters 15-16:
+172 |     chosen(c, c < Cup(Int(2)));
+    |               ^
+Error: this takes `c`, while a call that this is part of borrows `c`, and a borrow lasts for the whole call
+File "fixtures/typing/reject/bad/moves.zn", line 174, characters 22-23:
+174 |     d!filled(pourOut(d));
+    |                      ^
+Error: this takes `d`, while a call that this is part of borrows `d`, and a borrow lasts for the whole call
+File "fixtures/typing/reject/bad/moves.zn", line 175, characters 44-51:
+175 |     size Int = cabinet.pantry.sizes[unpack(cabinet)];
+    |                                            ^^^^^^^
+Error: this takes `cabinet`, while a call that this is part of borrows `cabinet.pantry.sizes`, and a borrow lasts for the whole call
 File "fixtures/typing/reject/bad/names.zn", line 4, characters 6-11:
 4 | type Twice = struct { b Int; }
   |      ^^^^^

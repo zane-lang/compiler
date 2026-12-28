@@ -554,7 +554,13 @@ reference-type value stored where an owner goes — an owning local or field, a
 - a moved symbol is spent: using it is an error until a store refills it, in
   that same block. A field moved out of a roaming symbol leaves that field
   spent and the symbol spent as a whole, until a store in the symbol's block
-  refills the field ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.8.1).
+  refills the field ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.8.1);
+- a call borrows its subject and each argument passed to a borrow until the
+  call returns, so nothing in a later argument moves an owner that overlaps
+  one of them, at any depth: `f(row, grid[row])` is an error when the
+  subscript takes a `^T` index. A subscript's target and indices are borrowed
+  the same way. A borrowed element or case payload stands for the field that
+  holds it.
 
 A symbol is spent or refilled only in its own block, and a nested block can do
 neither, so one walk in source order sees every use against the right state.
@@ -1535,9 +1541,12 @@ argument to a bare parameter borrows the object the reference names, and an
 argument to an `&T` parameter is not a borrow. A call is an error when a borrow overlaps a place
 written by its `mut` subject (for a borrow argument), by a block argument, or
 by an argument written after it. A subscript borrows its target and its
-indices the same way, so `grid[row, row!next()]` is an error. A part writes a place it assigns, makes the
-subject of a `!` call, or moves an owner out of; a lambda in it writes
-nothing. A `!` call also writes what its subject reaches through a
+indices the same way, so `grid[row, row!next()]` is an error. A part writes a place it assigns or makes the
+subject of a `!` call; a lambda in it writes nothing. The first read of a
+spawn's result runs the spawn's handler, so a part that holds that read also
+writes what the handler writes. The spawns analysis records those reads
+(`Spawns.settles`), since it follows which read is the first. A move of a borrowed owner
+is an error of the moves analysis. A `!` call also writes what its subject reaches through a
 reference it holds, in a field or an element, and passing on a block
 parameter writes whatever the caller's block does. Places overlap as for spawns. A reference local stands for every place
 any of its bindings names, its declaration and every repointing anywhere in
