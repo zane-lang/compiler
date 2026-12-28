@@ -667,42 +667,27 @@ let intrinsic_items site ~types_only ~subject =
         (match call with Some marker -> called_with marker s | None -> false)
         && match subject with Some t -> Index.subject_fits s t | None -> true
       in
-      List.filter_map
-        (fun (e : I.entry) ->
-          let wanted =
-            match e.I.kind with
-            | I.Method_entry -> (
-                method_ && List.exists callable e.I.signatures)
-            | I.Type_entry -> not method_
-            | I.Function_entry -> not (method_ || types_only)
-          in
-          if not wanted then None
-          else
-            let spelling = I.spelling_of e in
-            let kind =
-              match e.I.kind with
-              | I.Type_entry -> `Struct
-              | I.Function_entry -> `Function
-              | I.Method_entry -> `Method
-            in
-            let lines =
-              match e.I.kind with
-              | I.Type_entry -> intrinsic_lines spelling
-              | I.Function_entry | I.Method_entry -> List.sort_uniq compare (List.map I.signature_text e.I.signatures)
-            in
-            let sort =
-              if method_ then
-                let own = List.filter (fun s -> callable s && not (Tst.Signature.takes_any_subject s)) e.I.signatures in
-                Some (member_sort ~any_subject:(own = []) e.I.name)
-              else None
-            in
-            Some (item ~signatures:lines ?documentation:(doc spelling) ?sort e.I.name kind))
+      let entry_items (e : I.entry) =
+        let spelling = I.spelling_of e in
+        let documentation = doc spelling in
+        match e.I.kind with
+        | I.Type_entry when not method_ -> [ item ~signatures:(intrinsic_lines spelling) ?documentation e.I.name `Struct ]
+        | I.Function_entry when not (method_ || types_only) ->
+            List.map (fun s -> item ~detail:(I.signature_text s) ?documentation e.I.name `Function) e.I.signatures
+        | I.Method_entry when method_ ->
+            List.filter callable e.I.signatures
+            |> List.map (fun s ->
+                   let sort = member_sort ~any_subject:(Tst.Signature.takes_any_subject s) e.I.name in
+                   item ~detail:(I.signature_text s) ?documentation ~sort e.I.name `Method)
+        | I.Type_entry | I.Function_entry | I.Method_entry -> []
+      in
+      List.concat_map entry_items
         (I.find_entries namespace)
   | Named_constructor { namespace; type_ } ->
-      List.map
+      List.concat_map
         (fun (member, sigs) ->
-          let spelling = "@" ^ namespace ^ "$" ^ type_ ^ "." ^ member in
-          item ~signatures:(List.sort_uniq compare (List.map I.signature_text sigs)) ?documentation:(doc spelling) member `Constructor)
+          let documentation = doc ("@" ^ namespace ^ "$" ^ type_ ^ "." ^ member) in
+          List.map (fun s -> item ~detail:(I.signature_text s) ?documentation member `Constructor) sigs)
         (I.named_constructors namespace type_)
 
 let kind_of_entry = function

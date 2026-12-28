@@ -262,7 +262,7 @@ describes nothing else.
 
 **lsp-D18. An editor shows package names without stamps.** Semantics names a
 dependency's package with its stamp, as `v1.0.1%3f9a1c02b7e4d6a8%math`
-(separate-compilation.md sep-C6). A hover, a completion item's detail, a
+(separate-compilation.md sep-C6). A hover, a completion item's detail and documentation, a
 diagnostic and a problem sent as a message (lsp-D15) name the package `math`,
 as a build's messages do. When one text
 names two versions of a package, both stamps stay, so the reader can tell the
@@ -330,10 +330,13 @@ arguments the program writes afterwards, so one item per overload would offer
 the same edit several times. The server merges the functions, methods or
 constructors that have one name into one item. The item's detail is the first
 signature and the number of the others, `(+2 more)`, and its documentation lists
-every signature. The signatures stand in the order of their text, after those of the value's own type where some
-overloads take any subject (lsp-D21). Only the overloads that may stand at the
-cursor count: after `!`, the item for `add` leaves out an `add` that is not
-`mut`.
+every signature. The signatures stand in the order of their text, after those of
+the value's own type where some overloads take any subject (lsp-D21). Only the
+overloads that may stand at the cursor count: after `!`, the item for `add`
+leaves out an `add` that is not `mut`. The merged item sorts where the first of
+its overloads does, so a method with an overload for the value's own type stands
+among that type's methods. An intrinsic type's item lists the type's constructors
+in the same way.
 
 ---
 

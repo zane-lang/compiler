@@ -948,6 +948,9 @@ Mine g() => f(Mine);
     def test_the_overloads_of_an_intrinsic_are_listed_before_its_description(self):
         shown = self.only(self.main, self.text.replace("return Unit();", "x = @math$sq|\n\treturn Unit();"))["documentation"]["value"]
         self.assertLess(shown.index("@math$sqrt(value @primitives$F64)"), shown.index("The square root"))
+        integer = self.only(self.main, self.text.replace("c Color", "c @primitives$I32|"))
+        self.assertTrue(integer["detail"].startswith("type @primitives$I32 (+"), integer)
+        self.assertIn("```zane\ntype @primitives$I32\n", integer["documentation"]["value"])
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
