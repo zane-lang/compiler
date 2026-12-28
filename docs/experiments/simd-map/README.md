@@ -11,6 +11,19 @@ and by all 2000 stars, one `sqrt` and one division per pull, and the pulls
 are added in array order. Every variant prints a checksum over the bits of
 the final positions, and all checksums must match.
 
+**Outcome.** The experiment has ended, and its code stays on the branch
+`experiment/simd-map`, behind switches.
+
+- Gravity runs about 2x as fast, on arrays and lists, with `map` or with the
+  unchanged loop. `swing` gains 1.65x on the default target and 3.2x on AVX2.
+- Few existing programs have such loops: spectral norm is the only LangArena
+  workload widened (1.07x), and bounds checks are not the cause (step 8).
+- SIMD belongs in ordinary verbs: one `map` and one `each`, no lane count and
+  no separate SIMD form. The compiler decides, and a report shows what it did
+  (step 9).
+- Before any of it moves to `main`, "What remains" lists the open points. The
+  largest is the reliance on LLVM's experimental outer-loop vectorizer.
+
 ## Step 1: the ceiling, without the compiler
 
 **Design.** `ceiling/gravity.c` holds the step once, and `-DW=n` sets the lane

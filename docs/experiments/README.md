@@ -40,7 +40,7 @@ whether its switches still exist.
 | [`memo-gates/`](memo-gates/README.md) | Cheaper memo gates once a function stops looking | Both switches removed; memoization memo-M3 records why |
 | [`prefetch-reorder/`](prefetch-reorder/README.md) | Prefetching and reordering random memory access | C model, then `zanec`; interleaving ([`interleaving.md`](../design/interleaving.md)) |
 | [`runtime-attrs/`](runtime-attrs/README.md) | The attributes the runtime's declarations give LLVM | Kept: `lib/codegen/runtime_facts.ml` |
-| [`simd-map/`](simd-map/README.md) | Running a pure lambda on several array elements at once | Prototype behind switches: 2x on gravity, with `map` or with the unchanged loop, on arrays and lists |
+| [`simd-map/`](simd-map/README.md) | Running a pure lambda on several array elements at once | Ended, prototype on its branch: 2x on gravity, with `map` or with the unchanged loop, but few existing programs have such loops |
 | [`subject-regions/`](subject-regions/README.md) | Whether a context's regions can go without a lock | Kept: subject regions are the only design |
 | [`tight-layouts/`](tight-layouts/README.md) | Whether dropping tail padding pays | The `niche` layout is the only layout; switches removed |
 | [`unroll-thresholds/`](unroll-thresholds/README.md) | The unroll budgets `Passes.llvm_options` sets | Kept: `-unroll-threshold=250`, `-unroll-partial-threshold=100` |
