@@ -296,6 +296,13 @@ type construct =
   | New_pool
   (* `EventSource.every`, a timer. *)
   | Every
+  (* Experimental (docs/experiments/gpu-kernels), present only with
+     `ZANE_GPU=1`: `String.kernel`, the WGSL of a function value;
+     `@primitives$toBytes`, the bytes a value or a list's elements are stored
+     in; and `@primitives$fromBytes`, the value or list such bytes hold. *)
+  | Kernel
+  | To_bytes
+  | From_bytes
 
 (* How lowering compiles a call to the intrinsic. *)
 type lowering =

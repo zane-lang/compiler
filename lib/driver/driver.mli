@@ -209,6 +209,11 @@ val comptime :
   Cgt.Nodes.Program.t ->
   (Cgt.Nodes.Program.t * bool, failure) result
 
+(** The program with the text of each GPU kernel in place of the call that
+    makes it, which every build needs (docs/experiments/gpu-kernels). A
+    function that no shader can run is a failure that names it. *)
+val kernels : Cgt.Nodes.Program.t -> (Cgt.Nodes.Program.t, failure) result
+
 (** Stage 5 when [optimize] is true; otherwise the tree unchanged. A call
     into C is folded by running [c], the packages' C code for [target]
     (docs/design/ffi.md ffi-F16). *)

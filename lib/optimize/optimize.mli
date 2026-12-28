@@ -34,3 +34,11 @@ val comptime :
 (** Whether an evaluation in this process called C or read the clock, so that
     its result may differ in a build of the same files. *)
 val read_outside : unit -> bool
+
+(** The values the evaluator computes with, among them [Value.const], a
+    value as code can write it. *)
+module Value = Value
+
+(** The package constants whose values are known at compile time (opt-O9),
+    each by its maker's symbol: the type and the value. *)
+val constants : Cgt.Nodes.Program.t -> (string, Cgt.Nodes.Ty.t * Value.const) Hashtbl.t

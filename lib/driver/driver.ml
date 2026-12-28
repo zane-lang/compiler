@@ -1107,6 +1107,10 @@ let comptime ?target ?(c = []) ?readings ~arguments packages cgt =
       | Error message -> fail [ Diagnostic.about_invocation message ])
   | None | Some (Replay _) -> result
 
+(* The text of each GPU kernel (docs/experiments/gpu-kernels), which every
+   build needs, so an unoptimized one makes it too. *)
+let kernels cgt = match Kernel.Program.run cgt with Ok cgt -> Ok cgt | Error d -> fail [ d ]
+
 (* Stage 5 (docs/design/optimization.md), which only an optimized build
    runs. A call into C is folded by running [c], the packages' C code
    (docs/design/ffi.md ffi-F16). *)

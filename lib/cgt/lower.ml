@@ -74,6 +74,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
         e.T.Expr.ty
   (* A call to an intrinsic, by the lowering variant on its row
      (Tst.Intrinsic.lowering). *)
+  | T.Expr.Call { callee = { owner = S.Intrinsic { Ti.lowering = Ti.Construct (Ti.To_bytes | Ti.From_bytes); _ }; signature; _ }; args; handler = None } ->
+      Lower_data.primitive walk st ctx span signature args e.T.Expr.ty
   | T.Expr.Call { callee = { owner = S.Intrinsic r; _ }; args; handler } -> (
       let spelling = r.Ti.spelling in
       match (r.Ti.lowering, handler) with

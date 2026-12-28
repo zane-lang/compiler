@@ -1163,6 +1163,13 @@ module Constant = struct
   type t = { maker : string; state : string; value : string }
 end
 
+(* Experimental (docs/experiments/gpu-kernels): the function that lowering
+   names in the call it writes for `@primitives$String.kernel(make)`, with the
+   function value and the conversion of a position as its arguments. No
+   program defines it: [Kernel.Program] replaces every such call by the
+   kernel's text before any later stage reads the program. *)
+let kernel_call = "@gpu.kernel"
+
 module Program = struct
   type t = {
     funcs : Func.t list;

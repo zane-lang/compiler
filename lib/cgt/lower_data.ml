@@ -363,6 +363,135 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
      compiler bug and stops the build. *)
   | _ -> expected span "a string literal"
 
+(* Experimental (docs/experiments/gpu-kernels). What [spelling] moves as
+   bytes: a value that names no memory outside its own bytes, or a list of
+   such values, of whatever type its package wraps the list in. A string, a
+   list inside another value, a reference or a box is an address, which means
+   nothing in another buffer. *)
+type stored = Whole of int | Elements of int
+
+let stored st span spelling (t : Tty.t) =
+  let plain t = not (Nodes.Ty.holds_address (ty st span t)) in
+  (* The element type of a list that is [t]'s whole layout: a list
+     primitive, or a type laid out as its one member or as the type it
+     wraps. *)
+  let rec listed t =
+    match Types.element t with
+    | Some e -> Some e
+    | None -> (
+        match Types.definition st.types t with
+        | Some (Types.Struct [ (_, m) ]) when Types.collapsed st.types t -> listed m
+        | Some (Types.Distinct u) -> listed u
+        (* Default: a type of any other definition has a layout of its own, which is no list's. *)
+        | _ -> None)
+  in
+  let t = Tty.strip_mode t in
+  match listed t with
+  | Some e when plain e -> Elements (max 1 (stride st span e))
+  | None when plain t -> Whole (fst (Nodes.Ty.size_align (ty st span t)))
+  | Some _ | None ->
+      refuse span
+        (Printf.sprintf
+           "`%s` moves only a value that holds no address, or a list of such values, and `%s` holds a string, a list, a \
+            reference or a boxed member"
+           spelling (Tty.to_string t))
+
+let int64 node = { Expr.node; ty = Nodes.Ty.I64 }
+let int_ k = int64 (Expr.Int (Int64.of_int k))
+
+(* A list's handle over [count] elements that begin at [items], which owns
+   nothing: another value's storage holds them. *)
+let view items (count : Expr.t) =
+  let handle = Nodes.Ty.list_handle () in
+  (* Default: only [Handle16] counts in 32 bits; the other handle holds the count as it is. *)
+  let word = match handle with Nodes.Ty.Handle16 -> { Expr.node = Expr.Convert count; ty = Nodes.Ty.I32 } | _ -> count in
+  { Expr.node = Expr.Record [ (0, items); (1, word); (2, word) ]; ty = handle }
+
+(* The count of the handle [h], as an `i64`. *)
+let count_of (h : Expr.t) =
+  match h.Expr.ty with
+  | Nodes.Ty.Handle16 ->
+      int64 (Expr.Convert { Expr.node = Expr.Member { value = h; index = 1 }; ty = Nodes.Ty.I32 })
+  (* Default: only [Handle16] counts in 32 bits; the other handle holds the count as it is. *)
+  | _ -> int64 (Expr.Member { value = h; index = 1 })
+
+let items_of h = ptr (Expr.Member { value = h; index = 0 })
+
+(* `@primitives$String.kernel(make)`: the call that [Kernel.Program] replaces
+   by the shader's text. After the two functions come the bytes from one
+   result to the next, and for each argument past the position whether it is a
+   value (0) or a list (1), and the value's size or the bytes from one element
+   to the next. *)
+let kernel w st ctx span spelling (make : T.Expr.t) (index : T.Expr.t) : Expr.t =
+  match Tty.strip_mode make.T.Expr.ty with
+  | Tty.Verb { params = _ :: given; ret; _ } ->
+      let stride =
+        match stored st span spelling ret with
+        | Whole size -> max 1 size
+        | Elements _ -> refuse span (Printf.sprintf "`%s` makes one value for each position, and `%s` is a list" spelling (Tty.to_string ret))
+      in
+      let input t = match stored st span spelling t with Whole size -> [ int_ 0; int_ size ] | Elements size -> [ int_ 1; int_ size ] in
+      let make = w.value_of st ctx make in
+      let args = make :: w.value_of st ctx index :: int_ stride :: List.concat_map input given in
+      { Expr.node = Expr.Call { fn = Nodes.kernel_call; args }; ty = Nodes.Ty.Handle }
+  (* Default: the signature takes a function there, so any other type is a compiler bug and stops the build. *)
+  | _ -> expected span "a function value"
+
+(* `@primitives$toBytes(value)`: a string of the bytes the value, or each of
+   the list's elements, is stored in. *)
+let to_bytes w st ctx span spelling (value : T.Expr.t) : Expr.t =
+  let v = fresh st and result = fresh st in
+  let lent = w.borrow st ctx span value in
+  let held = { Expr.node = Expr.Local v; ty = lent.Expr.ty } in
+  let bytes =
+    match stored st span spelling value.T.Expr.ty with
+    | Whole size -> view (ptr (Expr.Address v)) (int_ size)
+    | Elements size -> view (items_of held) (int64 (Expr.Binary { op = Expr.Mul; left = count_of held; right = int_ size }))
+  in
+  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_bytes; args = [ bytes ] }; ty = Nodes.Ty.Handle } in
+  {
+    Expr.node =
+      Expr.Expand { label = fresh st; body = [ Stat.Let { id = v; value = lent }; Stat.assign result made ]; result = Some result };
+    ty = Nodes.Ty.Handle;
+  }
+
+(* `@primitives$fromBytes(T, bytes)`: the value, or the list, that the
+   string's bytes hold. A list leaves out bytes past its last whole element,
+   and a value reads the first element of the bytes, so too few of them stop
+   the program as an index out of range does. *)
+let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
+  let text = w.borrow st ctx span bytes in
+  let b = fresh st in
+  let held = { Expr.node = Expr.Local b; ty = text.Expr.ty } in
+  let hold = Stat.Let { id = b; value = text } in
+  let whole size = int64 (Expr.Binary { op = Expr.Div; left = count_of held; right = int_ size }) in
+  match stored st span spelling t with
+  | Whole size ->
+      let size = max 1 size and result = fresh st in
+      let at = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ items_of held; int_ 1; whole size; int_ size ] }) in
+      let lowered = ty st span t in
+      {
+        Expr.node =
+          Expr.Expand
+            { label = fresh st; body = [ hold; Stat.assign result { Expr.node = Expr.Deref at; ty = lowered } ]; result = Some result };
+        ty = lowered;
+      }
+  | Elements size ->
+      let n = fresh st and from = fresh st and list = fresh st in
+      let count = int64 (Expr.Local n) in
+      let append =
+        Expr.Runtime { fn = Runtime.List_append; args = [ ptr (Expr.Address list); ptr (Expr.Address from); int_ 1; count; int_ size ] }
+      in
+      let body =
+        [
+          hold;
+          Stat.Let { id = n; value = whole size };
+          Stat.Let { id = from; value = view (items_of held) count };
+          Stat.Eval { Expr.node = append; ty = Nodes.Ty.Void };
+        ]
+      in
+      { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
+
 (* A storage primitive's constructor: `Unit` has no storage, a list starts
    empty, and the other primitives embed their literal. An array's literal
    is its elements, each a value moved into its place, in the order
@@ -416,6 +545,9 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
       (* Default: the row's flags fix the arguments the checker passes, so any others are a
          compiler bug and stop the build. *)
       | _ -> wrong_arguments span spelling)
+  | Ti.Kernel, [ T.Arg.Value make; T.Arg.Value index ] -> kernel w st ctx span spelling make index
+  | Ti.To_bytes, [ T.Arg.Value value ] -> to_bytes w st ctx span spelling value
+  | Ti.From_bytes, [ _; T.Arg.Value bytes ] -> from_bytes w st ctx span spelling bytes t
   | Ti.Keys, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
   | Ti.Values, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | Ti.Array_literal, [ T.Arg.Value v ] -> (
@@ -471,7 +603,8 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
          a compiler bug and stops the build. *)
       | _ -> expected span "a string literal")
   | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
-  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Map _ | Ti.Keys | Ti.Values | Ti.Array_literal
+  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Map _ | Ti.Kernel | Ti.To_bytes | Ti.From_bytes
+      | Ti.Keys | Ti.Values | Ti.Array_literal
       | Ti.Text_of_scalar | Ti.Scalar _ | Ti.Convert | Ti.Text_literal _ ),
       _ ) ->
       wrong_arguments span spelling

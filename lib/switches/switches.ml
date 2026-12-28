@@ -203,6 +203,16 @@ let dump_opt =
     ~default:"none"
 
 (* ---------------------------------------------------------------------- *)
+(* GPU kernels (docs/experiments/gpu-kernels)                             *)
+(* ---------------------------------------------------------------------- *)
+
+let gpu =
+  off_unless_one "ZANE_GPU" ~home:(Experiment "gpu-kernels")
+    ~about:
+      "the intrinsics that turn a function value into a GPU kernel and lists into bytes exist \
+       (Kernel.Program)"
+
+(* ---------------------------------------------------------------------- *)
 (* Reading                                                                *)
 (* ---------------------------------------------------------------------- *)
 

@@ -79,10 +79,10 @@ let rows () =
               check (name ^ ": a start supplies test") (List.mem I.Test r.I.supplied)
           | None -> ());
           if I.is_worker r then check (name ^ ": a worker supplies test") (r.I.supplied = [ I.Test ]);
-          check (name ^ ": only fill, and map with positions, supplies an index")
+          check (name ^ ": only fill, map with positions and kernel supply an index")
             (List.mem I.Position_index r.I.supplied
             = List.mem r.I.lowering
-                (I.Construct I.Fill
+                (I.Construct I.Fill :: I.Construct I.Kernel
                 :: List.map (fun stateful -> I.Construct (I.Map { indexed = true; stateful })) [ false; true ])))
     TIntrinsics.every_verb;
   let lowered l = List.exists (fun (s : S.t) -> match s.S.owner with S.Intrinsic r -> r.I.lowering = l | _ -> false) TIntrinsics.every_verb in
