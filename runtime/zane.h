@@ -140,6 +140,12 @@ int64_t zane_text_equal(const zane_text *left, const zane_text *right);
 void zane_text_i32(zane_text *out, int32_t value);
 /* A String holding a List[U8]'s bytes. */
 void zane_text_bytes(zane_text *out, const zane_list *bytes);
+/* Experimental (docs/experiments/gpu-kernels): `size` bytes at `at`. */
+typedef struct {
+	const char *at;
+	int64_t size;
+} zane_piece;
+void zane_text_pieces(zane_text *out, const zane_piece *pieces, int64_t count);
 void zane_text_i64(zane_text *out, int64_t value);
 void zane_text_f32(zane_text *out, float value);
 void zane_text_f64(zane_text *out, double value);

@@ -235,6 +235,28 @@ void zane_text_bytes(zane_text *out, const zane_list *bytes) {
 	*out = (zane_text){ copy, n, n };
 }
 
+/* Experimental (docs/experiments/gpu-kernels): the string `toBytes` gives,
+   the bytes of each of `count` pieces in order. Each piece starts at a
+   multiple of 4 bytes, and the bytes between two pieces are zero. */
+_Static_assert(sizeof(zane_piece) == 16 && offsetof(zane_piece, size) == 8, "lowering writes a piece as a pointer and an I64");
+void zane_text_pieces(zane_text *out, const zane_piece *pieces, int64_t count) {
+	int64_t n = 0;
+	for (int64_t i = 0; i < count; i++) n = (n + 3) / 4 * 4 + pieces[i].size;
+	if (n <= 0) {
+		*out = (zane_text){ "", 0, 0 };
+		return;
+	}
+	char *copy = zane_alloc(zane_here(), n, 8);
+	int64_t at = 0;
+	for (int64_t i = 0; i < count; i++) {
+		int64_t start = (at + 3) / 4 * 4;
+		memset(copy + at, 0, (size_t)(start - at));
+		if (pieces[i].size) memcpy(copy + start, pieces[i].at, (size_t)pieces[i].size);
+		at = start + pieces[i].size;
+	}
+	*out = (zane_text){ copy, n, n };
+}
+
 void zane_text_f32(zane_text *out, float value) {
 	if (!isfinite(value)) zane_text_special(out, value);
 	else zane_text_float(out, value, zane_shortest_f32(value), 9);

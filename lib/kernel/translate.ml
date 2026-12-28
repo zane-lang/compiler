@@ -351,7 +351,7 @@ let refused_runtime (fn : Runtime.fn) =
   | Runtime.Print -> "prints"
   | Runtime.List_new | Runtime.List_push | Runtime.List_append | Runtime.List_reserve | Runtime.List_room | Runtime.List_copy ->
       "makes a list"
-  | Runtime.Text_i64 | Runtime.Text_i32 | Runtime.Text_f32 | Runtime.Text_f64 | Runtime.Text_bytes | Runtime.Text_join
+  | Runtime.Text_i64 | Runtime.Text_i32 | Runtime.Text_f32 | Runtime.Text_f64 | Runtime.Text_bytes | Runtime.Text_pieces | Runtime.Text_join
   | Runtime.Text_equal | Runtime.Text_hash ->
       "makes or reads a string"
   | Runtime.Box | Runtime.Box_in | Runtime.Box_held -> "makes a boxed value"

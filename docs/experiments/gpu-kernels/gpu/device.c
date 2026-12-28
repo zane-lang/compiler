@@ -147,6 +147,11 @@ zane_bytes zane_gpu_name(const zane_gpu *gpu) { return text(gpu->name); }
 bool zane_gpu_stopped(const zane_gpu *gpu) { return gpu->stopped; }
 
 static zane_gpu_memory *new_memory(zane_gpu *gpu, uint64_t used) {
+	/* A kernel receives the byte count of an input in 32 bits. */
+	if (used > UINT32_MAX) {
+		fprintf(stderr, "a value of %llu bytes is too large for the GPU, which holds at most %u bytes for one value\n", (unsigned long long)used, UINT32_MAX);
+		exit(1);
+	}
 	zane_gpu_memory *memory = malloc(sizeof *memory);
 	memory->used = used;
 	memory->room = used == 0 ? 4 : (used + 3) / 4 * 4;

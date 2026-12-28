@@ -393,7 +393,7 @@ let node_functions =
     (R.Handle_end, "a foreign handle's end, at the end of its scope");
     (R.Handle_set, "a foreign handle's stamp, where a value holding it moves");
     (R.List_reserve, "the room a list push makes first (Expr.Push), lib/codegen/emit_lists.ml");
-    (R.List_room, "the room a loop's pushes make before it (Stat.Repeat)");
+    (R.List_room, "the room a loop's pushes make before it (Stat.Repeat), and the room for the list `@primitives$fromBytes` gives, which the evaluator refuses");
     (R.Prefetch, "a prefetch codegen interleaves into a loop");
     (R.Out_of_range, "the bounds check of an index (Expr.Index), where the evaluator stops");
     (R.Snapshot, "a snapshot of a borrowed value (Stat.Snapshot)");
