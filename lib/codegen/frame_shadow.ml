@@ -922,11 +922,12 @@ let calls_named names i =
   Llvm.classify_value i = Llvm.ValueKind.Instruction Llvm.Opcode.Call
   && match callee i with Some n -> List.exists (fun p -> starts p n) names | None -> false
 
-(* The most blocks that shadowing a function's allocas may walk: the analysis
-   walks every block of the function for each alloca. The largest functions
-   of `tests/perf` have a few hundred blocks. The `main` of `std`'s `core`
-   tests has 6,000 blocks and 16 such allocas, which would lengthen its
-   build by a sixth. *)
+(* The most blocks that shadowing a function's allocas may walk: finding the
+   allocas walks up to every block of the function for each call that grows
+   one, and the analysis walks every block for each alloca, which has at
+   least one such call. The largest functions of `tests/perf` have a few
+   hundred blocks. The `main` of `std`'s `core` tests has 6,000 blocks and
+   16 such allocas, which would lengthen its build by a sixth. *)
 let budget = 65_536
 
 (* [f]'s lifetime markers. *)
@@ -962,22 +963,29 @@ let repeats ~starts c =
    more than once in one lifetime of the alloca. A list that an outer loop
    makes again on each pass and that grows once is not one: its copies would
    save nothing and take registers from the loops around it (tests/perf
-   `subjects`). *)
+   `subjects`). None where [budget] is passed. *)
 let grown dl fr f =
-  let markers = lazy (lifetimes f) in
-  let filled base =
-    match users (calls_named Frame_scopes.list_calls) base with
-    | [] -> false
-    | calls ->
-        let starts =
-          List.filter (fun i -> calls_named [ "llvm.lifetime.start" ] i && marks dl base i) (Lazy.force markers)
-          |> List.map Llvm.instr_parent
-        in
-        List.exists (repeats ~starts) calls
+  let growths = users (calls_named Frame_scopes.list_calls) in
+  let given =
+    Llvm.fold_left_instrs
+      (fun found i ->
+        if is_alloca i && not (is_frame fr i) then
+          match growths i with [] -> found | calls -> (i, calls) :: found
+        else found)
+      [] (Llvm.entry_block f)
   in
-  Llvm.fold_left_instrs
-    (fun found i -> if is_alloca i && (not (is_frame fr i)) && filled i then i :: found else found)
-    [] (Llvm.entry_block f)
+  let calls = List.fold_left (fun n (_, calls) -> n + List.length calls) 0 given in
+  if calls = 0 || calls * Array.length (Llvm.basic_blocks f) > budget then []
+  else
+    let markers = lifetimes f in
+    let filled (base, calls) =
+      let starts =
+        List.filter (fun i -> calls_named [ "llvm.lifetime.start" ] i && marks dl base i) markers
+        |> List.map Llvm.instr_parent
+      in
+      List.exists (repeats ~starts) calls
+    in
+    List.map fst (List.filter filled given)
 
 (* Shadows one alloca of [grown]. Growth keeps no address it is given, so
    where no other callee keeps one, only a call given an address in the
@@ -1036,7 +1044,6 @@ let func ctx dl (f : Llvm.llvalue) =
   List.iter (fun base -> if ready base then one base) order;
   match grown dl fr f with
   | [] -> ()
-  | bases when List.length bases * Array.length (Llvm.basic_blocks f) > budget -> ()
   | bases ->
       let markers = ref (lifetimes f) in
       List.iter (shadow_grown ctx dl f ~dom ~markers) bases

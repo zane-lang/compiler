@@ -471,12 +471,13 @@ class FactsTests(unittest.TestCase):
         # copy back before a call carries none.
         ir = run(ZANEC, "--ll", "--optimize", *packages("handed"))
         body = re.search(r"(?ms)^define [^\n]*@zane_main\(.*?^}", ir).group(0)
-        handles = set(re.findall(r"(?m)^\s*(%[\w.]+) = alloca \{ ptr, i32, i32 \}", body))
+        count = "i32" if FRAME_REFS else "i64"
+        handles = set(re.findall(rf"(?m)^\s*(%[\w.]+) = alloca \{{ ptr, {count}, {count} \}}", body))
         slots = {name for name, base in re.findall(
             r"(?m)^\s*(%[\w.]+) = getelementptr [^\n]*ptr (%[\w.]+), i64 \d+$", body) if base in handles}
         self.assertTrue(slots)
         self.assertIn("@zane_list_push(", body)
-        pushed = [line for line, slot in re.findall(r"(?m)^(\s*store i32 [^,]+, ptr (%[\w.]+),.*!tbaa.*)$", body)
+        pushed = [line for line, slot in re.findall(rf"(?m)^(\s*store {count} [^,]+, ptr (%[\w.]+),.*!tbaa.*)$", body)
                   if slot in slots]
         self.assertEqual(pushed, [])
         with tempfile.TemporaryDirectory() as temp:

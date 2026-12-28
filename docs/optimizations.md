@@ -746,7 +746,7 @@ so SROA leaves the handle in memory, and each push would load and store the
 count. The pass gives such an alloca's fields copies as it does a frame's
 slots, where the call that grows the list runs more than once in one
 lifetime of the alloca. It leaves the allocas of a function in memory when
-their number times the function's blocks passes 65,536, which bounds the
+the number of calls that grow them times the function's blocks passes 65,536, which bounds the
 time the pass takes.
 
 After a call, only the copies it may have written are filled again: those
