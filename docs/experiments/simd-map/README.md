@@ -314,9 +314,9 @@ before a loop that pushes once per pass. With either SIMD switch on:
 - a call in an independent loop is known to change neither the lists the loop
   reads nor the one it pushes to;
 - two lists are known to have separate elements, since each owns its block
-  (memory.md §3.6). No check here fails when this rule is broken by hand,
-  because every loop tried with two names for one list also kept a bounds
-  check, so the rule is argued and not tested;
+  (memory.md §3.6). `shifted` in `programs/passes` tests this rule only
+  without bounds checks (step 8): there the pass refuses the loop, and with
+  the rule broken by hand the program prints a wrong line;
 - a widened loop takes one of the two copies codegen makes of an inner loop.
 
 **Results.** Gravity on a `List`, microseconds per step:
@@ -333,6 +333,46 @@ a loop, outside the runtime, 108 hold one without a fixed count and 72 one
 that can end early. Bounds checks cause some of the latter, `matmul` probably
 among them; how many was not counted.
 
+## Step 8: bounds checks
+
+**Question.** Many loops are left scalar because a bounds check can end them.
+A check that holds for every pass can be made once before the loop. Before
+building that, this step measures the most it could give.
+
+**Design.** `ceiling/unchecked.patch` is a throwaway change, not part of the
+branch's compiler: with `ZANE_ORACLE=1` it deletes every bounds check just
+before the widening pass. A program built this way is unsafe. In LangArena it
+leaves 3 of 92 calls that report an index out of range. It lets `shifted` get
+past its check, so it does what it should. All 18 langbench programs,
+46 of the 47 `tests/perf` programs (`automaton` needs its library built apart
+and was left out) and LangArena were built with it, for x86-64.
+
+**Results.** Without any bounds checks, **no further loop is widened** in any
+of these programs. Of the loops that hold a loop, the
+runtime's own left out, 354 stay scalar:
+
+| loops | why they stay scalar |
+| ---: | --- |
+| 252 | a loop of the nest has several exits, so it can still end early |
+| 26 | a loop of the nest has no count known before it starts |
+| 47 | LLVM knows every count, but `counter_of` does not accept the loop |
+| 29 | another reason, such as a value carried from pass to pass |
+
+A more tolerant `counter_of` would not help either. Of the 47, only two are
+independent and carry a float, both the sum over pairs in `nbody`, which adds
+to one total on every outer pass.
+
+Deleting the checks makes LangArena 4% faster over its 50 workloads (38.7 s
+against 37.2 s, one run each). Single workloads range from 1.56x
+(`Brainfuck::Array`) to 0.79x (`Maze::AStar`), but one run each does not
+separate them from noise. This gain has nothing to do with SIMD, and safe
+code could reach only a part of it.
+
+**Conclusion.** Moving bounds checks out of loops for the sake of SIMD is not
+worth building. What these programs lack is the shape itself: independent
+passes, each with a chain of float steps over the same elements. Programs like
+gravity have it.
+
 ## State of the prototype
 
 With the switches off, all 47 `tests/perf` programs compile to the same
@@ -346,8 +386,6 @@ machine code as before steps 6 and 7, and the `tests/codegen`,
   alone.
 - The default build on AVX2 for langbench's `spectralnorm`, which is slower
   than on SSE2 (72 ms against 43 ms) without any switch.
-- Taking bounds checks out of independent loops, which should let more real
-  loops widen.
 - Widening an inner loop that reads elements next to each other on
   neighbouring passes, as a matrix product does. `worthwhile` leaves it.
 - The cost of memoizing a function that a widened loop would run faster.

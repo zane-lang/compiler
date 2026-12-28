@@ -1,0 +1,38 @@
+diff --git a/lib/codegen/widen_stubs.cpp b/lib/codegen/widen_stubs.cpp
+index 4b37101..cf818a6 100644
+--- a/lib/codegen/widen_stubs.cpp
++++ b/lib/codegen/widen_stubs.cpp
+@@ -637,6 +637,25 @@ static void shared(Function &f) {
+   }
+ }
+ 
++static bool unchecked(Function &f) {
++  bool any = false;
++  for (auto &b : f) {
++    auto *br = dyn_cast<BranchInst>(b.getTerminator());
++    if (!br || !br->isConditional() || !getenv("ZANE_ORACLE")) continue;
++    for (unsigned k = 0; k < 2; k++) {
++      auto *s = br->getSuccessor(k);
++      if (!isa<UnreachableInst>(s->getTerminator())) continue;
++      for (auto &i : *s)
++        if (auto *c = dyn_cast<CallBase>(&i))
++          if (c->getCalledFunction() && c->getCalledFunction()->getName().contains("out_of_range")) {
++            br->setCondition(ConstantInt::getBool(f.getContext(), k == 1));
++            any = true;
++          }
++    }
++  }
++  return any;
++}
++
+ extern "C" value zane_widen(value m, value machine, value verbose, value loops_too) {
+   TargetMachine *tm = *reinterpret_cast<TargetMachine **>(Data_custom_val(machine));
+   LoopAnalysisManager loops;
+@@ -653,6 +672,7 @@ extern "C" value zane_widen(value m, value machine, value verbose, value loops_t
+   for (auto &f : *module_from(m)) {
+     if (f.isDeclaration()) continue;
+     bool written = inlined(f);
++    written |= unchecked(f);
+     if (one_copy(f, Bool_val(loops_too)) || written) {
+       builder.buildFunctionSimplificationPipeline(OptimizationLevel::O2, ThinOrFullLTOPhase::None).run(f, functions);
+       functions.invalidate(f, PreservedAnalyses::none());
