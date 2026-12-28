@@ -23,7 +23,7 @@ The server offers:
 | Find references | Every use of the target, across the files and builds of the project |
 | Rename | An edit of each use's identifier |
 | Document symbols | The declarations of a file, with a type's fields and cases under it |
-| Completion | The fields, cases, enum maps and methods after `.` and `:`, the members of a type after `Type.` (lsp-D22), the intrinsic namespaces after `@` and their names after `@namespace$`, the members of a package after `pkg$`, the packages and members an import may name (lsp-D20), and the names in scope elsewhere |
+| Completion | The fields, cases, enum maps and methods after `.` and `:`, the members of a type after `Type.` (lsp-D22), the intrinsic namespaces after `@` and their names after `@namespace$`, the members of a package after `pkg$`, the packages and members an import may name (lsp-D20), and the names in scope elsewhere; the overloads of a name share one item (lsp-D23) |
 | Semantic tokens | The kind of each identifier, which Tree-sitter cannot tell from syntax alone; intrinsics get none (lsp-D13) |
 
 The code lives in `lib/language_server/`; semantics records what the server
@@ -248,7 +248,7 @@ spelling, as `@math$sqrt`. A hover on an intrinsic shows its signatures, each
 with its parameters' names, and that description. A signature shows only the
 parameters a call writes: the checker supplies the last parameters of a
 worker, of `start`, and of a `fill` or `map` that passes positions, and no program writes
-them. A completion item carries the same signature and description.
+them. A completion item carries the same signatures (lsp-D23) and description.
 
 Completion reads an intrinsic's place from the text before the cursor: `@`
 offers the namespaces, `@namespace$` the namespace's names, and
@@ -323,6 +323,17 @@ type, as in `Int f(a Synth.|)`, it offers the aliases alone. After a type parame
 the `T` of `T Named`, it offers the members that `Named` requires, since a generic
 body reaches no others (generics.md §3.8). An instance's check binds `T` to the
 instance's argument, so the probe records the parameter in place of that argument.
+
+**lsp-D23. The overloads of a name share one completion item.** Every overload
+of `add` inserts the text `add`, and the checker chooses the overload from the
+arguments the program writes afterwards, so one item per overload would offer
+the same edit several times. The server merges the functions, methods or
+constructors that have one name into one item. The item's detail is the first
+signature and the number of the others, `(+2 more)`, and its documentation lists
+every signature. The signatures stand in the order of their text, after those of the value's own type where some
+overloads take any subject (lsp-D21). Only the overloads that may stand at the
+cursor count: after `!`, the item for `add` leaves out an `add` that is not
+`mut`.
 
 ---
 

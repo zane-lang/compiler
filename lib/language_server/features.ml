@@ -458,17 +458,78 @@ let item_kind = function
   | `Operator -> 24
   | `Type_parameter -> 25
 
-(* A completion item, whose [detail] names packages without their stamps. *)
-let item ?detail ?documentation ?insert ?sort ?filter label kind =
+(* A completion item before it is written as JSON. [signatures] holds the text
+   of each declaration the item stands for, and is empty for a keyword. *)
+type item = {
+  label : string;
+  kind : int;
+  signatures : string list;
+  documentation : string option;
+  insert : string option;
+  sort : string option;
+  filter : string option;
+}
+
+let item ?(signatures = []) ?detail ?documentation ?insert ?sort ?filter label kind =
+  let signatures = match detail with Some d -> [ d ] | None -> signatures in
+  { label; kind = item_kind kind; signatures; documentation; insert; sort; filter }
+
+(* One item for each name a program calls, in the order the names first come:
+   the overloads of a name insert the same text, so their items become one
+   that holds every signature (lsp-D23). The signatures are ordered by their
+   items' sort texts and then by their own text, and the item sorts where the
+   first of them does. *)
+let merge_overloads items =
+  let callable i = List.mem i.kind (List.map item_kind [ `Function; `Method; `Constructor ]) in
+  let key i = if callable i then { i with signatures = []; documentation = None; sort = None } else i in
+  let groups = Hashtbl.create 64 in
+  let keys =
+    List.filter_map
+      (fun i ->
+        let k = key i in
+        let earlier = Hashtbl.find_opt groups k in
+        Hashtbl.replace groups k (i :: Option.value ~default:[] earlier);
+        if earlier = None then Some k else None)
+      items
+  in
+  List.map
+    (fun k ->
+      match List.sort_uniq (fun a b -> compare (a.sort, a.signatures) (b.sort, b.signatures)) (Hashtbl.find groups k) with
+      | first :: _ :: _ as overloads ->
+          let add seen s = if List.mem s seen then seen else s :: seen in
+          let signatures = List.rev (List.fold_left add [] (List.concat_map (fun i -> i.signatures) overloads)) in
+          { first with signatures; documentation = List.find_map (fun i -> i.documentation) overloads }
+      | [ only ] -> only
+      | [] -> k)
+    keys
+
+(* The item in the protocol's form. Its detail is the first signature and how
+   many more there are, and its documentation lists the signatures when there
+   are several. The stamps are removed from all the signatures at once, so
+   that two versions of one package keep theirs (lsp-D18). *)
+let item_json i =
+  let detail, listed =
+    match i.signatures with
+    | [] -> (None, None)
+    | [ s ] -> (Some (Diagnostic.unstamped s), None)
+    | several ->
+        let text = Diagnostic.unstamped (String.concat "\n" several) in
+        let first = List.hd (String.split_on_char '\n' text) in
+        (Some (Printf.sprintf "%s (+%d more)" first (List.length several - 1)), Some (code text))
+  in
+  let documentation = match List.filter_map Fun.id [ listed; i.documentation ] with [] -> None | parts -> Some (String.concat "\n\n" parts) in
+  let field name value = Option.map (fun v -> (name, v)) value in
+  let text name value = field name (Option.map (fun v -> `String v) value) in
   `Assoc
-    ([ ("label", `String label); ("kind", `Int (item_kind kind)) ]
-    @ (match detail with Some d -> [ ("detail", `String (Diagnostic.unstamped d)) ] | None -> [])
-    @ (match documentation with
-      | Some d -> [ ("documentation", `Assoc [ ("kind", `String "markdown"); ("value", `String d) ]) ]
-      | None -> [])
-    @ (match sort with Some t -> [ ("sortText", `String t) ] | None -> [])
-    @ (match filter with Some t -> [ ("filterText", `String t) ] | None -> [])
-    @ match insert with Some t -> [ ("insertText", `String t) ] | None -> [])
+    ([ ("label", `String i.label); ("kind", `Int i.kind) ]
+    @ List.filter_map Fun.id
+        [
+          text "detail" detail;
+          field "documentation" (Option.map (fun d -> `Assoc [ ("kind", `String "markdown"); ("value", `String d) ]) documentation);
+          text "sortText" i.sort;
+          text "filterText" i.filter;
+          text "insertText" i.insert;
+        ])
 
 (* The text an editor sorts a member by: a method of any subject comes after
    every member the value's own type has, and names order each group. *)
@@ -592,14 +653,6 @@ let import_site text start =
       | "export", Some (Import_member _ | Import_alias | Import_end) -> None
       | _ -> site)
 
-(* A completion item's detail: the first of the declaration lines, and how
-   many more there are. *)
-let intrinsic_detail lines =
-  match lines with
-  | [] -> None
-  | [ l ] -> Some l
-  | l :: rest -> Some (Printf.sprintf "%s (+%d more)" l (List.length rest))
-
 (* [subject] is the type of the value before `:` or `!`, when the check
    reached the cursor and found it. *)
 let intrinsic_items site ~types_only ~subject =
@@ -643,14 +696,13 @@ let intrinsic_items site ~types_only ~subject =
                 Some (member_sort ~any_subject:(own = []) e.I.name)
               else None
             in
-            Some (item ?detail:(intrinsic_detail lines) ?documentation:(doc spelling) ?sort e.I.name kind))
+            Some (item ~signatures:lines ?documentation:(doc spelling) ?sort e.I.name kind))
         (I.find_entries namespace)
   | Named_constructor { namespace; type_ } ->
       List.map
         (fun (member, sigs) ->
           let spelling = "@" ^ namespace ^ "$" ^ type_ ^ "." ^ member in
-          let detail = match sigs with s :: _ -> Some (I.signature_text s) | [] -> None in
-          item ?detail ?documentation:(doc spelling) member `Constructor)
+          item ~signatures:(List.sort_uniq compare (List.map I.signature_text sigs)) ?documentation:(doc spelling) member `Constructor)
         (I.named_constructors namespace type_)
 
 let kind_of_entry = function
@@ -703,8 +755,7 @@ let import_path_items paths ~library ~prefix =
          | Some key when String.starts_with ~prefix:(key ^ ".") path -> offer (package_name path) (package_name path)
          | Some _ -> None)
 
-(* The members of a package, as [Index.package_members] lists them.
-   Overloads are one item each. *)
+(* The members of a package, as [Index.package_members] lists them. *)
 let package_member_items ~methods entries =
   List.filter_map
     (fun (name, kind, detail) ->
@@ -753,15 +804,8 @@ let import_member_items t (b : P.build) (d : P.document) ~id ~dollar ~cursor =
 
 (* The items whose label starts with the name typed so far, without the
    placeholders. *)
-let typed prefix items =
-  List.filter
-    (function
-      | `Assoc fields -> (
-          match List.assoc_opt "label" fields with
-          | Some (`String l) -> String.starts_with ~prefix l && l <> placeholder_lower && l <> placeholder_upper
-          | _ -> false)
-      | _ -> false)
-    items
+let typed prefix =
+  List.filter (fun i -> String.starts_with ~prefix i.label && i.label <> placeholder_lower && i.label <> placeholder_upper)
 
 (* The marker of a method call whose name follows a package's qualifier,
    `value!pkg$name` or `value!pkg[args]$name`, for a name that starts at
@@ -915,6 +959,4 @@ let completion encoding t (d : P.document) (line, character) =
     | Some site -> import_items t d site ~prefix ~cursor
     | None -> name_items t d ~start ~cursor ~prefix
   in
-  let seen = Hashtbl.create 64 in
-  let items = List.filter (fun i -> if Hashtbl.mem seen i then false else (Hashtbl.add seen i (); true)) items in
-  `Assoc [ ("isIncomplete", `Bool false); ("items", `List items) ]
+  `Assoc [ ("isIncomplete", `Bool false); ("items", `List (List.map item_json (merge_overloads items))) ]
