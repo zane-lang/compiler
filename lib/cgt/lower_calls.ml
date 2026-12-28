@@ -22,8 +22,10 @@ let array_constructor =
        ~where:(fun s -> Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret)
        (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal))
 
-(* `@primitives$[]` of an `Array` or an `ArrayRef`, which lowering writes to
-   read each element that a `map` gives its lambda. *)
+(* `@primitives$[]`, which lowering writes to read each element that a `map`
+   gives its lambda. The signature is the overload for an `Array`. It serves
+   an `ArrayRef` too, whose elements have the same layout, because the target's
+   own type determines how lowering reads the element. *)
 let array_subscript =
   lazy
     (Tst.Intrinsics.signature

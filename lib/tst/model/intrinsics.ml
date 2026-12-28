@@ -383,8 +383,8 @@ let constructors =
       ctor ~generics:[ element; length ] I.Array I.Array_literal
         [ param "values" (elements element length) ]
         (fixed I.Array element length);
-      (* An `ArrayRef` is built from an array literal or by `fill`, which
-         calls `make` once per position, in order, with the position counted
+      (* An `ArrayRef` is built from an array literal, by `map` (below), or by
+         `fill`, which calls `make` once per position, in order, with the position counted
          from 1 (generics.md §8.4). A literal's elements are passed in the
          mode its constructor writes: `ArrayRef` borrows them, so each is a
          value or an `&` value, copied into its place; `ArrayRef.roaming`

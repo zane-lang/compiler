@@ -296,7 +296,7 @@ let made_in_order w st ctx span ~constructor ?(before = []) (make : T.Expr.t) ~a
 let fill w st ctx span ~constructor make index t =
   made_in_order w st ctx span ~constructor make ~args:(fun i -> [ position_as st ctx span index i ]) t
 
-(* `ArrayRef.map(values, state, make, index)` (generics.md §8.8): [make]
+(* `map(values, state, make, index)` of both arrays (generics.md §8.8): [make]
    takes each element of [values], its position when [index] converts one,
    and [state] when there is one. [values] and [state] are borrowed once,
    before the first element, as a call borrows its arguments, and each
