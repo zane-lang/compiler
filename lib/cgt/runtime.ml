@@ -60,6 +60,8 @@ type fn =
   | List_swap_remove of { scalars : bool }
   | Array_at
   | Out_of_range
+  (* Experimental (docs/experiments/gpu-kernels): stops the program at bytes that hold no value. *)
+  | Bad_bytes
   | Main_aborted
   (* Experimental (docs/design/interleaving.md): a hint that the element at
      an index of a list will be read soon, made only when the index is
@@ -315,6 +317,7 @@ let facts = function
   | List_swap_remove { scalars } -> { (fn "zane_list_swap_remove" (Void, [ Ptr; I64; I64 ])) with grows = true; quiet = scalars }
   | Array_at -> { (fn "zane_array_at" (Ptr, [ Ptr; I64; I64; I64 ])) with inert = true; quiet = true; interleave = Anywhere }
   | Out_of_range -> { (fn "zane_out_of_range" (Void, [])) with inert = true; quiet = true; interleave = Retiring; attributes = stops }
+  | Bad_bytes -> { (fn "zane_bad_bytes" (Void, [])) with fold = Input; attributes = stops }
   | Main_aborted -> { (fn "zane_main_aborted" (Void, [ Ptr ])) with fold = Input; memoizable = false; attributes = stops }
   | Prefetch -> { (fn "zane_prefetch" (Void, [ Ptr; I64; I64 ])) with c_body = false }
   | Scope_drain -> fn "zane_scope_drain" (Void, [ Ptr ])
@@ -395,7 +398,7 @@ let access_words = 12
 (* Every function, each payload in one form: [facts] above is the place
    that names every constructor, and a unit test checks this list against
    [type fn]. *)
-let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements; Workers_finish ]
+let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Bad_bytes; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements; Workers_finish ]
 
 (* A worker pool's free thunk (runtime/workers.c), which a pool's handle is
    ended through as a foreign handle is through its glue's. *)

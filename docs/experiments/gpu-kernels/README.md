@@ -35,6 +35,7 @@ GPU itself. A machine without one can use lavapipe through
 | `gpu/` | The Zane package `gpu` and its C file |
 | `programs/agreement` | A comparison of CPU and GPU results |
 | `programs/bodies` | The timing of one all-pairs loop on both |
+| `programs/damaged` | `fromBytes` on valid bytes, or on bytes damaged as three arguments ask |
 | `programs/plain` | A kernel in a program that does not import `core` |
 | `programs/stars`, `programs/stop` | A small example, and an index out of range |
 | `results/` | What `run` printed, unoptimized and optimized |
@@ -71,8 +72,8 @@ made List[Int] = gpu!read(ids);
 ```
 
 `map` and `fill` return a `Buffer` when their arguments are buffers. A `fill`
-without a state has no argument that shows which one the caller wants, so its
-buffer form has a name of its own, `fillBuffer`.
+without a state has no argument that marks whether the caller wants a list or a
+buffer, so its buffer form has a name of its own, `fillBuffer`.
 
 ## Step 1: the intrinsics
 
@@ -147,7 +148,7 @@ unoptimized and optimized builds:
 compiler may reorder float operations. One case shows it: for `a = 0.1`, the
 32-bit product `a * a * 1000000000.0` is 10000001 in the written order, which is
 the CPU's result, and 10000000 as `a * (a * 1000000000.0)`, which is the GPU's.
-Single operations agreed in every check. In `programs/bodies`, sums of 8192
+Every check of a single operation gave the same value on both. In `programs/bodies`, sums of 8192
 terms differ from the CPU's by at most 2.2e-7 of their size.
 
 WGSL has no way to forbid the reordering, and its specification allows more than
@@ -159,7 +160,7 @@ rule therefore makes every float operation in a kernel approximate.
 
 `programs/bodies` computes 8192 × 8192 pairs on one CPU thread and through the
 GPU path. lavapipe runs the shader on this machine's 4 CPU threads, so the
-table compares two ways of using the CPU, and says nothing about a GPU.
+table compares two ways of using the CPU and holds no measurement of a GPU.
 
 | Optimized build | CPU, 1 thread | Shader on 4 threads, second run |
 |---|---|---|
@@ -199,6 +200,15 @@ sent to the GPU and back. An index out of range in a state's list stops the
 program, and `@primitives$fromBytes` stops on bytes too short for the lists their
 header names.
 
+`@primitives$fromBytes` also stops the program with "the bytes hold no value of
+the type" when a `Bool`, an enum member or a variant case in the bytes does not
+exist. It checks the bytes before it reads a value from them, and it runs no
+check for a type of only numbers. `programs/damaged` reads six values: an enum,
+a `Bool`, a variant with a tag, a variant without one, a list of structs and a
+struct with two lists. We replaced each of their bytes with eight different
+values, 1904 inputs in all. Every input gave a value or stopped the program, and
+the unoptimized and the optimized build agreed on each.
+
 ## Limits of the devices
 
 | Needed for | Vulkan | Metal | Direct3D 12 |
@@ -218,11 +228,6 @@ Browsers offer neither.
   them. A build that compiles packages to objects of their own is untested.
 - **Error positions.** A refusal names the lambda by its symbol, not its line,
   because the code-generation tree holds no source positions.
-- **Bytes that hold no value.** The language requires `fromBytes` to stop the
-  program when a `Bool`, an enum member or a variant case in the bytes does not
-  exist. The prototype checks only that there are enough bytes. An enum read from
-  the byte 200 printed the last member's data, and a `match` on such a value is
-  undefined behavior.
 - **Compile time.** `comptime` refuses `toBytes` and `fromBytes`, and the
   language does not.
 - **Unused bytes.** A variant's shorter payload leaves bytes that hold whatever

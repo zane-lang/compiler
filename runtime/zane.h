@@ -197,6 +197,7 @@ int64_t zane_pool_push(zane_list *pool, const char *node, int64_t size, int64_t 
 int64_t zane_pool_append(zane_list *pool, zane_list *from, int64_t size);
 void *zane_array_at(char *array, int64_t index, int64_t count, int64_t stride);
 void zane_out_of_range(void);
+void zane_bad_bytes(void);
 
 /* slot.c */
 void zane_hold(char *slot, const zane_type *type);
