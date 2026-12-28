@@ -63,6 +63,9 @@ One document per stage, in the order the compiler runs them.
 - [`design/generics.md`](design/generics.md): which package a generic instance
   belongs to and which symbol name it gets. A follow-on to `semantics.md` sem-D12 and
   `lowering.md` low-L4.
+- [`design/intrinsic-restrictions.md`](design/intrinsic-restrictions.md): every
+  intrinsic that accepts fewer types than its signature shows, why, and where
+  the compiler checks it.
 - [`design/symbols.md`](design/symbols.md): the symbol name that every type, verb and variable
   gets in the IR and the binary.
 - [`design/separate-compilation.md`](design/separate-compilation.md): one

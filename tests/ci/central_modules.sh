@@ -166,4 +166,9 @@ add lib/cgt/extra.ml '(* Sys.getenv_opt "ZANE_EXTRA" is read in Switches. *)
 let on () = Switches.get Switches.loop_pushes'
 check pass
 
+# A type restriction added to an intrinsic without its row in the docs.
+fresh
+echo 'let extra span = refuse span "takes only integers"' >>"$scratch/repo/lib/cgt/lower_intrinsics.ml"
+check "list the restriction in docs/design/intrinsic-restrictions.md"
+
 echo "central-modules: all checks passed"
