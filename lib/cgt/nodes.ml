@@ -488,7 +488,9 @@ module Expr = struct
     | Address of int
     | Deref of t
     (* A call to a function of the program, by its symbol (low-L6). *)
-    | Call of { fn : string; args : t list }
+    (* [from] is the call's site for the SIMD report ([Sites]), [None] in a
+       build without one. *)
+    | Call of { fn : string; args : t list; from : string option }
     (* A call through a function value: [fn] is the function's address, run
        before [args] (low-L14). *)
     | Call_value of { fn : t; args : t list }
@@ -608,8 +610,9 @@ module Expr = struct
        [pass] holds the pass's number, 1 on the first pass, as the block's
        binder reads it (control-flow.md §2.5); nothing in [body] assigns
        it. [independent] marks a loop whose passes do not read what another
-       pass writes (docs/experiments/simd-map). *)
-    | Repeat of { count : t; pass : int option; independent : bool; body : stat list }
+       pass writes (docs/experiments/simd-map). [at] is the loop's site for
+       the SIMD report ([Sites]), [None] in a build without one. *)
+    | Repeat of { count : t; pass : int option; independent : bool; at : string option; body : stat list }
     (* A worker (control-flow.md §3.7): [cond] is read, and [body] runs
        each time [cond] is true: [cond] calls the step, and [body] runs
        between one step and the next. No counter limits the loop, so it
@@ -724,7 +727,7 @@ module Stat = struct
     | Eval of Expr.t
     | Return of Expr.t
     | If of { cond : Expr.t; body : t list }
-    | Repeat of { count : Expr.t; pass : int option; independent : bool; body : t list }
+    | Repeat of { count : Expr.t; pass : int option; independent : bool; at : string option; body : t list }
     | While of { cond : Expr.t; body : t list }
     | Switch of { value : Expr.t; cases : (int * t list) list }
     | Leave of int
@@ -754,10 +757,10 @@ module Stat = struct
      form, whose counter each copy steps itself. *)
   let explicit (s : t) : t list =
     match s with
-    | Repeat { count; pass = Some id; independent; body } ->
+    | Repeat { count; pass = Some id; independent; at; body } ->
         let i64 node = { Expr.node; ty = Ty.I64 } in
         let next = i64 (Expr.Binary { op = Expr.Add; left = i64 (Expr.Local id); right = i64 (Expr.Int 1L) }) in
-        [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; independent; body = body @ [ assign id next ] } ]
+        [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; independent; at; body = body @ [ assign id next ] } ]
     (* Default: only a loop with a pass counter is written out; any other statement is already
        explicit. *)
     | s -> [ s ]

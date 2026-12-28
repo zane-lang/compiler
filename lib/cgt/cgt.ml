@@ -5,6 +5,7 @@ module Runtime = Runtime
 module Math = Math
 module Machine = Machine
 module Traverse = Traverse
+module Sites = Sites
 module Memo = Memo
 module Ref32 = Ref32
 module List_pure = List_pure

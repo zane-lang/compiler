@@ -70,6 +70,7 @@ All are read by `zanec` at build time and off by default.
 | `ZANE_ORDERED_REDUCTIONS=1` | passes LLVM `-force-ordered-reductions=true` |
 | `ZANE_LEND_HELD=1` | removes a copy `each` made of its state (step 2) |
 | `ZANE_TARGET_CPU=x86-64-v3` | builds for another processor |
+| `ZANE_SIMD_REPORT=1` | lists the loops of the program and whether each runs several passes at once (step 9) |
 
 `programs/` holds the Zane programs. `STD=... programs/build.sh NAME OUT`
 builds one against a checkout of `zane-lang/std` v0.29, whose `core` gets
@@ -373,10 +374,56 @@ worth building. What these programs lack is the shape itself: independent
 passes, each with a chain of float steps over the same elements. Programs like
 gravity have it.
 
+## Step 9: a report of the loops
+
+A loop that stays scalar gives the same output, so a program's author cannot
+notice that a small change lost the gain. With `ZANE_SIMD_REPORT=1` an
+optimized build lists the program's loops on standard error:
+
+```
+main.zn:13: `loop`: inside the SIMD loop at line 27
+main.zn:27: `map`: SIMD
+main.zn:56: `loop`: SIMD, 2 passes at once
+main.zn:87: `map`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+```
+
+**What it covers.**
+
+- Every call of a `core` verb that takes a block or a function and loops over
+  it: `loop`, `in`, `map`, `each`, `Array.fill`. Loops inside `core` that run no
+  code of the program, such as the one in `join`, are left out.
+- Loops widened by this experiment, and loops LLVM's own vectorizer takes,
+  which happens without any switch. "Passes at once" is given for the second
+  kind only.
+- "Within a pass, some operations run together" where LLVM's SLP vectorizer
+  joins operations of one pass. The loop itself is still scalar.
+- One reason for each scalar loop. LLVM often gives several, and the report
+  picks one by a fixed order, so removing that obstacle may uncover another.
+  A few of LLVM's rarer messages appear in its own words.
+- A line is given once for a loop that the compiler copied. It reads `SIMD` when
+  any of the copies is.
+
+**How it works.** Lowering records the position of the call that entered `core`
+(`lib/cgt/sites.ml`), and codegen writes it into the loop's `llvm.loop` node.
+`map` and `each` are functions that several calls share, so each call into
+`core` also gets a debug location, which LLVM's inliner extends in every copy
+it makes. The report follows it back to the call, and the locations are removed
+before code is generated. A listener collects the verdicts
+LLVM's vectorizers give as optimization remarks
+(`lib/codegen/simd_sites_stubs.cpp`), and `lib/codegen/simd_report.ml` prints
+them.
+
+**Checks.** `check_report.sh` compares the reports of `programs/edges` and
+`programs/passes` with `results/report-*.txt`. It also checks that a program
+built with the report holds the same machine code as one built without, which
+holds for LangArena too. In LangArena, with `ZANE_SIMD_LOOPS=1`, the report has
+one loop widened by this experiment, in spectral norm, as step 6 found.
+
 ## State of the prototype
 
 With the switches off, all 47 `tests/perf` programs compile to the same
-machine code as before steps 6 and 7, and the `tests/codegen`,
+machine code as before steps 6 and 7, and 46 of them (`automaton` was left out)
+to the same code as before step 9, and the `tests/codegen`,
 `tests/semantics` and `tests/unit` suites pass.
 
 ## What remains
@@ -390,6 +437,7 @@ machine code as before steps 6 and 7, and the `tests/codegen`,
   neighbouring passes, as a matrix product does. `worthwhile` leaves it.
 - The cost of memoizing a function that a widened loop would run faster.
 - The state copy that `ZANE_LEND_HELD` removes, as an ordinary fix.
+- The report for a tiered build, which was not tried.
 - Relying on an experimental LLVM path. It crashed once here, and every LLVM
   upgrade would need `check_edges.sh` run again.
 - LLVM 21's own choice on AVX2 for `drift`, which is slower than SSE2.
@@ -402,7 +450,7 @@ settle:
    the intrinsic an `Array` `map` needs.
 2. May the state hold references or capabilities, and does read-only then
    exclude every effect through them?
-3. Can a program ask why a loop stayed scalar? A small change, such as an
-   early `return`, loses the gain without notice.
+3. Does the report of step 9 become an option of `zanec`, or a hint in the
+   editor?
 4. Can a build choose its processor? The default loses half the gain on
    `swing`.

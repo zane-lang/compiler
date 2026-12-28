@@ -120,10 +120,10 @@ let weigh env br trips =
   in
   Llvm.set_metadata br (Llvm.mdkind_id env.ctx "prof") weights
 
-(* The `llvm.loop` node that requests a loop unrolled twice. *)
+(* The notes of the `llvm.loop` node that requests a loop unrolled twice. *)
 let unroll_twice env =
   let i32 = Llvm.i32_type env.ctx in
-  Llvm_extra.loop_id env.ctx [| Llvm.mdnode env.ctx [| Llvm.mdstring env.ctx "llvm.loop.unroll.count"; Llvm.const_int i32 2 |] |]
+  [ Llvm.mdnode env.ctx [| Llvm.mdstring env.ctx "llvm.loop.unroll.count"; Llvm.const_int i32 2 |] ]
 
 (* Offsets into a scope's record and a context (runtime/zane_abi.h). *)
 let record_context = Abi.mark_context

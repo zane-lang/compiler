@@ -186,7 +186,7 @@ let rewrite copies (f : Func.t) : Func.t =
   let added = ref [] in
   let fe (e : Expr.t) =
     match e.Expr.node with
-    | Expr.Call { fn; args } when fn = f.Func.symbol -> (
+    | Expr.Call { fn; args; from } when fn = f.Func.symbol -> (
         match Hashtbl.find_opt copies fn with
         | None -> None
         | Some c ->
@@ -206,7 +206,7 @@ let rewrite copies (f : Func.t) : Func.t =
             in
             let result = if c.ret = Ty.Void then None else Some (fresh (), c.ret) in
             let lets = List.map2 (fun (_, a, _) arg -> Stat.Let { id = a; value = arg }) given args in
-            let call = { e with node = Expr.Call { fn; args = List.map (fun (_, a, ty) -> { Expr.node = Expr.Local a; ty }) given } } in
+            let call = { e with node = Expr.Call { fn; args = List.map (fun (_, a, ty) -> { Expr.node = Expr.Local a; ty }) given; from } } in
             let tried = instantiate rename ~out ~result c.kept in
             let fallback =
               match result with

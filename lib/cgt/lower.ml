@@ -496,7 +496,7 @@ and into st ctx span dest (e : T.Expr.t) : Expr.t =
   (* Default: only a case builds into the pool in place; any other value is poured or copied. *)
   | _, Some (v, args) ->
       let args = Lower_calls.arguments walk st ctx span v args in
-      { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ dest ] }; ty = Nodes.Ty.I64 }
+      { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ dest ]; from = Sites.of_call ctx.site span v.signature }; ty = Nodes.Ty.I64 }
   (* Default: only a poured constructor call takes the destination as an argument; any other value
      is copied in. *)
   | _ ->
@@ -867,7 +867,11 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             []
           in
           let run = code ~looping:true ~pass st ctx span body in
-          [ Stat.Repeat { count; pass = !counter; independent = control = Ti.Independent; body = run } ]
+          let at =
+            if not (Sites.on ()) then None
+            else match ctx.site with Some _ -> ctx.site | None -> Some (Sites.written span spelling)
+          in
+          [ Stat.Repeat { count; pass = !counter; independent = control = Ti.Independent; at; body = run } ]
       | Ti.Run, [ T.Arg.Value value; body ] ->
           (* The block runs once and receives [value] as a parameter of its
              type receives an argument (memory.md §2.9). A block without a

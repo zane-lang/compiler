@@ -267,7 +267,7 @@ let cgt_samples () =
     (C.Expr.Local 1, ([], []), [ 1 ], []);
     (C.Expr.Address 1, ([], []), [ 1 ], []);
     parts (C.Expr.Deref a) ([ a ], []);
-    parts (C.Expr.Call { fn = "f"; args = [ a; c ] }) ([ a; c ], []);
+    parts (C.Expr.Call { fn = "f"; args = [ a; c ]; from = None }) ([ a; c ], []);
     parts (C.Expr.Call_value { fn = a; args = [ c; k ] }) ([ a; c; k ], []);
     parts (C.Expr.Runtime { fn = Cgt.Runtime.Print; args = [ a; c ] }) ([ a; c ], []);
     parts (C.Expr.Math { fn = Cgt.Math.Bit_and; args = [ a; c ] }) ([ a; c ], []);
@@ -309,7 +309,7 @@ let cgt_stat_samples () =
     parts (C.Stat.Eval a) ([ a ], []);
     parts (C.Stat.Return a) ([ a ], []);
     parts (C.Stat.If { cond = a; body = b1 }) ([ a ], [ b1 ]);
-    (C.Stat.Repeat { count = a; pass = Some 1; independent = false; body = b1 }, ([ a ], [ b1 ]), [ 1 ], [ 1 ]);
+    (C.Stat.Repeat { count = a; pass = Some 1; independent = false; at = None; body = b1 }, ([ a ], [ b1 ]), [ 1 ], [ 1 ]);
     parts (C.Stat.While { cond = a; body = b1 }) ([ a ], [ b1 ]);
     parts (C.Stat.Switch { value = a; cases = [ (0, b1); (1, b2) ] }) ([ a ], [ b1; b2 ]);
     none (C.Stat.Leave 1) [ 1 ] [];

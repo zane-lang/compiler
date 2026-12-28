@@ -56,7 +56,7 @@ let func pushes (f : Func.t) =
   let rec stats ss = List.map stat ss
   and stat (s : Stat.t) =
     match s with
-    | Stat.Repeat { count; pass; independent; body } -> Stat.Repeat { count; pass; independent; body = List.concat_map written_out (stats body) }
+    | Stat.Repeat { count; pass; independent; at; body } -> Stat.Repeat { count; pass; independent; at; body = List.concat_map written_out (stats body) }
     | Stat.Scope { id; body } -> Stat.Scope { id; body = stats body }
     | Stat.If { cond; body } -> Stat.If { cond; body = stats body }
     (* A worker's loop counts nothing, so no room is made ahead for it;

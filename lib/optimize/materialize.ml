@@ -69,7 +69,7 @@ let rec expr ?fresh (t : Ty.t) (c : V.const) : Expr.t option =
             | first :: rest when List.length items >= looped_from && List.for_all (V.same first) rest -> (
                 match expr ~fresh element first with
                 | Some value when plain value ->
-                    made [ Stat.Repeat { count = int (List.length items); pass = None; independent = false; body = [ push value ] } ]
+                    made [ Stat.Repeat { count = int (List.length items); pass = None; independent = false; at = None; body = [ push value ] } ]
                 | _ -> None)
             | _ -> None
           in

@@ -439,15 +439,15 @@ let version remembered outside next body =
   in
   let rec plain hs (e : Expr.t) =
     match e.Expr.node with
-    | Expr.Call { fn; args } when List.mem fn hs ->
-        Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain hs) (fun _ -> None)) args } }
+    | Expr.Call { fn; args; from } when List.mem fn hs ->
+        Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain hs) (fun _ -> None)) args; from } }
     (* Default: only a call of a memoized function changes; any other expression keeps its form. *)
     | _ -> None
   in
   let rec stats body = Traverse.map_stats (fun _ -> None) loop body
   and loop (st : Stat.t) =
     match st with
-    | Stat.Repeat { count; body; pass; _ } -> (
+    | Stat.Repeat { count; body; pass; at; _ } -> (
         match called_in remembered outside body with
         | [] -> None
         | _ when Option.is_some pass ->
@@ -477,7 +477,7 @@ let version remembered outside next body =
                       [
                         Stat.Eval
                           {
-                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; pass = None; independent = false; body = checked } ]; result = None };
+                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; pass = None; independent = false; at; body = checked } ]; result = None };
                             ty = Ty.Void;
                           };
                       ];
@@ -487,6 +487,7 @@ let version remembered outside next body =
                     count = { Expr.node = Expr.Binary { op = Expr.Add; left = local n ty; right = { Expr.node = Expr.Flip (local d ty); ty } }; ty };
                     pass = None;
                     independent = false;
+                    at;
                     body = off;
                   };
               ])
@@ -556,8 +557,8 @@ let plan (p : Program.t) =
      arguments rewritten the same way. *)
   let rec plain_expr s (e : Expr.t) =
     match e.Expr.node with
-    | Expr.Call { fn; args } when Hashtbl.mem remembered fn && same fn s ->
-        Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain_expr s) (fun _ -> None)) args } }
+    | Expr.Call { fn; args; from } when Hashtbl.mem remembered fn && same fn s ->
+        Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain_expr s) (fun _ -> None)) args; from } }
     (* Default: only a call into the caller's own cycle changes; any other expression keeps its
        form. *)
     | _ -> None

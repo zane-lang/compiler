@@ -682,7 +682,7 @@ let unroll_marks () =
   let with_ node = [ Stat.Eval (e node Ty.I64); leave ] in
   check "a loop of arithmetic that returns early is marked" (unrolled [ leave ]);
   check "a loop that never leaves early is not marked" (not (unrolled [ Stat.Eval (int 1) ]));
-  check "a call by name keeps it unmarked" (not (unrolled (with_ (Expr.Call { fn = "f"; args = [] }))));
+  check "a call by name keeps it unmarked" (not (unrolled (with_ (Expr.Call { fn = "f"; args = []; from = None }))));
   check "a call through a value keeps it unmarked"
     (not (unrolled (with_ (Expr.Call_value { fn = e (Expr.Local 1) Ty.Ptr; args = [] }))));
   check "a call into C keeps it unmarked" (not (unrolled (with_ (Expr.Foreign_call { thunk = "t"; args = [] }))));

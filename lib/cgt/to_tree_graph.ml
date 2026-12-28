@@ -237,7 +237,7 @@ and stat = function
   | Stat.Return e -> group "return" (expr e)
   | Stat.If { cond; body } ->
       group "if" (fields [ ("cond", expr cond); ("body", map_seq stat body) ])
-  | Stat.Repeat { count; pass; independent; body } ->
+  | Stat.Repeat { count; pass; independent; at; body } ->
       group "repeat"
         (fields
            ([ ("count", expr count) ]

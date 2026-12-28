@@ -135,6 +135,7 @@ let func st (v : verb) : Func.t =
         exit_call = (fun _ -> [ Stat.Return (outcome_case o exited unit_) ]);
         scope = { arena = None; settles = []; wants = [] };
         provenance = v.provenance;
+        site = Sites.of_function v.signature (symbol st v);
       }
     in
     let body =
@@ -471,7 +472,7 @@ let start_function st main span entry makes (funcs : Func.t list) =
     | Some f -> f.Func.ret
     | None -> Diagnostic.bug "lowering: `main` was not lowered"
   in
-  let call = { Expr.node = Expr.Call { fn = entry; args = [] }; ty = ret } in
+  let call = { Expr.node = Expr.Call { fn = entry; args = []; from = None }; ty = ret } in
   let t = main.signature.S.ret in
   let drop result =
     if held st span t then begin

@@ -13,7 +13,7 @@ let looped_pushes () =
   let push value =
     C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 1) C.Ty.Ptr; value; stride = 8; layout = None }) C.Ty.Void)
   in
-  let grow = e (C.Expr.Call { fn = "app$grow"; args = [ e (C.Expr.Local 2) C.Ty.Ptr ] }) C.Ty.I64 in
+  let grow = e (C.Expr.Call { fn = "app$grow"; args = [ e (C.Expr.Local 2) C.Ty.Ptr ]; from = None }) C.Ty.I64 in
   let on = Switches.get Switches.loop_pushes in
   let looped = Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none in
   check "a loop's lone push has its room made ahead, unless switched off"
@@ -47,7 +47,7 @@ let push_runs () =
     = [ (1, 2) ]);
   check "not a list made with pushes of its own" (runs [ made [ push three ]; push three; push three ] = []);
   check "not one push" (runs [ made []; push three ] = []);
-  let loop = C.Stat.Repeat { count = three; pass = Some 5; independent = false; body = [ C.Stat.Eval three ] } in
+  let loop = C.Stat.Repeat { count = three; pass = Some 5; independent = false; at = None; body = [ C.Stat.Eval three ] } in
   match C.Stat.explicit loop with
   | [ C.Stat.Let { id = 5; _ }; C.Stat.Repeat { pass = None; body; _ } ] ->
       let f = Codegen__Loop_shapes.facts body in
@@ -64,7 +64,7 @@ let list_pure () =
   let func symbol linkage body =
     { C.Func.symbol; linkage; params = []; places = []; ret = C.Ty.Void; body; values = [] }
   in
-  let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
+  let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = []; from = None }) C.Ty.Void) in
   let program funcs =
     { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none; constants = [] }
   in
@@ -106,7 +106,7 @@ let invariant_lists () =
   let push list =
     C.Stat.Let { id = 42; value = e (C.Expr.Runtime { fn = Cgt.Runtime.List_push; args = [ list; int 8L ] }) C.Ty.Ptr }
   in
-  let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
+  let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = []; from = None }) C.Ty.Void) in
   let foreign = C.Stat.Eval (e (C.Expr.Foreign_call { thunk = "c$put"; args = [] }) C.Ty.Void) in
   let facts = ref Cgt.List_pure.none in
   let lists ?(own = fun x -> x = 5) body = fst (Codegen__Loop_shapes.invariant_lists ~list_facts:!facts ~own body) in
@@ -140,7 +140,7 @@ let invariant_lists () =
   let member = e (C.Expr.Offset { base = row rows; within = C.Ty.Struct [ C.Ty.I64; C.Ty.Ptr ]; path = [ 1 ] }) C.Ty.Ptr in
   check "and a list in a member of an element after its list"
     (lists [ read member; push queue ] = if on then [ xs; member ] else []);
-  let calm args = C.Stat.Eval (e (C.Expr.Call { fn = "app$calm"; args }) C.Ty.Void) in
+  let calm args = C.Stat.Eval (e (C.Expr.Call { fn = "app$calm"; args; from = None }) C.Ty.Void) in
   check "not an element at an index whose slot a call may write"
     (lists [ read (row rows); calm [ e (C.Expr.Address 43) C.Ty.Ptr ] ] = if on then [ xs ] else []);
   check "but one at an index a call only reads"
@@ -194,7 +194,7 @@ let searches () =
   check "a scan that returns is a search" (searches [ read (local 5); leave; up ]);
   check "not one that never leaves" (not (searches [ read (local 5); up ]));
   check "nor one that holds a loop"
-    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; independent = false; body = [] }; up ]));
+    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; independent = false; at = None; body = [] }; up ]));
   check "nor one whose index jumps while it reads its counter"
     (not (searches [ read (local 5); read (local 7); leave; set 5 (local 6) ]));
   (* A field of the subject, which a method the loop calls moves. *)
@@ -218,7 +218,7 @@ let searches () =
   check "not one whose copy the loop reads" (not (searches (block [ bind 8 (local 7); bind 9 (local 8); read (local 9) ])));
   check "nor one whose sum the loop reads" (not (searches (block [ bind 8 sum; read (local 8) ])));
   check "nor one a call receives, though nothing reads the call's result"
-    (not (searches (block [ bind 8 (e (C.Expr.Call { fn = "app$use"; args = [ local 7 ] }) C.Ty.I64) ])))
+    (not (searches (block [ bind 8 (e (C.Expr.Call { fn = "app$use"; args = [ local 7 ]; from = None }) C.Ty.I64) ])))
 
 (* A recursion's base case is made at its self-calls (Leaf_peel) only in a
    function whose frame is small: the leaf inlined there brings its own

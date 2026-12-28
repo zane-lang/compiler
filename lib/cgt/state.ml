@@ -106,6 +106,8 @@ and ctx = {
      handler, renders its refusals through its own context's provenance, not
      the expanded verb's ([rendered]). *)
   provenance : Tst.Provenance.t;
+  (* The call that entered `core`, when this code is `core`'s ([Sites]). *)
+  site : string option;
 }
 
 (* A block's arena, made the first time the block holds a value, and the code

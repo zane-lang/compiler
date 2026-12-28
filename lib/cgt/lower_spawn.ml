@@ -265,7 +265,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
     | Some _ ->
         let fn = { Expr.node = Expr.Deref (member 1); ty = Nodes.Ty.Ptr } in
         { Expr.node = Expr.Call_value { fn; args = given }; ty = whole }
-    | None -> { Expr.node = Expr.Call { fn = symbol st v; args = given }; ty = whole }
+    | None -> { Expr.node = Expr.Call { fn = symbol st v; args = given; from = Sites.of_call ctx.site span v.signature }; ty = whole }
   in
   let writeback =
     match subject with

@@ -1,0 +1,37 @@
+passes/main.zn:20: `loop`: inside the SIMD loop at line 84, line 88, line 101, line 167, line 172, line 205
+passes/main.zn:29: `in`: scalar: it calls a function that is not written out in it (within a pass, some operations run together)
+passes/main.zn:38: `in`: scalar: it calls a function that is not written out in it (within a pass, some operations run together)
+passes/main.zn:47: `in`: scalar: it can end early, as a bounds check or a `return` makes it (within a pass, some operations run together)
+passes/main.zn:56: `loop`: SIMD, 2 passes at once
+passes/main.zn:62: `loop`: scalar: no gain is expected
+passes/main.zn:70: `loop`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:73: `loop`: scalar: a pass uses a value the pass before it made, such as a running total
+passes/main.zn:84: `loop`: SIMD
+passes/main.zn:88: `loop`: SIMD
+passes/main.zn:92: `loop`: SIMD
+passes/main.zn:95: `loop`: inside the SIMD loop at line 92
+passes/main.zn:101: `loop`: SIMD
+passes/main.zn:109: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:113: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:117: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:120: `loop`: scalar: it adds floats into one total, whose order SIMD would change
+passes/main.zn:126: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:129: `loop`: scalar: it adds floats into one total, whose order SIMD would change
+passes/main.zn:135: `loop`: scalar: a pass uses a value the pass before it made, such as a running total
+passes/main.zn:139: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:143: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:147: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:156: `loop`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:160: `loop`: scalar: a pass uses a value the pass before it made, such as a running total
+passes/main.zn:164: `in`: SIMD, 2 passes at once
+passes/main.zn:167: `in`: SIMD
+passes/main.zn:172: `loop`: SIMD
+passes/main.zn:180: `loop`: scalar: a pass may read or write what another pass writes
+passes/main.zn:184: `loop`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:188: `loop`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:194: `in`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:198: `in`: scalar: every pass writes the same place
+passes/main.zn:201: `map`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+passes/main.zn:205: `each`: SIMD
+passes/main.zn:211: `map`: scalar: it calls a function that is not written out in it
+passes/main.zn:215: `map`: no loop is left: the compiler unrolled or removed it

@@ -93,7 +93,7 @@ let map_expr_parts me ms (e : Expr.t) : Expr.t =
     | Expr.Flip x -> Expr.Flip (me x)
     | Expr.Convert x -> Expr.Convert (me x)
     | Expr.Snapshot x -> Expr.Snapshot (me x)
-    | Expr.Call { fn; args } -> Expr.Call { fn; args = List.map me args }
+    | Expr.Call { fn; args; from } -> Expr.Call { fn; args = List.map me args; from }
     | Expr.Runtime { fn; args } -> Expr.Runtime { fn; args = List.map me args }
     | Expr.Foreign_call { thunk; args } -> Expr.Foreign_call { thunk; args = List.map me args }
     | Expr.Math { fn; args } -> Expr.Math { fn; args = List.map me args }
@@ -135,9 +135,9 @@ let map_stat_parts me ms (s : Stat.t) : Stat.t =
   | Stat.While { cond; body } ->
       let cond = me cond in
       Stat.While { cond; body = ms body }
-  | Stat.Repeat { count; pass; independent; body } ->
+  | Stat.Repeat { count; pass; independent; at; body } ->
       let count = me count in
-      Stat.Repeat { count; pass; independent; body = ms body }
+      Stat.Repeat { count; pass; independent; at; body = ms body }
   | Stat.Switch { value; cases } ->
       let value = me value in
       Stat.Switch { value; cases = List.map (fun (i, b) -> (i, ms b)) cases }

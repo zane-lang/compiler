@@ -18,6 +18,7 @@ module Machine = Machine
     every pass over the tree, and whether statements can end other than
     after their last statement ([leaves]). *)
 module Traverse = Traverse
+module Sites = Sites
 
 (** The functions whose results are memoized while the program runs, with
     `--memoize`. *)

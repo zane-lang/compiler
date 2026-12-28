@@ -199,7 +199,7 @@ let written_nodes () =
     func "summed" []
       [
         C.Stat.Let { id = 1; value = i64 0L };
-        C.Stat.Repeat { count = i64 4L; pass = Some 2; independent = false; body = [ C.Stat.assign 1 add ] };
+        C.Stat.Repeat { count = i64 4L; pass = Some 2; independent = false; at = None; body = [ C.Stat.assign 1 add ] };
         C.Stat.Return sum;
       ]
   in
@@ -230,8 +230,8 @@ let evaluated () =
   let twice =
     func "twice" [ (1, C.Ty.I64) ]
       [
-        C.Stat.Repeat { count = i64 1L; pass = None; independent = false; body = [] };
-        C.Stat.Return (e (C.Expr.Call { fn = "double"; args = [ e (C.Expr.Local 1) C.Ty.I64 ] }) C.Ty.I64);
+        C.Stat.Repeat { count = i64 1L; pass = None; independent = false; at = None; body = [] };
+        C.Stat.Return (e (C.Expr.Call { fn = "double"; args = [ e (C.Expr.Local 1) C.Ty.I64 ]; from = None }) C.Ty.I64);
       ]
   in
   let join =
@@ -249,7 +249,7 @@ let evaluated () =
     func "long" [ (1, C.Ty.I64) ] [ C.Stat.Return sum ]
   in
   let self =
-    func "self" [ (1, C.Ty.I64) ] [ C.Stat.Return (e (C.Expr.Call { fn = "self"; args = [ e (C.Expr.Local 1) C.Ty.I64 ] }) C.Ty.I64) ]
+    func "self" [ (1, C.Ty.I64) ] [ C.Stat.Return (e (C.Expr.Call { fn = "self"; args = [ e (C.Expr.Local 1) C.Ty.I64 ]; from = None }) C.Ty.I64) ]
   in
   let zeroes =
     func "zeroes" [ (1, C.Ty.I64) ]
@@ -275,14 +275,14 @@ let evaluated () =
   (* f30 calls f29 twice, and so on down, which is 2^30 calls unless each
      level is remembered. *)
   let level k =
-    let call = e (C.Expr.Call { fn = Printf.sprintf "f%d" (k - 1); args = [ e (C.Expr.Local 1) C.Ty.I64 ] }) C.Ty.I64 in
+    let call = e (C.Expr.Call { fn = Printf.sprintf "f%d" (k - 1); args = [ e (C.Expr.Local 1) C.Ty.I64 ]; from = None }) C.Ty.I64 in
     func (Printf.sprintf "f%d" k) [ (1, C.Ty.I64) ]
       [ C.Stat.Return (e (C.Expr.Binary { op = C.Expr.Add; left = call; right = call }) C.Ty.I64) ]
   in
   let leaf = func "f0" [ (1, C.Ty.I64) ] [ C.Stat.Return (e (C.Expr.Local 1) C.Ty.I64) ] in
   let doubling = program (leaf :: List.init 30 (fun k -> level (k + 1))) in
   let link k =
-    let call = e (C.Expr.Call { fn = Printf.sprintf "f%d" (k - 1); args = [ e (C.Expr.Local 1) C.Ty.I64 ] }) C.Ty.I64 in
+    let call = e (C.Expr.Call { fn = Printf.sprintf "f%d" (k - 1); args = [ e (C.Expr.Local 1) C.Ty.I64 ]; from = None }) C.Ty.I64 in
     func (Printf.sprintf "f%d" k) [ (1, C.Ty.I64) ] [ C.Stat.Return call ]
   in
   let chain = program (leaf :: List.init 100 (fun k -> link (k + 1))) in
@@ -297,7 +297,7 @@ let evaluated () =
   let again = Eval.start prog in
   ignore (Eval.call again "twice" [ Value.VInt 21L ]);
   check "a remembered call outputs again" (List.rev again.Eval.outputs = printed [ "a"; "b" ]);
-  let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; independent = false; body = [] } in
+  let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; independent = false; at = None; body = [] } in
   let fr = { Eval.locals = Eval.Locals.create (); outer = None } in
   check "a spent budget stops the run" (stops (fun () -> Eval.stat (Eval.start prog) fr forever));
   let state = e (C.Expr.Global "k.state") C.Ty.Ptr in
@@ -366,7 +366,7 @@ let kept_store () =
     [
       C.Stat.Let { id = 1; value = i64 5L };
       C.Stat.Eval (e (C.Expr.Binary { op = C.Expr.Add; left = bump; right = i64 0L }) C.Ty.I64);
-      C.Stat.Eval (e (C.Expr.Call { fn = "opaque"; args = [ e (C.Expr.Address 1) C.Ty.Ptr ] }) C.Ty.Void);
+      C.Stat.Eval (e (C.Expr.Call { fn = "opaque"; args = [ e (C.Expr.Address 1) C.Ty.Ptr ]; from = None }) C.Ty.Void);
     ]
   in
   let f = Fold.func (program []) (Value.Key.create 1) (func "f" [] body) in
@@ -394,7 +394,7 @@ let folded_function () =
     [
       C.Stat.Let { id = 1; value = i64 2L };
       C.Stat.Repeat
-        { count = i64 3L; pass = None; independent = false; body = [ C.Stat.assign 1 (e (C.Expr.Binary { op = C.Expr.Mul; left = local; right = i64 2L }) C.Ty.I64) ] };
+        { count = i64 3L; pass = None; independent = false; at = None; body = [ C.Stat.assign 1 (e (C.Expr.Binary { op = C.Expr.Mul; left = local; right = i64 2L }) C.Ty.I64) ] };
       C.Stat.Return local;
     ]
   in
@@ -410,7 +410,7 @@ let folded_function () =
    reached by any call. *)
 let reached_locals () =
   let local i = e (C.Expr.Local i) C.Ty.I64 and address i = e (C.Expr.Address i) C.Ty.Ptr in
-  let call fn args = C.Stat.Eval (e (C.Expr.Call { fn; args }) C.Ty.Void) in
+  let call fn args = C.Stat.Eval (e (C.Expr.Call { fn; args; from = None }) C.Ty.Void) in
   let body =
     [
       C.Stat.Let { id = 1; value = i64 5L };
@@ -424,7 +424,7 @@ let reached_locals () =
       C.Stat.Let
         {
           id = 6;
-          value = e (C.Expr.Call { fn = "pick"; args = [ address 5 ] }) (C.Ty.Struct [ C.Ty.Ptr ]);
+          value = e (C.Expr.Call { fn = "pick"; args = [ address 5 ]; from = None }) (C.Ty.Struct [ C.Ty.Ptr ]);
         };
       C.Stat.assign 2 (i64 7L);
       C.Stat.assign 3 (i64 9L);
@@ -460,9 +460,9 @@ let boxes_stored_back () =
   let boxed v = e (C.Expr.Box { value = v; layout = "chain" }) C.Ty.Ptr in
   let none = case 0 (e C.Expr.Unit C.Ty.Void) in
   let deeper = C.Stat.assign 1 (case 1 (boxed (case 1 (boxed none)))) in
-  let loop = C.Stat.Repeat { count = i64 1L; pass = None; independent = false; body = [ deeper ] } in
+  let loop = C.Stat.Repeat { count = i64 1L; pass = None; independent = false; at = None; body = [ deeper ] } in
   let use =
-    C.Stat.Eval (e (C.Expr.Call { fn = "use"; args = [ e (C.Expr.Local 1) sum ] }) C.Ty.Void)
+    C.Stat.Eval (e (C.Expr.Call { fn = "use"; args = [ e (C.Expr.Local 1) sum ]; from = None }) C.Ty.Void)
   in
   let body bind = [ bind; loop; use; C.Stat.Return (i64 0L) ] in
   let fold bind =
@@ -490,7 +490,7 @@ let capped_replacement () =
     { (func "loud" [] [ C.Stat.Eval (e (C.Expr.Runtime { fn = Cgt.Runtime.Print; args = [ text ] }) C.Ty.Void); C.Stat.Return text ])
       with C.Func.ret = C.Ty.Handle }
   in
-  let call = e (C.Expr.Call { fn = "loud"; args = [] }) C.Ty.Handle in
+  let call = e (C.Expr.Call { fn = "loud"; args = []; from = None }) C.Ty.Handle in
   let f = Fold.func (program [ loud ]) (Value.Key.create 1) (func "f" [] [ C.Stat.Return call ]) in
   check "a value and outputs past the size cap together stay a call" (f.C.Func.body = [ C.Stat.Return call ])
 
@@ -500,7 +500,7 @@ let capped_replacement () =
 let bounded_allocation () =
   let s = e (C.Expr.Local 1) C.Ty.Handle in
   let double = e (C.Expr.Runtime { fn = Cgt.Runtime.Text_join; args = [ s; s ] }) C.Ty.Handle in
-  let loop = C.Stat.Repeat { count = i64 40L; pass = None; independent = false; body = [ C.Stat.assign 1 double ] } in
+  let loop = C.Stat.Repeat { count = i64 40L; pass = None; independent = false; at = None; body = [ C.Stat.assign 1 double ] } in
   let body = [ C.Stat.Let { id = 1; value = e (C.Expr.Text "x") C.Ty.Handle }; loop; C.Stat.Return s ] in
   let f = Fold.func (program []) (Value.Key.create 1) (func "huge" [] body) in
   check "a string doubled past the budget stays a loop" (List.mem loop f.C.Func.body)
@@ -527,7 +527,7 @@ let replayed_outputs () =
   let tree word =
     let print = C.Stat.Eval (e (C.Expr.Runtime { fn = Cgt.Runtime.Print; args = [ e (C.Expr.Text word) C.Ty.Handle ] }) C.Ty.Void) in
     let below = e (C.Expr.Binary { op = C.Expr.Add; left = n; right = i64 (-1L) }) C.Ty.I64 in
-    let again = C.Stat.Eval (e (C.Expr.Call { fn = "tree"; args = [ below ] }) C.Ty.I64) in
+    let again = C.Stat.Eval (e (C.Expr.Call { fn = "tree"; args = [ below ]; from = None }) C.Ty.I64) in
     let base = e (C.Expr.Binary { op = C.Expr.Eq; left = n; right = i64 0L }) C.Ty.I1 in
     func "tree" [ (1, C.Ty.I64) ] [ C.Stat.If { cond = base; body = [ print; C.Stat.Return (i64 0L) ] }; again; again; C.Stat.Return (i64 0L) ]
   in
@@ -537,7 +537,7 @@ let replayed_outputs () =
       let run = Eval.start prog in
       let stopped = within_allocation ~words:50_000_000 (fun () -> stops (fun () -> Eval.call run "tree" [ Value.VInt 40L ])) in
       check (Printf.sprintf "forty levels printing %S stop at the output cap" word) (stopped = Some true);
-      let call = e (C.Expr.Call { fn = "tree"; args = [ i64 40L ] }) C.Ty.I64 in
+      let call = e (C.Expr.Call { fn = "tree"; args = [ i64 40L ]; from = None }) C.Ty.I64 in
       let folded =
         within_allocation ~words:50_000_000 (fun () -> Fold.func prog (Value.Key.create 1) (func "f" [] [ C.Stat.Return call ]))
       in

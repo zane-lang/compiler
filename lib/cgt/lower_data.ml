@@ -256,6 +256,7 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
               count = int n;
               pass = Some i;
               independent = false;
+              at = None;
               body =
                 [
                   Stat.Let { id = made; value = stored_ref ~slot:(ref_slot e) call };

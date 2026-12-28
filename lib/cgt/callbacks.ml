@@ -156,7 +156,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
         ( !before @ [ Stat.Let { id = pairs; value = { Expr.node = Expr.Record record; ty = table } }; lock Runtime.C_held_lock ] @ !renews,
           !after @ [ lock Runtime.C_held_unlock ] )
   in
-  let call = { Expr.node = Expr.Call { fn = f.Func.symbol; args }; ty = f.Func.ret } in
+  let call = { Expr.node = Expr.Call { fn = f.Func.symbol; args; from = None }; ty = f.Func.ret } in
   let gives = Callback.moved c.Callback.gives in
   let result = fresh () in
   let self = { Expr.node = Expr.Deref (ptr (Expr.Global context.Global.symbol)); ty = Ty.I64 } in

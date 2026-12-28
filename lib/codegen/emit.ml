@@ -602,6 +602,10 @@ and call ?into env fr b (e : Expr.t) =
   let site =
     Pool_cache.around env.ctx b given (fun () -> Llvm.build_call fty f (Array.of_list (Option.to_list dest @ args)) "" b)
   in
+  (match e.Expr.node with
+  | Expr.Call { from; _ } -> Simd_report.mark_call env.ctx site from
+  (* Default: a call through a value enters no function of `core` by name. *)
+  | _ -> ());
   List.iter
     (fun (i, attrs) -> List.iter (fun at -> Llvm.add_call_site_attr site at (Llvm.AttrIndex.Param i)) attrs)
     (abi_attrs env a);
@@ -988,7 +992,7 @@ and stat env fr b (s : Stat.t) =
       stats env fr b body;
       if not (has_terminator b) then ignore (Llvm.build_br top b);
       Llvm.position_at_end after b
-  | Stat.Repeat { count; body; pass = None; independent } ->
+  | Stat.Repeat { count; body; pass = None; independent; at } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = value_of env fr b count in
       (* Whether this loop may run several passes at once (Widen). *)
@@ -1106,18 +1110,22 @@ and stat env fr b (s : Stat.t) =
           let next = Llvm.build_nsw_add current (Llvm.const_int env.i64 1) "" b in
           ignore (Llvm.build_store next i b);
           let back = Llvm.build_br head b in
-          if independent then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (Widen.mark env.ctx)
-          else if twice then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (unroll_twice env)
-          else
+          let notes =
+            if independent then Widen.mark env.ctx
+            else if twice then unroll_twice env
+            else
             (* A loop of a constant count from 2 to [unrolled_whole] is
                unrolled whole, as C's `#pragma unroll` asks: LLVM's own
                threshold leaves a body with a branch in it, such as a
                Huffman decoder's leaf test, a loop. *)
             match Llvm.int64_of_const n with
             | Some c when Int64.compare c 2L >= 0 && Int64.compare c (Int64.of_int unrolled_whole) <= 0 ->
-                Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop")
-                  (Llvm_extra.loop_id env.ctx [| Llvm.mdnode env.ctx [| Llvm.mdstring env.ctx "llvm.loop.unroll.full" |] |])
-            | _ -> ()
+                [ Llvm.mdnode env.ctx [| Llvm.mdstring env.ctx "llvm.loop.unroll.full" |] ]
+            | _ -> []
+          in
+          match notes @ Simd_report.note env.ctx at with
+          | [] -> ()
+          | notes -> Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (Llvm_extra.loop_id env.ctx (Array.of_list notes))
         end;
         Llvm.position_at_end after b
         in

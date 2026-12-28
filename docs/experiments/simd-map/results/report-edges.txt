@@ -1,0 +1,16 @@
+edges/main.zn:19: `loop`: inside the SIMD loop at line 83
+edges/main.zn:28: `loop`: inside the SIMD loop at line 84
+edges/main.zn:39: `loop`: inside the SIMD loop at line 86
+edges/main.zn:49: `loop`: SIMD, 16 passes at once
+edges/main.zn:60: `loop`: scalar: a pass uses a value the pass before it made, such as a running total
+edges/main.zn:69: `in`: scalar: it calls a function that is not written out in it (within a pass, some operations run together)
+edges/main.zn:79: `each`: scalar: no gain is expected
+edges/main.zn:83: `map`: SIMD
+edges/main.zn:84: `map`: SIMD
+edges/main.zn:85: `map`: scalar: LLVM cannot widen it, as when a branch or the count of a loop in it differs between passes
+edges/main.zn:86: `map`: SIMD
+edges/main.zn:87: `map`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it
+edges/main.zn:88: `map`: scalar: its integer multiplications cost more on this processor when made together
+edges/main.zn:89: `in`: scalar: it can end early, as a bounds check or a `return` makes it (within a pass, some operations run together)
+edges/main.zn:93: `map`: scalar: it, or a loop in it, can end early, as a bounds check or a `return` makes it (within a pass, some operations run together)
+edges/main.zn:94: `in`: scalar: it can end early, as a bounds check or a `return` makes it

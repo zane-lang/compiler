@@ -19,6 +19,8 @@
    is the same in all lanes, so an element the inner loop reads for every lane
    becomes a gather from one address. [shared] makes each a load again. */
 
+#include "simd_sites.h"
+
 #include "llvm/Analysis/AliasAnalysis.h"
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/ScalarEvolution.h"
@@ -377,12 +379,12 @@ static void prove(Function &f, FunctionAnalysisManager &functions, bool verbose)
     }
     if (verbose) errs() << "plain loop " << (why.empty() ? "proved independent" : "left as it is") << " in " << f.getName()
                         << (why.empty() ? "" : ": it holds " + why) << "\n";
-    if (!why.empty()) continue;
+    if (!why.empty()) {
+      zane_verdict(zane_site(l->getLoopID()), "scalar", why);
+      continue;
+    }
     auto &x = f.getContext();
-    Metadata *ops[] = {nullptr, MDNode::get(x, {MDString::get(x, "zane.independent")})};
-    MDNode *id = MDNode::getDistinct(x, ops);
-    id->replaceOperandWith(0, id);
-    l->setLoopID(id);
+    zane_set_loop(l, {MDNode::get(x, {MDString::get(x, "zane.independent")})});
     taken.insert(l);
   }
 }
@@ -531,14 +533,22 @@ static bool multiplies(Loop *l, const std::vector<std::pair<Loop *, Counter>> &c
   return false;
 }
 
-static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked, const TargetTransformInfo &tti) {
+/* A loop LLVM is asked to widen: the branch that ends its pass, its site and
+   the sites of the loops in it. */
+struct Asked {
+  WeakTrackingVH back;
+  std::string site;
+  std::vector<std::string> inside;
+};
+
+static bool widen(Function &f, bool verbose, std::vector<Asked> &asked, const TargetTransformInfo &tti) {
   DominatorTree dt(f);
   LoopInfo li(dt);
   bool any = false;
   for (Loop *l : li.getLoopsInPreorder()) {
     if (!marked(l)) continue;
     if (l->isInnermost()) {
-      l->getLoopLatch()->getTerminator()->setMetadata(LLVMContext::MD_loop, nullptr);
+      zane_set_loop(l, {});
       if (verbose) errs() << "independent loop with no loop in it left to LLVM in " << f.getName() << "\n";
       continue;
     }
@@ -548,18 +558,24 @@ static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked,
     std::string why = refused(l, counters);
     if (why.empty() && multiplies(l, counters, li, tti)) why = "an integer multiplication that costs more in lanes";
     if (verbose && !why.empty()) errs() << "independent loop left scalar in " << f.getName() << ": it holds " << why << "\n";
-    l->getLoopLatch()->getTerminator()->setMetadata(LLVMContext::MD_loop, nullptr);
-    if (!why.empty()) continue;
+    zane_set_loop(l, {});
+    std::string site = zane_site(l->getLoopID());
+    if (!why.empty()) {
+      zane_verdict(site, "scalar", why);
+      continue;
+    }
+    Asked it;
+    it.site = site;
+    for (Loop *inner : l->getLoopsInPreorder())
+      if (inner != l) it.inside.push_back(zane_site(inner->getLoopID()));
     for (auto &[inner, c] : counters) one_counter(inner, from_zero(inner, c, l));
     unscoped(l);
     auto &x = f.getContext();
     Metadata *enable[] = {MDString::get(x, "llvm.loop.vectorize.enable"),
                           ConstantAsMetadata::get(ConstantInt::getTrue(x))};
-    Metadata *ops[] = {nullptr, MDNode::get(x, enable)};
-    MDNode *id = MDNode::getDistinct(x, ops);
-    id->replaceOperandWith(0, id);
-    l->setLoopID(id);
-    asked.push_back(l->getLoopLatch()->getTerminator());
+    zane_set_loop(l, {MDNode::get(x, enable)});
+    it.back = l->getLoopLatch()->getTerminator();
+    asked.push_back(it);
     any = true;
   }
   return any;
@@ -660,16 +676,19 @@ extern "C" value zane_widen(value m, value machine, value verbose, value loops_t
     /* Gives each loop an entry and exits that no other code shares. */
     functions.invalidate(f, LoopSimplifyPass().run(f, functions));
     if (Bool_val(loops_too)) prove(f, functions, Bool_val(verbose));
-    std::vector<WeakTrackingVH> asked;
+    std::vector<Asked> asked;
     if (widen(f, Bool_val(verbose), asked, functions.getResult<TargetIRAnalysis>(f))) {
       LoopVectorizePass().run(f, functions);
       functions.invalidate(f, PreservedAnalyses::none());
       shared(f);
       /* LLVM marks the scalar loop that it leaves for the last passes. */
-      for (auto &back : asked) {
+      for (auto &[back, site, inside] : asked) {
         auto *id = back ? cast<Instruction>(back)->getMetadata(LLVMContext::MD_loop) : nullptr;
         bool done = !back || (id && findOptionMDForLoopID(id, "llvm.loop.isvectorized"));
         if (!done) cast<Instruction>(back)->setMetadata(LLVMContext::MD_loop, nullptr);
+        zane_verdict(site, done ? "simd" : "scalar", done ? "" : "LLVM refused it");
+        if (done)
+          for (auto &s : inside) zane_verdict(s, "inside", site);
         if (Bool_val(verbose))
           errs() << (done ? "independent loop widened in " : "independent loop refused by LLVM in ") << f.getName() << "\n";
       }

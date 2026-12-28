@@ -487,7 +487,7 @@ let take_params funcs (table, cloned) =
        in place does. *)
     let rec call_site ~own (e : Expr.t) =
       match e.Expr.node with
-      | Expr.Call { fn; args } ->
+      | Expr.Call { fn; args; from } ->
           let args = List.map (map_expr (call_site ~own) (fun _ -> None)) args in
           let taken j = Hashtbl.find_opt table (fn, j) in
           let fresh =
@@ -500,12 +500,12 @@ let take_params funcs (table, cloned) =
             | Some (_, layout), None -> { x with Expr.node = Expr.Copy { value = x; layout } }
           in
           if not (Hashtbl.mem cloned fn) then
-            Some { e with Expr.node = Expr.Call { fn; args = List.mapi pass args } }
+            Some { e with Expr.node = Expr.Call { fn; args = List.mapi pass args; from } }
           else if List.mem true fresh then begin
             Hashtbl.replace used fn ();
-            Some { e with Expr.node = Expr.Call { fn = taking fn; args = List.mapi pass args } }
+            Some { e with Expr.node = Expr.Call { fn = taking fn; args = List.mapi pass args; from } }
           end
-          else Some { e with Expr.node = Expr.Call { fn; args } }
+          else Some { e with Expr.node = Expr.Call { fn; args; from } }
       (* Default: only a call passes arguments to parameters; any other expression is rewritten by
          [fe] in a function rewritten in place, and left alone otherwise. *)
       | _ -> if own then fe e else None
@@ -856,7 +856,7 @@ let sink_holds (f : Func.t) =
     | Stat.Hold { id = h; scope; value = held; layout } -> (
         let into (call : Expr.t) =
           match call.Expr.node with
-          | Expr.Call { fn; args } ->
+          | Expr.Call { fn; args; from } ->
               let rec go = function
                 | ({ Expr.node = Expr.Local x; ty } : Expr.t) :: rest when x = h ->
                     Some ({ Expr.node = Expr.Held { id = h; scope; value = held; layout }; ty } :: rest)
@@ -865,7 +865,7 @@ let sink_holds (f : Func.t) =
                    the hold where it is. *)
                 | _ -> None
               in
-              Option.map (fun args -> { call with Expr.node = Expr.Call { fn; args } }) (go args)
+              Option.map (fun args -> { call with Expr.node = Expr.Call { fn; args; from } }) (go args)
           (* Default: only a direct call takes the held value as an argument. *)
           | _ -> None
         in

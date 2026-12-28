@@ -159,7 +159,7 @@ let func (f : Func.t) : Func.t =
         match Stat.explicit s with
         | [ set; stepped ] -> Option.map (fun ss -> set :: ss) (fs stepped)
         | _ -> None)
-    | Stat.Repeat { count; body; pass = None; _ } -> (
+    | Stat.Repeat { count; body; pass = None; at; _ } -> (
         match fits taken body with
         | None -> None
         | Some (x, n) ->
@@ -190,8 +190,8 @@ let func (f : Func.t) : Func.t =
                 Stat.Let { id = start; value = local x };
                 Stat.Let { id = blocks; value = bin Expr.Div (local c) (i64 n) };
                 Stat.Let { id = b; value = i64 0 };
-                Stat.Repeat { count = local blocks; pass = None; independent = false; body = block };
-                Stat.Repeat { count = bin Expr.Add (local c) (bin Expr.Mul (local blocks) (i64 (-n))); pass = None; independent = false; body };
+                Stat.Repeat { count = local blocks; pass = None; independent = false; at; body = block };
+                Stat.Repeat { count = bin Expr.Add (local c) (bin Expr.Mul (local blocks) (i64 (-n))); pass = None; independent = false; at; body };
               ])
     (* Default: only a counted loop without a pass counter, or one written out, is strip-mined; any
        other statement keeps its form. *)

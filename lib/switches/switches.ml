@@ -207,6 +207,10 @@ let simd_loops =
   off_unless_one "ZANE_SIMD_LOOPS" ~home:(Experiment "simd-map")
     ~about:"an optimized build runs several iterations at once of a loop it proves independent (Codegen.Widen)"
 
+let simd_report =
+  off_unless_one "ZANE_SIMD_REPORT" ~home:(Experiment "simd-map")
+    ~about:"an optimized build lists the program's loops, and for each whether it runs several iterations at once (Codegen.Simd_report)"
+
 let target_cpu =
   text "ZANE_TARGET_CPU" ~home:(Experiment "simd-map") ~default:"the target's baseline"
     ~about:"the processor an optimized build is for, by LLVM's name (Codegen.Build.cpu)"

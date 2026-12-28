@@ -3,11 +3,11 @@
    with `ZANE_SIMD_LOOPS=1` so do other loops that widen_stubs.cpp proves
    independent. *)
 
-(* The `llvm.loop` node codegen puts on such a loop. LLVM must not unroll it
+(* The notes of the `llvm.loop` node codegen puts on such a loop. LLVM must not unroll it
    before it is widened; widen_stubs.cpp takes the node off again. *)
 let mark ctx =
   let note name = Llvm.mdnode ctx [| Llvm.mdstring ctx name |] in
-  Llvm_extra.loop_id ctx [| note "zane.independent"; note "llvm.loop.unroll.disable" |]
+  [ note "zane.independent"; note "llvm.loop.unroll.disable" ]
 
 (* The mark on the branch that picks between the two copies codegen makes of a
    loop no other loop holds, one for a long count and one for a short. When
@@ -31,9 +31,10 @@ let cut pipeline =
 
 external widen : Llvm.llmodule -> Llvm_target.TargetMachine.t -> bool -> bool -> int = "zane_widen"
 
-(* Runs [pipeline] over [m], widening the marked loops at the cut. *)
+(* Runs [pipeline] over [m], reporting on its loops ([Simd_report]) and widening the marked loops at the cut. *)
 let run_passes m pipeline tm =
   let run passes = Llvm_passbuilder.run_passes m passes tm (Llvm_passbuilder.create_passbuilder_options ()) in
+  Simd_report.over m @@ fun () ->
   match if Switches.get Switches.simd_map || Switches.get Switches.simd_loops then cut pipeline else None with
   | None -> run pipeline
   | Some (before, after) ->

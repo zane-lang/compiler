@@ -82,7 +82,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
                    Stat.Let { id; value = w.borrow st ctx span a })
                  rest
           in
-          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding; provenance = v.provenance } in
+          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding; provenance = v.provenance; site = Sites.of_call ctx.site span v.signature } in
           let label = fresh st in
           let result = fresh st in
           (* The body's own storage: a subscript names where its element
@@ -693,15 +693,16 @@ and argument w ?(direct = true) st ctx span v (p : T.Local.t) a =
    too. The call is to [v]'s function, or through [fn], a function value's
    address. *)
 and invoke w ?fn st ctx span v args handler =
+  if Option.is_none fn then Sites.called ctx.site span v.signature (symbol st v);
   if pours st span v then begin
     if Option.is_some fn then refuse span "pooled variants: a function value that returns one";
-    poured st span v args
+    poured ctx.site st span v args
   end
   else invoked w ?fn st ctx span v args handler
 
 (* A call to a function that [pours] its result, given a new pool of its
    own to build the result in. *)
-and poured st span v args =
+and poured site st span v args =
   let handle = ty st span (Tty.strip_mode v.signature.S.ret) in
   let h = fresh st and label = fresh st and result = fresh st in
   let address = ptr (Expr.Address h) in
@@ -709,7 +710,7 @@ and poured st span v args =
     [
       Stat.Let { id = h; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = handle } };
       Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.Pool_new; args = [ address ] }; ty = Nodes.Ty.Void };
-      Stat.Eval { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ address ] }; ty = Nodes.Ty.I64 };
+      Stat.Eval { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ address ]; from = Sites.of_call site span v.signature }; ty = Nodes.Ty.I64 };
       Stat.assign result { Expr.node = Expr.Local h; ty = handle };
     ]
   in
@@ -720,7 +721,7 @@ and invoked w ?fn st ctx span v args handler =
   let call =
     match fn with
     | Some fn -> Expr.Call_value { fn; args }
-    | None -> Expr.Call { fn = symbol st v; args }
+    | None -> Expr.Call { fn = symbol st v; args; from = Sites.of_call ctx.site span v.signature }
   in
   let value = { Expr.node = call; ty = returned o } in
   if plain o then value
@@ -929,6 +930,7 @@ and expand w st ctx span v args handler ret =
       exit_call = (fun span -> rendered st ctx.provenance (fun () -> ctx.finish span));
       scope = ctx.scope;
       provenance = v.provenance;
+      site = Sites.of_call ctx.site span v.signature;
     }
   in
   (* A body that only returns a value is replaced by that value, unless the

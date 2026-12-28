@@ -30,7 +30,7 @@ let constant st decl =
     Hashtbl.replace st.symbols key c.symbol;
     Queue.add decl st.made
   end;
-  { Expr.node = Expr.Call { fn = c.symbol; args = [] }; ty = Nodes.Ty.Ptr }
+  { Expr.node = Expr.Call { fn = c.symbol; args = []; from = None }; ty = Nodes.Ty.Ptr }
 
 (* The next number of a function the compiler makes for itself, of the
    kind [count] counts: one more than the number made so far. *)

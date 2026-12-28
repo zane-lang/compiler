@@ -341,7 +341,7 @@ let fn_ok ~retire (fn : Cgt.Runtime.fn) =
   | Cgt.Runtime.Retiring -> retire
   | Cgt.Runtime.Never -> false
 
-let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
+let plan ~at ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let w = ways () in
   (* The copies give each local its own storage statement by statement, so
      they work on the body with each push, new list and pass counter
@@ -819,7 +819,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     @ [ Stat.Let { id = next; value = i64 0 }; Stat.Let { id = oldest; value = i64 0 }; Stat.Let { id = turn; value = i64 0 } ]
     @ List.concat (List.init w start)
     @ [
-        eval_expand driver [ Stat.Repeat { count = i64 max_int; pass = None; independent = false; body = List.concat (List.init w turn_of) } ];
+        eval_expand driver [ Stat.Repeat { count = i64 max_int; pass = None; independent = false; at; body = List.concat (List.init w turn_of) } ];
         Stat.assign x (add (local x0 x_ty) (mul (g total) (i64 step)));
         Stat.Leave gate;
       ]
@@ -828,16 +828,16 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     prerr_endline (Printf.sprintf "interleaved %s, retired %s" symbol (if order_free then "in any order" else "in order"));
   [
     eval_expand gate
-      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; independent = false; body = original } ];
+      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; independent = false; at; body = original } ];
   ]
 
 (* The interleaved form of the loop [Repeat { count; body }] in [f], when
    it qualifies. ZANE_INTERLEAVE_REPORT=1 reports which loops holding a walk
    were interleaved and, for the rest, which check refused them. *)
-let attempt (f : Func.t) ~fresh count body =
+let attempt (f : Func.t) ~fresh ~at count body =
   match (Loop_shapes.counter (Loop_shapes.facts body) body, List.rev body) with
   | Some counter, Stat.Assign { value; _ } :: _ when value.Expr.ty = Ty.I64 -> (
-      try Some (plan ~symbol:f.Func.symbol ~params:f.Func.params ~fresh ~counter ~x_ty:value.Expr.ty ~count body)
+      try Some (plan ~at ~symbol:f.Func.symbol ~params:f.Func.params ~fresh ~counter ~x_ty:value.Expr.ty ~count body)
       with Refused at ->
         if Switches.get Switches.interleave_report && holds_walk (without_copies body) then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
         None)
@@ -857,17 +857,17 @@ let func (f : Func.t) =
     let rec stats ss = List.concat_map stat ss
     and stat (s : Stat.t) =
       match s with
-      | Stat.Repeat { count; pass; independent; body } -> (
+      | Stat.Repeat { count; pass; independent; at; body } -> (
           (* The plan steps the counter in each copy, so a pass counter is
              written out first. *)
           let tried =
             match Stat.explicit s with
-            | [ set; Stat.Repeat { body = stepped; _ } ] -> Option.map (fun ss -> set :: ss) (attempt f ~fresh count stepped)
+            | [ set; Stat.Repeat { body = stepped; _ } ] -> Option.map (fun ss -> set :: ss) (attempt f ~fresh ~at count stepped)
             (* Default: only a let then a step is a written-out counter; [attempt] takes any other
                loop unchanged. *)
-            | _ -> attempt f ~fresh count body
+            | _ -> attempt f ~fresh ~at count body
           in
-          match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; independent; body = stats body } ])
+          match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; independent; at; body = stats body } ])
       (* Default: any other statement is walked part by part. *)
       | _ -> [ Cgt.Traverse.map_stat_parts expr stats s ]
     and expr e = Cgt.Traverse.map_expr_parts expr stats e in
