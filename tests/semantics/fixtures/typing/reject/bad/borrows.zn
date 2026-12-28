@@ -265,3 +265,18 @@ Unit loads(cubby Cubby) {
 	cubbies[Int(1)]!load(mine.slots, cubbies[Int(1)]!spill());
 	return Unit();
 }
+
+/// A subscript borrows each index as a call borrows an argument, so a later
+/// index may not write the place an earlier one names. It may write another
+/// place, and an earlier index may write the place a later one names.
+type Board = struct { cells @primitives$Array[Int, 9]; }
+(this Board)[row Int, col Int] => this.cells[row];
+Int advance(this Int) mut => this;
+Unit indices(board Board) {
+	row Int = Int(1);
+	col Int = Int(2);
+	a Int = board[row, row!advance()];
+	b Int = board[row, col!advance()];
+	c Int = board[row!advance(), row];
+	return Unit();
+}

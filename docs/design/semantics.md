@@ -1534,7 +1534,8 @@ passed to a bare parameter, or to a `^T` filled with a value type. An `&`
 argument to a bare parameter borrows the object the reference names, and an
 argument to an `&T` parameter is not a borrow. A call is an error when a borrow overlaps a place
 written by its `mut` subject (for a borrow argument), by a block argument, or
-by an argument written after it. A part writes a place it assigns, makes the
+by an argument written after it. A subscript borrows its target and its
+indices the same way, so `grid[row, row!next()]` is an error. A part writes a place it assigns, makes the
 subject of a `!` call, or moves an owner out of; a lambda in it writes
 nothing. A `!` call also writes what its subject reaches through a
 reference it holds, in a field or an element, and passing on a block

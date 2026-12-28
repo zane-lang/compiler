@@ -446,6 +446,10 @@ File "fixtures/typing/reject/bad/borrows.zn", line 264, characters 38-42:
 264 |     cubbies[Int(1)]!load(mine.slots, mine!spill());
     |                                      ^^^^
 Error: this writes `mine`, which overlaps `mine.slots`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 278, characters 24-27:
+278 |     a Int = board[row, row!advance()];
+    |                        ^^^
+Error: this writes `row`, which overlaps `row`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
 42 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
    |                                           ^^^^^
@@ -2653,7 +2657,7 @@ Error: `bad$Tint` does not satisfy the kind `Reading` of the parameter `T` of `b
 File "fixtures/typing/reject/bad/veiled.zn", line 94, characters 35-44:
 94 | Tint keptRead(s Pannier[Tint]) => s[Int(1)];
    |                                   ^^^^^^^^^
-Error: no subscript accepts (bad$Pannier[bad$Tint], @primitives$I64); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; `(this bad$Dresser)[^bad$Cup, @primitives$I64]`; ...; `bad$Tint` would fill `T` of `[]`, and does not satisfy its kind `Reading`: the home package of `bad$Tint` declares no match for `@primitives$I64 read(this bad$Tint)`, a requirement of the kind `Reading` (functions.md §5)
+Error: no subscript accepts (bad$Pannier[bad$Tint], @primitives$I64); the candidates are `(this bad$Board)[@primitives$I64, @primitives$I64]`; `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; ...; `bad$Tint` would fill `T` of `[]`, and does not satisfy its kind `Reading`: the home package of `bad$Tint` declares no match for `@primitives$I64 read(this bad$Tint)`, a requirement of the kind `Reading` (functions.md §5)
 File "fixtures/typing/reject/bad/veiled.zn", line 99, characters 38-43:
 99 | Int sameLevel(x T Type) => echoed(x).level;
    |                                      ^^^^^
@@ -2689,7 +2693,7 @@ Error: no `feedOne` accepts (T); the candidate is `@primitives$Unit feedOne(@pri
 File "fixtures/typing/reject/bad/veiled.zn", line 137, characters 39-43:
 137 | Int roosted(r Roost, x T Whittled) => r[x];
     |                                       ^^^^
-Error: no subscript accepts (bad$Roost, T); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; `(this bad$Dresser)[^bad$Cup, @primitives$I64]`; ...; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `roosted`, which nothing instantiates)
+Error: no subscript accepts (bad$Roost, T); the candidates are `(this bad$Board)[@primitives$I64, @primitives$I64]`; `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; ...; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `roosted`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 138, characters 30-39:
 138 | Int perched(x T Whittled) => x[Int(0)];
     |                              ^^^^^^^^^

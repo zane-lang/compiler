@@ -22,6 +22,38 @@ let array_constructor =
        ~where:(fun s -> Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret)
        (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal))
 
+(* The largest value, in bytes, that an expansion copies out of a place to bind
+   it to a parameter. LLVM keeps the members of a small copy in registers,
+   where a read through the caller's place could be repeated after each store
+   the body makes. *)
+let largest_copy = 128
+
+(* Whether a value argument [a], for a parameter of type [t], that runs before
+   its call or its expansion is read where the caller keeps it rather than in a
+   copy, as a call passes it (low-L6): the argument is a place, its value is
+   larger than [largest_copy], and no spawned call may write the place back
+   while the callee reads it ([snapshots]). Nothing else in a call writes what
+   the call borrows (memory.md §2.9.1), so the callee reads the same bytes
+   either way. *)
+let lends_large w st span t (a : T.Expr.t) =
+  w.is_place a
+  && fst (Nodes.Ty.size_align (ty st span t)) > largest_copy
+  && not (through_owner st a && snapshots st a)
+
+(* A borrowed value argument [a], for a parameter of type [t], run now: returns
+   a new slot, what a local bound to the slot reads, and the statement that
+   fills it, with the address of [a]'s place when [lends_large], and otherwise
+   with the value. *)
+let held_borrow w st ctx span t (a : T.Expr.t) =
+  match if lends_large w st span t a then w.addr st ctx span a else None with
+  | Some at ->
+      let id = fresh st in
+      (id, Pointer id, Stat.Let { id; value = at })
+  | None ->
+      let value = w.borrow st ctx span a in
+      let id = fresh st in
+      (id, slot st t id, Stat.Let { id; value })
+
 (* The address of an element (functions.md §2.9): a list's or an array's
    element, checked against its length, or the place a declared subscript's
    body names, with `this` bound to the target's place. *)
@@ -76,10 +108,10 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
             :: List.map
                  (fun ((p : T.Parameter.t), a) ->
                    let p = p.T.Parameter.local in
-                   let id = fresh st in
-                   Hashtbl.replace env p.T.Local.id (slot st p.T.Local.ty id);
                    let a = match a with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block given to a subscript" in
-                   Stat.Let { id; value = w.borrow st ctx span a })
+                   let _, binding, held = held_borrow w st ctx span p.T.Local.ty a in
+                   Hashtbl.replace env p.T.Local.id binding;
+                   held)
                  rest
           in
           let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding; provenance = v.provenance } in
@@ -284,12 +316,6 @@ let lent_arguments st ctx span (v : verb) args =
   in
   if v.signature.S.is_mut || not (List.for_all lendable (bound span v args)) then args
   else List.mapi lent_at args
-
-(* The largest value, in bytes, that an expansion copies out of a place to bind
-   it to a parameter. LLVM keeps the members of a small copy in registers,
-   where a read through the caller's place could be repeated after each store
-   the body makes. *)
-let largest_copy = 128
 
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
@@ -805,32 +831,6 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
    rather than as an address, a reference or a moved owner. *)
 and borrows_value st v (p : T.Local.t) =
   not (viewed st v p || by_address st v p || Tty.is_ref p.T.Local.ty || roaming st p.T.Local.ty)
-
-(* Whether a value argument [a], for a parameter of type [t], that runs before
-   its call or its expansion is read where the caller keeps it rather than in a
-   copy, as a call passes it (low-L6): the argument is a place, its value is
-   larger than [largest_copy], and no spawned call may write the place back
-   while the callee reads it ([snapshots]). Nothing else in a call writes what
-   the call borrows (memory.md §2.9.1), so the callee reads the same bytes
-   either way. *)
-and lends_large w st span t (a : T.Expr.t) =
-  w.is_place a
-  && fst (Nodes.Ty.size_align (ty st span t)) > largest_copy
-  && not (through_owner st a && snapshots st a)
-
-(* A borrowed value argument [a], for a parameter of type [t], run now: returns
-   a new slot, what a local bound to the slot reads, and the statement that
-   fills it, with the address of [a]'s place when [lends_large], and otherwise
-   with the value. *)
-and held_borrow w st ctx span t (a : T.Expr.t) =
-  match if lends_large w st span t a then w.addr st ctx span a else None with
-  | Some at ->
-      let id = fresh st in
-      (id, Pointer id, Stat.Let { id; value = at })
-  | None ->
-      let value = w.borrow st ctx span a in
-      let id = fresh st in
-      (id, slot st t id, Stat.Let { id; value })
 
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
    (low-L11), or to a block's binder, which receives its value as a parameter

@@ -145,7 +145,8 @@ the element. The call holds each argument until then. It holds an argument of
 more than 128 bytes that names a place by the place's address; without this,
 the call copies the whole value. An operator with swapped operands, a field
 constructor whose entries are written out of order, and a spawned call given a
-map literal hold their arguments the same way.
+map literal hold their arguments the same way, and a declared subscript its
+indices.
 
 ### Conversions lent rather than copied
 

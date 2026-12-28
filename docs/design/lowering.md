@@ -418,6 +418,9 @@ argument is written, so the argument's own operands still run in written
 order. The index of an element that is the subject of a `!` call or the
 destination of a store is always copied (`Lower_calls.pinned`): the call does
 not borrow the index, so a later argument may write the place that holds it.
+A declared subscript binds its own indices by the same rule as an expanded
+verb binds its arguments (`Lower_calls.subscript`): the subscript borrows
+them, so a later index may not write the place that an earlier one names.
 
 A verb
 qualifies when it declares no

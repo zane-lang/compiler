@@ -11,6 +11,9 @@
    located after the arguments run (memory.md §2.12), so an argument that
    writes the subject's place is no conflict.
 
+   A subscript borrows its indices as a call does its arguments: in
+   `grid[row, col]`, evaluating `col` may not write the place `row` names.
+
    A `match` binder names its payload for the whole arm, so an arm with a
    binder may not write a place that overlaps its scrutinee, other than
    through the binder.
@@ -310,6 +313,10 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             sg.S.is_mut,
             List.map (fun p -> ty_of (item p)) (Call.passed (Call.of_ref callee args)),
             summary_of summaries callee )
+    (* A subscript borrows its target as its subject, and its indices as a
+       call's arguments. *)
+    | T.Expr.Subscript { impl; _ } ->
+        Some (true, false, List.map item (Option.value ~default:[] (Call.of_expr e)), summary_of summaries impl)
     (* The entries run in written order, each passed to the field it names. *)
     | T.Expr.Construct_fields { ctor; _ } ->
         Some (false, false, List.map item (Option.value ~default:[] (Call.of_expr e)), summary_of summaries ctor)
@@ -657,9 +664,7 @@ let run (env : reads Env.t) (p : T.Program.t) =
      constant, an enum map or a default. Such a value has no summary, so its
      parameters take no role: a parameter's role lets a clash become a
      requirement on the callers (Apart_if), and a value would drop that
-     requirement, so the clash is reported in the value instead. A declared
-     subscript's place is walked the same way, because no use of a subscript
-     reads a summary ([params_of] has no case for one). *)
+     requirement, so the clash is reported in the value instead. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
