@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the claims that six central modules make in their headers.
+"""Hold the claims that six central modules make in their headers, and one page of the docs.
 
 Each check reads the OCaml source as text, with comments removed, so it sees
 only what the code writes, not what it means. A text check is no proof: it
@@ -60,6 +60,12 @@ not stay listed.
    their own worker variable, ZANE_AMBIGUITY_WORKER, from parent to child): Switches declares each variable with its default and reads it once,
    and every other module asks Switches.get, so two modules that ask about
    one switch read it alike and `zanec --switches` lists every one.
+
+7. docs/design/intrinsic-restrictions.md. The page lists every intrinsic that
+   accepts fewer types than its signature shows. Lowering refuses a call in
+   the two files listed in INTRINSIC_REFUSALS for such a restriction, so the
+   count of refusals there changes only together with the page. A refusal
+   written in another file is not seen.
 """
 
 import os
@@ -147,6 +153,13 @@ MESSAGE_TEMPLATE = re.compile(
     r"|is out of range for"
 )
 
+# File: (refusals, what they restrict). A changed count needs a changed row in
+# docs/design/intrinsic-restrictions.md.
+INTRINSIC_REFUSALS = {
+    "lib/cgt/lower_data.ml": (2, "the types that toBytes, fromBytes, kernel and mapKernel move"),
+    "lib/cgt/lower_intrinsics.ml": (5, "the element types of text, the range copies, sameRange, hashRange, sortBy and sort"),
+}
+INTRINSIC_REFUSAL = re.compile(r"\brefuse\s+span\b")
 # A read of a `ZANE_*` variable by its name, as `Sys.getenv_opt "ZANE_CC"`.
 SWITCH_READ = re.compile(r'getenv\w*\s*\(?\s*"ZANE_')
 
@@ -357,6 +370,14 @@ def main():
         SWITCH_READ,
         True,
         {},
+    )
+    failed |= counted(
+        "lowering refuses a type that an intrinsic's signature accepts; "
+        "list the restriction in docs/design/intrinsic-restrictions.md",
+        tracked(*INTRINSIC_REFUSALS),
+        INTRINSIC_REFUSAL,
+        False,
+        INTRINSIC_REFUSALS,
     )
     if failed:
         sys.exit(1)

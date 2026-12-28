@@ -203,6 +203,29 @@ doubled capacity passes 2^32 − 1 elements.
 
 ---
 
+## 30. A range copy takes only elements that own no memory
+
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/d5a5c89/spec/generics.md#86-operations-on-the-container-primitives)
+§8.6 declares `appendRange`, `appendOwn` and `copyRange` over
+`@primitives$List[T Type]`, and its summary gives them "for every element
+type".
+
+**Compiler** — the three intrinsics accept only elements that own no memory and
+hold no reference, and lowering refuses any other element type
+(`lib/cgt/lower_intrinsics.ml`):
+
+```zane
+names @primitives$List[String] = @primitives$List(String);
+names!push("a");
+names!appendOwn(@primitives$I64(1), @primitives$I64(1));   // rejected
+```
+
+The runtime copies the range as bytes. A copy of a string's bytes would name
+the same block as the original, and both would free it. To reconcile the two,
+lowering would copy the range element by element for such a type.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on
