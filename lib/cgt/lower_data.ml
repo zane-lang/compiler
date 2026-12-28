@@ -492,17 +492,17 @@ let append st ~list items ~count ~stride =
    ([Nodes.crossing_header]), then each list's elements, and a last word of
    zeros, so that an empty list too starts inside the bytes. Each piece is the
    address of its first byte and its size, and starts at a multiple of 4 bytes
-   ([Runtime.Text_pieces]). Gives the statements to run first, and the
-   pieces. *)
+   ([Runtime.Text_pieces]). Gives the statements to run first, the pieces, the
+   header's layout, and each list's first byte, count, stride and element. *)
 let several_pieces st parts (held : Expr.t) =
   let local id = int64 (Expr.Local id) in
   let lists = ref [] in
   let rec members part (e : Expr.t) =
     match part with
     | Plain -> [ e ]
-    | Listed (size, _) ->
+    | Listed (size, element) ->
         let at = fresh st and n = fresh st in
-        lists := (at, n, size, e) :: !lists;
+        lists := (at, n, size, element, e) :: !lists;
         [ local at; local n ]
     | Members parts ->
         let member i part ty = members part { Expr.node = Expr.Member { value = e; index = i }; ty } in
@@ -513,36 +513,17 @@ let several_pieces st parts (held : Expr.t) =
   let size = fst (Nodes.Ty.size_align header_ty) in
   let lists = List.rev !lists in
   let elements n size = times (local n) (int_ size) in
-  let place (next, lets) (at, n, size, e) =
+  let place (next, lets) (at, n, size, _, e) =
     let lets = Stat.Let { id = n; value = count_of e } :: Stat.Let { id = at; value = next } :: lets in
     (plus (local at) (whole_words (elements n size)), lets)
   in
   let _, lets = List.fold_left place (int_ ((size + 3) / 4 * 4), []) lists in
   let first = fresh st and zeros = fresh st in
   ( List.rev lets @ [ Stat.Let { id = first; value = header }; Stat.Let { id = zeros; value = int_ 0 } ],
-    ((ptr (Expr.Address first), int_ size) :: List.map (fun (_, n, size, e) -> (items_of e, elements n size)) lists)
-    @ [ (ptr (Expr.Address zeros), int_ 4) ] )
-
-(* `@primitives$toBytes(value)`: a string of the bytes the value, or each of
-   the list's elements, is stored in, or of [several_pieces]. The sizes are
-   64 bits wide, as a string's length is: a list's handle, whose count is 32
-   bits wide ([view]), cannot count the bytes of every list. *)
-let to_bytes w st ctx span spelling (value : T.Expr.t) : Expr.t =
-  let v = fresh st and table = fresh st and result = fresh st in
-  let lent = w.borrow st ctx span value in
-  let held = { Expr.node = Expr.Local v; ty = lent.Expr.ty } in
-  let first, pieces =
-    match stored st span spelling value.T.Expr.ty with
-    | Whole size -> ([], [ (ptr (Expr.Address v), int_ size) ])
-    | Elements (size, _) -> ([], [ (items_of held, times (count_of held) (int_ size)) ])
-    | Several parts -> several_pieces st parts held
-  in
-  let row = List.concat_map (fun (at, size) -> [ at; size ]) pieces in
-  let listed = { Expr.node = Expr.Record (List.mapi (fun i e -> (i, e)) row); ty = Nodes.Ty.Struct (List.map (fun (e : Expr.t) -> e.Expr.ty) row) } in
-  let args = [ ptr (Expr.Address table); int_ (List.length pieces) ] in
-  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_pieces; args }; ty = Nodes.Ty.Handle } in
-  let body = (Stat.Let { id = v; value = lent } :: first) @ [ Stat.Let { id = table; value = listed }; Stat.assign result made ] in
-  { Expr.node = Expr.Expand { label = fresh st; body; result = Some result }; ty = Nodes.Ty.Handle }
+    ((ptr (Expr.Address first), int_ size) :: List.map (fun (_, n, size, _, e) -> (items_of e, elements n size)) lists)
+    @ [ (ptr (Expr.Address zeros), int_ 4) ],
+    header_ty,
+    List.map (fun (at, n, size, element, _) -> (local at, local n, size, element)) lists )
 
 (* Stops the program at bytes that hold no value (spec kernels.md §4.2). *)
 let bad_bytes = Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.Bad_bytes; args = [] }; ty = Nodes.Ty.Void }
@@ -552,6 +533,25 @@ let outside n low high =
   let flag op left right = { Expr.node = Expr.Binary { op; left; right }; ty = Nodes.Ty.I1 } in
   flag Expr.Add (flag Expr.Less n low) (flag Expr.Less high n)
 
+(* The statements [step] gives for each of [count] values, [stride] bytes apart
+   from the byte [start], or none when [step] gives none. The loop is a
+   [While], because codegen marks a [Repeat] of a small constant count for
+   LLVM to unroll whole, and LLVM warns when it cannot unroll the loop, as it
+   cannot here. *)
+let each_value st start ~count ~stride step =
+  let passed = fresh st in
+  let before = int64 (Expr.Local passed) in
+  match step (plus start (times before (int_ stride))) with
+  | [] -> []
+  | body ->
+      let cond = { Expr.node = Expr.Binary { op = Expr.Less; left = before; right = count }; ty = Nodes.Ty.I1 } in
+      [ Stat.Let { id = passed; value = int_ 0 }; Stat.While { cond; body = body @ [ Stat.assign passed (plus before (int_ 1)) ] } ]
+
+(* The byte [k] bytes after the byte [start]. *)
+let after start k = if k = 0 then start else plus start (int_ k)
+
+let equal left right = { Expr.node = Expr.Binary { op = Expr.Eq; left; right }; ty = Nodes.Ty.I1 }
+
 (* The statements that stop the program unless a value of the layout [t]
    starts at the byte [start] of those [byte_at] gives the addresses of (spec
    kernels.md §4.2). A flag is 0 or 1. A sum's tag names one of its cases, and
@@ -560,7 +560,7 @@ let outside n low high =
    the byte is that payload's to check. *)
 let rec checked st byte_at start (t : Nodes.Ty.t) =
   let module Ty = Nodes.Ty in
-  let from k = if k = 0 then start else plus start (int_ k) in
+  let from = after start in
   let number k ty = int64 (Expr.Convert { Expr.node = Expr.Deref (byte_at (from k)); ty }) in
   (* The tag or flag [ty] at [start], one of [count] numbers from 0. *)
   let counted ty count =
@@ -573,7 +573,7 @@ let rec checked st byte_at start (t : Nodes.Ty.t) =
     let payload i p =
       match checked st byte_at (from (Ty.payload_at t)) p with
       | [] -> []
-      | body -> [ Stat.If { cond = { Expr.node = Expr.Binary { op = Expr.Eq; left = tag; right = int_ i }; ty = Ty.I1 }; body } ]
+      | body -> [ Stat.If { cond = equal tag (int_ i); body } ]
     in
     first @ List.concat (List.mapi payload ts)
   in
@@ -596,18 +596,101 @@ let rec checked st byte_at start (t : Nodes.Ty.t) =
   | Ty.Void | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> []
   | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> Diagnostic.bug "lowering: an address among a value's bytes"
 
-(* [checked] for each of [count] values of [t], [stride] bytes apart. The loop
-   is a [While], because codegen marks a [Repeat] of a small constant
-   count for LLVM to unroll whole, and LLVM warns when it cannot unroll the
-   loop, as it cannot here. *)
-and each_checked st byte_at start t ~count ~stride =
-  let passed = fresh st in
-  let before = int64 (Expr.Local passed) in
-  match checked st byte_at (plus start (times before (int_ stride))) t with
-  | [] -> []
-  | body ->
-      let cond = { Expr.node = Expr.Binary { op = Expr.Less; left = before; right = count }; ty = Nodes.Ty.I1 } in
-      [ Stat.Let { id = passed; value = int_ 0 }; Stat.While { cond; body = body @ [ Stat.assign passed (plus before (int_ 1)) ] } ]
+(* [checked] for each of [count] values of [t], [stride] bytes apart. *)
+and each_checked st byte_at start t ~count ~stride = each_value st start ~count ~stride (fun at -> checked st byte_at at t)
+
+(* The statements that write zeros over the bytes of a value of the layout
+   [t] that hold no part of it: those beside a sum's shorter payload, and
+   those that align a member. The value starts at the byte [start] of those
+   [byte_at] gives the addresses of. Such a byte holds whatever was in memory
+   before, which a program must not hand on with the value. *)
+let rec cleared st byte_at start (t : Nodes.Ty.t) =
+  let module Ty = Nodes.Ty in
+  let from = after start in
+  (* The bytes from [first] up to [last]. *)
+  let zeros first last =
+    if last <= first then []
+    else [ Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.Clear; args = [ byte_at (from first); int_ (last - first) ] }; ty = Ty.Void } ]
+  in
+  let size t = fst (Ty.size_align t) in
+  let number k ty = int64 (Expr.Convert { Expr.node = Expr.Deref (byte_at (from k)); ty }) in
+  let tagged ty ts =
+    let tag = fresh st and payload = Ty.payload_at t in
+    let case i p =
+      match zeros (payload + size p) (size t) @ cleared st byte_at (from payload) p with
+      | [] -> []
+      | body -> [ Stat.If { cond = equal (int64 (Expr.Local tag)) (int_ i); body } ]
+    in
+    let cases = List.concat (List.mapi case ts) in
+    zeros (size ty) (min payload (size t)) @ if cases = [] then [] else Stat.Let { id = tag; value = number 0 ty } :: cases
+  in
+  match t with
+  | Ty.Struct ts | Ty.Packed (Ty.Struct ts) ->
+      let member (last, body) k m = (k + size m, body @ zeros last k @ cleared st byte_at (from k) m) in
+      let last, body = List.fold_left2 member (0, []) (Ty.member_offsets t) ts in
+      body @ zeros last (size t)
+  | Ty.Array (e, n) ->
+      let size, align = Ty.size_align e in
+      each_cleared st byte_at start e ~count:(int_ n) ~stride:(Ty.round_up size align)
+  | Ty.Packed (Ty.Sum ts) -> tagged Ty.I8 ts
+  | Ty.Sum ts -> (
+      match Ty.byte_niche ts with
+      | None -> tagged Ty.I32 ts
+      (* Another case than the payload's is one value of the byte [at], and no
+         other byte holds a part of it. *)
+      | Some { Ty.case; at; first; count; _ } -> (
+          let id = fresh st in
+          let held = int64 (Expr.Local id) in
+          let own = outside held (int_ first) (int_ (first + count - 1)) in
+          let less left right = { Expr.node = Expr.Binary { op = Expr.Less; left; right }; ty = Ty.I1 } in
+          let only cond = function [] -> [] | body -> [ Stat.If { cond; body } ] in
+          let unused body = only (less (int_ (first - 1)) held) (only (less held (int_ (first + count))) body) in
+          match only own (cleared st byte_at start (List.nth ts case)) @ unused (zeros 0 at @ zeros (at + 1) (size t)) with [] -> [] | body -> Stat.Let { id; value = number at Ty.I8 } :: body))
+  | Ty.Packed t -> cleared st byte_at start t
+  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> []
+  | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> Diagnostic.bug "lowering: an address among a value's bytes"
+
+(* [cleared] for each of [count] values of [t], [stride] bytes apart, and the
+   bytes between them: an element without bytes still takes one. *)
+and each_cleared st byte_at start t ~count ~stride =
+  each_value st start ~count ~stride (fun at ->
+      let size = fst (Nodes.Ty.size_align t) in
+      let between =
+        if stride <= size then []
+        else [ Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.Clear; args = [ byte_at (after at size); int_ (stride - size) ] }; ty = Nodes.Ty.Void } ]
+      in
+      cleared st byte_at at t @ between)
+
+(* `@primitives$toBytes(value)`: a string of the bytes the value, or each of
+   the list's elements, is stored in, or of [several_pieces], with zeros in the
+   bytes that hold no part of the value ([cleared]). The sizes are
+   64 bits wide, as a string's length is: a list's handle, whose count is 32
+   bits wide ([view]), cannot count the bytes of every list. *)
+let to_bytes w st ctx span spelling (value : T.Expr.t) : Expr.t =
+  let v = fresh st and table = fresh st and result = fresh st in
+  let lent = w.borrow st ctx span value in
+  let held = { Expr.node = Expr.Local v; ty = lent.Expr.ty } in
+  let text = { Expr.node = Expr.Local result; ty = Nodes.Ty.Handle } in
+  let byte_at start =
+    ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ items_of text; plus start (int_ 1); count_of text; int_ 1 ] })
+  in
+  let first, pieces, zeroed =
+    match stored st span spelling value.T.Expr.ty with
+    | Whole size -> ([], [ (ptr (Expr.Address v), int_ size) ], cleared st byte_at (int_ 0) held.Expr.ty)
+    | Elements (size, element) ->
+        let count = count_of held in
+        ([], [ (items_of held, times count (int_ size)) ], each_cleared st byte_at (int_ 0) element ~count ~stride:size)
+    | Several parts ->
+        let first, pieces, header, lists = several_pieces st parts held in
+        let list (at, count, stride, element) = each_cleared st byte_at at element ~count ~stride in
+        (first, pieces, cleared st byte_at (int_ 0) header @ List.concat_map list lists)
+  in
+  let row = List.concat_map (fun (at, size) -> [ at; size ]) pieces in
+  let listed = { Expr.node = Expr.Record (List.mapi (fun i e -> (i, e)) row); ty = Nodes.Ty.Struct (List.map (fun (e : Expr.t) -> e.Expr.ty) row) } in
+  let args = [ ptr (Expr.Address table); int_ (List.length pieces) ] in
+  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_pieces; args }; ty = Nodes.Ty.Handle } in
+  let body = (Stat.Let { id = v; value = lent } :: first) @ [ Stat.Let { id = table; value = listed }; Stat.assign result made ] @ zeroed in
+  { Expr.node = Expr.Expand { label = fresh st; body; result = Some result }; ty = Nodes.Ty.Handle }
 
 (* `@primitives$fromBytes(T, bytes)`: the value, or the list, that the
    string's bytes hold. A list leaves out bytes past its last whole element,

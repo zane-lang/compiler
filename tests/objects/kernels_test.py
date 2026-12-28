@@ -57,6 +57,61 @@ Unit main(console @capabilities$Console) {
 alias Unit = @primitives$Unit;
 """
 STAMP = "v1.0%0123456789abcdef%"
+# Values of each layout with a byte that holds no part of the value. For each,
+# the program stores a large value in a list, overwrites it with a small one, and
+# prints whether the bytes of the small one depend on the large one. `Many` has
+# more cases than one byte tells apart.
+CLEARED = """package cleared;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+alias Six = @primitives$Array[I64, 6];
+
+type Shape = variant { small I64; large Six; none Unit; }
+type Marked = struct { items Six; on Bool; }
+Marked(items Six, on Bool) => init{ items; on; }
+type Maybe = variant { none Unit; some Marked; }
+type Nested = struct { on Bool; shapes @primitives$Array[Shape, 2]; }
+Nested(on Bool, shapes @primitives$Array[Shape, 2]) => init{ on; shapes; }
+type Holder = struct { shape Shape; list @primitives$List[Shape]; }
+Holder(shape Shape, list @primitives$List[Shape]) => init{ shape; list; }
+type Many = variant { %s large Six; }
+
+Six six(n I64) => @primitives$Array([n, n, n, n, n, n]);
+
+@primitives$List[T] overwritten(before T Type, after T) {
+	list @primitives$List[T] = @primitives$List(T);
+	list!push(before);
+	list[I64(1)] = after;
+	return list;
+}
+String shown(same Bool) {
+	text String("differs ");
+	@controlflow$branch(same, { text = String("same "); });
+	return text;
+}
+String compared(one T Type, other T, small T) =>
+	shown(@operators$equal(@primitives$toBytes(overwritten(one, small)), @primitives$toBytes(overwritten(other, small))));
+Holder holder(n I64) => Holder(overwritten(Shape.large(six(n)), Shape.none(Unit()))[I64(1)], overwritten(Shape.large(six(n)), Shape.small(I64(1))));
+
+Unit main(console @capabilities$Console) {
+	a I64(6148914691236517205);
+	b I64(2459565876494606882);
+	yes Bool = @operators$equal(a, a);
+	console!print(compared(Shape.large(six(a)), Shape.large(six(b)), Shape.small(I64(1))));
+	console!print(compared(Shape.large(six(a)), Shape.large(six(b)), Shape.none(Unit())));
+	console!print(compared(Maybe.some(Marked(six(a), yes)), Maybe.some(Marked(six(b), yes)), Maybe.none(Unit())));
+	console!print(compared(
+		Nested(yes, @primitives$Array([Shape.large(six(a)), Shape.large(six(a))])),
+		Nested(yes, @primitives$Array([Shape.large(six(b)), Shape.large(six(b))])),
+		Nested(yes, @primitives$Array([Shape.small(I64(1)), Shape.none(Unit())]))));
+	console!print(compared(Many.large(six(a)), Many.large(six(b)), Many.c7(I64(1))));
+	console!print(shown(@operators$equal(@primitives$toBytes(holder(a)), @primitives$toBytes(holder(b)))));
+	return Unit();
+}
+""" % " ".join(f"c{i} I64;" for i in range(300))
 
 
 def build(exe, *flags):
@@ -101,6 +156,19 @@ class KernelTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("// zane kernel stride=8 each=0 inputs=0 float64=0\n", result.stdout)
                     self.assertIn("// zane kernel stride=4 each=0 inputs=1 float64=0\n", result.stdout)
+
+    def test_bytes_beside_a_value_are_zero(self):
+        with tempfile.TemporaryDirectory() as out:
+            package = Path(out) / "cleared"
+            package.mkdir()
+            (package / "main.zn").write_text(CLEARED, encoding="utf-8")
+            for name, flags in BUILDS.items():
+                with self.subTest(build=name):
+                    exe = Path(out) / f"cleared.{name}"
+                    result = compiled("--build", str(exe), *flags, "--package", str(package))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    result = run(exe, "1")
+                    self.assertEqual((result.returncode, result.stdout), (0, "same " * 6), result.stderr)
 
     def test_the_program(self):
         with tempfile.TemporaryDirectory() as out:

@@ -27,6 +27,8 @@ type fn =
   (* The String `@primitives$toBytes` gives, made from a table of pieces,
      each an address and a 64-bit size (Lower_data.to_bytes). *)
   | Text_pieces
+  (* Writes zeros over bytes of the string `toBytes` makes. *)
+  | Clear
   (* A range of a list's elements
      copied onto the end of a list. *)
   | List_append
@@ -294,6 +296,7 @@ let facts = function
   | Text_f64 -> fn "zane_text_f64" (Void, [ Ptr; F64 ])
   | Text_bytes -> { (fn "zane_text_bytes" (Void, [ Ptr; Ptr ])) with fold = Input }
   | Text_pieces -> { (fn "zane_text_pieces" (Void, [ Ptr; Ptr; I64 ])) with fold = Input }
+  | Clear -> { (fn "zane_clear" (Void, [ Ptr; I64 ])) with quiet = true; fold = Input }
   | List_append -> { (fn "zane_list_append" (Void, [ Ptr; Ptr; I64; I64; I64 ])) with grows = true; fold = Input }
   | List_copy -> { (fn "zane_list_copy" (Void, [ Ptr; I64; Ptr; I64; I64; I64 ])) with grows = true; fold = Input }
   | List_same -> { (fn "zane_list_same" (I64, [ Ptr; I64; Ptr; I64; I64; I64 ])) with fold = Input }
@@ -402,7 +405,7 @@ let access_words = 12
 (* Every function, each payload in one form: [facts] above is the place
    that names every constructor, and a unit test checks this list against
    [type fn]. *)
-let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; Text_pieces; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Bad_bytes; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements; Workers_finish ]
+let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; Text_pieces; Clear; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Bad_bytes; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements; Workers_finish ]
 
 (* A worker pool's free thunk (runtime/workers.c), which a pool's handle is
    ended through as a foreign handle is through its glue's. *)

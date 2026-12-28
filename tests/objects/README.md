@@ -129,7 +129,8 @@ program linked from several objects wrote.
   (docs/experiments/gpu-kernels). `kernels_test.py` builds it, plain and
   optimized, and checks that it prints a kernel's shader and stops at bytes
   that hold no value. It also links a program against a library's object, each
-  with a kernel of its own. No test runs a shader.
+  with a kernel of its own, and checks that `toBytes` hands on no byte that an
+  overwritten value left. No test runs a shader.
 - `layout` is a project laid out in `lib/` and `bin/`: `math`, which `gui`
   and its subpackage `gui.opengl` share, `_shaders`, private to the project,
   and the program `viewer`. Every library package is built into an object of

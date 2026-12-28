@@ -209,8 +209,7 @@ struct with two lists. We replaced each of their bytes with eight different
 values, 1904 inputs in all. Every input gave a value or stopped the program, and
 the unoptimized and the optimized build agreed on all but two. Those two change
 a variant to a case with a longer payload, which covers a byte that `toBytes`
-had left unset, so their result differs from one run to the next (see "Unused
-bytes" below).
+had left unset, so their result differed from one run to the next (see step 6).
 
 **Values of 4 GiB and more.** The first version of `toBytes` passed the bytes to
 the runtime in a list's handle, whose count is 32 bits wide. A list of 524289
@@ -222,6 +221,14 @@ of their bytes. `fromBytes` stops the program at more elements than a list can
 hold. We ran these cases by hand, because each needs 8 GiB of memory. A kernel
 receives the byte count of an input in 32 bits, so the `gpu` package stops the
 program when an input or a run's results take more than 2^32 - 1 bytes.
+
+## Step 6: bytes that hold no part of a value
+
+A variant's shorter payload leaves bytes beside it that hold whatever was in
+memory, and `toBytes` copied them. A program that passed its bytes on could
+pass on an old value or an address with them. `toBytes` now writes zeros there
+(`cleared` in `lib/cgt/lower_data.ml`). A type without such bytes is still one
+copy, and a list whose elements have them takes one more pass over its elements.
 
 ## Limits of the devices
 
@@ -246,9 +253,6 @@ Browsers offer neither.
   because the code-generation tree holds no source positions.
 - **Compile time.** `comptime` refuses `toBytes` and `fromBytes`, and the
   language does not ([`spec-divergences.md`](../../spec-divergences.md) §31).
-- **Unused bytes.** A variant's shorter payload leaves bytes that hold whatever
-  was in memory, and `toBytes` copies them. Two equal variants can therefore
-  give different bytes.
 - **Changing a buffer in place.** A run always makes a new buffer. `each` is the
   name kept for a verb that updates the elements of a buffer, where each call
   may write only its own element.

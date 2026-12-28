@@ -146,6 +146,7 @@ typedef struct {
 	int64_t size;
 } zane_piece;
 void zane_text_pieces(zane_text *out, const zane_piece *pieces, int64_t count);
+void zane_clear(char *at, int64_t size);
 void zane_text_i64(zane_text *out, int64_t value);
 void zane_text_f32(zane_text *out, float value);
 void zane_text_f64(zane_text *out, double value);
