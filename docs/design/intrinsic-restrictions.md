@@ -47,9 +47,9 @@ refusals in these two files, so a pull request that adds one there fails until
 its author updates the count, whose message names this page. The check does not
 see a refusal written in another file.
 
-`kernel` and `mapKernel` also refuse a function for what its body does, such as
-making a list or calling itself. Those refusals concern the body and not a
-type, so this page does not list them
+The compiler also refuses a function passed to `kernel` or `mapKernel` when the
+function's body makes a list or calls the function itself, for example. Those
+refusals concern the body and not a type, so this page does not list them
 ([`experiments/gpu-kernels`](../experiments/gpu-kernels/README.md)).
 
 ## 2. Restrictions checked in semantics
@@ -70,8 +70,8 @@ reference came from and not on its type
 
 Some intrinsics pass a value of a primitive type to a function the caller
 supplies, and the signature accepts any type for that function's parameter or
-result. The compiler converts between the two with the one implicit constructor
-between them, and refuses the call when there is none
+result. The compiler converts between the two types with the one implicit
+constructor between them. A call without such a constructor is an error
 (`lib/tst/check/supplied.ml`).
 
 | Intrinsic | Required conversion |
@@ -82,17 +82,18 @@ between them, and refuses the call when there is none
 ## 4. Which restrictions the language could state
 
 - `elements` and `state` could be declared over `T Type` in place of a
-  parameter that accepts both sides, and then the signature alone would refuse
-  a reference type.
+  parameter that accepts both sides. A pool of a reference type would then not
+  match the signature, and the compiler would need no separate check.
 - `text` is declared over `@primitives$List[@primitives$U8]` in the spec
   (generics.md §8.6). Only the compiler's own signature is wider.
 - `appendRange`, `appendOwn` and `copyRange` take every element type in the
   spec, so their restriction is a gap in the compiler
   ([`spec-divergences.md`](../spec-divergences.md) §30).
 - The restrictions on `toBytes`, `fromBytes`, `kernel` and `mapKernel` depend on
-  the whole structure of a type. A kind that the compiler provides, as it
-  provides `@kinds$Equal`, could name the types they accept, and a package could
-  then write that kind in its own signatures. No such kind exists.
+  the whole structure of a type. The compiler could provide a kind for them, as
+  it provides `@kinds$Equal`, and a package could then write
+  `T @kinds$Transferable` in its own signatures. `@kinds$Transferable` is only an
+  example and does not exist today.
 - `sameRange`, `hashRange`, `sort` and `sortBy` serve `core`, whose methods of
   the same names state their requirement with `Equal`, `Key` and `Ordered` and
   call the intrinsics only for the element types these accept.
