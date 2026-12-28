@@ -213,6 +213,17 @@ a variant to a case with a longer payload, which covers a byte that `toBytes`
 had left unset, so their result differs from one run to the next (see "Unused
 bytes" below).
 
+**Values of 4 GiB and more.** The first version of `toBytes` passed the bytes to
+the runtime in a list's handle, whose count is 32 bits wide. A list of 524289
+arrays of 1024 `Int` takes 4294975488 bytes, and `toBytes` gave a string of the
+low 32 bits of that number, 8192 bytes, without an error. A struct that holds
+the same list stopped the program. The runtime now joins the pieces of the value
+into the string (`zane_text_pieces`) with 64-bit sizes, and both values give all
+of their bytes. `fromBytes` stops the program at more elements than a list can
+hold. We ran these cases by hand, because each needs 8 GiB of memory. A kernel
+receives the byte count of an input in 32 bits, so the `gpu` package stops the
+program when an input or a run's results take more than 2^32 - 1 bytes.
+
 ## Limits of the devices
 
 | Needed for | Vulkan | Metal | Direct3D 12 |

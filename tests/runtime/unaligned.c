@@ -74,6 +74,12 @@ static void texts(handles *h) {
 	flags['t'] = 1;
 	zane_byte_set(&h->b, flags);
 	check(zane_text_find_any(joined, 1, 5, &h->b) == 3);
+	/* Each piece starts at a multiple of 4 bytes, after zeros. */
+	const zane_piece pieces[] = { { ZL_ITEMS(&h->a), 5 }, { NULL, 0 }, { ZL_ITEMS(&h->a) + 1, 3 } };
+	zane_text_pieces(joined, pieces, 3);
+	check(joined->length == 11 && memcmp(joined->bytes, "bytes\0\0\0yte", 11) == 0);
+	zane_text_pieces(joined, pieces + 1, 1);
+	check(is(joined, ""));
 }
 
 static void outside(handles *h) {

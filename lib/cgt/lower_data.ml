@@ -476,16 +476,25 @@ let times = arithmetic Expr.Mul
 (* [n] bytes and the rest of their last word of 4. *)
 let whole_words n = times (arithmetic Expr.Div (plus n (int_ 3)) (int_ 4)) (int_ 4)
 
-let append ~list ~from ~count ~stride =
-  let args = [ ptr (Expr.Address list); ptr (Expr.Address from); int_ 1; count; int_ stride ] in
-  Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.List_append; args }; ty = Nodes.Ty.Void }
+(* [count] elements of [stride] bytes, from the address [items], added to the
+   list [list]. The room is made first, since it stops the program at more
+   elements than a list's handle counts, before [view] narrows [count]. *)
+let append st ~list items ~count ~stride =
+  let from = fresh st in
+  let run fn args = Stat.Eval { Expr.node = Expr.Runtime { fn; args }; ty = Nodes.Ty.Void } in
+  [
+    run Runtime.List_room [ ptr (Expr.Address list); int_ stride; count ];
+    Stat.Let { id = from; value = view items count };
+    run Runtime.List_append [ ptr (Expr.Address list); ptr (Expr.Address from); int_ 1; count; int_ stride ];
+  ]
 
-(* The bytes of [held], a struct that holds lists: its header
-   ([Nodes.crossing_header]), then each list's elements, each from a multiple
-   of 4 bytes, and a last word of zeros, so that an empty list too starts
-   inside the bytes. Gives the statements to run first, and the list of the
-   bytes. *)
-let several_bytes st parts (held : Expr.t) =
+(* The pieces of the bytes of [held], a struct that holds lists: its header
+   ([Nodes.crossing_header]), then each list's elements, and a last word of
+   zeros, so that an empty list too starts inside the bytes. Each piece is the
+   address of its first byte and its size, and starts at a multiple of 4 bytes
+   ([Runtime.Text_pieces]). Gives the statements to run first, and the
+   pieces. *)
+let several_pieces st parts (held : Expr.t) =
   let local id = int64 (Expr.Local id) in
   let lists = ref [] in
   let rec members part (e : Expr.t) =
@@ -503,51 +512,36 @@ let several_bytes st parts (held : Expr.t) =
   let header = { Expr.node = Expr.Record (List.mapi (fun i e -> (i, e)) (members (Members parts) held)); ty = header_ty } in
   let size = fst (Nodes.Ty.size_align header_ty) in
   let lists = List.rev !lists in
+  let elements n size = times (local n) (int_ size) in
   let place (next, lets) (at, n, size, e) =
     let lets = Stat.Let { id = n; value = count_of e } :: Stat.Let { id = at; value = next } :: lets in
-    (plus (local at) (whole_words (times (local n) (int_ size))), lets)
+    (plus (local at) (whole_words (elements n size)), lets)
   in
-  let stop, lets = List.fold_left place (int_ ((size + 3) / 4 * 4), []) lists in
-  let first = fresh st and zeros = fresh st and bytes = fresh st in
-  let copied items count =
-    let from = fresh st in
-    [ Stat.Let { id = from; value = view items count }; append ~list:bytes ~from ~count ~stride:1 ]
-  in
-  let padding count = copied (ptr (Expr.Address zeros)) count in
-  let elements (_, n, size, e) =
-    let used = fresh st in
-    Stat.Let { id = used; value = times (local n) (int_ size) }
-    :: (copied (items_of e) (local used) @ padding (plus (whole_words (local used)) (times (local used) (int_ (-1)))))
-  in
-  let room = { Expr.node = Expr.Runtime { fn = Runtime.List_room; args = [ ptr (Expr.Address bytes); int_ 1; plus stop (int_ 4) ] }; ty = Nodes.Ty.Void } in
-  let body =
-    (Stat.Eval room :: copied (ptr (Expr.Address first)) (int_ size))
-    @ padding (int_ (-size land 3))
-    @ List.concat_map elements lists
-    @ padding (int_ 4)
-  in
+  let _, lets = List.fold_left place (int_ ((size + 3) / 4 * 4), []) lists in
+  let first = fresh st and zeros = fresh st in
   ( List.rev lets @ [ Stat.Let { id = first; value = header }; Stat.Let { id = zeros; value = int_ 0 } ],
-    { Expr.node = Expr.Make_list { list = bytes; body }; ty = Nodes.Ty.list_handle () } )
+    ((ptr (Expr.Address first), int_ size) :: List.map (fun (_, n, size, e) -> (items_of e, elements n size)) lists)
+    @ [ (ptr (Expr.Address zeros), int_ 4) ] )
 
 (* `@primitives$toBytes(value)`: a string of the bytes the value, or each of
-   the list's elements, is stored in, or of [several_bytes]. *)
+   the list's elements, is stored in, or of [several_pieces]. The sizes are
+   64 bits wide, as a string's length is: a list's handle, whose count is 32
+   bits wide ([view]), cannot count the bytes of every list. *)
 let to_bytes w st ctx span spelling (value : T.Expr.t) : Expr.t =
-  let v = fresh st and result = fresh st in
+  let v = fresh st and table = fresh st and result = fresh st in
   let lent = w.borrow st ctx span value in
   let held = { Expr.node = Expr.Local v; ty = lent.Expr.ty } in
-  let first, bytes =
+  let first, pieces =
     match stored st span spelling value.T.Expr.ty with
-    | Whole size -> ([], view (ptr (Expr.Address v)) (int_ size))
-    | Elements (size, _) -> ([], view (items_of held) (times (count_of held) (int_ size)))
-    | Several parts ->
-        let lets, made = several_bytes st parts held in
-        let bytes = fresh st in
-        let u8 = Tst.Intrinsics.prim Ti.U8 in
-        let hold = bind st ctx.scope span (Tst.Intrinsics.prim ~args:[ Tty.Type u8 ] Ti.List) bytes made in
-        (lets @ [ hold ], { Expr.node = Expr.Local bytes; ty = made.Expr.ty })
+    | Whole size -> ([], [ (ptr (Expr.Address v), int_ size) ])
+    | Elements (size, _) -> ([], [ (items_of held, times (count_of held) (int_ size)) ])
+    | Several parts -> several_pieces st parts held
   in
-  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_bytes; args = [ bytes ] }; ty = Nodes.Ty.Handle } in
-  let body = (Stat.Let { id = v; value = lent } :: first) @ [ Stat.assign result made ] in
+  let row = List.concat_map (fun (at, size) -> [ at; size ]) pieces in
+  let listed = { Expr.node = Expr.Record (List.mapi (fun i e -> (i, e)) row); ty = Nodes.Ty.Struct (List.map (fun (e : Expr.t) -> e.Expr.ty) row) } in
+  let args = [ ptr (Expr.Address table); int_ (List.length pieces) ] in
+  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_pieces; args }; ty = Nodes.Ty.Handle } in
+  let body = (Stat.Let { id = v; value = lent } :: first) @ [ Stat.Let { id = table; value = listed }; Stat.assign result made ] in
   { Expr.node = Expr.Expand { label = fresh st; body; result = Some result }; ty = Nodes.Ty.Handle }
 
 (* Stops the program at bytes that hold no value (spec kernels.md §4.2). *)
@@ -643,11 +637,11 @@ let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
         (hold :: Stat.Let { id = first; value = at (int_ 1) (whole size) size } :: checked st byte_at (int_ 0) lowered)
         { Expr.node = Expr.Deref (ptr (Expr.Local first)); ty = lowered }
   | Elements (size, element) ->
-      let n = fresh st and from = fresh st and list = fresh st in
+      let n = fresh st and list = fresh st in
       let count = int64 (Expr.Local n) in
       let body =
         (hold :: Stat.Let { id = n; value = whole size } :: each_checked st byte_at (int_ 0) element ~count ~stride:size)
-        @ [ Stat.Let { id = from; value = view (items_of held) count }; append ~list ~from ~count ~stride:size ]
+        @ append st ~list (items_of held) ~count ~stride:size
       in
       { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
   | Several parts ->
@@ -666,7 +660,7 @@ let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
       in
       let member ty = fst (next ty) in
       let listed size element =
-        let start = fresh st and n = fresh st and items = fresh st and from = fresh st and list = fresh st in
+        let start = fresh st and n = fresh st and items = fresh st and list = fresh st in
         let start_value = member Nodes.Ty.I64 in
         let count_value = member Nodes.Ty.I64 in
         let start_ = int64 (Expr.Local start) and count = int64 (Expr.Local n) in
@@ -681,7 +675,7 @@ let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
             Stat.If { cond = outside count (int_ 0) most; body = [ bad_bytes ] };
           ]
           @ each_checked st byte_at start_ element ~count ~stride:size
-          @ [ Stat.Let { id = from; value = view first_item count }; append ~list ~from ~count ~stride:size ]
+          @ append st ~list first_item ~count ~stride:size
         in
         { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
       in
