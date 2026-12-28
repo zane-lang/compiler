@@ -3,8 +3,8 @@
 **Question.** Can Zane run an ordinary function value on a GPU, for any type a
 program declares, without giving `std` a privilege that another package lacks?
 
-The language's rules are in the spec's `kernels.md`, on the branch
-`claude/nice-fermat-knuugy` of `zane-lang/spec`.
+The language's rules are in the spec's
+[`kernels.md`](https://github.com/zane-lang/spec/blob/main/spec/kernels.md).
 
 **Answer so far.** Yes, for functions that compute on numbers and on structs,
 variants, arrays and lists of numbers. The prototype has run only on Mesa's
@@ -12,8 +12,7 @@ software Vulkan driver (lavapipe), which executes shaders on the CPU, so its
 results are checked and its speed on a GPU is unknown.
 
 The experiment started on commit `a945ea0`, with `zane-lang/std` at `f448149`.
-Its switch, `ZANE_GPU=1`, exists, and it is off by default: without it, a
-program cannot name the intrinsics below.
+Its switch, `ZANE_GPU`, is removed: the intrinsics below exist in every build.
 
 ## How to build and run
 
@@ -242,11 +241,11 @@ Browsers offer neither.
   kernel's function. A build of the whole program with one `zanec` call has
   them. A library's object cannot hold an exported verb that takes a
   kernel's function, and `zanec` refuses it. A generic verb such as `gpu!map` is made again in each
-  object that calls it. No test links such a program from several objects.
+  object that calls it, and `tests/objects/kernels_test.py` links such a program.
 - **Error positions.** A refusal names the lambda by its symbol, not its line,
   because the code-generation tree holds no source positions.
 - **Compile time.** `comptime` refuses `toBytes` and `fromBytes`, and the
-  language does not.
+  language does not ([`spec-divergences.md`](../../spec-divergences.md) §31).
 - **Unused bytes.** A variant's shorter payload leaves bytes that hold whatever
   was in memory, and `toBytes` copies them. Two equal variants can therefore
   give different bytes.

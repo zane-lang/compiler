@@ -37,9 +37,6 @@ val frame_scopes : bool t
 val frame_scopes_debug : bool t
 val tsan : bool t
 
-(* GPU kernels (docs/experiments/gpu-kernels) *)
-val gpu : bool t
-
 (* Tooling *)
 val cc : string option t
 val bitcode_cc : string option t

@@ -33,8 +33,8 @@ boxed member, whose data lies outside the value.
 
 | Intrinsic | The signature accepts | The compiler accepts | Reason |
 |---|---|---|---|
-| `@primitives$toBytes`, `@primitives$fromBytes` (experimental, `ZANE_GPU=1`) | any value type | a value that holds no address, a list of such values, or a struct of these | the bytes leave the program's memory, where an address has no meaning |
-| `@primitives$String.kernel`, `@primitives$String.mapKernel` (experimental, `ZANE_GPU=1`) | any types in the type of `make` | as `toBytes` for each input; a value that holds no address and no list for the result, and for the element `mapKernel` passes | the GPU finds result number `i` at `i` times the size of one result, so all results have one size |
+| `@primitives$toBytes`, `@primitives$fromBytes` | any value type | a value that holds no address, a list of such values, or a struct of these | the bytes leave the program's memory, where an address has no meaning |
+| `@primitives$String.kernel`, `@primitives$String.mapKernel` | any types in the type of `make` | as `toBytes` for each input; a value that holds no address and no list for the result, and for the element `mapKernel` passes | the GPU finds result number `i` at `i` times the size of one result, so all results have one size |
 | `@primitives$appendRange`, `@primitives$appendOwn`, `@primitives$copyRange` | a list of any element type | elements that own no memory and are no references | the runtime copies the range as bytes, which would give one block two owners |
 | `@primitives$sameRange`, `@primitives$hashRange` | a list of any element type | `I32`, `I64`, `U8`, `Bool`, or a struct of one such field | the runtime compares and hashes bytes, and two equal floats can have different bytes |
 | `@primitives$sort` | a list of any element type | `I32`, `I64`, `U8`, or a struct of one such field | the runtime compares the elements as integers |

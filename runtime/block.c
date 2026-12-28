@@ -235,7 +235,7 @@ void zane_text_bytes(zane_text *out, const zane_list *bytes) {
 	*out = (zane_text){ copy, n, n };
 }
 
-/* Experimental (docs/experiments/gpu-kernels): the string `toBytes` gives,
+/* The string `toBytes` gives,
    the bytes of each of `count` pieces in order. Each piece starts at a
    multiple of 4 bytes, and the bytes between two pieces are zero. */
 _Static_assert(sizeof(zane_piece) == 16 && offsetof(zane_piece, size) == 8, "lowering writes a piece as a pointer and an I64");

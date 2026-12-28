@@ -18,7 +18,7 @@ void zane_out_of_range(void) {
 	zane_stops("index out of range\n");
 }
 
-/* Experimental (docs/experiments/gpu-kernels). `@primitives$fromBytes` found a
+/* `@primitives$fromBytes` found a
    flag, an enum member or a variant case that does not exist, or a list
    whose length its bytes cannot hold (spec kernels.md §4.2). */
 void zane_bad_bytes(void) {

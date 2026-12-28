@@ -1,7 +1,6 @@
-"""The GPU experiment (docs/experiments/gpu-kernels), whose switch `ZANE_GPU`
-is off by default. A build with the switch on writes a kernel's shader into the
-program and stops at bytes that hold no value. No test here needs a GPU,
-because none runs a shader."""
+"""GPU kernels (docs/experiments/gpu-kernels). A build writes a kernel's shader
+into the program, and the program stops at bytes that hold no value. No test
+here needs a GPU, because none runs a shader."""
 
 import os
 from pathlib import Path
@@ -33,16 +32,40 @@ type Slot = struct { at @primitives$I64; }
 implicit Slot(at @primitives$I64) => init{ at; }
 @primitives$String shader(make [@primitives$I64|Slot]) => @primitives$String.kernel(make);
 """
+# A library with a kernel of its own function, and a generic verb whose parameter
+# reaches a kernel, which each object that calls it makes again.
+SHARED = """package shared;
+
+type Slot = struct { at @primitives$I64; }
+implicit Slot(at @primitives$I64) => init{ at; }
+@primitives$String own() => @primitives$String.kernel(@primitives$I64(slot Slot) => slot.at);
+@primitives$String shader(like S Type, make [R Type|Slot, S]) => @primitives$String.kernel(make);
+"""
+USER = """package user;
+
+import shared$;
+
+type Pair = struct { left @primitives$F32; right @primitives$F32; }
+Pair(left @primitives$F32, right @primitives$F32) => init{ left; right; }
+
+Unit main(console @capabilities$Console) {
+	pair Pair(@primitives$F32(1.0), @primitives$F32(2.0));
+	console!@capabilities$print(own());
+	console!@capabilities$print(shader(pair, @primitives$F32(slot Slot, pair Pair) => pair.right));
+	return Unit();
+}
+alias Unit = @primitives$Unit;
+"""
+STAMP = "v1.0%0123456789abcdef%"
 
 
-def build(exe, *flags, switch):
-    return compiled("--build", str(exe), *flags, "--package", str(FIXTURE), switch=switch)
+def build(exe, *flags):
+    return compiled("--build", str(exe), *flags, "--package", str(FIXTURE))
 
 
-def compiled(*args, switch):
+def compiled(*args):
     command = [ZANEC, *args]
-    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=300,
-                          env={**os.environ, "ZANE_GPU": switch})
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=300)
 
 
 def run(exe, check, *args):
@@ -51,26 +74,39 @@ def run(exe, check, *args):
 
 
 class KernelTests(unittest.TestCase):
-    def test_the_switch_is_needed(self):
-        with tempfile.TemporaryDirectory() as out:
-            result = build(Path(out) / "kernels", switch="0")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("kernel", result.stderr)
-
     def test_a_library_exports_no_verb_that_makes_a_kernel(self):
         with tempfile.TemporaryDirectory() as out:
             library = Path(out) / "library"
             library.mkdir()
             (library / "main.zn").write_text(LIBRARY, encoding="utf-8")
-            result = compiled("--no-root", "--object", str(Path(out) / "library.o"), "--package", str(library), switch="1")
+            result = compiled("--no-root", "--object", str(Path(out) / "library.o"), "--package", str(library))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("build its package together with the program that calls it", result.stderr)
 
-    def test_a_build_with_the_switch(self):
+    def test_a_program_and_a_library_in_objects_of_their_own(self):
+        with tempfile.TemporaryDirectory() as out:
+            for package, text in (("shared", SHARED), ("user", USER)):
+                (Path(out) / package).mkdir()
+                (Path(out) / package / "main.zn").write_text(text, encoding="utf-8")
+            library = ["--package", f"{STAMP}shared={Path(out) / 'shared'}"]
+            for name, flags in BUILDS.items():
+                with self.subTest(build=name):
+                    obj, exe = Path(out) / f"shared.{name}.o", Path(out) / f"user.{name}"
+                    result = compiled("--no-root", "--object", str(obj), *flags, *library)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    result = compiled("--build", str(exe), *flags, "--link", str(obj),
+                                      "--package", str(Path(out) / "user"), *library)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    result = run(exe, "1")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("// zane kernel stride=8 each=0 inputs=0 float64=0\n", result.stdout)
+                    self.assertIn("// zane kernel stride=4 each=0 inputs=1 float64=0\n", result.stdout)
+
+    def test_the_program(self):
         with tempfile.TemporaryDirectory() as out:
             for name, flags in BUILDS.items():
                 exe = Path(out) / f"kernels.{name}"
-                result = build(exe, *flags, switch="1")
+                result = build(exe, *flags)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 for check in ("1", "0"):
                     with self.subTest(build=name, check=check):

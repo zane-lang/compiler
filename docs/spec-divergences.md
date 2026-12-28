@@ -226,6 +226,27 @@ lowering would copy the range element by element for such a type.
 
 ---
 
+## 31. A `comptime` call cannot reach `toBytes` or `fromBytes`
+
+**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/d5a5c89/spec/effects.md#56-explicit-compile-time-evaluation)
+§5.6 evaluates every call that a marked call makes, and excludes only what it
+names. [`kernels.md`](https://github.com/zane-lang/spec/blob/9acecc3/spec/kernels.md)
+§2 excludes `kernel` and `mapKernel`, and not `toBytes` or `fromBytes`.
+
+**Compiler** — the evaluator has no rule for the copy that `toBytes` makes or
+for the check that `fromBytes` makes, so a marked call that reaches either one
+is an error:
+
+```zane
+Int size() => String(@primitives$toBytes(Int(5))):byteCount();
+n Int = comptime size();   // rejected: it reaches an input
+```
+
+To reconcile the two, the evaluator would write a value in the layout of the
+target machine and read it back from it.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on

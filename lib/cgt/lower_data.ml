@@ -363,7 +363,7 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
      compiler bug and stops the build. *)
   | _ -> expected span "a string literal"
 
-(* Experimental (docs/experiments/gpu-kernels). What [spelling] moves as
+(* What [spelling] moves as
    bytes: a value that names no memory outside its own bytes; a list of such
    values, of whatever type its package wraps the list in; or a struct of
    both. A string, a list inside an element, a reference or a box is an

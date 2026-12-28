@@ -63,7 +63,7 @@ type fn =
   | List_swap_remove of { scalars : bool }
   | Array_at
   | Out_of_range
-  (* Experimental (docs/experiments/gpu-kernels): stops the program at bytes that hold no value. *)
+  (* Stops the program at bytes that hold no value. *)
   | Bad_bytes
   | Main_aborted
   (* Experimental (docs/design/interleaving.md): a hint that the element at

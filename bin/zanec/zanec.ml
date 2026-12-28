@@ -169,7 +169,7 @@ let generate ?(alone = false) ?(settle = fun () -> Ok ()) ~plugin ?link packages
   let* cgt, read_arguments =
     Driver.comptime ?target ?c:made ?readings ~arguments:build.build_arguments packages cgt
   in
-  let* cgt = if Switches.get Switches.gpu then Driver.kernels cgt else Ok cgt in
+  let* cgt = Driver.kernels cgt in
   let* cgt = Driver.optimize ?target ?c:(if optimize then made else None) ~optimize cgt in
   let c () = match made with Some c -> Ok c | None -> c_of cgt in
   match build.view with

@@ -140,7 +140,7 @@ int64_t zane_text_equal(const zane_text *left, const zane_text *right);
 void zane_text_i32(zane_text *out, int32_t value);
 /* A String holding a List[U8]'s bytes. */
 void zane_text_bytes(zane_text *out, const zane_list *bytes);
-/* Experimental (docs/experiments/gpu-kernels): `size` bytes at `at`. */
+/* `size` bytes at `at`, one part of the value `toBytes` copies. */
 typedef struct {
 	const char *at;
 	int64_t size;
