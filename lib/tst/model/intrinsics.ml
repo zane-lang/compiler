@@ -583,10 +583,13 @@ let constructors =
   @
   if not (Switches.get Switches.gpu) then []
   else
-    let generic name = Ty.fresh_param params ~name ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+    (* An element, an input and a result move between memories, so each is a
+       value. A position never leaves its call. *)
+    let generic name = Ty.fresh_param params ~name ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+    let position () = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
     let function_ params ret = Ty.Verb { Ty.this_ = None; params; ret; abort = None; is_mut = false } in
     let kernel arguments =
-      let made = generic "R" and index = generic "I" in
+      let made = generic "R" and index = position () in
       let given = List.map generic arguments in
       ctor
         ~generics:(made :: index :: given)
@@ -603,7 +606,7 @@ let constructors =
        `Array.map` does. The type of a state is an argument of its own, since
        `make`'s type alone does not tell a state from a position. *)
     let map_kernel (indexed, stateful) =
-      let made = generic "R" and source = generic "T" and index = generic "I" and state = generic "S" in
+      let made = generic "R" and source = generic "T" and index = position () and state = generic "S" in
       let given present x = if present then [ x ] else [] in
       ctor
         ~generics:([ source; made ] @ given indexed index @ given stateful state)

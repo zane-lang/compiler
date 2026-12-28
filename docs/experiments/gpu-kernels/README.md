@@ -3,6 +3,9 @@
 **Question.** Can Zane run an ordinary function value on a GPU, for any type a
 program declares, without giving `std` a privilege that another package lacks?
 
+The language's rules are in the spec's `kernels.md`, on the branch
+`claude/nice-fermat-knuugy` of `zane-lang/spec`.
+
 **Answer so far.** Yes, for functions that compute on numbers and on structs,
 variants, arrays and lists of numbers. The prototype has run only on Mesa's
 software Vulkan driver (lavapipe), which executes shaders on the CPU, so its
@@ -147,9 +150,10 @@ the CPU's result, and 10000000 as `a * (a * 1000000000.0)`, which is the GPU's.
 Single operations agreed in every check. In `programs/bodies`, sums of 8192
 terms differ from the CPU's by at most 2.2e-7 of their size.
 
-WGSL has no way to forbid the reordering. A language rule for GPU code would
-have to allow it, or the compiler would have to emit SPIR-V, whose
-`NoContraction` decoration restricts it.
+WGSL has no way to forbid the reordering, and its specification allows more than
+lavapipe does: a division may be off by 2.5 units in the last place, a subnormal
+may become zero, and an infinity or a NaN may give any value. The language's
+rule therefore makes every float operation in a kernel approximate.
 
 ## Step 4: time
 
@@ -214,6 +218,13 @@ Browsers offer neither.
   them. A build that compiles packages to objects of their own is untested.
 - **Error positions.** A refusal names the lambda by its symbol, not its line,
   because the code-generation tree holds no source positions.
+- **Bytes that hold no value.** The language requires `fromBytes` to stop the
+  program when a `Bool`, an enum member or a variant case in the bytes does not
+  exist. The prototype checks only that there are enough bytes. An enum read from
+  the byte 200 printed the last member's data, and a `match` on such a value is
+  undefined behavior.
+- **Compile time.** `comptime` refuses `toBytes` and `fromBytes`, and the
+  language does not.
 - **Unused bytes.** A variant's shorter payload leaves bytes that hold whatever
   was in memory, and `toBytes` copies them. Two equal variants can therefore
   give different bytes.
