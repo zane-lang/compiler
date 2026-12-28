@@ -604,7 +604,7 @@ let constructors =
        list in the first buffer, with the element, then its position when
        [indexed], then the state in the second buffer when [stateful], as
        `Array.map` does. The type of a state is an argument of its own, since
-       `make`'s type alone does not tell a state from a position. *)
+       a state and a position look alike in `make`'s type. *)
     let map_kernel (indexed, stateful) =
       let made = generic "R" and source = generic "T" and index = position () and state = generic "S" in
       let given present x = if present then [ x ] else [] in

@@ -44,7 +44,7 @@ let rec empty (t : Ty.t) =
   | Ty.Sum _ | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 ->
       false
 
-(* The members that hold something, each with its index. *)
+(* The members whose types are not empty, each with its index. *)
 let held ts = List.filter (fun (_, t) -> not (empty t)) (List.mapi (fun i t -> (i, t)) ts)
 
 (* A shader function or type, written once under [name]. [body] is made first,
@@ -59,7 +59,7 @@ let once st name body =
   name
 
 (* The shader's type for the values of [t], none of which holds an address.
-   A struct has a member `m<i>` for each member that holds something, and a
+   A struct has a member `m<i>` for each member whose type is not empty, and a
    sum has its tag and a member `p<i>` for each such case. *)
 let rec name st (t : Ty.t) =
   match plain t with
@@ -103,7 +103,7 @@ let zero st t = name st t ^ "()"
    refuses one that overflows or that it has no 64-bit version of, so
    [Translate] puts a literal in a variable before an operation on literals
    alone. A literal starts with a digit, a sign or a parenthesis, and every
-   other operand is a name. *)
+   other operand is an identifier. *)
 let is_literal s = s <> "" && match s.[0] with '0' .. '9' | '-' | '(' -> true | _ -> s = "true" || s = "false"
 
 let int (t : Ty.t) i =

@@ -28,7 +28,8 @@ Python package `wgpu` 0.33.0, then builds and runs each program in `programs/`.
 Name a program to run it alone, such as `run /path/to/std bodies`, and set
 `ZANEC_FLAGS=--optimize` for an optimized build. wgpu-native picks the fastest
 GPU itself. A machine without one can use lavapipe through
-`VK_ICD_FILENAMES`.
+`VK_ICD_FILENAMES`. The program loads the library from the path in
+`ZANE_GPU_LIBRARY`, which `run` sets and which only `gpu/device.c` reads.
 
 | Path | Holds |
 |---|---|

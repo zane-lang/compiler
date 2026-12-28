@@ -8,8 +8,8 @@
    into it, or a byte of an input buffer. A list is known as the place of its
    first element and its count, and a function value as the function's symbol.
    Numbers, and structs, sums and arrays of numbers, are values of the
-   shader. Anything else, such as an allocation, a string or a call into the
-   runtime, refuses the function with [Wgsl.Refused].
+   shader. For every other operation, such as an allocation, a string or a call
+   into the runtime, this module raises [Wgsl.Refused].
 
    Inputs are read only and stay where they are: a local that a program fills
    from an input and never changes is that input's place, so reading one
@@ -77,8 +77,8 @@ type frame = {
   func : string;
   path : int list;
   locals : (int, binding) Hashtbl.t;
-  (* The locals that something assigns after their first value, and those
-     whose address something takes. *)
+  (* The locals that a statement assigns after their first value, and those
+     whose address an expression takes. *)
   assigned : (int, unit) Hashtbl.t;
   taken : (int, unit) Hashtbl.t;
   labels : (int, target) Hashtbl.t;
@@ -128,8 +128,8 @@ let variable st ty =
   Buffer.add_string st.vars (p "var %s: %s;\n" v ty);
   v
 
-(* A shader expression as an operand: a name or a literal as it is, and
-   anything else bound to a name. *)
+(* A shader expression as an operand: an identifier or a literal as it is, and
+   any other expression bound to an identifier. *)
 let named st s =
   let t = fresh st "t" in
   line st (p "let %s = %s;" t s);
@@ -283,8 +283,8 @@ let spot st b into =
         match (b.state, into) with
         | Moving _, _ -> Some (within (Var { root = x; steps = [] }) ty into)
         | _, [] -> None
-        (* The part of a value that has a name only gets a variable to be a
-           part of. *)
+        (* A value that is bound with `let` is copied to a variable, so that the
+           part has a variable to belong to. *)
         | _ -> raise (Copy b.key))
     | _ -> None
   in
@@ -448,9 +448,9 @@ let targeted st target body =
 let rec literal st (ty : Ty.t) (c : Optimize.Value.const) =
   let module V = Optimize.Value in
   match (c, ty) with
-  (* Default: the constant decides the literal; its type only spells it. *)
+  (* Default: the constant determines the literal; its type only spells it. *)
   | V.Int i, _ -> Wgsl.int ty i
-  (* Default: a boolean is spelled one way. *)
+  (* Default: a boolean has the same spelling at every type. *)
   | V.Bool b, _ -> string_of_bool b
   (* Default: the type only spells the float. *)
   | V.Float f, _ -> (
@@ -660,7 +660,7 @@ and place st fr (e : Expr.t) =
     | _ -> refuse "reads through an address that has no place in a shader"
   in
   match e.Expr.node with
-  (* Default: any other expression that holds nothing may still do something, so it is run. *)
+  (* Default: any other expression of an empty type may still have an effect, so it is run. *)
   | _ when Wgsl.empty e.Expr.ty && (match e.Expr.node with Expr.Local _ | Expr.Member _ -> true | _ -> false) -> `Value Nothing
   | Expr.Local id -> (
       match Hashtbl.find_opt fr.locals id with
@@ -746,7 +746,7 @@ and run st fr (f : Func.t) =
   let around = st.inside in
   st.inside <- fr.func :: around;
   (* [inside] stays as it is when the body is refused, to name the function
-     that was being expanded. A body whose one way out is its last statement gives its value as it
+     that was being expanded. A body that leaves only at its last statement gives its value as it
      is. *)
   let v =
     match List.rev f.Func.body with

@@ -748,6 +748,13 @@
  (action
   (run python3 %{dep:pools_test.py} %{exe:../../bin/zanec/zanec.exe})))
 
+; The GPU experiment's intrinsics, in builds with its switch on.
+(rule
+ (alias runtest)
+ (deps kernels_test.py (source_tree fixtures/kernels))
+ (action
+  (run python3 %{dep:kernels_test.py} %{exe:../../bin/zanec/zanec.exe})))
+
 ; Constructors, associated functions and matches a call finds in the packages
 ; of its arguments' types (types.md §3.11), linked from objects built each
 ; against only what its package reaches.

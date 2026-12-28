@@ -1,0 +1,65 @@
+/// A kernel's shader, and values read back from bytes. Without arguments the
+/// program writes the shader's text. With two, it reads the value that the
+/// first one numbers, from bytes whose first byte the second one replaces.
+package kernels;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias U8 = @primitives$U8;
+alias Unit = @primitives$Unit;
+
+type Slot = struct { at I64; }
+implicit Slot(at I64) => init{ at; }
+type Color = enum [ red, green ];
+type Shape = variant { dot I64; line I64; }
+type Colors = struct { items @primitives$Array[Color, 2]; }
+Colors(items @primitives$Array[Color, 2]) => init{ items; }
+
+String shader(like S Type, make [R Type|Slot, S]) => @primitives$String.kernel(make);
+
+/// `bytes` with `byte` in place of its first one.
+String damaged(bytes String, byte I64) {
+	out @primitives$List[U8] = @primitives$List(U8);
+	out!push(U8.wrap(byte));
+	i I64(1);
+	@controlflow$repeat(@operators$add(bytes:byteCount(), @operators$negate(I64(1))), {
+		i = @operators$add(i, I64(1));
+		out!push(bytes:byteAt(i));
+	});
+	return @primitives$toBytes(out);
+}
+I64 number(color Color) => match (color) { red => I64(1); green => I64(2); }
+I64 number(shape Shape) => match (shape) { d dot => d; l line => l; }
+
+I64 read(value I64, byte I64) {
+	result I64(0);
+	@controlflow$branch(@operators$equal(value, I64(1)), {
+		result = number(@primitives$fromBytes(Color, damaged(@primitives$toBytes(Color.red), byte)));
+	});
+	@controlflow$branch(@operators$equal(value, I64(2)), {
+		result = number(@primitives$fromBytes(Shape, damaged(@primitives$toBytes(Shape.line(I64(0))), byte)));
+	});
+	@controlflow$branch(@operators$equal(value, I64(3)), {
+		colors Colors(@primitives$Array([Color.red, Color.green]));
+		result = number(@primitives$fromBytes(Colors, damaged(@primitives$toBytes(colors), byte)).items[I64(2)]);
+	});
+	@controlflow$branch(@operators$equal(value, I64(4)), {
+		yes Bool = @primitives$fromBytes(Bool, damaged(@primitives$toBytes(@operators$equal(byte, byte)), byte));
+		@controlflow$branch(yes, { result = I64(1); });
+	});
+	return result;
+}
+
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
+	args @primitives$List[String] = runtime:arguments();
+	@controlflow$branch(@operators$equal(args:size(), I64(2)), {
+		value I64 = args[I64(1)]:parseI64() ?? I64(0);
+		byte I64 = args[I64(2)]:parseI64() ?? I64(0);
+		console!print(String(read(value, byte)));
+	});
+	@controlflow$branch(@operators$equal(args:size(), I64(0)), {
+		console!print(shader(I64(3), I64(slot Slot, state I64) => @operators$multiply(slot.at, state)));
+	});
+	return Unit();
+}

@@ -81,8 +81,9 @@ static void on_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStr
 	else failed(gpu, "the GPU could not be opened: ", message.data ? message.data : "", message.data ? message.length : 0);
 }
 
-/* The library refuses only what the compiler or this file got wrong, or a
-   buffer the GPU has no room for, and nothing after it can be trusted. */
+/* The library refuses only a shader or a call that the compiler or this file
+   made wrongly, or a buffer the GPU has no room for. No later result can be
+   trusted. */
 static void on_error(WGPUDevice const *device, WGPUErrorType type, WGPUStringView message, void *a, void *b) {
 	(void)device, (void)type, (void)a, (void)b;
 	fprintf(stderr, "the GPU refused a kernel or a buffer: %.*s\n", (int)message.length, message.data);
