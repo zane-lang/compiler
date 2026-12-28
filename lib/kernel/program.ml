@@ -7,7 +7,9 @@
    A shader's text needs the functions themselves, and a verb such as `fill(n,
    make)` has only parameters that hold them. So a verb whose parameter
    reaches a kernel is copied once for each function its callers pass, and
-   the original, which no call names any longer, is dropped. *)
+   the original, which no call names any longer, is dropped. A verb that a
+   library exports is refused instead, because the callers of its symbol are in
+   objects this build does not see. *)
 
 open Cgt.Nodes
 module Traverse = Cgt.Traverse
@@ -103,6 +105,11 @@ let resolved (p : Program.t) =
     match resolve f e with
     | Symbol _ -> ()
     | Param i ->
+        if f.Func.linkage = Linkage.Exported then
+          fail
+            "`%s` makes a GPU kernel from its parameter, so an object of its own cannot hold it; build its package together with the \
+             program that calls it"
+            f.Func.symbol;
         if not (List.mem i (needs f.Func.symbol)) then begin
           Hashtbl.replace needed f.Func.symbol (i :: needs f.Func.symbol);
           changed := true

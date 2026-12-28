@@ -25,12 +25,14 @@ F32 oddTotal(i Int, all List[Odd]) {
 	return sum;
 }
 
-/// The largest difference of two results over the size of the first.
+/// The largest difference of two results over the size of the first, or a NaN
+/// when one of them is.
 F32 apart(left List[F32], right List[F32]) {
 	most F32 = F32(0.0);
 	loop(left:size()) {
 		(i);
 		d F32 = (left[i] - right[i]) / left[i];
+		if(d ~= d) { return d; }
 		if(d < F32(0.0)) { d = ~d; }
 		if(most < d) { most = d; }
 	}

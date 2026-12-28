@@ -383,6 +383,10 @@ let stored st span spelling (t : Tty.t) =
   let rec part t =
     let t = Tty.strip_mode t in
     match Types.element t with
+    (* A byte set and a `ListRef` are laid out as a list too, but the runtime
+       builds the tables in a byte set, and a `ListRef` is a reference (spec
+       kernels.md §4.1). *)
+    | Some _ when not (Tst.Ty.is_prim Ti.List t) -> None
     | Some e -> if plain e then Some (Listed (max 1 (stride st span e), ty st span e)) else None
     | None when plain t -> Some Plain
     | None -> (
@@ -404,7 +408,7 @@ let stored st span spelling (t : Tty.t) =
   | None ->
       refuse span
         (Printf.sprintf
-           "`%s` moves only a value that holds no address, a list of such values, or a struct of these, and `%s` holds a string, \
+           "`%s` moves only a value that holds no address, a list of such values, or a struct of these, and `%s` holds a string, a byte set, \
             a list inside a list or a variant, a reference or a boxed member"
            spelling (Tty.to_string t))
 
@@ -614,8 +618,8 @@ and each_checked st byte_at start t ~count ~stride =
 (* `@primitives$fromBytes(T, bytes)`: the value, or the list, that the
    string's bytes hold. A list leaves out bytes past its last whole element,
    and a value reads the first element of the bytes, so too few of them stop
-   the program as an index out of range does. [checked] runs on the bytes
-   before anything reads them as a value. *)
+   the program as an index out of range does. That test runs first, then
+   [checked], and only then does anything read the bytes as a value. *)
 let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
   let text = w.borrow st ctx span bytes in
   let b = fresh st in
@@ -629,10 +633,15 @@ let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
     { Expr.node = Expr.Expand { label = fresh st; body = first @ [ Stat.assign result value ]; result = Some result }; ty = value.Expr.ty }
   in
   match stored st span spelling t with
+  (* A value without bytes is read from none, and `Unit` has no value to store. *)
+  | Whole 0 when ty st span t = Nodes.Ty.Void ->
+      { Expr.node = Expr.Expand { label = fresh st; body = [ hold ]; result = None }; ty = Nodes.Ty.Void }
+  | Whole 0 -> filled [ hold ] { Expr.node = Expr.Deref (items_of held); ty = ty st span t }
   | Whole size ->
-      let size = max 1 size in
-      let lowered = ty st span t in
-      filled (hold :: checked st byte_at (int_ 0) lowered) { Expr.node = Expr.Deref (at (int_ 1) (whole size) size); ty = lowered }
+      let lowered = ty st span t and first = fresh st in
+      filled
+        (hold :: Stat.Let { id = first; value = at (int_ 1) (whole size) size } :: checked st byte_at (int_ 0) lowered)
+        { Expr.node = Expr.Deref (ptr (Expr.Local first)); ty = lowered }
   | Elements (size, element) ->
       let n = fresh st and from = fresh st and list = fresh st in
       let count = int64 (Expr.Local n) in
@@ -657,21 +666,22 @@ let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
       in
       let member ty = fst (next ty) in
       let listed size element =
-        let start = fresh st and n = fresh st and from = fresh st and list = fresh st in
+        let start = fresh st and n = fresh st and items = fresh st and from = fresh st and list = fresh st in
         let start_value = member Nodes.Ty.I64 in
         let count_value = member Nodes.Ty.I64 in
         let start_ = int64 (Expr.Local start) and count = int64 (Expr.Local n) in
-        let past = plus start_ (times count (int_ size)) in
+        let first_item = ptr (Expr.Local items) in
+        (* The elements that fit after [start]. *)
+        let most = arithmetic Expr.Div (plus (count_of held) (times start_ (int_ (-1)))) (int_ size) in
         let body =
           [
             Stat.Let { id = start; value = start_value };
             Stat.Let { id = n; value = count_value };
-            (* A count within the bytes keeps [past] from wrapping around. *)
-            Stat.If { cond = outside count (int_ 0) (count_of held); body = [ bad_bytes ] };
-            Stat.Eval (byte_at past);
+            Stat.Let { id = items; value = byte_at start_ };
+            Stat.If { cond = outside count (int_ 0) most; body = [ bad_bytes ] };
           ]
           @ each_checked st byte_at start_ element ~count ~stride:size
-          @ [ Stat.Let { id = from; value = view (byte_at start_) count }; append ~list ~from ~count ~stride:size ]
+          @ [ Stat.Let { id = from; value = view first_item count }; append ~list ~from ~count ~stride:size ]
         in
         { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
       in

@@ -190,7 +190,8 @@ Unit approximate(this Out) mut {
 	loop(300) {
 		(i);
 		off F32 = there[i] - _approximateAt(i);
-		if(off * off > F32(0.0000001)) {
+		// A NaN is unequal to itself, and no comparison finds it too large.
+		if(off * off > F32(0.00000009) or off ~= off) {
 			close = Bool(false);
 			this.console!print(String(_rest(i, 13) + 1) + ": " + String(_approximateAt(i)) + " and " + String(there[i]) + "\n");
 		}

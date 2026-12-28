@@ -208,7 +208,10 @@ check for a type of only numbers. `programs/damaged` reads six values: an enum,
 a `Bool`, a variant with a tag, a variant without one, a list of structs and a
 struct with two lists. We replaced each of their bytes with eight different
 values, 1904 inputs in all. Every input gave a value or stopped the program, and
-the unoptimized and the optimized build agreed on each.
+the unoptimized and the optimized build agreed on all but two. Those two change
+a variant to a case with a longer payload, which covers a byte that `toBytes`
+had left unset, so their result differs from one run to the next (see "Unused
+bytes" below).
 
 ## Limits of the devices
 
@@ -226,7 +229,9 @@ Browsers offer neither.
   `ZANEC_FLAGS=--optimize run /path/to/std agreement bodies`.
 - **Separate compilation.** The pass needs every caller of a verb that takes a
   kernel's function. A build of the whole program with one `zanec` call has
-  them. A build that compiles packages to objects of their own is untested.
+  them. A library's object cannot hold an exported verb that takes a
+  kernel's function, and `zanec` refuses it. A generic verb such as `gpu!map` is made again in each
+  object that calls it. No test links such a program from several objects.
 - **Error positions.** A refusal names the lambda by its symbol, not its line,
   because the code-generation tree holds no source positions.
 - **Compile time.** `comptime` refuses `toBytes` and `fromBytes`, and the
