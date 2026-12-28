@@ -208,6 +208,14 @@ let rec members_only (a : Expr.t) =
   (* Default: only an offset and an element read go further; any other address ends the path. *)
   | _ -> true
 
+(* Whether [e] calls a function. In a loop whose passes are independent
+   (Stat.Repeat's [independent]) such a call runs a `map` or `each` callback,
+   which captures nothing and changes at most its own element, so it changes
+   neither the handle of a list the loop reads nor a list the loop pushes to. *)
+let calls (e : Expr.t) =
+  (* Default: only a call by name and a call of a function value run a function. *)
+  match e.Expr.node with Expr.Call _ | Expr.Call_value _ -> true | _ -> false
+
 (* Experimental (docs/experiments/goose-comparison): unless
    ZANE_HOIST_HANDLES=0, the lists a loop's [body] indexes when nothing in
    it can change their handles, each by the expression of its address,
@@ -222,7 +230,7 @@ let rec members_only (a : Expr.t) =
    such a list at an index the loop does not change, so it can be computed,
    and the list's items and count read, before the loop: its checks then compare with a count the loop
    does not change, which IRCE needs. *)
-let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body =
+let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) ?(independent = false) body =
   if not (Switches.get Switches.hoist_handles) then ([], Hashtbl.create 1)
   else
     let bound = Hashtbl.create 16 in
@@ -356,7 +364,7 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
     in
     let changes =
       Cgt.Traverse.exists_in body
-        ~expr:(fun e -> (not (pushes_own e)) && Cgt.List_pure.changes_expr ~allowed list_facts e)
+        ~expr:(fun e -> (not (pushes_own e || (independent && calls e))) && Cgt.List_pure.changes_expr ~allowed list_facts e)
         ~stat:Cgt.List_pure.changes_stat
     in
     (* Whether the body pushes or calls at all: where it does not, LLVM sees
@@ -835,10 +843,11 @@ let runs body =
    a reference to it, a spawned call, or the runtime pushing, making room in
    or removing from a list, which may be the same list reached through a
    reference. Room made for a loop's pushes would be taken by any of them. *)
-let may_grow ~(list_facts : Cgt.List_pure.t) s =
+let may_grow ~(list_facts : Cgt.List_pure.t) ?(independent = false) s =
   Cgt.Traverse.exists_in [ s ]
     ~expr:(fun e ->
       match e.Expr.node with
+      | Expr.Call _ | Expr.Call_value _ when independent -> false
       | Expr.Call { fn; _ } -> not (Cgt.List_pure.pure list_facts fn)
       | Expr.Call_value _ -> true
       | Expr.Foreign_call _ -> not list_facts.Cgt.List_pure.c_stays
@@ -859,7 +868,7 @@ let around id (s : Stat.t) =
   (* Default: only a push onto [id] runs anything besides making room. *)
   | _ -> []
 
-let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
+let looped_pushes ~(list_facts : Cgt.List_pure.t) ?(independent = false) body =
   if not (Switches.get Switches.loop_pushes) then []
   else
     let lists =
@@ -878,7 +887,7 @@ let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
         (* A loop that may leave early may push far fewer times than it
            could run, so room is made only for one that runs to the end. *)
         | [ s ], rest
-          when not (List.exists (names id) rest || List.exists (may_grow ~list_facts) (rest @ around id s) || leaving body) ->
+          when not (List.exists (names id) rest || List.exists (may_grow ~list_facts ~independent) (rest @ around id s) || leaving body) ->
             Option.map (fun stride -> (id, stride)) (push_of id s)
         | _ -> None)
       lists

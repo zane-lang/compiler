@@ -1,0 +1,43 @@
+/// The gravity step on a `List`, as hand-written loops.
+package listLoop;
+
+import core$;
+import stars$;
+
+List[Vec] accelerations(stars List[Star]) {
+	out List[Vec] = List(Vec);
+	in(stars) {
+		(star);
+		at Vec = star.pos;
+		sum Vec = pull(at, Vec(Float(0), Float(0)), Float(1.0));
+		in(stars) {
+			(other);
+			p Vec = pull(at, other.pos, Float(0.00005));
+			sum = Vec(sum.x + p.x, sum.y + p.y);
+		}
+		out!push(sum);
+	}
+	return out;
+}
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	begun Array[Star, 2000] = scattered();
+	stars List[Star] = List(begun);
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		acc List[Vec] = accelerations(stars);
+		loop(stars:size()) {
+			(i);
+			stars[i].vel = Vec(stars[i].vel.x + acc[i].x * 0.005, stars[i].vel.y + acc[i].y * 0.005);
+		}
+		loop(stars:size()) {
+			(i);
+			stars[i].pos = Vec(stars[i].pos.x + stars[i].vel.x * 0.005, stars[i].pos.y + stars[i].vel.y * 0.005);
+		}
+	}
+	taken Int = clock:monotonicNanoseconds() - start;
+	loop(2000) { (i); begun[i] = stars[i]; }
+	console!write(report(begun, taken));
+	return Unit();
+}

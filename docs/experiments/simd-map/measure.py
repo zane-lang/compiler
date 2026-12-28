@@ -1,4 +1,4 @@
-"""Build and time every Zane variant: `STD=/path/to/std python3 measure.py [run|build]`.
+"""Build and time every Zane variant: `STD=/path/to/std python3 measure.py [run [KERNEL...]|build]`.
 
 `run` prints a run-time table, `build` a table of build times. Run it in the
 pixi environment. Variants run once per round in random order; the tables give
@@ -13,6 +13,7 @@ BUILD = HERE / "programs" / "build.sh"
 # Each kernel: its steps, and its programs. The first is the reference.
 KERNELS = {
     "gravity": (10, ["loop", "map"]),
+    "gravity-list": (10, ["listLoop", "listMap"]),
     "swing": (150, ["swingLoop", "swingMap"]),
     "pull": (15000, ["pullLoop", "pullEach", "pullMap"]),
     "drift": (80000, ["driftLoop", "driftEach"]),
@@ -21,6 +22,7 @@ MODES = {
     "plain": {},
     "ordered": {"ZANE_ORDERED_REDUCTIONS": "1"},
     "simd": {"ZANE_SIMD_MAP": "1"},
+    "proved": {"ZANE_SIMD_LOOPS": "1"},
 }
 ROUNDS = 11
 
@@ -44,8 +46,8 @@ def rounds(keys, once, times=ROUNDS):
 
 
 def run_times(tmp):
-    keys = [(kernel, program, mode, cpu) for kernel, (_, programs) in KERNELS.items() for program in programs
-            for mode in (["plain", "ordered"] if program.lower().endswith("loop") else ["plain", "simd"])
+    keys = [(kernel, program, mode, cpu) for kernel, (_, programs) in KERNELS.items() if kernel in (sys.argv[2:] or KERNELS) for program in programs
+            for mode in (["plain", "ordered", "proved"] if program.lower().endswith("loop") else ["plain", "simd"])
             for cpu in ["x86-64", "x86-64-v3", "x86-64-v4"]]
     out = {k: Path(tmp) / "-".join(k) for k in keys}
     with ThreadPoolExecutor(4) as pool:
@@ -74,7 +76,7 @@ def build_times(tmp):
         build(*key, "x86-64", Path(tmp) / "out")
         return time.monotonic() - start
 
-    keys = [("loop", "plain"), ("loop", "ordered"), ("map", "plain"), ("map", "simd")]
+    keys = [("loop", "plain"), ("loop", "ordered"), ("loop", "proved"), ("map", "plain"), ("map", "simd")]
     seen = rounds(keys, once, 5)
     print("| program | mode | build, s | quartiles |\n| --- | --- | ---: | --- |")
     for key in keys:

@@ -47,6 +47,7 @@ val dump_opt : string option t
 
 (* The switches of docs/experiments/simd-map. *)
 val simd_map : bool t
+val simd_loops : bool t
 val target_cpu : string option t
 val lend_held : bool t
 val ordered_reductions : bool t

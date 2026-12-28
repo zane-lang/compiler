@@ -36,3 +36,29 @@ Unit each(this Array[T Type, n @concepts$Int], step [Unit|this T] mut) mut {
 	});
 	return Unit();
 }
+
+/// `map` and `each` on a `List`. The list's one push on each pass is a plain
+/// store: codegen makes the room before the loop.
+List[R] map(this List[T Type], state S Either, f [R Type|T, Int, S]) {
+	out @primitives$List[R] = @primitives$List(R);
+	@controlflow$independent(this:size(), {
+		(pass);
+		out!push(f(this._value[pass], Int(pass), state));
+	});
+	return List._made(out);
+}
+Unit each(this List[T Type], state S Either, step [Unit|this T, Int, S] mut) mut {
+	@controlflow$independent(this:size(), {
+		(pass);
+		i Int = Int(pass);
+		this._value[pass]!step(i, state);
+	});
+	return Unit();
+}
+Unit each(this List[T Type], step [Unit|this T] mut) mut {
+	@controlflow$independent(this:size(), {
+		(pass);
+		this._value[pass]!step();
+	});
+	return Unit();
+}

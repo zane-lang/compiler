@@ -115,7 +115,7 @@ let llvm_options =
      into the C library per permutation. *)
   @ [ "-disable-loop-idiom-memcpy" ]
   @ (if Switches.get Switches.ordered_reductions then [ "-force-ordered-reductions=true" ] else [])
-  @ (if Switches.get Switches.simd_map then [ "-enable-vplan-native-path" ] else [])
+  @ (if Switches.get Switches.simd_map || Switches.get Switches.simd_loops then [ "-enable-vplan-native-path" ] else [])
 
 (* [unoptimized], [optimized] when *optimize*, or [tier1] for *tier1*,
    for [triple]. *)

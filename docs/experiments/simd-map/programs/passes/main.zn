@@ -1,0 +1,217 @@
+/// Plain loops whose passes are independent, and loops whose passes are not.
+/// Each line must be the same with ZANE_SIMD_LOOPS on and off. A loop named
+/// `own` may run several passes at once. In every other one a pass reads or
+/// writes what another pass writes, so running two passes at once would change
+/// its line.
+package passes;
+
+import core$;
+import math;
+
+type Body = struct {
+	at Float;
+	speed Float;
+}
+Body(at Float, speed Float) => init{ at; speed; }
+
+/// A chain of roots, which LLVM cannot vectorize over `k`.
+Float chain(x Float) {
+	v Float = x;
+	loop(150) {
+		(k);
+		v = v + math$sqrt(v + Float(k)) * 0.01;
+	}
+	return v;
+}
+
+String shown(values Array[Float, 120]) {
+	out List[String] = List(String);
+	in(values) {
+		(v);
+		out!push(String(v));
+	}
+	return out:join(" ");
+}
+
+String spelled(values List[Float]) {
+	out List[String] = List(String);
+	in(values) {
+		(v);
+		out!push(String(v));
+	}
+	return out:join(" ");
+}
+
+String told(values Array[Body, 120]) {
+	out List[String] = List(String);
+	in(values) {
+		(v);
+		out!push(String(v.at) + "/" + String(v.speed));
+	}
+	return out:join(" ");
+}
+
+Array[Float, 120] fresh(seed Float) {
+	made Array[Float, 120] = Array.fill(120, Float(i Int) => Float(i) * 0.75);
+	loop(120) { (i); made[i] = made[i] + seed; }
+	return made;
+}
+
+Array[Body, 120] bodies(seed Float) {
+	made Array[Body, 120] = Array.fill(120, Body(i Int) => Body(Float(i) * 0.75, Float(0)));
+	loop(120) { (i); made[i].at = made[i].at + seed; }
+	return made;
+}
+
+/// Reads one inner list and writes another, which are the same list when `to`
+/// and `from` are equal, as they are in the call.
+List[Float] shifted(numbers List[Float], to Int, from Int) {
+	grid List[List[Float]] = List([numbers, numbers, numbers]);
+	loop(grid[from]:size() - 1) {
+		(i);
+		v Float = grid[from][i];
+		loop(150) { (k); v = v + math$sqrt(v + Float(k)) * 0.01; }
+		grid[to][i + 1] = v;
+	}
+	return grid[to];
+}
+
+Unit main(console Console, arguments Arguments) {
+	seed Float = Float(arguments:arguments():size());
+
+	source Array[Float, 120] = fresh(seed);
+	own Array[Float, 120] = fresh(seed);
+	loop(120) { (i); own[i] = chain(source[i]); }
+	console!print("own array      " + shown(own));
+
+	inPlace Array[Float, 120] = fresh(seed);
+	loop(120) { (i); inPlace[i] = chain(inPlace[i]); }
+	console!print("own element    " + shown(inPlace));
+
+	member Array[Body, 120] = bodies(seed);
+	loop(120) {
+		(i);
+		pull Float(0);
+		loop(120) { (j); pull = pull + math$sqrt(member[j].at + member[i].at); }
+		member[i].speed = pull;
+	}
+	console!print("own member     " + told(member));
+
+	pairs Array[Float, 120] = fresh(seed);
+	loop(60) {
+		(i);
+		pairs[2 * i] = chain(pairs[2 * i - 1]);
+		pairs[2 * i - 1] = chain(pairs[2 * i]);
+	}
+	console!print("own pair       " + shown(pairs));
+
+	next Array[Float, 120] = fresh(seed);
+	loop(119) { (i); next[i + 1] = chain(next[i]); }
+	console!print("last pass      " + shown(next));
+
+	ahead Array[Float, 120] = fresh(seed);
+	loop(119) { (i); ahead[i] = chain(ahead[i + 1]); }
+	console!print("next pass      " + shown(ahead));
+
+	settling Array[Float, 120] = fresh(seed);
+	loop(120) {
+		(i);
+		pull Float(0);
+		loop(120) { (j); pull = pull + math$sqrt(settling[j] + settling[i]); }
+		settling[i] = pull;
+	}
+	console!print("every element  " + shown(settling));
+
+	same Array[Body, 120] = bodies(seed);
+	loop(120) {
+		(i);
+		pull Float(0);
+		loop(120) { (j); pull = pull + math$sqrt(same[j].at + same[i].speed); }
+		same[i].at = pull;
+	}
+	console!print("read member    " + told(same));
+
+	shared Array[Float, 120] = fresh(seed);
+	loop(120) { (i); shared[1] = chain(shared[1] + source[i]); }
+	console!print("one element    " + shown(shared));
+
+	mirror Array[Float, 120] = fresh(seed);
+	loop(120) { (i); mirror[i] = chain(mirror[121 - i]); }
+	console!print("mirrored       " + shown(mirror));
+
+	spread Array[Float, 120] = fresh(seed);
+	loop(60) { (i); spread[2 * i] = chain(spread[i]); }
+	console!print("twice as far   " + shown(spread));
+
+	twice Array[Float, 120] = fresh(seed);
+	loop(119) {
+		(i);
+		twice[i] = chain(twice[i]);
+		twice[i + 1] = chain(source[i]);
+	}
+	console!print("two writes     " + shown(twice));
+
+	places Array[Int, 120] = Array.fill(120, Int(i Int) => math$rem(i * 5, 7) + 1);
+	looked Array[Float, 120] = fresh(seed);
+	loop(120) { (i); looked[places[i]] = chain(looked[places[i]]); }
+	console!print("looked up      " + shown(looked));
+
+	total Float(0);
+	loop(120) { (i); total = total * 0.5 + chain(source[i]); }
+	console!print("total          " + String(total));
+
+	numbers List[Float] = List(Float);
+	in(source) { (x); numbers!push(x); }
+
+	grown List[Float] = List(Float);
+	in(numbers) { (x); grown!push(chain(x)); }
+	console!print("own push       " + spelled(grown));
+
+	twins List[Float] = List(Float);
+	first List[Float] = numbers;
+	loop(numbers:size()) {
+		(i);
+		first[i] = chain(numbers[i]);
+		twins!push(chain(numbers[i] + 1.0));
+	}
+	console!print("own two lists  " + spelled(first) + " " + spelled(twins));
+
+	copied List[Float] = numbers;
+	loop(119) { (i); copied[i + 1] = chain(copied[i]); }
+	console!print("list           " + spelled(copied));
+
+	grid List[List[Float]] = List([numbers, numbers]);
+	loop(119) { (i); grid[1][i + 1] = chain(grid[1][i]) + grid[2][i]; }
+	console!print("nested list    " + spelled(grid[1]));
+
+	crossed List[List[Float]] = List([numbers, numbers]);
+	loop(119) { (i); crossed[1 + math$rem(i, 2)][i + 1] = chain(crossed[1][i]); }
+	console!print("either list    " + spelled(crossed[1]) + " " + spelled(crossed[2]));
+
+	console!print("same list      " + spelled(shifted(numbers, arguments:arguments():size(), 2)));
+
+	chained List[Float] = List([seed]);
+	in(numbers) { (x); chained!push(chain(chained[chained:size()] + x)); }
+	console!print("last pushed    " + spelled(chained));
+
+	sized List[Float] = List(Float);
+	in(numbers) { (x); sized!push(chain(x + Float(sized:size()))); }
+	console!print("size so far    " + spelled(sized));
+
+	mapped List[Float] = numbers:map(numbers, Float(x Float, i Int, all List[Float]) => chain(x + all[121 - i]));
+	console!print("map            " + spelled(mapped) + " " + String(mapped:size()));
+
+	stepped List[Float] = numbers;
+	stepped!each(numbers, Unit(this Float, i Int, all List[Float]) mut {
+		this = chain(this + all[i]);
+		return Unit();
+	});
+	console!print("each           " + spelled(stepped));
+
+	texts List[String] = numbers:map(seed, String(x Float, i Int, s Float) => String(chain(x + s)) + "!");
+	console!print("texts          " + texts:join(" "));
+
+	none List[Float] = List(Float);
+	console!print("empty          " + String(none:map(seed, Float(x Float, i Int, s Float) => chain(x)):size()));
+	return Unit();
+}

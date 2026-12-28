@@ -1,0 +1,38 @@
+/// The gravity step on a `List`, with `map` and `each`.
+package listMap;
+
+import core$;
+import stars$;
+
+Vec acceleration(star Star, stars List[Star]) {
+	at Vec = star.pos;
+	sum Vec = pull(at, Vec(Float(0), Float(0)), Float(1.0));
+	in(stars) {
+		(other);
+		p Vec = pull(at, other.pos, Float(0.00005));
+		sum = Vec(sum.x + p.x, sum.y + p.y);
+	}
+	return sum;
+}
+
+Unit main(console Console, arguments Arguments, clock Clock) {
+	count Int = steps(arguments);
+	begun Array[Star, 2000] = scattered();
+	stars List[Star] = List(begun);
+	start Int = clock:monotonicNanoseconds();
+	loop(count) {
+		acc List[Vec] = stars:map(stars, Vec(star Star, i Int, all List[Star]) => acceleration(star, all));
+		stars!each(acc, Unit(this Star, i Int, acc List[Vec]) mut {
+			this.vel = Vec(this.vel.x + acc[i].x * 0.005, this.vel.y + acc[i].y * 0.005);
+			return Unit();
+		});
+		stars!each(Unit(this Star) mut {
+			this.pos = Vec(this.pos.x + this.vel.x * 0.005, this.pos.y + this.vel.y * 0.005);
+			return Unit();
+		});
+	}
+	taken Int = clock:monotonicNanoseconds() - start;
+	loop(2000) { (i); begun[i] = stars[i]; }
+	console!write(report(begun, taken));
+	return Unit();
+}

@@ -446,8 +446,10 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
               let at = Llvm.build_in_bounds_gep (Llvm.i8_type env.ctx) items [| Llvm.build_nsw_mul count stride "" b |] "" b in
               let next = Llvm.build_nsw_add count (Llvm.const_int env.i64 1) "" b in
               ignore (Llvm.build_store next counter b);
-              let stored = if List_handle.on () then List_handle.narrow env.ctx b next else next in
-              List_handle.set_count ~tag:(handle_field env) env.ctx b stored list;
+              if not (Hashtbl.mem fr.counted id) then begin
+                let stored = if List_handle.on () then List_handle.narrow env.ctx b next else next in
+                List_handle.set_count ~tag:(handle_field env) env.ctx b stored list
+              end;
               Some at
           | Some (id, Room n) ->
               if n = 1 then Hashtbl.remove fr.runs id else Hashtbl.replace fr.runs id (Room (n - 1));
@@ -989,7 +991,11 @@ and stat env fr b (s : Stat.t) =
   | Stat.Repeat { count; body; pass = None; independent } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = value_of env fr b count in
-      let looped = looped_pushes ~list_facts:env.list_facts body in
+      (* Whether this loop may run several passes at once (Widen). *)
+      let independent = independent && Switches.get Switches.simd_map in
+      let lanes = env.version && (independent || Switches.get Switches.simd_loops) in
+      let looped = looped_pushes ~list_facts:env.list_facts ~independent body in
+      let counts = ref [] in
       List.iter
         (fun (id, stride) ->
           let list = value_of env fr b { Expr.node = Expr.Address id; ty = Ty.Ptr } in
@@ -1010,11 +1016,15 @@ and stat env fr b (s : Stat.t) =
               let items = List_handle.items ~tag env.ctx b list in
               let counter = alloca env fr env.i64 in
               ignore (Llvm.build_store count counter b);
-              Hashtbl.replace fr.kept id (items, counter))
+              Hashtbl.replace fr.kept id (items, counter);
+              if lanes then begin
+                Hashtbl.replace fr.counted id ();
+                counts := (list, count) :: !counts
+              end)
             count)
         looped;
-      Fun.protect ~finally:(fun () -> List.iter (fun (id, _) -> Hashtbl.remove fr.runs id; Hashtbl.remove fr.kept id) looped) @@ fun () ->
-      let lists, names = invariant_lists ~list_facts:env.list_facts ~own:fr.own body in
+      Fun.protect ~finally:(fun () -> List.iter (fun (id, _) -> Hashtbl.remove fr.runs id; Hashtbl.remove fr.kept id; Hashtbl.remove fr.counted id) looped) @@ fun () ->
+      let lists, names = invariant_lists ~list_facts:env.list_facts ~own:fr.own ~independent body in
       let ranges = ranged body lists names in
       let twice = unrolled ~listed:(listed env) body in
       (* Experimental (Lookahead): what an optimized build fetches ahead. *)
@@ -1096,7 +1106,7 @@ and stat env fr b (s : Stat.t) =
           let next = Llvm.build_nsw_add current (Llvm.const_int env.i64 1) "" b in
           ignore (Llvm.build_store next i b);
           let back = Llvm.build_br head b in
-          if independent && Switches.get Switches.simd_map then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (Widen.mark env.ctx)
+          if independent then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (Widen.mark env.ctx)
           else if twice then Llvm.set_metadata back (Llvm.mdkind_id env.ctx "llvm.loop") (unroll_twice env)
           else
             (* A loop of a constant count from 2 to [unrolled_whole] is
@@ -1146,7 +1156,7 @@ and stat env fr b (s : Stat.t) =
       (* A loop that can leave early is a search: its count is a ceiling
          it seldom reaches, so it is weighted as going round a few times,
          and IRCE leaves it whole (docs/design/lowering.md, "The passes"). *)
-      if env.version && Loop_shapes.searches body then counted (Some short_trips)
+      (if env.version && Loop_shapes.searches body then counted (Some short_trips)
       else if (not env.version) || fr.loops > 0 || not (versioned ~symbol:fr.symbol body) then counted None
       else begin
         (* A loop no other loop holds is emitted twice, for a count of at
@@ -1158,7 +1168,9 @@ and stat env fr b (s : Stat.t) =
            what falls through from the test; the long copy's own weights
            still make its body hot. Weighting it common, or not at all,
            costs langbench's `fannkuch` 1.5% more instructions. *)
-        unlikely env (Llvm.build_cond_br at_least long short b);
+        let pick = Llvm.build_cond_br at_least long short b in
+        unlikely env pick;
+        if Switches.get Switches.simd_map || Switches.get Switches.simd_loops then Widen.copies env.ctx pick;
         List.iter
           (fun (start, trips) ->
             Llvm.position_at_end start b;
@@ -1166,7 +1178,17 @@ and stat env fr b (s : Stat.t) =
             ignore (Llvm.build_br joined b))
           [ (long, long_trips); (short, short_trips) ];
         Llvm.position_at_end joined b
-      end
+      end);
+      (* Every pass ran, since [looped_pushes] refuses a loop that can leave
+         early, and nothing in the loop read the count. *)
+      List.iter
+        (fun (list, count) ->
+          let zero = Llvm.const_int env.i64 0 in
+          let passes = Llvm.build_select (Llvm.build_icmp Llvm.Icmp.Sgt n zero "" b) n zero "" b in
+          let all = Llvm.build_nsw_add count passes "" b in
+          let all = if List_handle.on () then List_handle.narrow env.ctx b all else all in
+          List_handle.set_count ~tag:(handle_field env) env.ctx b all list)
+        !counts
   | Stat.Leave label ->
       let exit, depth = Hashtbl.find fr.labels label in
       drain env fr b depth;
@@ -1280,6 +1302,7 @@ let func env (f : Func.t) =
       names = Hashtbl.create 8;
       unchecked = [];
       kept = Hashtbl.create 4;
+      counted = Hashtbl.create 4;
       written = 0;
     }
   in

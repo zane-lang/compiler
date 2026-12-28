@@ -66,6 +66,7 @@ All are read by `zanec` at build time and off by default.
 | switch | effect |
 | --- | --- |
 | `ZANE_SIMD_MAP=1` | runs several elements of a `map` or `each` at once |
+| `ZANE_SIMD_LOOPS=1` | does the same for any other loop the compiler proves independent (step 6) |
 | `ZANE_ORDERED_REDUCTIONS=1` | passes LLVM `-force-ordered-reductions=true` |
 | `ZANE_LEND_HELD=1` | removes a copy `each` made of its state (step 2) |
 | `ZANE_TARGET_CPU=x86-64-v3` | builds for another processor |
@@ -116,8 +117,8 @@ cause is that Zane's counters start at 1 and LLVM accepts only 0:
 `ceiling/map-loop.ll` is refused and `ceiling/map-loop-from-0.ll` is
 vectorized. Hints on the loop alone are not enough.
 
-**Design.** The widening works on LLVM IR (`lib/codegen/widen.ml`, 36 lines,
-and `widen_stubs.cpp`, 357 lines). The pass pipeline is cut just before LLVM's
+**Design.** The widening works on LLVM IR (`lib/codegen/widen.ml`
+and `widen_stubs.cpp`). The pass pipeline is cut just before LLVM's
 loop vectorizer, when `Star`, `Vec` and `Float` are already plain numbers in
 registers, so no code has to widen a struct. At the cut, for each marked loop
 that holds another loop, the pass:
@@ -182,29 +183,134 @@ plain `map` 1.53 s, as a SIMD `map` 1.50 s: no difference beyond the noise.
 5. LLVM's choice can lose: with AVX2 it makes `drift` 1.6 times *slower* than
    the default build, with or without `map`.
 
-Not verified: other processors, ARM, tiered builds, and what ordered
-reductions do to other programs (`tests/perf` was not run). With the switches
+Not verified: other processors, ARM and tiered builds. With the switches
 off, the `tests/codegen`, `tests/semantics` and `tests/unit` suites pass.
+
+## The direction agreed on
+
+SIMD belongs in ordinary verbs, as an optimization behind them. `map` and
+`each` are normal verbs of `Array` and `List` that run their callback on one
+element after the other. No verb takes a lane count, and no `Lanes` type
+exists. The compiler may run several passes at once of any loop whose passes
+are independent. For `map` and `each` that follows from the signature. For a
+plain `loop` or `in` the compiler has to prove it. Steps 5 to 7 build on this.
+
+## Step 5: ordered reductions on existing programs
+
+**`tests/perf`.** With `ZANE_ORDERED_REDUCTIONS=1`, one of the 47 programs
+compiles to different code: `stress`. It takes 143.2 ms instead of 143.5
+(medians of 25 runs, quartiles 141 to 146), which is no difference.
+
+**LangArena.** The Zane port has 50 workloads; `langarena.sh` builds it. Three
+of them compile to different code. Medians, in seconds:
+
+| workload | runs | default | ordered reductions | |
+| --- | ---: | ---: | ---: | ---: |
+| CLBG::Spectralnorm | 9 | 0.929 | 0.910 | 1.02x |
+| CLBG::Nbody | 9 | 0.813 | 0.811 | 1.00x |
+| Matmul::Single | 4 | 3.897 | 3.981 | 0.98x |
+
+The option changes few programs and moves none of them by more than 2%. It
+pays when computing each summand is expensive, as in gravity. langbench was
+not measured, since the session could not reach it.
+
+## Step 6: plain loops
+
+**Design.** With `ZANE_SIMD_LOOPS=1` the widening pass also looks at each loop
+that holds another loop and has no mark. It widens the loop when both hold:
+
+- *Independent* (`independent`): no pass reaches a byte that another pass
+  writes. The pass compares every write with every other access. The two are
+  apart when they are in different objects, when each pass keeps to its own
+  stretch of the object, as `a[2 * i]` and `a[2 * i - 1]` do, or when they
+  reach different members, as a write of `stars[i].vel` and a read of
+  `stars[j].pos` do.
+- *Worthwhile* (`worthwhile`): an inner loop carries a float from turn to turn,
+  which keeps LLVM from vectorizing that loop itself, and reads the same
+  elements on every outer pass.
+
+**Results.** The unchanged loops reach what `map` reaches:
+
+| kernel | target | plain loop | proved loop | SIMD `map` |
+| --- | --- | ---: | ---: | ---: |
+| gravity | x86-64 | 10820 | 5454, 1.98x | 5485, 1.97x |
+| gravity | AVX2 | 10860 | 5237, 2.07x | 5255, 2.06x |
+| swing | x86-64 | 473 | 286, 1.65x | 288, 1.65x |
+| swing | AVX2 | 474 | 150, 3.15x | 149, 3.19x |
+
+The switch costs no measurable build time (1.45 s with and without it).
+
+**Checks.** `check_edges.sh` also builds `programs/passes`, which holds loops
+that are independent and loops that are not, on arrays and lists. The output
+is the same with the switch on and off for SSE2, AVX2 and AVX-512. With the
+comparison of accesses switched off by hand, an early version with arrays of
+24 elements printed three wrong lines, so the program does catch a wrong proof.
+
+**What stops a loop.**
+
+- *Memoized calls.* The compiler stores the results of pure functions of a
+  few numbers ([`memoization.md`](../../design/memoization.md)). A table lookup in the loop
+  body keeps the loop scalar. `check_edges.sh` builds `programs/passes` with
+  `--no-memoize` for this reason.
+- *Bounds checks.* A list whose length is not known to cover the loop's count
+  keeps its check in the loop, which can then end early.
+
+## Step 7: lists
+
+**Design.** `core/lanes.zn` now has `map` and `each` on `List`. They need no
+new intrinsic: `map` pushes each result, and codegen already makes the room
+before a loop that pushes once per pass. With either SIMD switch on:
+
+- the list's length is written once after such a loop, not at each push;
+- a call in an independent loop is known to change neither the lists the loop
+  reads nor the one it pushes to;
+- two lists are known to have separate elements, since each owns its block
+  (memory.md §3.6). No check here fails when this rule is broken by hand,
+  because every loop tried with two names for one list also kept a bounds
+  check, so the rule is argued and not tested;
+- a widened loop takes one of the two copies codegen makes of an inner loop.
+
+**Results.** Gravity on a `List`, microseconds per step:
+
+| target | plain loop | ordered reductions | proved loop | plain `map` | SIMD `map` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 10830 | 5640, 1.92x | 5500, 1.97x | 10870 | 5486, 1.97x |
+| AVX2 | 10980 | 5380, 2.01x | 5249, 2.06x | 10820 | 5250, 2.06x |
+
+**LangArena**, with `ZANE_SIMD_LOOPS=1`: all 50 checksums hold. Two loops are
+widened, both in `CLBG::Spectralnorm`, which goes from 0.929 s to 0.866 s
+(1.07x, 9 runs, each within 0.3% of its median). Of the other loops that hold
+a loop, outside the runtime, 108 hold one without a fixed count and 72 one
+that can end early. Bounds checks cause some of the latter, `matmul` probably
+among them; how many was not counted.
+
+## State of the prototype
+
+With the switches off, all 47 `tests/perf` programs compile to the same
+machine code as before steps 6 and 7, and the `tests/codegen`,
+`tests/semantics` and `tests/unit` suites pass.
 
 ## What remains
 
-- Ordered reductions as a default: measure them over `tests/perf` and
-  langbench. This needs no language change.
+- Taking bounds checks out of independent loops, which should let more real
+  loops widen.
+- Widening an inner loop that reads elements next to each other on
+  neighbouring passes, as a matrix product does. `worthwhile` leaves it.
+- The cost of memoizing a function that a widened loop would run faster.
 - The state copy that `ZANE_LEND_HELD` removes, as an ordinary fix.
-- `List`, which was not built.
 - Relying on an experimental LLVM path. It crashed once here, and every LLVM
   upgrade would need `check_edges.sh` run again.
+- LLVM 21's own choice on AVX2 for `drift`, which is slower than SSE2.
 
-Questions a spec change would have to answer:
+SIMD itself should need no spec change: a loop that can stop partway stays
+scalar, so a program cannot observe that passes ran together. What is left to
+settle:
 
-1. Is the order in which `map` and `each` visit elements unspecified? It can
-   be seen when a lambda stops the program.
+1. `map` with a state and `each` as library verbs of `Array` and `List`, and
+   the intrinsic an `Array` `map` needs.
 2. May the state hold references or capabilities, and does read-only then
    exclude every effect through them?
-3. Is widening only an optimization, or can a program ask why a `map` stayed
-   scalar? Small changes to a lambda, such as an early `return`, lose the
-   gain without notice.
-4. What does `List` do: does `each` forbid changing the list's length, and
-   does `map` reserve its result once?
-5. Can a build choose its processor? The default loses half the gain on
+3. Can a program ask why a loop stayed scalar? A small change, such as an
+   early `return`, loses the gain without notice.
+4. Can a build choose its processor? The default loses half the gain on
    `swing`.
