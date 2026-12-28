@@ -1088,8 +1088,14 @@ test passing.
     literal constructors, `.refs` and `.roaming` included, with `fill` a
     counted loop that makes each element as `make(index(position))`: `index`
     is the checker's conversion of a position to the type `make` takes it as
-    (`Supplied.fill_index`), and its body is written out in the loop rather than
-    called (`Lower_data.fill`). `@primitives$String` is a value type. The runtime
+    (`Supplied.position_index`), and its body is written out in the loop rather than
+    called (`Lower_data.position_as`). `map` is the same loop, whose `make`
+    takes `values[position]`, borrowed in place, then the position and the
+    state when its form has them. The array and the state are borrowed once,
+    before the loop. `Lower_data.made_in_order` is the loop of both. It fills
+    the slot the call's value is read from, with no zeroing and no copy of the
+    array, when the elements own no block. Elements that own blocks go into a
+    slot the scope holds, zeroed first, and the whole array then moves out. `@primitives$String` is a value type. The runtime
     is tested in C on its own: an overwrite keeps a boxed member's address,
     and arrival leaves blocks that outlive their destination where they are.
 12. **Where blocks are made.** Once every function is lowered, a pass over

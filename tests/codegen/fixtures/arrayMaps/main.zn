@@ -1,0 +1,143 @@
+/// `@primitives$Array.map` and `@primitives$ArrayRef.map` (generics.md §8.8),
+/// with and without the position and the state: elements that own nothing,
+/// which the result is filled with in place, and elements that own blocks.
+/// The counts come from the `arguments` file, so no build folds them. Each
+/// check prints `yes` when it holds and `no` when it does not, and a checked
+/// drain stops a program with a block still out.
+package arrayMaps;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+/// A position, which a `@primitives$I64` converts to implicitly.
+type Slot = struct { at Int; }
+implicit Slot(at Int) => init{ at; }
+
+/// More bytes than a call copies to pass by value.
+type Wide = struct { cells @primitives$Array[Int, 40]; }
+Wide(first Int) => init{ cells = @primitives$Array.map(@primitives$Array.fill(40, Int(i Int) => i), first, Int(i Int, by Int) => sum(i, by)); }
+
+type Empty = struct {}
+Empty() => init{ }
+
+type Player = #struct { score Int; name String; }
+Player(score Int) => init{ score; name = String("p"); }
+Unit gain(this Player, by Int) mut { this.score = sum(this.score, by); return Unit(); }
+
+/// An owner that keeps a reference to the player it was made from.
+type Badge = #struct { of &Player; at Int; }
+Badge(of &Player, at Int) => init{ of; at; }
+
+type Out = #struct { console &@capabilities$Console; made Int; }
+Out(console &@capabilities$Console) => init{ console; made = Int(0); }
+
+Int sum(left Int, right Int) => @operators$add(left, right);
+Int times(left Int, right Int) => @operators$multiply(left, right);
+
+Unit check(this Out, ok Bool) mut {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
+	return Unit();
+}
+Unit equal(this Out, a Int, b Int) mut { this!check(@operators$equal(a, b)); return Unit(); }
+
+/// Counts its calls, so that an argument evaluated twice shows.
+@primitives$Array[Int, 3] fresh(this Out, first Int) mut {
+	this.made = sum(this.made, Int(1));
+	return @primitives$Array.map(@primitives$Array.fill(3, Int(i Int) => i), first, Int(i Int, by Int) => times(i, by));
+}
+Int counted(this Out, n Int) mut { this.made = sum(this.made, Int(1)); return n; }
+
+/// A wrapper that passes its parameters on, as `core`'s `map` does.
+type Row[T Type, n @concepts$Int] = struct { _items @primitives$Array[T, n]; }
+Row[T, n](items @primitives$Array[T Type, n @concepts$Int]) => init{ _items = items; }
+Row[R, n] map(this Row[T Type, n @concepts$Int], state S, f [R Type|T, Slot, S @kinds$Either]) => Row(@primitives$Array.map(this._items, state, f));
+
+Unit main(out Out, arguments @capabilities$Arguments) {
+	k Int = arguments:arguments():size();
+	out!equal(k, Int(2));
+	ks @primitives$Array[Int, 3] = @primitives$Array.map(@primitives$Array.fill(3, Int(i Int) => i), k, Int(i Int, k Int) => times(i, k));
+
+	// The four forms.
+	plain @primitives$Array[Int, 3] = @primitives$Array.map(ks, Int(x Int) => sum(x, Int(1)));
+	out!equal(sum(times(plain[Int(1)], Int(10)), plain[Int(3)]), Int(37));
+	placed @primitives$Array[Int, 3] = @primitives$Array.map(ks, Int(x Int, s Slot) => times(x, s.at));
+	out!equal(placed[Int(3)], Int(18));
+	moved @primitives$Array[Int, 3] = @primitives$Array.map(ks, k, Int(x Int, by Int) => sum(x, by));
+	out!equal(moved[Int(3)], Int(8));
+	both @primitives$Array[Int, 3] = @primitives$Array.map(ks, ks, Int(x Int, i Int, all @primitives$Array[Int, 3]) => times(x, all[i]));
+	out!equal(both[Int(3)], Int(36));
+
+	// The array, the state and the function value each run once.
+	once @primitives$Array[Int, 3] = @primitives$Array.map(out!fresh(k), out!counted(k), Int(x Int, by Int) => sum(x, by));
+	out!equal(once[Int(3)], Int(8));
+	made Int = out.made;
+	out!equal(made, Int(2));
+
+	// Elements and states that own blocks, and a type change.
+	names @primitives$Array[String, 3] = @primitives$Array.map(ks, String("n"), String(x Int, tag String) {
+		digits String = String(x);
+		return String("\%tag\%digits");
+	});
+	out!check(@operators$equal(names[Int(2)], String("n4")));
+	lists @primitives$Array[@primitives$List[String], 3] = @primitives$Array.map(names, k, @primitives$List[String](name String, k Int) {
+		list @primitives$List[String] = @primitives$List(String);
+		@controlflow$repeat(k, { list!push(name); });
+		return list;
+	});
+	out!equal(lists[Int(3)]:size(), Int(2));
+	out!check(@operators$equal(lists[Int(3)][Int(2)], String("n6")));
+	copies @primitives$Array[String, 3] = @primitives$Array.map(names, String(name String) => name);
+	out!check(@operators$equal(copies[Int(1)], names[Int(1)]));
+
+	// Elements and states too large to pass by value.
+	wides @primitives$Array[Wide, 3] = @primitives$Array.map(ks, Wide(x Int) => Wide(x));
+	sums @primitives$Array[Int, 3] = @primitives$Array.map(wides, wides[Int(2)], Int(w Wide, i Int, other Wide) => sum(w.cells[Int(40)], other.cells[i]));
+	out!equal(sums[Int(3)], Int(53));
+
+	// Elements that take no storage, and arrays of none.
+	empties @primitives$Array[Empty, 3] = @primitives$Array.map(ks, Empty(x Int) => Empty());
+	ones @primitives$Array[Int, 3] = @primitives$Array.map(empties, Int(e Empty, i Int) => i);
+	out!equal(ones[Int(3)], Int(3));
+	none @primitives$Array[Int, 0] = @primitives$Array.fill(0, Int(i Int) => i);
+	nameless @primitives$Array[String, 0] = @primitives$Array.map(none, String(x Int) => String(x));
+	still @primitives$Array[Int, 0] = @primitives$Array.map(nameless, k, Int(name String, k Int) => k);
+
+	// A lambda held in a local, and through a wrapper.
+	double [Int|Int] = Int(x Int) => times(x, Int(2));
+	doubled @primitives$Array[Int, 3] = @primitives$Array.map(ks, double);
+	out!equal(doubled[Int(3)], Int(12));
+	row Row[String, 3] = Row(ks):map(names, String(x Int, s Slot, names @primitives$Array[String, 3]) => names[s.at]);
+	out!check(@operators$equal(row._items[Int(3)], String("n6")));
+
+	// An `ArrayRef` of values, of owners and of references.
+	scores @primitives$ArrayRef[Int, 3] = @primitives$ArrayRef.fill(3, Int(i Int) => i);
+	team @primitives$ArrayRef[Player, 3] = @primitives$ArrayRef.map(scores, k, ^Player(s Int, k Int) => Player(times(s, k)));
+	out!equal(team[Int(3)].score, Int(6));
+	benched @primitives$ArrayRef[Player, 3] = @primitives$ArrayRef.map(team, ^Player(p Player, i Int) => Player(sum(p.score, i)));
+	out!equal(benched[Int(3)].score, Int(9));
+	seen @primitives$ArrayRef[&Player, 2] = @primitives$ArrayRef.refs([team[Int(1)], team[Int(3)]]);
+	team[Int(3)]!gain(k);
+	read @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef.map(seen, team, Int(p Player, i Int, team @primitives$ArrayRef[Player, 3]) => times(p.score, team[i].score));
+	out!equal(read[Int(2)], Int(32));
+
+	// A state that holds a reference, which the results keep.
+	badge Badge = Badge(team[Int(1)], k);
+	badges @primitives$ArrayRef[Badge, 3] = @primitives$ArrayRef.map(scores, badge, ^Badge(s Int, from Badge) => Badge(from.of, s));
+	team[Int(1)]!gain(Int(5));
+	kept Int = badges[Int(3)].of.score;
+	out!equal(kept, Int(7));
+
+	// Many made and dropped: each pass returns every block it made.
+	total Int(0);
+	@controlflow$repeat(times(k, Int(250)), {
+		some @primitives$ArrayRef[Player, 3] = @primitives$ArrayRef.map(team, ^Player(p Player) => Player(p.score));
+		total = sum(total, some[Int(1)].score);
+	});
+	out!equal(total, Int(3500));
+	return Unit();
+}

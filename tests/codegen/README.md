@@ -279,6 +279,17 @@ then run it again, read the golden diff and promote that.
   block it made. A parameter slot's introduction is read off a function
   value too. Every check prints `yes` when it holds and `no` when it does
   not.
+- `arrayMaps` is `@primitives$Array.map` and `@primitives$ArrayRef.map` (spec
+  generics.md §8.8) in each of their forms: with and without the position and
+  the state; over values, owners and references; with elements and states
+  that own blocks, hold references, are too large to pass by value or take no
+  storage; over arrays of no elements; and through a wrapper. It runs with
+  the `arguments` file's lines, so no build folds the checks. Each prints
+  `yes` when it holds.
+- `mapStops` stops in the lambda of a `map` after two of four strings are
+  made. `mapInPlace.cgt` shows an array of numbers filled in the slot its
+  value is read from, and an array of strings filled in a slot the scope
+  holds.
 - `bounds` indexes past an array's end: the program stops with status 1 after
   what it wrote so far, and writes the reason to stderr. `boundsNegative` does
   the same with a negative index.

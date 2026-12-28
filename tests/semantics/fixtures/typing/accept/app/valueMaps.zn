@@ -1,0 +1,39 @@
+package app;
+
+/// `@primitives$Array.map` and `@primitives$ArrayRef.map` (generics.md §8.8),
+/// and calls through a function value whose subject can hold no reference.
+type Peg = #struct { depth Int; }
+Peg(depth Int) => init{ depth; }
+type Loop = #struct { peg &Peg; }
+Loop(peg &Peg) => init{ peg; }
+
+/// Each form reads its result's element type off the lambda, and the array's
+/// length off the array.
+Unit mapped(values Array[Int, 2], loop Loop) {
+	halves Array[Float, 2] = @primitives$Array.map(values, Float(value Int) => Float(0.5));
+	places Array[Int, 2] = @primitives$Array.map(values, Int(value Int, at Int) => at);
+	depths Array[Int, 2] = @primitives$Array.map(values, loop, Int(value Int, from Loop) => from.peg.depth);
+	pegs @primitives$ArrayRef[Peg, 2] = @primitives$ArrayRef.map(@primitives$ArrayRef([Int(1), Int(2)]), loop, ^Peg(value Int, at Int, from Loop) => Peg(at));
+	lent @primitives$ArrayRef[&Peg, 2] = @primitives$ArrayRef.refs([pegs[Int(1)], pegs[Int(2)]]);
+	read @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef.map(lent, Int(peg Peg) => peg.depth);
+	return Unit();
+}
+
+/// A function type records no summary, so a `mut` call through a function
+/// value is taken to store its arguments in the subject, wherever the
+/// subject's type can hold a reference (lifetimes.md §1.11). An `Int` holds
+/// none, so `count` may be written again after `loop` reached the call, and
+/// may outlive `near`.
+Unit counts(loop Loop) {
+	deepen Unit(this Int, from Loop) mut { this = from.peg.depth; return Unit(); }
+	reset Unit(this Int) mut { this = Int(0); return Unit(); }
+	count Int(0);
+	count!deepen(loop);
+	count!reset();
+	@controlflow$run(Int(1), {
+		near Peg = Peg(Int(2));
+		tie Loop = Loop(near);
+		count!deepen(tie);
+	});
+	return Unit();
+}

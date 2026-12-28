@@ -247,7 +247,7 @@ signatures, and `Intrinsic_docs` holds a description of each, keyed by its
 spelling, as `@math$sqrt`. A hover on an intrinsic shows its signatures, each
 with its parameters' names, and that description. A signature shows only the
 parameters a call writes: the checker supplies the last parameters of a
-worker, of `start` and of `@primitives$ArrayRef.fill`, and no program writes
+worker, of `start`, and of a `fill` or `map` that passes positions, and no program writes
 them. A completion item carries the same signature and description.
 
 Completion reads an intrinsic's place from the text before the cursor: `@`

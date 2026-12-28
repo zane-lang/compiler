@@ -22,6 +22,18 @@ let array_constructor =
        ~where:(fun s -> Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret)
        (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal))
 
+(* `@primitives$[]` of an `Array` or an `ArrayRef`, which lowering writes to
+   read each element that a `map` gives its lambda. *)
+let array_subscript =
+  lazy
+    (Tst.Intrinsics.signature
+       ~where:(fun s -> match s.S.params with this :: _ -> Tty.is_prim Tst.Intrinsic.Array this.S.ty | [] -> false)
+       Tst.Intrinsic.Subscript)
+
+(* The verb that a call or a subscript lowering writes names, by its
+   intrinsic's signature. *)
+let intrinsic_ref (s : S.t) = { T.Verb_ref.owner = s.S.owner; name = s.S.name; signature = s; instance = [] }
+
 (* The largest value, in bytes, that an expansion copies out of a place to bind
    it to a parameter. LLVM keeps the members of a small copy in registers,
    where a read through the caller's place could be repeated after each store
@@ -569,7 +581,7 @@ and by_key w st ctx span ~into lit ~init left right body =
   let intrinsic key = List.assoc key Tst.Intrinsics.functions in
   let call key args ty =
     let s = intrinsic key in
-    { T.Expr.node = T.Expr.Call { callee = { T.Verb_ref.owner = s.S.owner; name = s.S.name; signature = s; instance = [] }; args; handler = None }; ty; span }
+    { T.Expr.node = T.Expr.Call { callee = intrinsic_ref s; args; handler = None }; ty; span }
   in
   let stat node = { T.Stat.node; span } in
   let block stats = { T.Block.binder = None; stats; span } in

@@ -1,7 +1,7 @@
 (* The arguments the checker supplies to a call, which a program never
    writes: the conversion lambdas a worker's `test`, a pool's `start` and
-   `ArrayRef.fill`'s `index` take, and a stateful pool's publish function
-   (concurrency.md §6, generics.md §8.4). The walk resolves each such call
+   the `index` of `fill` and `map` take, and a stateful pool's publish function
+   (concurrency.md §6, generics.md §8.4, §8.8). The walk resolves each such call
    against the signature without these parameters, then adds them here. *)
 
 module Cite = Diagnostic.Cite
@@ -141,13 +141,14 @@ let pool_method env span (o : outcome) =
       o
   | None, _ -> o
 
-(* The `index` of `ArrayRef.fill`: `I(position @primitives$I64) { return
-   position; }`, its return converting by the one implicit constructor to
-   `I`, the type `make` takes its position as (generics.md §8.4). *)
-let fill_index env span index =
+(* The `index` of [ctor], a `fill` or a `map` whose `make` takes positions:
+   `I(position @primitives$I64) { return position; }`, its return converting
+   by the one implicit constructor to `I`, the type `make` takes its position
+   as (generics.md §8.4). *)
+let position_index env span (ctor : S.t) index =
   let src = Intrinsics.prim Intrinsic.I64 in
   conversion_lambda env span ~name:"position" ~src ~dst:index ~missing:(fun () ->
       Cite.spec "generics.md" [ "8.4" ] @@ Printf.sprintf
-        "`fill`'s `make` takes its position as %s, and a position is %s, with no \
+        "the `make` of %s takes its position as %s, and a position is %s, with no \
          implicit constructor between them"
-        (quote (Ty.to_string index)) (quote (Ty.to_string src)))
+        (quote ctor.S.name) (quote (Ty.to_string index)) (quote (Ty.to_string src)))

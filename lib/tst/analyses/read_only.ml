@@ -362,11 +362,14 @@ let check_subject env w (subject : T.Expr.t) own =
          (blame w reaches))
 
 (* A `!` call writes its subject: the subject may not reach a read-only reference,
-   and the taint the call stores in the subject is recorded there. *)
-let write_subject env w args taints into =
+   and the taint the call stores in the subject is recorded there. [this_] is
+   the type of the callee's `this`: a call stores no reference in a subject
+   whose type can hold none, such as an `Int` (lifetimes.md §1.11). *)
+let write_subject env w this_ args taints into =
   match (args, taints) with
   | T.Arg.Value subject :: _, own :: _ ->
       check_subject env w subject own;
+      let into = store env this_ into in
       (match place subject with Some (l, p) -> add w l p into | None -> ())
   | _ -> ()
 
@@ -393,7 +396,7 @@ let call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
        | Some s -> substitute (Array.of_list (stored env tys taints_)) s.into_this
        | None -> whole (passed env (List.tl tys) (List.tl taints_))
      in
-     write_subject env w args taints into);
+     write_subject env w (List.hd tys) args taints into);
   store env e.T.Expr.ty res
 
 (* ---------------------------------------------------------------------- *)
@@ -480,7 +483,7 @@ let hooks env w =
         let tys = List.map (fun (p : Call.pass) -> p.Call.ty) (Option.value ~default:[] (Call.of_expr e)) in
         (match callee.T.Expr.ty with
         | Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } ->
-            write_subject env w args taints (whole (passed env (List.tl tys) (List.tl taints)))
+            write_subject env w (List.hd tys) args taints (whole (passed env (List.tl tys) (List.tl taints)))
         (* Default: only a mut method writes through its subject; a callee of any other type, an
            error included, writes nothing. *)
         | _ -> ());

@@ -1,4 +1,4 @@
-# The numbered headings of zane-lang/spec at 4ae54c0e6985e0c4456d936948cdf237cd8282cd; written by `just spec-sections`.
+# The numbered headings of zane-lang/spec at 39c894b3e34079c1f0870740dcc1750761ef3d19; written by `just spec-sections`.
 adt.md §1
 adt.md §2
 adt.md §2.1
@@ -87,6 +87,7 @@ dependencies.md §2.3
 dependencies.md §3
 dependencies.md §3.1
 dependencies.md §3.2
+dependencies.md §3.3
 dependencies.md §4
 dependencies.md §5
 dependencies.md §6
@@ -303,6 +304,7 @@ generics.md §8.4
 generics.md §8.5
 generics.md §8.6
 generics.md §8.7
+generics.md §8.8
 generics.md §9
 generics.md §10
 glossary.md §1
@@ -408,6 +410,7 @@ glossary.md §4.30
 glossary.md §4.31
 glossary.md §4.32
 glossary.md §4.33
+glossary.md §4.34
 lexical.md §1
 lexical.md §2
 lexical.md §3

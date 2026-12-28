@@ -321,6 +321,9 @@ and rest_kept env w ~method_ tys via (i, j) v d =
     if method_ && i = 0 then if Ty.is_ref v.T.Expr.ty then names env w v else place env w v
     else stored env w tys.(i) v
   in
+  (* The place keeps no reference when its type can hold none, as an `Int`'s
+     cannot (§1.11). *)
+  let n = keep env tys.(j) n in
   let via = via i j in
   let roots = place env w d in
   let what (o, root) =

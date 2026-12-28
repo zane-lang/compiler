@@ -2017,11 +2017,12 @@ throughout the fixtures, and `ListRef(^X)` builds an empty one.
   type's result written bare: `ArrayRef.fill`'s lambda is `[^T|I]`, and an
   `Int(n Int)` lambda fills it with `T` = `Int`.
 
-**`ArrayRef.fill`'s position.** Its lambda takes the position as `I`, read
+**The position in `fill` and `map`.** The lambda of `ArrayRef.fill`, and of a
+`map` that takes positions, takes the position as `I`, read
 off the lambda: `@primitives$I64` or a type with an implicit constructor
-from it (spec generics.md §8.4). The checker resolves the call without the
+from it (spec generics.md §8.4, §8.8). The checker resolves the call without the
 intrinsic's last parameter, `index`, and supplies it as a lambda that
-returns its `@primitives$I64` parameter converted to `I` (`Supplied.fill_index`),
+returns its `@primitives$I64` parameter converted to `I` (`Supplied.position_index`),
 as it supplies a worker's `test` (`Supplied.worker_test`); both are built by
 `Supplied.conversion_lambda`.
 

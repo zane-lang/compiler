@@ -1261,7 +1261,7 @@ Error: `T` introduces a parameter, and only a named verb may: a generic function
 File "fixtures/typing/reject/bad/lambdas.zn", line 12, characters 43-106:
 12 |     narrow @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef.fill(2, Int(at @primitives$I32) => Int(1));
    |                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `fill`'s `make` takes its position as `@primitives$I32`, and a position is `@primitives$I64`, with no implicit constructor between them (generics.md §8.4)
+Error: the `make` of `@primitives$ArrayRef.fill` takes its position as `@primitives$I32`, and a position is `@primitives$I64`, with no implicit constructor between them (generics.md §8.4)
 File "fixtures/typing/reject/bad/literals.zn", line 5, characters 28-43:
 5 | type Scaled[T Type, factor @concepts$Float] = struct { item T; }
   |                            ^^^^^^^^^^^^^^^
@@ -1318,6 +1318,54 @@ File "fixtures/typing/reject/bad/literals.zn", line 61, characters 16-36:
 61 | Bin{ count Int(99999999999999999999); } => init{ count; }
    |                ^^^^^^^^^^^^^^^^^^^^
 Error: `99999999999999999999` is out of range for `@primitives$I64`
+File "fixtures/typing/reject/bad/maps.zn", line 13, characters 90-95:
+13 |     captures @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int) => outer);
+   |                                                                                          ^^^^^
+Error: no name `outer` is in scope
+File "fixtures/typing/reject/bad/maps.zn", line 15, characters 40-108:
+15 |     aborts @primitives$Array[Int, 3] = @primitives$Array.map(values, Int ? Int(value Int) { abort value; });
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$Array[_, _].map` accepts (@primitives$Array[@primitives$I64, 3], [@primitives$I64?@primitives$I64|@primitives$I64]); the candidates are `@primitives$Array.map(@primitives$Array[T, n], [^R|T])`; `@primitives$Array.map(@primitives$Array[T, n], [^R|T, I])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, S])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, I, S])`
+File "fixtures/typing/reject/bad/maps.zn", line 18, characters 40-114:
+18 |     narrow @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int, at @primitives$I32) => value);
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the `make` of `@primitives$Array.map` takes its position as `@primitives$I32`, and a position is `@primitives$I64`, with no implicit constructor between them (generics.md §8.4)
+File "fixtures/typing/reject/bad/maps.zn", line 21, characters 39-105:
+21 |     after @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int, by Int) => by, outer);
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$Array[_, _].map` accepts (@primitives$Array[@primitives$I64, 3], [@primitives$I64|@primitives$I64, @primitives$I64], @primitives$I64); the candidates are `@primitives$Array.map(@primitives$Array[T, n], [^R|T])`; `@primitives$Array.map(@primitives$Array[T, n], [^R|T, I])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, S])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, I, S])`
+File "fixtures/typing/reject/bad/maps.zn", line 22, characters 39-123:
+22 |     other @primitives$Array[Int, 3] = @primitives$Array.map(values, outer, Int(value Int, by @primitives$String) => value);
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$Array[_, _].map` accepts (@primitives$Array[@primitives$I64, 3], @primitives$I64, [@primitives$I64|@primitives$I64, @primitives$String]); the candidates are `@primitives$Array.map(@primitives$Array[T, n], [^R|T])`; `@primitives$Array.map(@primitives$Array[T, n], [^R|T, I])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, S])`; `@primitives$Array.map(@primitives$Array[T, n], S, [^R|T, I, S])`
+File "fixtures/typing/reject/bad/maps.zn", line 25, characters 9-14:
+25 |         value = Int(2);
+   |         ^^^^^
+Error: `value` is a parameter, and a parameter is read-only
+File "fixtures/typing/reject/bad/maps.zn", line 26, characters 9-14:
+26 |         state!bump();
+   |         ^^^^^
+Error: a `!` call writes its subject, and `state` is a parameter, which is read-only
+File "fixtures/typing/reject/bad/maps.zn", line 31, characters 30-36:
+31 |     owners @primitives$Array[Mapped, 3] = @primitives$Array.map(values, ^Mapped(value Int) => Mapped(value));
+   |                              ^^^^^^
+Error: `bad$Mapped` does not satisfy the kind `Type` of the type parameter 1 of `@primitives$Array`: `bad$Mapped` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+File "fixtures/typing/reject/bad/maps.zn", line 31, characters 73-108:
+31 |     owners @primitives$Array[Mapped, 3] = @primitives$Array.map(values, ^Mapped(value Int) => Mapped(value));
+   |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `bad$Mapped` is a reference type, and it reaches the elements of `@primitives$Array[bad$Mapped, 3]`, a value type's slot; a value type holds only values, all the way down
+File "fixtures/typing/reject/bad/maps.zn", line 32, characters 40-94:
+32 |     longer @primitives$Array[Int, 4] = @primitives$Array.map(values, Int(value Int) => value);
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `longer` is declared `@primitives$Array[@primitives$I64, 4]`, and its value is `@primitives$Array[@primitives$I64, 3]`; a declaration is not a coercion site, so a conversion is written out
+File "fixtures/typing/reject/bad/maps.zn", line 44, characters 16-96:
+44 |         kept = @primitives$ArrayRef.map(values, tie, ^Tie(value Int, from Tie) => Tie(from.to));
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this stores a reference to `near`, whose block ends before `kept`'s does
+File "fixtures/typing/reject/bad/maps.zn", line 53, characters 5-20:
+53 |     ties[Int(1)].to!bump();
+   |     ^^^^^^^^^^^^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `tie`, a read-only parameter
 File "fixtures/typing/reject/bad/marks.zn", line 9, characters 30-35:
 9 | type Tether = #struct { kite ^Kite; }
   |                              ^^^^^

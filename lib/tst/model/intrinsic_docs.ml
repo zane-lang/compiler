@@ -67,12 +67,12 @@ let types =
       "The storage behind `core`'s `String`: a value type whose handle owns its bytes, so a copy owns bytes of its \
        own. It is built from a string literal, from a scalar's text, or with `escaped` (types.md §2.7, §2.11)." );
     ( "@primitives$Array",
-      "A fixed-length value array of `n` elements of `T`, built from an array literal or with `fill` (generics.md \
-       §8.2)." );
+      "A fixed-length value array of `n` elements of `T`, built from an array literal, with `fill`, or \
+       with `map` from another (generics.md §8.1, §8.8)." );
     ( "@primitives$ArrayRef",
       "A fixed-length array as a reference type, whose elements are fixed storage. It is built from an array \
-       literal, with `refs` or `roaming` for the mode its elements are passed in, or with `fill` (generics.md \
-       §8.4)." );
+       literal, with `refs` or `roaming` for the mode its elements are passed in, with `fill`, or with `map` from \
+       another (generics.md §8.4, §8.8)." );
     ( "@primitives$List",
       "A dynamically sized list of `T` as a value type, copied whole. It is built empty or from an array literal, \
        and is a handle to one block of elements (generics.md §8.3)." );
@@ -363,7 +363,15 @@ let constructors =
        counted from 1 (generics.md §8.4)." );
     ( "@primitives$Array.fill",
       "An `Array` of `n` values, each made by calling `make` once per position, in order, with the position \
-       counted from 1 (generics.md §8.2)." );
+       counted from 1 (generics.md §8.1)." );
+    ( "@primitives$Array.map",
+      "An `Array` as long as `values`, each element made by calling `make` once on the matching element of \
+       `values`, in order. `make` may also take the position, counted from 1, and then the `state`, which the \
+       call borrows and passes to every element (generics.md §8.8)." );
+    ( "@primitives$ArrayRef.map",
+      "An `ArrayRef` as long as `values`, each element made by calling `make` once on the matching element of \
+       `values`, in order; an owner moves in. `make` may also take the position, counted from 1, and then the \
+       `state`, which the call borrows and passes to every element (generics.md §8.8)." );
     ( "@primitives$ListRef.refs",
       "A `ListRef` of references built from an array literal: a settled owner mints a reference, and a reference \
        is copied in, in written order (generics.md §8.5)." );

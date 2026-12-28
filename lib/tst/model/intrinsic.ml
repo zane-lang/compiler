@@ -286,6 +286,9 @@ type construct =
   | New_list
   (* `Array.fill` and `ArrayRef.fill`. *)
   | Fill
+  (* `Array.map` and `ArrayRef.map`: whether `make` takes each element's
+     position after the element, and whether it takes a state last. *)
+  | Map of { indexed : bool; stateful : bool }
   (* `List.keys`, and `List.values`, `ListRef.values` and
      `ListRef.refValues`, of a map literal. *)
   | Keys
@@ -326,9 +329,9 @@ type passes = Passes_unit | Pass_number | Passes_argument of int
 
 (* A trailing parameter that the checker supplies and no call writes: a
    worker's or a pool step's `test` (Supplied.worker_test), a stateful pool
-   step's `publish` (Supplied.pool_publish) and a `fill`'s `index`
-   (Supplied.fill_index). *)
-type supplied = Test | Publish_value | Fill_index
+   step's `publish` (Supplied.pool_publish) and the `index` of a `fill` or of
+   a `map` whose `make` takes the position (Supplied.position_index). *)
+type supplied = Test | Publish_value | Position_index
 
 type t = {
   (* `@namespace$name`, as diagnostics, the catalogue and the language

@@ -1,0 +1,55 @@
+package bad;
+
+/// `@primitives$Array.map` and `@primitives$ArrayRef.map` (generics.md §8.8).
+type Mapped = #struct { count Int; }
+Mapped(count Int) => init{ count; }
+Unit bump(this Mapped) mut { this.count = Int(2); return Unit(); }
+type Tie = #struct { to &Mapped; }
+Tie(to &Mapped) => init{ to; }
+
+Unit maps(values @primitives$Array[Int, 3], tally Mapped) {
+	outer Int = Int(1);
+	// The lambda captures nothing: what it reads arrives as its state.
+	captures @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int) => outer);
+	// `make`'s type names no abort type, so an abort is handled in the lambda.
+	aborts @primitives$Array[Int, 3] = @primitives$Array.map(values, Int ? Int(value Int) { abort value; });
+	// The position is taken as a type `@primitives$I64` has no implicit
+	// constructor to.
+	narrow @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int, at @primitives$I32) => value);
+	// The state is written before the lambda, and has the type the lambda
+	// takes it as.
+	after @primitives$Array[Int, 3] = @primitives$Array.map(values, Int(value Int, by Int) => by, outer);
+	other @primitives$Array[Int, 3] = @primitives$Array.map(values, outer, Int(value Int, by @primitives$String) => value);
+	// The element and the state are read-only.
+	writes @primitives$Array[Int, 3] = @primitives$Array.map(values, tally, Int(value Int, state Mapped) {
+		value = Int(2);
+		state!bump();
+		return value;
+	});
+	// An `Array` holds values, so its `map` makes no owner, and the length
+	// is the source's.
+	owners @primitives$Array[Mapped, 3] = @primitives$Array.map(values, ^Mapped(value Int) => Mapped(value));
+	longer @primitives$Array[Int, 4] = @primitives$Array.map(values, Int(value Int) => value);
+	return Unit();
+}
+
+/// The result may hold any reference the state carries, so it does not
+/// outlive what the state names.
+Unit outlives(values @primitives$ArrayRef[Int, 3]) {
+	first Mapped = Mapped(Int(1));
+	kept @primitives$ArrayRef[Tie, 3] = @primitives$ArrayRef.map(values, Tie(first), ^Tie(value Int, from Tie) => Tie(from.to));
+	nest({
+		near Mapped = Mapped(Int(1));
+		tie Tie = Tie(near);
+		kept = @primitives$ArrayRef.map(values, tie, ^Tie(value Int, from Tie) => Tie(from.to));
+	});
+	return Unit();
+}
+
+/// A reference taken from a read-only parameter stays read-only in the
+/// result.
+Unit reaches(values @primitives$ArrayRef[Int, 3], tie Tie) {
+	ties @primitives$ArrayRef[Tie, 3] = @primitives$ArrayRef.map(values, tie, ^Tie(value Int, from Tie) => Tie(from.to));
+	ties[Int(1)].to!bump();
+	return Unit();
+}

@@ -1,0 +1,16 @@
+/// Where a `map` makes its result (docs/design/lowering.md §8): an array
+/// whose elements own nothing is filled in the slot its value is read from,
+/// and an array whose elements own blocks in a slot the scope holds.
+package mapInPlace;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+@primitives$Array[Int, 3] scaled(values @primitives$Array[Int, 3], by Int) => @primitives$Array.map(values, by, Int(value Int, by Int) => @operators$multiply(value, by));
+@primitives$Array[String, 3] shown(values @primitives$Array[Int, 3]) => @primitives$Array.map(values, String(value Int) => String(value));
+
+@primitives$Unit main(console @capabilities$Console) {
+	texts @primitives$Array[String, 3] = shown(scaled(@primitives$Array.fill(3, Int(i Int) => i), Int(2)));
+	console!print(texts[Int(3)]);
+	return @primitives$Unit();
+}

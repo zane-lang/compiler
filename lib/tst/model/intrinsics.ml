@@ -437,10 +437,10 @@ let constructors =
      `@primitives$I64`, or a type with an implicit constructor from it, as
      a worker's step result reaches `@primitives$Bool` (generics.md §8.4).
      The last parameter, `index`, is the checker's: a lambda converting each
-     position to an `I` (Supplied.fill_index). *)
+     position to an `I` (Supplied.position_index). *)
   @ List.map
       (fun (container, fill_element, fill_length, fill_index) ->
-        ctor ~generics:[ fill_element; fill_length; fill_index ] ~member:"fill" ~supplied:[ I.Fill_index ] container I.Fill
+        ctor ~generics:[ fill_element; fill_length; fill_index ] ~member:"fill" ~supplied:[ I.Position_index ] container I.Fill
           [
             param ~binds:fill_length "n" (Ty.Concept Ty.Integer_lit);
             param "make"
@@ -463,6 +463,40 @@ let constructors =
           Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind,
           Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind,
           Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind );
+      ]
+  (* `Array.map` and `ArrayRef.map`: `make` takes each element, then its
+     position as an `I` when [indexed], as `fill`'s does, then the state when
+     [stateful]. An `ArrayRef` of `&` elements has overloads of its own,
+     because a type parameter is never an `&` type, and lends each element to
+     `make` as the owner the reference names. *)
+  @ List.concat_map
+      (fun (container, of_kind, passed) ->
+        List.map
+          (fun (indexed, stateful) ->
+            let generic ?(kind = Ty.Type_kind) ?(of_kind = Ty.either_kind) name = Ty.fresh_param params ~name ~kind ~of_kind in
+            let source = generic ~of_kind "T" and length = generic ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind "n" in
+            let made = generic "R" and index = generic "I" and state = generic "S" in
+            let given present x = if present then [ x ] else [] in
+            let step params ret = Ty.Verb { Ty.this_ = None; params; ret; abort = None; is_mut = false } in
+            ctor
+              ~generics:([ source; length; made ] @ given indexed index @ given stateful state)
+              ~member:"map" ~supplied:(given indexed I.Position_index) container
+              (I.Map { indexed; stateful })
+              ([ param "values" (prim container ~args:[ Ty.Type (passed (Ty.Param source)); Ty.Number (Ty.Number_param length) ]) ]
+              @ given stateful (param "state" (Ty.Param state))
+              @ [
+                  param "make"
+                    (step
+                       ((Ty.Param source :: given indexed (Ty.Param index)) @ given stateful (Ty.Param state))
+                       (Ty.Roaming (Ty.Param made)));
+                ]
+              @ given indexed (param "index" (step [ prim I.I64 ] (Ty.Param index))))
+              (fixed container made length))
+          [ (false, false); (true, false); (false, true); (true, true) ])
+      [
+        (I.Array, Ty.either_kind, Fun.id);
+        (I.Array_ref, Ty.either_kind, Fun.id);
+        (I.Array_ref, Ty.Reference_kind, fun t -> Ty.Reference t);
       ]
   @ [
       ctor ~generics:[ list_element ] I.List I.New_list
@@ -981,9 +1015,9 @@ let control_functions =
   ]
   @ List.map worker [ ("work", I.Work, []); ("register", I.Register, [ param "source" (prim I.Event_source) ]) ]
 
-(* Whether [s] is `@primitives$Array.fill` or `@primitives$ArrayRef.fill`,
-   whose call takes the checker's [index]. *)
-let is_fill (s : S.t) = match row s with Some { I.lowering = I.Construct I.Fill; _ } -> true | _ -> false
+(* Whether [s] calls its `make` with positions, as `@primitives$Array.fill`
+   does, so its call takes the checker's [index] last. *)
+let takes_position (s : S.t) = match row s with Some r -> List.mem I.Position_index r.I.supplied | None -> false
 
 (* Whether [s] runs a worker, so its call takes the checker's [test]. *)
 let is_worker (s : S.t) = match row s with Some r -> I.is_worker r | None -> false
