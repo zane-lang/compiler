@@ -480,7 +480,8 @@ let item ?(signatures = []) ?detail ?documentation ?insert ?sort ?filter label k
    items' sort texts and then by their own text, and the item sorts where the
    first of them does. *)
 let merge_overloads items =
-  let callable i = List.mem i.kind (List.map item_kind [ `Function; `Method; `Constructor ]) in
+  let callable_kinds = List.map item_kind [ `Function; `Method; `Constructor ] in
+  let callable i = List.mem i.kind callable_kinds in
   let key i = if callable i then { i with signatures = []; documentation = None; sort = None } else i in
   let groups = Hashtbl.create 64 in
   let keys =
