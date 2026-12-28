@@ -1,0 +1,5 @@
+failed 0 of 224
+differ 3
+lb nbody 46640 46064
+lb spectralnorm 47088 48880
+opt stress 121776 122352

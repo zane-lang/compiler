@@ -195,14 +195,37 @@ exists. The compiler may run several passes at once of any loop whose passes
 are independent. For `map` and `each` that follows from the signature. For a
 plain `loop` or `in` the compiler has to prove it. Steps 5 to 7 build on this.
 
-## Step 5: ordered reductions on existing programs
+## Step 5: ordered reductions as a default
 
-**`tests/perf`.** With `ZANE_ORDERED_REDUCTIONS=1`, one of the 47 programs
-compiles to different code: `stress`. It takes 143.2 ms instead of 143.5
-(medians of 25 runs, quartiles 141 to 146), which is no difference.
+**Design.** `defaults/build.py` built all 47 `tests/perf` programs
+(optimized, and their tier-1 library) and all 18 langbench programs, each
+without and with `ZANE_ORDERED_REDUCTIONS=1`, and compared the machine code.
+`defaults/time.py` timed the programs whose code changed, alternating the two
+builds. Both scripts hold the paths of the session that ran them. Compiler:
+`main` at aafe4f1 with the switch added, `std` v0.29, target x86-64 (SSE2).
 
-**LangArena.** The Zane port has 50 workloads; `langarena.sh` builds it. Three
-of them compile to different code. Medians, in seconds:
+**Results.** The code of 3 of the 112 builds changed. Medians, one Intel Xeon:
+
+| program | off | on | off / on |
+| --- | --- | --- | --- |
+| galaxy (300 frames, not in either suite) | 3503 ms | 2093 ms | 1.67x |
+| langbench nbody 5000000 | 201.6 ms | 207.2 ms | 0.97x |
+| langbench spectralnorm 1000 | 45.3 ms | 71.8 ms | 0.63x |
+| tests/perf stress | 171.4 ms | 174.3 ms | 0.98x |
+
+All outputs are the same. The fastest runs of nbody and stress differ by less
+than 1%, so their medians may be noise. The spectralnorm loss repeated in two
+sets of runs.
+
+**Why spectralnorm loses.** Its loop multiplies 64-bit integers and converts
+them to floats. SSE2 has an instruction for neither on two values at once, so
+LLVM builds the multiplications from `pmuludq`, shifts and additions (48
+`pmuludq` in the program, against 0 without the option) and converts one value
+at a time. LLVM's cost estimate still picks the vector loop. This reading
+comes from the machine code; no experiment isolated it.
+
+**LangArena.** A later session built the Zane port, which has 50 workloads,
+with `langarena.sh`. Three of them compile to different code. Medians, in seconds:
 
 | workload | runs | default | ordered reductions | |
 | --- | ---: | ---: | ---: | ---: |
@@ -210,9 +233,13 @@ of them compile to different code. Medians, in seconds:
 | CLBG::Nbody | 9 | 0.813 | 0.811 | 1.00x |
 | Matmul::Single | 4 | 3.897 | 3.981 | 0.98x |
 
-The option changes few programs and moves none of them by more than 2%. It
-pays when computing each summand is expensive, as in gravity. langbench was
-not measured, since the session could not reach it.
+Its spectral norm does not show the loss that langbench's does. Why the two
+differ was not looked into.
+
+**Conclusion.** The option should not be a default for every loop. A version
+that leaves out loops with 64-bit integer multiplications or conversions
+to floats would keep gravity's gain and leave spectralnorm's code as it is. It
+has not been built.
 
 ## Step 6: plain loops
 
@@ -292,6 +319,9 @@ machine code as before steps 6 and 7, and the `tests/codegen`,
 
 ## What remains
 
+- Ordered reductions for chosen loops only (step 5).
+- A cost estimate for step 6. langbench's `spectralnorm`, which ordered
+  reductions slow down, was not measured with `ZANE_SIMD_LOOPS=1`.
 - Taking bounds checks out of independent loops, which should let more real
   loops widen.
 - Widening an inner loop that reads elements next to each other on
