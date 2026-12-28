@@ -1167,6 +1167,94 @@ let glue_order () =
   let text order = List.map snd (Foreign.Glue.files [ ("h.h", table) ] (List.map entry order)) in
   check "a glue file does not depend on the order its thunks are reached" (text [ "b"; "a" ] = text [ "a"; "b" ])
 
+(* The counts of lists that cross in a function value's C entry, run in C
+   (docs/design/ffi.md ffi-F11): the entries' file with a `main` after it
+   that stands in for the adapters and the runtime, so a list can have any
+   count without the elements. A handle that counts in 32 bits takes the
+   true count of a span up to 2^32 - 1, and a longer span stops the program
+   before its adapter runs or a converter reads an element: the stop here
+   jumps back to `main`. A list lent to C reports every count, those past
+   2^31 too. *)
+let span_counts () =
+  let open Foreign.Glue in
+  let view = View { unit = 1; narrow = true } in
+  let held element =
+    let layout = { zane_size = 16; c_size = 16; pieces = [ Span { zane = 0; c = 0; narrow = true; element } ] } in
+    let one = { zane_size = 8; c_size = 8; pieces = [ Bytes { zane = 0; c = 0; size = 8 } ] } in
+    Converted { c = Record [ (Span, None) ]; plan = { top = layout; structs = [ one ] } }
+  in
+  let entry n params result = { label = Printf.sprintf "entry%d" n; adapter = Printf.sprintf "adapter%d" n; params; result; export = false } in
+  let glue =
+    callbacks_file
+      [ entry 0 [ view ] Nothing; entry 1 [ held (In_place 8) ] Nothing; entry 2 [ held (Struct 0) ] Nothing; entry 3 [] view ]
+  in
+  let main =
+    {|
+#include <setjmp.h>
+#include <stdio.h>
+struct handle { const void *items; unsigned int count, room; };
+static struct handle seen;
+static int ran;
+static jmp_buf stopped;
+void zane_list_too_long(void) { longjmp(stopped, 1); }
+static void take(void *const *args) { ran = 1; __builtin_memcpy(&seen, args[0], sizeof seen); }
+void __zane_adapter_0(void *const *args, void *result) { (void)result; take(args); }
+void __zane_adapter_1(void *const *args, void *result) { (void)result; take(args); }
+void __zane_adapter_2(void *const *args, void *result) { (void)result; take(args); }
+void __zane_adapter_3(void *const *args, void *result) { (void)args; __builtin_memcpy(result, &seen, sizeof seen); }
+static void pass(int entry, const void *data, unsigned long long count) {
+	struct __zane_view v = { data, count };
+	struct __zane_s0 s = { v };
+	ran = 0;
+	if (setjmp(stopped)) {
+		printf("%d stopped%s\n", entry, ran ? " late" : "");
+		return;
+	}
+	if (entry == 0) __zane_entry_0(v);
+	else if (entry == 1) __zane_entry_1(s);
+	else __zane_entry_2(s);
+	printf("%d %u %u\n", entry, seen.count, seen.room);
+}
+int main(void) {
+	/* No element may be read at this address. */
+	const void *nowhere = (const void *)8;
+	long long two[2] = { 1, 2 };
+	for (int entry = 0; entry < 2; entry++) {
+		pass(entry, nowhere, 3000000000ull);
+		pass(entry, nowhere, 4294967295ull);
+	}
+	pass(2, two, 2);
+	for (int entry = 0; entry < 3; entry++) {
+		pass(entry, nowhere, 4294967296ull);
+		pass(entry, nowhere, 4294967298ull);
+		pass(entry, nowhere, ~0ull);
+	}
+	seen = (struct handle){ nowhere, 2147483648u, 0 };
+	printf("%zu", (size_t)__zane_entry_3().__zane_n);
+	seen.count = 4294967295u;
+	printf(" %zu\n", (size_t)__zane_entry_3().__zane_n);
+	return 0;
+}
+|}
+  in
+  let expected =
+    [ "0 3000000000 3000000000"; "0 4294967295 4294967295"; "1 3000000000 3000000000"; "1 4294967295 4294967295"; "2 2 2" ]
+    @ List.concat_map (fun n -> List.init 3 (fun _ -> Printf.sprintf "%d stopped" n)) [ 0; 1; 2 ]
+    @ [ "2147483648 4294967295" ]
+  in
+  let base = Filename.temp_dir "zane-counts-" "" in
+  Fun.protect ~finally:(fun () -> remove_tree base) (fun () ->
+      let at = Filename.concat base in
+      write_all (at "counts.c") (glue ^ main);
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
+      let built = Sys.command (Filename.quote_command cc [ "-O1"; "-Wall"; "-Wno-unused-function"; "-Werror"; "-o"; at "counts"; at "counts.c" ]) = 0 in
+      check "a function value's C entries compile with a main of their own" built;
+      if built then begin
+        let status = Sys.command (Filename.quote_command (at "counts") ~stdout:(at "out") []) in
+        let lines = In_channel.with_open_bin (at "out") In_channel.input_lines in
+        check "a list that crosses in a function value's C entry keeps its count, or stops the program" (status = 0 && lines = expected)
+      end)
+
 let run () =
   patterns ();
   paths ();
@@ -1195,4 +1283,6 @@ let run () =
   retained ();
   hashes ();
   own_hashes ();
-  glue_order ()
+  glue_order ();
+  (* `ZIG` compiles C on Windows, and the entries are the same text there. *)
+  if not Sys.win32 then span_counts ()

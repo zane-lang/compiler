@@ -127,13 +127,27 @@ let keeping =
       "";
     ]
 
+(* A span's count as a list's handle holds it, in 32 bits. A count past them
+   stops the program (runtime/list.c), before anything reads an element. *)
+let counting =
+  String.concat "\n"
+    [
+      "__attribute__((noreturn)) void zane_list_too_long(void);";
+      "__attribute__((unused)) static unsigned int __zane_count(__SIZE_TYPE__ __zane_n) {";
+      "  if (__builtin_expect(__zane_n > 0xffffffff, 0)) zane_list_too_long();";
+      "  return (unsigned int)__zane_n;";
+      "}";
+      "";
+    ]
+
 (* The static functions that convert a value by [plan]: [name] the value
    itself and [name]_[n] the elements of the [n]th struct. Each reads the
    value at its first argument, writes it at its second, which is zeroed,
    and chains each block it takes onto its third. [to_c] converts from
    Zane's layout into C's, else back; a list C lends is given the room of
    its elements, so that the adapter's copy, which copies only a handle
-   with room, copies them (Cgt.Callbacks). *)
+   with room, copies them (Cgt.Callbacks). A file that converts from C's
+   layout defines [counting] first. *)
 let converters ~name ~to_c (plan : plan) =
   let b = Buffer.create 512 in
   let line fmt = Printf.ksprintf (fun s -> Buffer.add_string b s; Buffer.add_char b '\n') fmt in
@@ -175,7 +189,7 @@ let converters ~name ~to_c (plan : plan) =
         line "  {";
         line "    struct { const unsigned char *__zane_d; __SIZE_TYPE__ __zane_n; } __zane_s;";
         line "    __builtin_memcpy(&__zane_s, __zane_from + %d, sizeof __zane_s);" c;
-        line "    long long __zane_n = (long long)__zane_s.__zane_n;";
+        line "    long long __zane_n = %s__zane_s.__zane_n%s;" (if narrow then "__zane_count(" else "(long long)") (if narrow then ")" else "");
         let unit =
           match element with
           | In_place stride ->
@@ -192,7 +206,7 @@ let converters ~name ~to_c (plan : plan) =
               l.zane_size
         in
         if narrow then
-          line "    struct { const void *__zane_d; int __zane_n, __zane_r; } __zane_h = { __zane_e, (int)__zane_n, (int)__zane_n };"
+          line "    struct { const void *__zane_d; unsigned int __zane_n, __zane_r; } __zane_h = { __zane_e, (unsigned int)__zane_n, (unsigned int)__zane_n };"
         else
           line "    struct { const void *__zane_d; long long __zane_n, __zane_r; } __zane_h = { __zane_e, __zane_n, __zane_n * %d };" unit;
         line "    __builtin_memcpy(__zane_to + %d, &__zane_h, sizeof __zane_h);" zane;
@@ -500,6 +514,8 @@ let callbacks_file (callbacks : callback list) =
   end;
   let converts (c : callback) = List.exists (function Converted _ -> true | _ -> false) (c.result :: c.params) in
   if List.exists converts callbacks then Buffer.add_string b keeping;
+  let counts = function View { narrow; _ } -> narrow | Converted _ -> true | _ -> false in
+  if List.exists (fun (c : callback) -> List.exists counts c.params) callbacks then Buffer.add_string b counting;
   if List.exists (fun (c : callback) -> match c.result with Converted _ -> true | _ -> false) callbacks then
     line "void zane_c_held_keep(const void *__zane_object, void *__zane_kept);";
   List.iteri
@@ -522,14 +538,18 @@ let callbacks_file (callbacks : callback list) =
         (fun i p ->
           match p with
           | Truth -> line "  unsigned char __zane_b%d = __zane_a%d;" i i
-          (* A string's or a list's handle: its bytes, its length, and
+          (* A string's or a list's handle: its bytes, its length, which
+             [counting] checks where the handle holds it in 32 bits, and
              the room of a block that long, so that the adapter's copy,
              which copies only a handle with room, gives the function value
              a block of its own. The handle is never released. *)
-          | View { unit; narrow } ->
-              let w = if narrow then "int" else "long long" in
-              line "  struct { const void *__zane_d; %s __zane_n, __zane_r; } __zane_b%d = { __zane_a%d.__zane_d, (%s)__zane_a%d.__zane_n, (%s)(__zane_a%d.__zane_n * %d) };"
-                w i i w i w i unit
+          | View { narrow = true; _ } ->
+              line "  unsigned int __zane_n%d = __zane_count(__zane_a%d.__zane_n);" i i;
+              line "  struct { const void *__zane_d; unsigned int __zane_n, __zane_r; } __zane_b%d = { __zane_a%d.__zane_d, __zane_n%d, __zane_n%d };"
+                i i i i
+          | View { unit; narrow = false } ->
+              line "  struct { const void *__zane_d; long long __zane_n, __zane_r; } __zane_b%d = { __zane_a%d.__zane_d, (long long)__zane_a%d.__zane_n, (long long)(__zane_a%d.__zane_n * %d) };"
+                i i i i unit
           (* A value whose lists are views: converted into Zane's layout,
              through blocks freed once the adapter returns, by when the
              adapter has copied them. *)
@@ -569,7 +589,7 @@ let callbacks_file (callbacks : callback list) =
       (* A list an exported lambda lends C (packages.md §8.2): the adapter
          writes the list's handle, whose bytes and count C's view takes. *)
       | View { narrow; _ } ->
-          let w = if narrow then "int" else "long long" in
+          let w = if narrow then "unsigned int" else "long long" in
           line "  struct { const void *__zane_d; %s __zane_n, __zane_r; } __zane_h;" w;
           line "  __builtin_memset(&__zane_h, 0, sizeof __zane_h);";
           call "&__zane_h";

@@ -1,0 +1,33 @@
+/// C that passes a function value a struct with a span of more elements than
+/// a list holds, 2^32 - 1 (memory.md §3.6), stops the program before the
+/// glue converts an element from C's layout into Zane's.
+package longSpanField;
+
+alias Unit = @primitives$Unit;
+alias U8 = @primitives$U8;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+alias String = @primitives$String;
+
+type Event = struct {
+	time I64;
+	code U8;
+	value F32;
+}
+
+type Track = struct {
+	channel I32;
+	events @primitives$List[Event];
+}
+
+I64 withLong(f [I64|Track]) foreign "with_long";
+
+Unit main(console @capabilities$Console) {
+	console!print(String.escaped("before\n"));
+	n I64 = withLong(I64(track Track) {
+		return track.events:size();
+	});
+	console!print(String(n));
+	return Unit();
+}

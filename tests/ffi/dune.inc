@@ -3001,6 +3001,274 @@
   (diff golden/lentStrings.out lentStrings.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/longSpan))
+ (targets longSpan.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpan.exe --package fixtures/longSpan)))
+
+(rule
+ (deps (source_tree fixtures/longSpan))
+ (targets longSpan.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpan.optimized.exe --optimize --package fixtures/longSpan)))
+
+(rule
+ (deps (source_tree fixtures/longSpan))
+ (targets longSpan.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpan.tiered.exe --tiered --package fixtures/longSpan)))
+
+(rule
+ (deps (source_tree fixtures/longSpan))
+ (targets longSpan.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up longSpan.tier1 --package fixtures/longSpan)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpan.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpan.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpan.optimized.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpan.optimized.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.optimized.unchecked.out.actual)))
+
+(rule
+ (deps longSpan.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./longSpan.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpan.tiered.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.tiered.checked.out.actual)))
+
+(rule
+ (deps longSpan.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./longSpan.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpan.tiered.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpan.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpan.out longSpan.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/longSpanField))
+ (targets longSpanField.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpanField.exe --package fixtures/longSpanField)))
+
+(rule
+ (deps (source_tree fixtures/longSpanField))
+ (targets longSpanField.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpanField.optimized.exe --optimize --package fixtures/longSpanField)))
+
+(rule
+ (deps (source_tree fixtures/longSpanField))
+ (targets longSpanField.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build longSpanField.tiered.exe --tiered --package fixtures/longSpanField)))
+
+(rule
+ (deps (source_tree fixtures/longSpanField))
+ (targets longSpanField.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up longSpanField.tier1 --package fixtures/longSpanField)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpanField.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpanField.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpanField.optimized.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpanField.optimized.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.optimized.unchecked.out.actual)))
+
+(rule
+ (deps longSpanField.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./longSpanField.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    longSpanField.tiered.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.tiered.checked.out.actual)))
+
+(rule
+ (deps longSpanField.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./longSpanField.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    longSpanField.tiered.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./longSpanField.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/longSpanField.out longSpanField.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/noObject))
  (targets noObject.exe)
  (action

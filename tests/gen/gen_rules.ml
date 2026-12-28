@@ -403,9 +403,12 @@ let semantics () =
 let parts = [ "main"; "arena"; "region"; "ryu"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "held"; "access"; "files"; "tier" ]
 
 (* The flags a runtime test is built with beside the flags every test shares: traps on
-   unaligned accesses for the test of handles inside packed structs. *)
+   unaligned accesses for the test of handles inside packed structs, and
+   frame references, whose lists count in 32 bits, for the test of the
+   longest lists. *)
 let runtime_flags = function
   | "unaligned" -> "-fsanitize=alignment -fsanitize-trap=alignment "
+  | "long_lists" -> "-DZANE_FRAME_REFS "
   (* Default: a test is built with the shared flags alone unless it is named above. *)
   | _ -> ""
 

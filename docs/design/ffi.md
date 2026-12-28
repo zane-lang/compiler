@@ -947,7 +947,13 @@ list arrives as the `zane_bytes` or `zane_span` C lends; the entry puts it
 in a slot laid out as the value's handle, whose room is its length, so
 that the copy the adapter makes of it, as any copy of a value is made,
 takes a block of its own rather than sharing C's, which a handle with no
-room would. The adapter holds that copy in an arena of the call's, which
+room would. A handle counts a list's elements in 32 bits
+([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md)
+§3.6) and a `zane_span` in 64, so the entry checks the count first, as the
+converters do for a list inside a value (`Glue.counting`): a span of more
+than 2^32 - 1 elements stops the program with "a list past 2^32 - 1
+elements" before anything reads an element
+(`tests/ffi/fixtures/longSpan`, `longSpanField`). The adapter holds that copy in an arena of the call's, which
 ends it once the lambda returns, so the lambda reads nothing of C's while
 it runs, even bytes C writes during it. An array arrives as a pointer to its elements, which the adapter
 reads through. A data handle arrives as its C object's pointer, which the

@@ -419,7 +419,8 @@ PE. Every context's frames come from the 2 GiB below the image, or from
 (as under Valgrind, and on macOS, which keeps the low 4 GiB unmapped), and
 globals are in it, so every reference fits, and reading one is one address computation. A list's handle is 16 bytes: its
 items pointer, then a 32-bit count and a 32-bit room counted in elements,
-so a list holds up to 2^32 − 1 elements. A push adds to the count at 32
+so a list holds up to 2^32 − 1 elements, and one that would hold more stops
+the program. A push adds to the count at 32
 bits, so LLVM folds the element's address into its store.
 
 ### Boxes in 32 bits

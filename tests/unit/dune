@@ -18,7 +18,7 @@
 ; clang, a global an `__asm__` label names read by its label, a Mach-O
 ; alias renamed with its target, a Windows import pointer renamed with its
 ; function, a dependency's C module made a retained copy, the file of C module hashes beside an object and its rows, and the glue's
-; thunks in the order of their labels. It also checks that the arrays codegen
+; thunks in the order of their labels, and the counts of the lists its C entries take and give, run in C. It also checks that the arrays codegen
 ; reads from LLVM survive a collection when empty, and that no compiler source
 ; reads them through the bindings' own, which corrupt the heap then, and
 ; that no compiler source disposes an LLVM context except through

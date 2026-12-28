@@ -7,7 +7,8 @@
 ; files hold what each printed. `faults.c` stores where the runtime's fault
 ; handler must first make the range usable, and valgrind_test.py runs it
 ; under Valgrind too. `unaligned.c` is built with traps on unaligned
-; accesses, which gen_rules.ml adds to its flags.
+; accesses, and `long_lists.c` with frame references, both of which
+; gen_rules.ml adds to their flags.
 
 ; The rules themselves are written from the golden files by
 ; tests/gen/gen_rules.ml, into dune.inc. A fixture added without its rules

@@ -127,6 +127,24 @@
   (diff golden/growth.out growth.out.actual)))
 
 (rule
+ (deps long_lists.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
+ (targets long_lists.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -DZANE_FRAME_REFS -pthread -I ../../runtime -o long_lists.exe long_lists.c
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)))
+
+(rule
+ (action
+  (with-stdout-to
+   long_lists.out.actual
+   (run ./long_lists.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/long_lists.out long_lists.out.actual)))
+
+(rule
  (deps numbers.c walks.h scopes.h system.h ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/ryu.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/access.c ../../runtime/files.c ../../runtime/tier.c)
  (targets numbers.exe)
  (action
