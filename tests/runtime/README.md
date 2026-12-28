@@ -67,8 +67,7 @@ as if it were aligned ends the test.
 (memory.md §3.6), built with frame references as programs are by default: a
 push grows a list of 2^31 elements to room for 2^32 - 1, and a push or a
 request for room past that stops the program. Nothing writes the elements,
-so the test takes a few megabytes. Before the last growth was cut to
-2^32 - 1, the push onto 2^31 elements stopped.
+so the test takes a few megabytes.
 
 `growth.c` holds a list's oversized block to growing in place
 (docs/design/lowering.md §9): pushed from empty to 32 MiB, the list keeps
