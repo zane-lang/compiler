@@ -58,9 +58,9 @@ alias Unit = @primitives$Unit;
 """
 STAMP = "v1.0%0123456789abcdef%"
 # Values of each layout with a byte that holds no part of the value. For each,
-# the program stores a large value in a list, overwrites it with a small one, and
-# prints whether the bytes of the small one depend on the large one. `Many` has
-# more cases than one byte tells apart.
+# the program stores a large value in a list and overwrites it with a small
+# value. It prints "same" when the small value's bytes do not depend on which
+# large value was there before. `Many` has more cases than a byte has values.
 CLEARED = """package cleared;
 
 alias I64 = @primitives$I64;
