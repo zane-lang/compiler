@@ -79,7 +79,7 @@ date, or when a file cites a label no note defines.
 - **lsp-D20** An import is completed from the build's flags.
 - **lsp-D21** A method of any subject sorts last.
 - **lsp-D22** `Type.` offers every member written after a type.
-- **lsp-D23** The overloads of a name share one completion item.
+- **lsp-D23** The overloads of an identifier share one completion item.
 
 ## [`lowering.md`](design/lowering.md)
 

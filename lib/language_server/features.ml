@@ -475,7 +475,7 @@ let item ?(signatures = []) ?detail ?documentation ?insert ?sort ?filter label k
   { label; kind = item_kind kind; signatures; documentation; insert; sort; filter }
 
 (* One item for each name a program calls, in the order the names first come:
-   the overloads of a name insert the same text, so their items become one
+   the overloads of an identifier insert the same text, so their items become one
    that holds every signature (lsp-D23). The signatures are ordered by their
    items' sort texts and then by their own text, and the item sorts where the
    first of them does. *)
