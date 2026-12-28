@@ -402,7 +402,27 @@ more than 128 bytes (`Lower_calls.largest_copy`), such as the field in
 call lends it (low-L6), in every verb expanded here, one that takes a block
 included. A smaller value is copied into a slot of its own, whose members
 LLVM can keep in registers while the body writes elsewhere. A place that a
-spawned call may write back is also copied, as a snapshot (§9). A verb
+spawned call may write back is also copied, as a snapshot (§9).
+
+A call that runs an argument before the call itself holds the argument by the
+same rule (`Lower_calls.held_borrow`), whether it calls a function or is
+expanded: a large value that a place holds stays there, with its address in a
+slot, and any other value is held in the slot. Four forms hold arguments
+(`Lower_calls.held_value`): a `!` call on an element, which locates its
+subject last
+([`memory.md`](https://github.com/zane-lang/spec/blob/ae25c51/spec/memory.md)
+§2.12); an operator whose operands the desugaring swapped, as in `a > b`; a
+field constructor whose entries the program writes out of slot order; and a
+spawned call given a map literal. The program finds the address where the
+argument is written, so the argument's own operands still run in written
+order. The index of an element that is the subject of a `!` call or the
+destination of a store is always copied (`Lower_calls.pinned`): the call does
+not borrow the index, so a later argument may write the place that holds it.
+A declared subscript binds its own indices by the same rule as an expanded
+verb binds its arguments (`Lower_calls.subscript`): the subscript borrows
+them, so a later index may not write the place that an earlier one names.
+
+A verb
 qualifies when it declares no
 abort and nothing it would write out spawns or holds a lambda, whose
 function is named after the verb it is written in. Its size counts what it

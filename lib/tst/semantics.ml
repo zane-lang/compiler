@@ -171,18 +171,19 @@ let check ?(interfaces = []) ?(record = false) ?placeholder ?(ahead = false) (pa
     Expansions.run (env :> Expansions.reads Env.t) program;
     Literal_ranges.run (env :> Literal_ranges.reads Env.t) program
   in
-  let spawns () = Spawns.run (env :> Spawns.reads Env.t) ~multi program in
-  let elements () =
+  (* The borrow analysis reads the reads that settle a spawn. *)
+  let places () =
+    let settles = Spawns.run (env :> Spawns.reads Env.t) ~multi program in
     Pool_elements.run (env :> Pool_elements.reads Env.t) program;
-    Borrows.run (env :> Borrows.reads Env.t) program
+    Borrows.run (env :> Borrows.reads Env.t) ~settles program
   in
   let clean () = !(Env.reports env) = [] in
   let running =
     if ahead && clean () then
-      beside ~clean [ (fun () -> read_only (); values ()); (fun () -> declared (); flows ()); (fun () -> spawns (); elements ()) ]
+      beside ~clean [ (fun () -> read_only (); values ()); (fun () -> declared (); flows ()); places ]
     else None
   in
-  let analyses () = List.iter (fun run -> run ()) [ declared; read_only; flows; values; spawns; elements ] in
+  let analyses () = List.iter (fun run -> run ()) [ declared; read_only; flows; values; places ] in
   if Option.is_none running then analyses ();
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)

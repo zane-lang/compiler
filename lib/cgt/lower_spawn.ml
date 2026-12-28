@@ -364,8 +364,8 @@ let spawn_call w st ctx span v fn ~writes passed handler =
    held in slots of this scope and grouped (Lower_calls.captured), and the
    function the call runs on takes each slot's value, its flags among them,
    as a parameter. The arguments written before it run first, as a call's
-   arguments do, so each argument up to the last such literal is held in
-   a slot of its own, in written order (Lower_calls.held_argument), and
+   arguments do, so each argument up to the last such literal is held,
+   in written order (Lower_calls.held_argument), and
    those after it run with the call. Arguments holding no map literal the
    checker groups are passed as they are. *)
 let grouped_here w st ctx span v (args : T.Arg.t list) =

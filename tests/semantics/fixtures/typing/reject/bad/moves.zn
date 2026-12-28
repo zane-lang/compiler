@@ -147,3 +147,36 @@ Unit restock(slots ^@primitives$ArrayRef[Int, 3]) {
 	board.slots[Int(0)] = stashAway(board);
 	return Unit();
 }
+
+/// A borrow lasts for the whole call, so nothing inside a later argument
+/// takes the borrowed owner: not a subscript's index, a case form or an
+/// operator. The subject of a `!` call and a subscript's target are borrowed
+/// too. An argument may take another owner, and a statement after the call
+/// may take the borrowed owner.
+type Pantry = struct { sizes @primitives$Array[Int, 3]; }
+(this Pantry)[cup ^Cup] => this.sizes[cup.size];
+type Cabinet = #struct { pantry Pantry; }
+Cabinet(pantry Pantry) => init{ pantry; }
+Int unpack(cabinet ^Cabinet) => Int(1);
+Int weighed(cup Cup, more Int) => more;
+Int chosen(cup Cup, more Bool) => cup.size;
+Int sorted(order ^Order) => Int(1);
+Int filled(this Cup, more Int) mut => more;
+
+Unit lent(pantry Pantry, cabinet ^Cabinet) {
+	a ^Cup = Cup(Int(1));
+	weighed(a, pantry[a]);
+	b ^Cup = Cup(Int(1));
+	weighed(b, sorted(Order.hot(b)));
+	c ^Cup = Cup(Int(1));
+	chosen(c, c < Cup(Int(2)));
+	d ^Cup = Cup(Int(1));
+	d!filled(pourOut(d));
+	size Int = cabinet.pantry.sizes[unpack(cabinet)];
+	f ^Cup = Cup(Int(1));
+	g ^Cup = Cup(Int(1));
+	weighed(f, pantry[g]);
+	weighed(f, weighed(f, Int(1)));
+	drink(f);
+	return Unit();
+}

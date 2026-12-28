@@ -243,7 +243,20 @@ let passed summaries (e : T.Expr.t) =
      node, a new one included, is checked through its parts. *)
   | _ -> None
 
-let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t list) (code : Bodies.code) =
+(* The reads that may settle a spawn whose handler has not run: for the local
+   bound to the spawn's result, each read of the local that can be the first,
+   with the handler the read then runs. The borrow analysis reads them, since
+   the handler's writes happen inside the call the read is part of. *)
+type settles = (int, (T.Expr.t * T.Block.t) list) Hashtbl.t
+
+let record_settle (settles : settles) id read handler =
+  let known = Option.value ~default:[] (Hashtbl.find_opt settles id) in
+  if not (List.exists (fun (r, _) -> r == read) known) then Hashtbl.replace settles id ((read, handler) :: known)
+
+(* The variable a place is read through. *)
+let rec root (e : T.Expr.t) = match Traverse.projected e with Some target -> root target | None -> e
+
+let walk_body env multi summaries settles ~report:reporting ~(params : T.Parameter.t list) (code : Bodies.code) =
   let values = match code with Bodies.Value v -> [ v ] | Bodies.Entries es -> List.map snd es | Bodies.Block _ -> [] in
   let report = ref reporting in
   (* The position of each of the verb's parameters, and the pairs of them
@@ -749,7 +762,10 @@ escape_value e
   (* A read of a spawn's local settles the spawn, if nothing has yet. *)
   and reads frames (e : T.Expr.t) =
     match place_of e with
-    | Some p when Hashtbl.mem waiting p.local.T.Local.id -> run_handler frames p.local.T.Local.id
+    | Some p when Hashtbl.mem waiting p.local.T.Local.id ->
+        let id = p.local.T.Local.id in
+        record_settle settles id (root e) (Hashtbl.find waiting id).handler;
+        run_handler frames id
     | _ -> ()
   (* The handler runs on abort, against every loan live where it runs other
      than its own spawn's, which has finished. *)
@@ -1028,8 +1044,10 @@ type reads =
   | `Types ]
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
-   other in a cycle; then every body once more to report. *)
+   other in a cycle; then every body once more to report. The result is the
+   reads that settle a spawn. *)
 let run (env : reads Env.t) ~multi (p : T.Program.t) =
+  let settles : settles = Hashtbl.create 8 in
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
   (* Every body. A verb and a subscript, each instance included, have a
      summary their callers read. A constant's, an enum map's or a default's
@@ -1044,5 +1062,6 @@ let run (env : reads Env.t) ~multi (p : T.Program.t) =
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, body, env) ->
-      let needs = walk_body env multi summaries ~report ~params body in
-      Option.iter (fun d -> Fixpoint.add summaries d needs) decl)
+      let needs = walk_body env multi summaries settles ~report ~params body in
+      Option.iter (fun d -> Fixpoint.add summaries d needs) decl);
+  settles

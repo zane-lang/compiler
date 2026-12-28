@@ -11,14 +11,19 @@
    located after the arguments run (memory.md §2.12), so an argument that
    writes the subject's place is no conflict.
 
+   A subscript borrows its indices as a call does its arguments: in
+   `grid[row, col]`, evaluating `col` may not write the place `row` names.
+
    A `match` binder names its payload for the whole arm, so an arm with a
    binder may not write a place that overlaps its scrutinee, other than
    through the binder.
 
    A part of a call writes a place when it assigns to the place, makes the
-   place the subject of a `!` call, or moves an owner out of it, anywhere
-   inside that part except a lambda's body, which has a frame of its own. A
-   `!` call also writes every place its subject reaches through `&` fields,
+   place the subject of a `!` call, anywhere inside that part except a
+   lambda's body, which has a frame of its own. A part that reads a spawn's
+   result first settles the spawn, so it also writes what the spawn's handler
+   writes ([Spawns.settles]). An owner moved out of a borrowed place is
+   reported by the moves analysis (lifetimes.md §1.5). A `!` call also writes every place its subject reaches through `&` fields,
    and passing on a block parameter writes every place the caller's block
    writes.
 
@@ -43,8 +48,9 @@ type place = Spawns.place
    can follow it ([None]: any place of its type), and the type of the value
    stored there. [runs] is [Some i] for running block parameter [i], which
    writes every place the caller's block writes, and [Some (-1)] for a block
-   the checker cannot identify. *)
-type claim = { expr : T.Expr.t; at : place list option; ty : Ty.t; runs : int option; behind : bool }
+   the checker cannot identify. [settled_by] is, for a write by a spawn's
+   handler, the read that settles the spawn and so runs the handler. *)
+type claim = { expr : T.Expr.t; at : place list option; ty : Ty.t; runs : int option; behind : bool; settled_by : T.Expr.t option }
 
 (* Each `&T` parameter that must not overlap the subject (index 0) or a
    block parameter, as the pair of their indices. *)
@@ -104,7 +110,7 @@ let behind_references = Spawns.behind_references
    caller keeps the listed parameter pairs apart. *)
 type verdict = Apart | Clash of bool | Apart_if of (int * int) list
 
-let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
+let walk env summaries (settles : Spawns.settles) ~report ~(params : (T.Local.t * role) list) start =
   let role_of (l : T.Local.t) =
     match List.find_opt (fun ((p : T.Local.t), _) -> p.T.Local.id = l.T.Local.id) params with
     | Some (_, r) -> r
@@ -178,10 +184,10 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
              held as an owner, whose place is the path's own unless it steps through a reference. *)
           | _ -> if through_reference e then None else resolve p
         in
-        Some { expr = e; at; ty = e.T.Expr.ty; runs = None; behind = false }
+        Some { expr = e; at; ty = e.T.Expr.ty; runs = None; behind = false; settled_by = None }
   in
   (* The object an argument passed to an `&T` parameter names. *)
-  let named (e : T.Expr.t) = { expr = e; at = origin e; ty = e.T.Expr.ty; runs = None; behind = false } in
+  let named (e : T.Expr.t) = { expr = e; at = origin e; ty = e.T.Expr.ty; runs = None; behind = false; settled_by = None } in
   let describe (c : claim) =
     match Spawns.place_of c.expr with
     | Some p when c.behind -> "what " ^ Spawns.describe p ^ " reaches through a reference it holds"
@@ -310,6 +316,10 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             sg.S.is_mut,
             List.map (fun p -> ty_of (item p)) (Call.passed (Call.of_ref callee args)),
             summary_of summaries callee )
+    (* A subscript borrows its target as its subject, and its indices as a
+       call's arguments. *)
+    | T.Expr.Subscript { impl; _ } ->
+        Some (true, false, List.map item (Option.value ~default:[] (Call.of_expr e)), summary_of summaries impl)
     (* The entries run in written order, each passed to the field it names. *)
     | T.Expr.Construct_fields { ctor; _ } ->
         Some (false, false, List.map item (Option.value ~default:[] (Call.of_expr e)), summary_of summaries ctor)
@@ -360,9 +370,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } as v) -> (
         match (l.T.Local.ty, role_of l) with
         (* Default: a block parameter runs its argument whatever its type. *)
-        | _, Block_param i -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some i; behind = false }
+        | _, Block_param i -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some i; behind = false; settled_by = None }
         (* A lambda's block parameter: no summary names it. *)
-        | Ty.Concept (Ty.Block _), _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
+        | Ty.Concept (Ty.Block _), _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false; settled_by = None }
         (* Default: only a block parameter or a lambda's block parameter runs a block; any other
            local, a new type included, runs none. *)
         | _ -> None)
@@ -381,7 +391,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         let held = match c.ty with Ty.Reference r -> r | t -> Ty.strip_mode t in
         c
         :: List.map
-             (fun ty -> { expr = subject; at = None; ty; runs = None; behind = true })
+             (fun ty -> { expr = subject; at = None; ty; runs = None; behind = true; settled_by = None })
              (behind_references env held)
   in
   (* Every place a part of a call writes, anywhere inside it except in a
@@ -393,20 +403,20 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
       | _ -> acc
     in
     let acc =
-      match (e.T.Expr.node, params_of e) with
-      | (T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Construct_fields _ | T.Expr.Call_value _),
-          Some (_, _, items, _) ->
-          List.fold_left
-            (fun acc (_, ty, a) ->
-              let acc = match runs_of a with Some r -> r :: acc | None -> acc in
-              match (ty, a) with
-              | Ty.Roaming _, T.Arg.Value v -> moved acc v
-              (* Default: only a roaming parameter moves its argument; any other pairing, a new type
-                 included, moves nothing. *)
-              | _ -> acc)
-            acc items
-      (* Default: only a resolved call has items to move; any other node, a new one included, moves
-         through its parts, which the walk visits. *)
+      match params_of e with
+      | Some (_, _, items, _) -> List.filter_map (fun (_, _, a) -> runs_of a) items @ acc
+      | None -> acc
+    in
+    let acc =
+      match e.T.Expr.node with
+      | T.Expr.Var (T.Name_ref.Local l) -> (
+          let reads = Option.value ~default:[] (Hashtbl.find_opt settles l.T.Local.id) in
+          match List.find_opt (fun (read, _) -> read == e) reads with
+          | Some (_, handler) ->
+              List.map (fun w -> { w with settled_by = Some e }) (writes_block [] handler) @ acc
+          | None -> acc)
+      (* Default: only a local names a spawn's result; any other node, a new one included, settles a
+         spawn through its parts, which the walk visits. *)
       | _ -> acc
     in
     List.fold_left writes_part acc (Traverse.parts e)
@@ -422,9 +432,6 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         (* The expressions that locate the destination run too:
            `xs[ys!grow()] = v`. *)
         let acc = List.fold_left writes_part acc (Traverse.parts target) in
-        (* Default: only [Reference] marks a reference; every other type, a new one included, is
-           held as an owner, so assigning it moves the value. *)
-        let acc = match target.T.Expr.ty with Ty.Reference _ -> acc | _ -> moved acc value in
         match (target.T.Expr.ty, target.T.Expr.node) with
         (* Repointing a reference writes no place it names. *)
         | Ty.Reference _, T.Expr.Var _ -> acc
@@ -434,34 +441,28 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             match Spawns.place_of target with
             | Some p ->
                 let at = if through_reference target then None else resolve p in
-                { expr = target; at; ty = holder.T.Expr.ty; runs = None; behind = false } :: acc
+                { expr = target; at; ty = holder.T.Expr.ty; runs = None; behind = false; settled_by = None } :: acc
             | None -> acc)
         (* Default: an assignment to any other target, a new node included, records the target as
            a place written. *)
         | _ -> ( match claim target with Some c -> c :: acc | None -> acc))
-    | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; value } | T.Stat.Return value ->
-        writes_expr acc value
-    (* Default: a binding of a local of any type other than a reference, a new one included, moves
-       its value and writes through it. *)
-    | T.Stat.Let { value; _ } -> moved (writes_expr acc value) value
     (* Default: every other statement, a new one included, writes through each of its expressions in
        written order. *)
     | _ -> List.fold_left writes_expr acc (Traverse.stat_exprs s)
-  (* An owner read from a place into owning storage moves out of it. *)
-  and moved acc (v : T.Expr.t) =
-    match v.T.Expr.ty with
-    | Ty.Reference _ -> acc
-    | t when Type_decls.is_reference env (Ty.strip_mode t) -> (
-        match claim v with Some c -> c :: acc | None -> acc)
-    (* Default: only an owner of a reference type is claimed when it moves; every other type, a new
-       one included, moves nothing this check tracks. *)
-    | _ -> acc
+  in
+  (* Where a write is reported, and how its message starts. The handler of a
+     spawn runs at the read that settles the spawn, so the error is there. *)
+  let written (w : claim) =
+    let what = if w.runs <> None then "whatever the block passed in writes" else describe w in
+    match w.settled_by with
+    | Some read -> (read.T.Expr.span, "this read settles a spawned call, whose handler writes " ^ what)
+    | None -> (w.expr.T.Expr.span, "this writes " ^ what)
   in
   let report_write (w : claim) (b : claim) why overlaps =
-    Env.error env w.expr.T.Expr.span
+    let span, what = written w in
+    Env.error env span
       (Cite.spec "memory.md" [ "2.9.1" ] @@ Printf.sprintf
-         "this writes %s, which %s %s, %s: nothing else in a call writes what the call borrows"
-         (if w.runs <> None then "whatever the block passed in writes" else describe w)
+         "%s, which %s %s, %s: nothing else in a call writes what the call borrows" what
          overlaps (describe b) why)
   in
   (* A write [w] by the `mut` subject of what the call borrows as [b]. *)
@@ -494,28 +495,15 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   (* Argument [j], written after the argument borrowed as [b], runs while [b] is
      already lent. [later j i] compares the written positions of the
      arguments for parameters [j] and [i]: the entries of a field constructor
-     name their fields in any order. A take of the borrowed place itself is
-     reported by the moves analysis instead (lifetimes.md §1.5). *)
-  let check_later_argument ~later (i, b) (j, ty, a) =
+     name their fields in any order. *)
+  let check_later_argument ~later (i, b) (j, _, a) =
     match a with
     | T.Arg.Value v when later j i ->
-        let ws = writes_expr [] v in
-        let ws =
-          match ty with
-          | Ty.Roaming _ ->
-              List.filter
-                (fun (w : claim) -> not (w.at <> None && equal_places w.at b.at))
-                (moved [] v)
-              @ ws
-          (* Default: only a value binder moves its scrutinee; any other binder keeps the writes as
-             they were. *)
-          | _ -> ws
-        in
         List.iter
           (fun w ->
             settle_verdict (verdict w b)
               (report_write w b "which an earlier argument of this call borrows"))
-          ws
+          (writes_expr [] v)
     | _ -> ()
   in
   (* The claims the callee keeps apart from the `&` argument [pv]: the writes
@@ -529,7 +517,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     | a -> (
         match runs_of a with
         | Some r -> [ r ]
-        | None -> [ { expr = pv; at = None; ty = pv.T.Expr.ty; runs = Some (-1); behind = false } ])
+        | None -> [ { expr = pv; at = None; ty = pv.T.Expr.ty; runs = Some (-1); behind = false; settled_by = None } ])
   in
   let report_apart ~is_method (pv : T.Expr.t) o n w =
     settle_verdict (verdict w n) (fun overlaps ->
@@ -595,12 +583,12 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
      [s]. *)
   let report_binder_write s (binder : T.Local.t) w =
     settle_verdict (verdict w s) (fun overlaps ->
-        Env.error env w.expr.T.Expr.span
+        let span, what = written w in
+        Env.error env span
           (Cite.spec "adt.md" [ "5.1" ] @@ Printf.sprintf
-             "this writes %s, which %s the scrutinee %s while `%s` names its payload: an arm with \
-              a binder writes its scrutinee only through the binder"
-             (if w.runs <> None then "whatever the block passed in writes" else describe w)
-             overlaps (describe s) binder.T.Local.name))
+             "%s, which %s the scrutinee %s while `%s` names its payload: an arm with a binder \
+              writes its scrutinee only through the binder"
+             what overlaps (describe s) binder.T.Local.name))
   in
   let check_arm pos s (arm : T.Arm.t) =
     match List.assoc_opt pos (Bindings.arm_positions arm) with
@@ -650,16 +638,14 @@ type reads =
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
    other in a cycle; then every body once more to report. *)
-let run (env : reads Env.t) (p : T.Program.t) =
+let run (env : reads Env.t) ~settles (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
   (* Every body: a verb's and a subscript's, each instance included, with
      its parameters and a summary its callers read, and each value of a
      constant, an enum map or a default. Such a value has no summary, so its
      parameters take no role: a parameter's role lets a clash become a
      requirement on the callers (Apart_if), and a value would drop that
-     requirement, so the clash is reported in the value instead. A declared
-     subscript's place is walked the same way, because no use of a subscript
-     reads a summary ([params_of] has no case for one). *)
+     requirement, so the clash is reported in the value instead. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
@@ -672,5 +658,5 @@ let run (env : reads Env.t) (p : T.Program.t) =
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, start, env) ->
-      let needs = walk env summaries ~report ~params start in
+      let needs = walk env summaries settles ~report ~params start in
       Option.iter (fun d -> Fixpoint.add summaries d needs) decl)

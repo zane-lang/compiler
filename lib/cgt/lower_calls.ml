@@ -22,6 +22,38 @@ let array_constructor =
        ~where:(fun s -> Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret)
        (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal))
 
+(* The largest value, in bytes, that an expansion copies out of a place to bind
+   it to a parameter. LLVM keeps the members of a small copy in registers,
+   where a read through the caller's place could be repeated after each store
+   the body makes. *)
+let largest_copy = 128
+
+(* Whether a value argument [a], for a parameter of type [t], that runs before
+   its call or its expansion is read where the caller keeps it rather than in a
+   copy, as a call passes it (low-L6): the argument is a place, its value is
+   larger than [largest_copy], and no spawned call may write the place back
+   while the callee reads it ([snapshots]). Nothing else in a call writes what
+   the call borrows (memory.md §2.9.1), so the callee reads the same bytes
+   either way. *)
+let lends_large w st span t (a : T.Expr.t) =
+  w.is_place a
+  && fst (Nodes.Ty.size_align (ty st span t)) > largest_copy
+  && not (through_owner st a && snapshots st a)
+
+(* A borrowed value argument [a], for a parameter of type [t], run now: returns
+   a new slot, what a local bound to the slot reads, and the statement that
+   fills it, with the address of [a]'s place when [lends_large], and otherwise
+   with the value. *)
+let held_borrow w st ctx span t (a : T.Expr.t) =
+  match if lends_large w st span t a then w.addr st ctx span a else None with
+  | Some at ->
+      let id = fresh st in
+      (id, Pointer id, Stat.Let { id; value = at })
+  | None ->
+      let value = w.borrow st ctx span a in
+      let id = fresh st in
+      (id, slot st t id, Stat.Let { id; value })
+
 (* The address of an element (functions.md §2.9): a list's or an array's
    element, checked against its length, or the place a declared subscript's
    body names, with `this` bound to the target's place. *)
@@ -76,10 +108,10 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
             :: List.map
                  (fun ((p : T.Parameter.t), a) ->
                    let p = p.T.Parameter.local in
-                   let id = fresh st in
-                   Hashtbl.replace env p.T.Local.id (slot st p.T.Local.ty id);
                    let a = match a with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block given to a subscript" in
-                   Stat.Let { id; value = w.borrow st ctx span a })
+                   let _, binding, held = held_borrow w st ctx span p.T.Local.ty a in
+                   Hashtbl.replace env p.T.Local.id binding;
+                   held)
                  rest
           in
           let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding; provenance = v.provenance } in
@@ -285,12 +317,6 @@ let lent_arguments st ctx span (v : verb) args =
   if v.signature.S.is_mut || not (List.for_all lendable (bound span v args)) then args
   else List.mapi lent_at args
 
-(* The largest value, in bytes, that an expansion copies out of a place to bind
-   it to a parameter. LLVM keeps the members of a small copy in registers,
-   where a read through the caller's place could be repeated after each store
-   the body makes. *)
-let largest_copy = 128
-
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
   | None -> no_body span
@@ -349,10 +375,10 @@ and call_value w st ctx span (callee : T.Expr.t) args handler =
   | _ -> expected span "a function value"
 
 (* A `!` call whose subject is reached through a subscript (memory.md §2.12):
-   the subject's operands run first, then the arguments, each held in a slot
-   of its own in written order, and only then is the subject located, so an
-   argument that moves the list holding the subject moves it before the call
-   finds where the element is. *)
+   the subject's operands run first, then the arguments in written order, each
+   held as [held_argument] holds it, and only then is the subject located, so
+   an argument that moves the list holding the subject moves it before the
+   call finds where the element is. *)
 and located_last w st ctx span v subject rest handler ret =
   let lets, args = held_last w st ctx span v subject rest in
   held_in st lets (plain_call w st ctx span v args handler ret)
@@ -372,7 +398,11 @@ and held_last w ?direct st ctx span v subject rest =
 
 (* One argument for parameter [p], run now: returns the statements that run
    it, and the argument to pass in its place. A value is held in a slot of
-   its own, which the argument reads back. An array literal of stored
+   its own, which the argument reads back, and a large value that a place holds
+   stays there, its address in the slot ([held_borrow]): the address is found
+   now, so the place's operands run in written order, and neither a later
+   argument nor the callee may write the place (memory.md §2.9.1). An array
+   literal of stored
    elements is made into its array, held the same way. Any other literal
    stands for itself, with its leaves held in slots (Capture.walk), and a
    block, a literal with no leaves, or one held already is passed on
@@ -397,13 +427,31 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
       if lets = [] then ([], a) else (lets, T.Arg.Value lit)
   | Capture.Block | Capture.Held _ -> ([], a)
   | Capture.Value e ->
+      let held, _, read = held_value w ?direct st ctx span v p e in
+      ([ held ], T.Arg.Value read)
+
+(* A value argument [e] for the parameter [p] of [v], run now, as
+   [argument] passes it: returns the statement that holds it, the value the
+   call takes, and a local that names it for a verb expanded where it is
+   called. The local has the parameter's type: an owner given to an `&T`
+   parameter is held as the reference already minted, and a reference given
+   to a borrow as the owner's address. *)
+and held_value w ?direct st ctx span v (p : T.Local.t) (e : T.Expr.t) =
+  let id, binding, held, passed =
+    if borrows_value st v p then
+      let id, binding, held = held_borrow w st ctx span p.T.Local.ty e in
+      let at = { Expr.node = Expr.Local id; ty = Nodes.Ty.Ptr } and t = ty st span p.T.Local.ty in
+      let read = match binding with Pointer _ -> Expr.Deref at | _ -> Expr.Local id in
+      (id, binding, held, { Expr.node = read; ty = t })
+    else
       let value = argument w ?direct st ctx span v p e in
       let id = fresh st in
-      let l = { p with T.Local.id = -id } in
-      Hashtbl.replace ctx.env l.T.Local.id
-        (if by_address st v p then pointer_binding st v p id else slot st p.T.Local.ty id);
-      let read = { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) } in
-      ([ Stat.Let { id; value } ], T.Arg.Value read)
+      let binding = if by_address st v p then pointer_binding st v p id else slot st p.T.Local.ty id in
+      (id, binding, Stat.Let { id; value }, { Expr.node = Expr.Local id; ty = value.Expr.ty })
+  in
+  let l = { p with T.Local.id = -id } in
+  Hashtbl.replace ctx.env l.T.Local.id binding;
+  (held, passed, { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty })
 
 (* A literal given to a concept parameter, with each of its leaves (each
    value interpolated into a string literal, each entry of an array or map
@@ -779,17 +827,10 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
       lets
   | Capture.Value _ -> bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
 
-(* Whether an expansion reads a value argument [a], for a parameter of type
-   [t], where the caller keeps it rather than in a copy, as a call passes it
-   (low-L6): the argument is a place, its value is larger than [largest_copy], and
-   no spawned call may write the place back while the body reads it
-   ([snapshots]). Nothing else in a call writes what the call borrows
-   (memory.md §2.9.1), so the body reads the same bytes either way. *)
-and lends_large w st span t (a : T.Expr.t) =
-  (not (Tty.is_ref t))
-  && w.is_place a
-  && fst (Nodes.Ty.size_align (ty st span t)) > largest_copy
-  && not (through_owner st a && snapshots st a)
+(* Whether [argument] passes [a] to the parameter [p] as a borrowed value,
+   rather than as an address, a reference or a moved owner. *)
+and borrows_value st v (p : T.Local.t) =
+  not (viewed st v p || by_address st v p || Tty.is_ref p.T.Local.ty || roaming st p.T.Local.ty)
 
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
    (low-L11), or to a block's binder, which receives its value as a parameter
@@ -847,20 +888,16 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
       let id = fresh st in
       bind p (slot st p.T.Local.ty id);
       [ Build.bind st ctx.scope span p.T.Local.ty id value ]
-  (* Default: any other argument is a reference for a reference parameter, and a borrowed value
-     otherwise. *)
-  | a -> (
-      let t = p.T.Local.ty in
-      match if lends_large w st span t a then w.addr st ctx span a else None with
-      | Some at ->
-          let id = fresh st in
-          bind p (Pointer id);
-          [ Stat.Let { id; value = at } ]
-      | None ->
-          let value = if Tty.is_ref t then w.reference_to st ctx span a else w.borrow st ctx span a in
-          let id = fresh st in
-          bind p (slot st t id);
-          [ Stat.Let { id; value } ])
+  | a when Tty.is_ref p.T.Local.ty ->
+      let value = w.reference_to st ctx span a in
+      let id = fresh st in
+      bind p (slot st p.T.Local.ty id);
+      [ Stat.Let { id; value } ]
+  (* Default: any other argument is a borrowed value. *)
+  | a ->
+      let _, binding, held = held_borrow w st ctx span p.T.Local.ty a in
+      bind p binding;
+      [ held ]
 
 (* low-L11. A parameter is bound to the code or storage it stands for in the body: a block
    argument to its code, a literal to itself, the subject or a borrowed

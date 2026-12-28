@@ -264,8 +264,8 @@ let rec into env (dest : Flow.dest) =
    constant's value is checked as stored once, after it is walked. *)
 and nested env dest = match dest with Flow.Declared _ -> Ty.Error | d -> Option.value ~default:Ty.Error (into env d)
 
-(* A value [v] stored into a parameter of a call, while [lent] are the places
-   the call's earlier arguments lend. *)
+(* A value [v] that moves while [lent] are the places lent to the calls [v] is
+   part of, by their subjects and by the arguments written before [v]. *)
 let not_lent env lent (v : T.Expr.t) =
   match States.field_path v with
   | Some (l, path) -> (
@@ -277,32 +277,38 @@ let not_lent env lent (v : T.Expr.t) =
       | Some (m, p) ->
           Env.error env v.T.Expr.span
             (Printf.sprintf
-               "this takes %s, while an earlier argument of the same call borrows %s, and a \
-                borrow lasts for the whole call"
+               "this takes %s, while a call that this is part of borrows %s, and a borrow lasts \
+                for the whole call"
                (Env.quote (dotted (l.T.Local.name :: path)))
                (Env.quote (dotted (m.T.Local.name :: p))))
       | None -> ())
   | None -> ()
 
+(* The symbol or field that holds the place [v] names: an element or a case
+   payload is lent as the whole field that holds it. A place reached through a
+   reference is in no owner that may move. *)
+let rec lent_place (v : T.Expr.t) =
+  match States.field_path v with
+  | Some place -> Some place
+  | None when Spawns.through_reference v -> None
+  | None -> Option.bind (Traverse.projected v) lent_place
+
 (* Arguments in order, each read and then, for a `^T` parameter, moved: a
    symbol passed twice is spent by the first argument. An argument passed to
-   a borrow is lent for the whole call (memory.md §2.9), so a later argument
-   may not take the place it lends, or any place overlapping that place;
-   [lent] starts with the subject's place. A subscript's target is a place
-   it projects, not a borrow it lends. *)
+   a borrow is lent for the whole call (memory.md §2.9), so nothing in a later
+   argument may take the place it lends, or any place overlapping that place;
+   [lent] starts with the subject's place, which for a subscript is its target. *)
 let pass env w lent (call : T.Expr.t) (p : Call.pass) (v : T.Expr.t) =
-  let lends () = match States.field_path v with Some (l, path) -> [ (l, path) ] | None -> [] in
+  let lends () = Option.to_list (lent_place v) in
   let mine = Option.value ~default:[] (List.assq_opt call !lent) in
   let set l = lent := (call, l) :: List.remove_assq call !lent in
   match (call.T.Expr.node, p.Call.role) with
-  | T.Expr.Subscript _, Call.Subject -> ()
-  (* Default: the subject of any call but a subscript is lent for the call. *)
+  (* Default: the subject of any call is lent for the call, a subscript's target included. *)
   | _, Call.Subject -> set (lends ())
   | T.Expr.Construct_fields _, _ -> store env w p.Call.ty v
   | _, Call.Value when not (reads_only call) ->
       let ty = p.Call.ty in
       let into = taken env ty in
-      if owning env into then not_lent env mine v;
       store env w into v;
       if not (Ty.is_roaming ty || Ty.is_ref ty) then set (lends () @ mine)
   (* Default: only these roles store or lend what they are passed; any other pairing, a new node
@@ -328,6 +334,12 @@ let hooks env w =
   in
   let read _ (e : T.Expr.t) = match States.field_path e with Some (l, path) -> use env w e l path | None -> () in
   let store _ dest (v : T.Expr.t) () =
+    (* The value moves while every call around it keeps its borrows. A
+       reference never names an owner that may move, so the paths alone
+       determine whether two places overlap. *)
+    (match into env dest with
+    | Some t when owning env t -> not_lent env (List.concat_map snd !lent) v
+    | _ -> ());
     match dest with
     | Flow.Pass { call; pass = p } -> pass env w lent call p v
     | Flow.Place target -> (

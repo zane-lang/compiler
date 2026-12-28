@@ -128,6 +128,26 @@ a call writes what the call borrows (spec memory.md §2.9.1), so the verb
 reads the same bytes either way. A place that a spawned call may write back
 is still copied.
 
+### Large arguments held in their places
+
+- **Builds:** every build
+- **Where:** `lib/cgt/lower_calls.ml` (`held_value`, `held_borrow`)
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11
+- **Effect:** optimized, a loop that passes a 32 KB array to a `!` call on each
+  of 2,000 elements, through a function value, takes about 2 µs rather than
+  1.3 ms; a gravity step over 2,000 stars that ends in such a loop takes
+  10.8 ms rather than 12.1 ms; 1,999 comparisons `a > b` of 512-byte values
+  take about 1.4 µs rather than 33 µs. No other golden tree changes
+
+A `!` call on an element, as in `stars[i]!move(state)`, runs its arguments
+before it locates the element, since an argument may grow the list that holds
+the element. The call holds each argument until then. It holds an argument of
+more than 128 bytes that names a place by the place's address; without this,
+the call copies the whole value. An operator with swapped operands, a field
+constructor whose entries are written out of order, and a spawned call given a
+map literal hold their arguments the same way, and a declared subscript its
+indices.
+
 ### Conversions lent rather than copied
 
 - **Builds:** every build

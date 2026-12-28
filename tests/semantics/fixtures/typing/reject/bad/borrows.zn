@@ -250,3 +250,86 @@ Unit restock(this Cubby) mut {
 	@controlflow$run(this.slots, { (slots); this.slots[Int(1)] = slots[Int(2)]; });
 	return Unit();
 }
+
+/// A `!` call on an element reads a large argument in its place, so the
+/// argument may not be part of the list that holds the subject, and a later
+/// argument may not write the argument's place.
+Unit load(this Cubby, from @primitives$Array[Int, 600], more Int) mut => Unit();
+Int spill(this Cubby) mut => this.used;
+Unit loads(cubby Cubby) {
+	cubbies @primitives$List[Cubby] = @primitives$List(Cubby);
+	cubbies!push(cubby);
+	mine Cubby = cubby;
+	cubbies[Int(1)]!load(cubbies[Int(1)].slots, Int(1));
+	cubbies[Int(1)]!load(mine.slots, mine!spill());
+	cubbies[Int(1)]!load(mine.slots, cubbies[Int(1)]!spill());
+	return Unit();
+}
+
+/// A subscript borrows each index as a call borrows an argument, so a later
+/// index may not write the place an earlier one names. It may write another
+/// place, and an earlier index may write the place a later one names.
+type Board = struct { cells @primitives$Array[Int, 9]; }
+(this Board)[row Int, col Int] => this.cells[row];
+Int advance(this Int) mut => this;
+Unit indices(board Board) {
+	row Int = Int(1);
+	col Int = Int(2);
+	a Int = board[row, row!advance()];
+	b Int = board[row, col!advance()];
+	c Int = board[row!advance(), row];
+	return Unit();
+}
+
+/// The first read of a spawn's result runs the spawn's handler, so an
+/// argument that reads the result writes what the handler writes. A read
+/// after the first runs no handler.
+Int?String tried(n Int) => n;
+Unit settling(board Board) {
+	row Int = Int(1);
+	col Int = Int(2);
+	a Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	b Int = board[row, a];
+	c Int = board[row, a];
+	d Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	f Int = board[col, d];
+	g Int = spawn tried(Int(3)) ? e {
+		row!advance();
+		resolve Int(0);
+	}
+	@controlflow$repeat(row, {
+		(i);
+		h Int = g;
+	});
+	return Unit();
+}
+
+/// The same holds for an ordinary call and for a `!` call on an element.
+Int tallied(other Tally, more Int) => other.count;
+Unit blend(this Tally, other Tally, more Int) mut {
+	this.count = other.count;
+	return Unit();
+}
+Unit settlingCalls() {
+	tallies ListRef[Tally] = @primitives$ListRef(Tally);
+	t Tally = Tally(Int(1));
+	a Int = spawn tried(Int(3)) ? e {
+		t.count = Int(2);
+		resolve Int(0);
+	}
+	tallied(t, a);
+	tallied(t, a);
+	b Int = spawn tried(Int(3)) ? e {
+		t.count = Int(2);
+		resolve Int(0);
+	}
+	tallies[Int(1)]!blend(t, b);
+	tallies[Int(1)]!blend(t, b);
+	return Unit();
+}

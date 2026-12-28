@@ -387,6 +387,20 @@ then run it again, read the golden diff and promote that.
 - `lentWriteBack` is a large field that a spawned call may write back, which a
   verb written out where it is called reads as a snapshot, beside one it reads
   in its place. Each check prints `yes` when it holds.
+- `heldArguments` is large arguments of calls that run their arguments before
+  the call itself (docs/design/lowering.md low-L11), which the compiler holds by
+  address: `!` calls on elements of a list, an array and a `ListRef`, on an
+  element of an element's list and on a field of an element, given a local, a
+  field and another list's element; a later argument that grows the subject's
+  list; a comparison with swapped operands; a field constructor with its
+  entries out of order; and a spawned call given a map literal. The order in
+  which the operands run is recorded and checked. An owner and a reference to
+  it are each given to an `&` parameter and to a borrow. Each check prints
+  `yes` when it holds.
+- `heldCopies` is the large values such a call still copies: a field that a
+  spawned call writes back while another reads it, and the index of a subject
+  or of a store's destination that a later argument writes. Each check prints
+  `yes` when it holds, and `no` when the compiler lends the place instead.
 - `stringArrays` is arrays of strings described by one position each
   (docs/design/lowering.md §9, "Each type's walks"): an `ArrayRef` of
   100,000 strings filled, moved and dropped twenty times over, one of 50,000
