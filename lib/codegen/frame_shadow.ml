@@ -1037,7 +1037,9 @@ let func ctx dl (f : Llvm.llvalue) =
   match grown dl fr f with
   | [] -> ()
   | bases when List.length bases * Array.length (Llvm.basic_blocks f) > budget -> ()
-  | bases -> List.iter (shadow_grown ctx dl f ~dom ~markers:(ref (lifetimes f))) bases
+  | bases ->
+      let markers = ref (lifetimes f) in
+      List.iter (shadow_grown ctx dl f ~dom ~markers) bases
 
 let run m =
   let ctx = Llvm.module_context m in
