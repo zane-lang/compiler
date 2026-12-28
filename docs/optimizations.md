@@ -419,7 +419,8 @@ PE. Every context's frames come from the 2 GiB below the image, or from
 (as under Valgrind, and on macOS, which keeps the low 4 GiB unmapped), and
 globals are in it, so every reference fits, and reading one is one address computation. A list's handle is 16 bytes: its
 items pointer, then a 32-bit count and a 32-bit room counted in elements,
-so a list holds up to 2^32 − 1 elements. A push adds to the count at 32
+so a list holds up to 2^32 − 1 elements, and one that would hold more stops
+the program. A push adds to the count at 32
 bits, so LLVM folds the element's address into its store.
 
 ### Boxes in 32 bits
@@ -1377,8 +1378,9 @@ reaches.
 A counted loop that cannot leave early and pushes once each time round onto
 a list nothing else in the loop can change gets room for every push from
 one `zane_list_room` before it, and each push is a store with no check of
-the room. A count whose bytes no block could hold stops the program there,
-out of memory, before any of those pushes. A loop leaves early when it returns or leaves an expansion around
+the room. A count that takes the list past 2^32 − 1 elements, or whose
+bytes no block could hold, stops the program there, before any of those
+pushes. A loop leaves early when it returns or leaves an expansion around
 it (`Cgt.Traverse.leaves`); a verb expanded inside it, such as the
 counter step of `core`'s `to`, ends with a leave of its own expansion,
 which keeps the loop running. The push is an `Expr.Push` among the loop's
@@ -1743,7 +1745,8 @@ between 32 and 128), in place when it is last at the frontier, stretching
 its scope's frame for it up to 16 KiB. Past 16 KiB it moves once into a
 reservation 64 times the chunk its room is doubled to, and each later
 doubling commits more of it instead of moving the elements (the next
-entry).
+entry). Where doubling would pass 2^32 − 1 elements, the list grows to room
+for exactly that many ([`spec-divergences.md`](spec-divergences.md) §30).
 
 ### Growing lists take a growable span early
 

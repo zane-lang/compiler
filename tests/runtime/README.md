@@ -63,6 +63,12 @@ one byte past a word, where a packed struct can hold them
 traps on accesses less aligned than their C type requires, so a handle read
 as if it were aligned ends the test.
 
+`long_lists.c` holds a list to the most elements its handle counts, 2^32 - 1
+(memory.md §3.6), built with frame references as programs are by default: a
+push grows a list of 2^31 elements to room for 2^32 - 1, and a push or a
+request for room past that stops the program. Nothing writes the elements,
+so the test takes a few megabytes.
+
 `growth.c` holds a list's oversized block to growing in place
 (docs/design/lowering.md §9): pushed from empty to 32 MiB, the list keeps
 the address it took at 1 MiB, every chunk it grew into is listed as its

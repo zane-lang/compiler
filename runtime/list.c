@@ -29,8 +29,16 @@ void zane_bad_bytes(void) {
    same empty handle itself (docs/design/lowering.md §9). */
 void zane_list_new(zane_list *out) { *out = ZL_MAKE(NULL, 0, 0); }
 
+/* A list would hold more elements than its handle counts in 32 bits
+   (memory.md §3.6). The glue calls it too, for a longer span that C passes
+   a function value, and declares it, so zane.h does not
+   (lib/foreign/glue.ml). */
+void zane_list_too_long(void) { zane_broken("a list past 2^32 - 1 elements"); }
+
 /* The list's block made at least `needed` bytes. A full list's block
-   doubles, from four elements' bytes (zane_list_first_room), in the region that holds its block (§3.6). Up to
+   doubles, from four elements' bytes (zane_list_first_room), in the region
+   that holds its block (§3.6), and room that doubling would take past the
+   2^32 - 1 elements a handle counts is cut to that many. Up to
    1 MiB it goes into a returned block of the doubled size, or grows in
    place when it is the last block at the region's frontier with room after
    it, in its chunk or in the scope's frame stretched to hold it, to at
@@ -95,12 +103,15 @@ static inline int zane_list_returned(zane_mark *region, int64_t room) {
 static void zane_list_grow(zane_list *list, int64_t needed, int64_t stride) {
 	/* The room in the list's unit (ZL_ELEMENTS), and the block's bytes. */
 	int64_t unit = zl_unit(stride), old = ZL_ROOM_BYTES(list, stride);
+#if defined(ZANE_FRAME_REFS)
+	if ((needed + unit - 1) / unit > (int64_t)UINT32_MAX) zane_list_too_long();
+#endif
 	int64_t units = ZL_ROOM(list) ? ZL_ROOM(list) * 2 : zane_list_first_room(stride, stride) / unit;
 	while (units * unit < needed) units *= 2;
 	if (zl_block_bytes(units, stride) > ZANE_LIST_SPAN_FROM)
 		while (zl_block_bytes(units, stride) <= ZANE_CHUNK - ZANE_LINE) units *= 2;
 #if defined(ZANE_FRAME_REFS)
-	if (units > (int64_t)UINT32_MAX) zane_broken("a list past 2^32 - 1 elements");
+	if (units > (int64_t)UINT32_MAX) units = UINT32_MAX;
 #endif
 	int64_t room = zl_block_bytes(units, stride);
 	zane_mark *region = zane_region_at(ZL_ROOM(list) ? (void *)ZL_ITEMS(list) : (void *)list);

@@ -184,6 +184,23 @@ call it was given to. A C function pointer has no room for that, so each call
 would need C functions of its own, made while the program runs. Making the
 access wait instead is no way out: it might wait for its own call, and hang.
 
+## 30. A list's last growth takes less than twice its block
+
+**Spec** — [`memory.md`](https://github.com/zane-lang/spec/blob/d5a5c89/spec/memory.md#36-a-handle-has-a-fixed-footprint-its-payload-lives-in-the-dynamic-region)
+§3.6: "A list therefore holds at most 2^32 − 1 elements, and growth past
+that stops the program with an error", and "When its capacity is exhausted,
+the requested block size is exactly twice its current block size."
+
+**Compiler** — a list whose doubled capacity would pass 2^32 − 1 elements
+grows to a capacity of exactly 2^32 − 1 (`zane_list_grow`,
+`runtime/list.c`), since a 32-bit capacity cannot hold the doubled capacity. A
+list of 2^31 elements therefore takes another push, where a runtime that
+doubled exactly would have to stop at 2^31. `tests/runtime/long_lists.c`
+holds both the growth and the stop past 2^32 − 1.
+
+To reconcile the two, the spec's growth rule 1 would except the growth whose
+doubled capacity passes 2^32 − 1 elements.
+
 ---
 
 ## Closed

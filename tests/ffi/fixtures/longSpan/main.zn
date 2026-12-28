@@ -1,0 +1,20 @@
+/// C that passes a function value a span of more elements than a list
+/// holds, 2^32 - 1 (memory.md §3.6), stops the program before the lambda
+/// runs or anything reads an element, once what it printed before is out.
+package longSpan;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+I64 withLong(f [I64|List[I64]]) foreign "with_long";
+
+Unit main(console @capabilities$Console) {
+	console!print(String.escaped("before\n"));
+	n I64 = withLong(I64(xs List[I64]) {
+		return xs:size();
+	});
+	console!print(String(n));
+	return Unit();
+}

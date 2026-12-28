@@ -1328,7 +1328,9 @@ test passing.
   whose stack is one of a fixed array at the start of the region's mark,
   beside its frontier, its frontier's end and its count of blocks out, so
   emitted code reads each at a fixed offset (below); any other size has a
-  stack found by a search. A list's block doubles from 128 bytes (§3.6): up
+  stack found by a search. A list's block doubles from 128 bytes (§3.6), and
+  the last growth goes to room for 2^32 - 1 elements, the most a handle
+  counts, where doubling would pass it: up
   to 1 MiB into a returned block of that size, in place when it is last at
   the frontier, or else into new bytes. Past 1 MiB it moves once into a span
   at the start of a reservation of 64 times the span's size, made with no
