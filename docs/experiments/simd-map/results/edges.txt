@@ -1,4 +1,4 @@
-x86-64: same output; 4 loops widened
+x86-64: same output; 3 loops widened
 x86-64-v3: same output; 4 loops widened
 x86-64-v4: same output; 4 loops widened
 passes, x86-64: same output; 7 loops widened

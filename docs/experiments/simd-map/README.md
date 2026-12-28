@@ -142,7 +142,8 @@ LLVM picks the lane count and makes the scalar loop for leftover elements.
 
 **Checks.** `check_edges.sh` builds `programs/edges` plain and widened for
 SSE2, AVX2 and AVX-512, with 13 elements so that every width has leftovers.
-All outputs are identical. Four of its loops are widened, two of them with a
+All outputs are identical. Four of its loops are widened (three with SSE2
+since the cost rule of step 6), two of them with a
 cheap `if` inside, which LLVM had made a select. Left scalar are an inner loop
 whose length differs per element, one that can end early, and a lambda that
 makes strings.
@@ -273,6 +274,27 @@ is the same with the switch on and off for SSE2, AVX2 and AVX-512. With the
 comparison of accesses switched off by hand, an early version with arrays of
 24 elements printed three wrong lines, so the program does catch a wrong proof.
 
+**A cost rule.** At first the switch made langbench's `spectralnorm` slower on
+the default target: the parent session measured 43.66 ms against 65.98 ms, and
+a separate build here 43.34 ms against 53.36 ms. Its inner loop multiplies
+64-bit integers that differ between lanes. SSE2 has no such instruction for
+two values, so LLVM builds each multiplication from several. The pass now
+leaves a loop scalar, a `map` included, when LLVM's cost table gives one
+multiplication of a full register a higher cost than its lanes one by one
+(`multiplies`): 7 against 4 with SSE2, 6 against 8 with AVX2. Medians of 41 runs
+of `spectralnorm 1000`, with the rule:
+
+| target | default | `ZANE_SIMD_LOOPS=1` | |
+| --- | ---: | ---: | ---: |
+| x86-64 | 43.32 ms | 43.37 ms | 1.00x |
+| AVX2 | 72.12 ms | 56.28 ms | 1.28x |
+| AVX-512 | 42.16 ms | 32.52 ms | 1.30x |
+
+Conversions of integers to floats do not stop a loop. LangArena's spectral
+norm (step 7) converts such an integer but multiplies floats, and it gains.
+In the 14 other langbench programs whose code the switch changed before the
+rule, the parent session measured 0.99x to 1.013x, which is no difference.
+
 **What stops a loop.**
 
 - *Memoized calls.* The compiler stores the results of pure functions of a
@@ -320,8 +342,10 @@ machine code as before steps 6 and 7, and the `tests/codegen`,
 ## What remains
 
 - Ordered reductions for chosen loops only (step 5).
-- A cost estimate for step 6. langbench's `spectralnorm`, which ordered
-  reductions slow down, was not measured with `ZANE_SIMD_LOOPS=1`.
+- A fuller cost estimate for step 6: the rule covers integer multiplications
+  alone.
+- The default build on AVX2 for langbench's `spectralnorm`, which is slower
+  than on SSE2 (72 ms against 43 ms) without any switch.
 - Taking bounds checks out of independent loops, which should let more real
   loops widen.
 - Widening an inner loop that reads elements next to each other on

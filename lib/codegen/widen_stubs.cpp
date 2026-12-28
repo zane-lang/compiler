@@ -23,6 +23,7 @@
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/Analysis/ScalarEvolutionExpressions.h"
+#include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/Analysis/VectorUtils.h"
 #include "llvm/IR/Dominators.h"
@@ -490,7 +491,47 @@ static bool inlined(Function &f) {
   return any;
 }
 
-static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked) {
+/* Whether [v] may differ between the lanes of [l], a loop [refused] accepts
+   with [counters]. The counter of an inner loop does not: it starts at a
+   value every lane shares. What else an inner loop carries may. */
+static bool differs(Value *v, Loop *l, const std::vector<std::pair<Loop *, Counter>> &counters, std::map<Value *, bool> &known) {
+  auto *i = dyn_cast<Instruction>(v);
+  if (!i || !l->contains(i)) return false;
+  auto found = known.find(v);
+  if (found != known.end()) return found->second;
+  if (isa<PHINode>(i)) {
+    for (auto &[inner, c] : counters)
+      if (c.phi == v && inner != l && l->isLoopInvariant(c.phi->getIncomingValueForBlock(inner->getLoopPreheader()))) return known[v] = false;
+    return known[v] = true;
+  }
+  bool any = false;
+  for (Value *o : i->operands()) any = any || differs(o, l, counters, known);
+  return known[v] = any;
+}
+
+/* Whether an innermost loop of [l] multiplies integers that differ between
+   lanes on a processor where one multiplication of a full register costs more
+   than its lanes do one by one, as of 64-bit integers with SSE2: LLVM makes
+   it from several instructions, and the loop gets slower
+   (docs/experiments/simd-map, step 6). */
+static bool multiplies(Loop *l, const std::vector<std::pair<Loop *, Counter>> &counters, LoopInfo &li, const TargetTransformInfo &tti) {
+  std::map<Value *, bool> known;
+  for (auto *b : l->blocks()) {
+    if (!li.getLoopFor(b)->isInnermost()) continue;
+    for (auto &i : *b) {
+      if (i.getOpcode() != Instruction::Mul || !differs(&i, l, counters, known)) continue;
+      auto kind = TargetTransformInfo::TCK_RecipThroughput;
+      auto one = tti.getArithmeticInstrCost(Instruction::Mul, i.getType(), kind);
+      unsigned lanes = tti.getRegisterBitWidth(TargetTransformInfo::RGK_FixedWidthVector).getFixedValue() / i.getType()->getScalarSizeInBits();
+      if (lanes < 2) return true;
+      auto all = tti.getArithmeticInstrCost(Instruction::Mul, FixedVectorType::get(i.getType(), lanes), kind);
+      if (!all.isValid() || all > one * lanes) return true;
+    }
+  }
+  return false;
+}
+
+static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked, const TargetTransformInfo &tti) {
   DominatorTree dt(f);
   LoopInfo li(dt);
   bool any = false;
@@ -505,6 +546,7 @@ static bool widen(Function &f, bool verbose, std::vector<WeakTrackingVH> &asked)
     read_after(l);
     std::vector<std::pair<Loop *, Counter>> counters;
     std::string why = refused(l, counters);
+    if (why.empty() && multiplies(l, counters, li, tti)) why = "an integer multiplication that costs more in lanes";
     if (verbose && !why.empty()) errs() << "independent loop left scalar in " << f.getName() << ": it holds " << why << "\n";
     l->getLoopLatch()->getTerminator()->setMetadata(LLVMContext::MD_loop, nullptr);
     if (!why.empty()) continue;
@@ -619,7 +661,7 @@ extern "C" value zane_widen(value m, value machine, value verbose, value loops_t
     functions.invalidate(f, LoopSimplifyPass().run(f, functions));
     if (Bool_val(loops_too)) prove(f, functions, Bool_val(verbose));
     std::vector<WeakTrackingVH> asked;
-    if (widen(f, Bool_val(verbose), asked)) {
+    if (widen(f, Bool_val(verbose), asked, functions.getResult<TargetIRAnalysis>(f))) {
       LoopVectorizePass().run(f, functions);
       functions.invalidate(f, PreservedAnalyses::none());
       shared(f);
