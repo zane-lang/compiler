@@ -944,9 +944,12 @@ Mine g() => f(Mine);
 
     def test_the_named_constructors_of_an_intrinsic_type(self):
         found = self.items(self.main, self.text.replace("return Unit();", "q = @primitives$ArrayRef.|\n\treturn Unit();"))
-        self.assertEqual(set(found), {"fill", "refs", "roaming"})
-        # The checker supplies `fill`'s last parameter, so no call writes it.
+        self.assertEqual(set(found), {"fill", "map", "refs", "roaming"})
+        # The checker supplies the position's conversion, so no call writes it.
         self.assertNotIn("index", found["fill"]["detail"])
+        self.assertNotIn("index", found["map"]["detail"])
+        found = self.items(self.main, self.text.replace("return Unit();", "q = @primitives$Array.|\n\treturn Unit();"))
+        self.assertEqual(set(found), {"fill", "map"})
 
     def test_the_methods_of_an_intrinsic_type(self):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:by|\n\treturn Unit();"))

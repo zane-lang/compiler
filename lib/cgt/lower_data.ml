@@ -188,24 +188,56 @@ let equal_literal w st ctx span args : Expr.t =
   (* Default: the checker calls `@concepts$equal` only on two literals of one concept type. *)
   | _ -> expected span "two literals of one concept type"
 
-(* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
-   holds, each element made by `make(index(position))`, the position counted
-   from 1, in order, and moved into place; then the whole array moves out of
-   the slot, which is spent, into wherever the call's value goes. [index] is
-   the checker's conversion of a position to the type `make` takes it as
-   (Supplied.fill_index). A [make] that is neither a variable nor a lambda
-   written in place is run once, before the first element. *)
-let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t =
+(* A local of type [ty] that names the slot [id]. *)
+let slot_local st ctx span name ty id =
+  let l = { T.Local.id = -id; name; ty; span } in
+  Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st ty id);
+  { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty; span }
+
+(* [index], the checker's conversion of a position to the type `make` takes
+   it as (Supplied.position_index), applied to the position in the slot [i].
+   The checker writes [index] as a lambda returning its parameter converted,
+   so its body is expanded in place with the position as that parameter, and
+   no function is lifted for it. *)
+let position_as st ctx span (index : T.Expr.t) i =
+  match index.T.Expr.node with
+  | T.Expr.Lambda { params = [ p ]; body = { stats = [ { node = T.Stat.Return e; _ } ]; _ } } ->
+      Hashtbl.replace ctx.env p.T.Local.id (Type_layout.slot st p.T.Local.ty i);
+      e
+  (* Default: only a lambda that returns its converted parameter is expanded in place; any
+     other index is called. *)
+  | _ ->
+      (* Default: the index function checked as a verb, and any other type checked with an error,
+         which lowering reads as [Error]. *)
+      let ty = match Tty.strip_mode index.T.Expr.ty with Tty.Verb iv -> iv.Tty.ret | _ -> Tty.Error in
+      let position = slot_local st ctx span "position" Tty.i64_primitive i in
+      { T.Expr.node = T.Expr.Call_value { callee = index; args = [ T.Arg.Value position ]; handler = None }; ty; span }
+
+(* An array of type [t] made by calling [make] once per position, in order
+   (generics.md §8.4), each element moved into its place as [make] returns
+   it. An array whose elements own nothing is built in the expansion's result
+   slot, where the call's value is read. Any other is built in a slot this
+   scope holds, which is zeroed so that its unfilled places own nothing; then
+   the whole array moves out of the slot, which is spent. [args] gives [make]'s
+   arguments for the position in the slot it is given, counted from 1, and
+   [before] runs once, ahead of [make]. A [make] that is neither a variable
+   nor a lambda written in place is run once too, before the first element.
+   [constructor] names the caller for a diagnostic. *)
+let made_in_order w st ctx span ~constructor ?(before = []) (make : T.Expr.t) ~args (t : Tty.t) : Expr.t =
   match (Types.array_of (Tty.strip_mode t), make.T.Expr.ty) with
   | Some (e, n), Tty.Verb fv ->
       let arr = ty st span t in
       let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
-      let slot = fresh st and i = fresh st and made = fresh st in
+      let i = fresh st and made = fresh st in
       let label = fresh st and result = fresh st in
-      let local name ty id =
-        let l = { T.Local.id = -id; name; ty; span } in
-        Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st ty id);
-        { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty; span }
+      let whole = layout st span t in
+      let slot, reserve, finish =
+        if owns st span t then
+          let slot = fresh st in
+          ( slot,
+            [ Stat.Reserve { id = slot; scope = arena st ctx.scope; ty = arr; layout = whole } ],
+            [ Stat.assign result { Expr.node = Expr.Take { address = ptr (Expr.Address slot); layout = whole }; ty = arr } ] )
+        else (result, [], [])
       in
       let held, make =
         match make.T.Expr.node with
@@ -214,28 +246,16 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
            evaluated once into a local. *)
         | _ ->
             let f = fresh st in
-            ([ Stat.Let { id = f; value = w.value_of st ctx make } ], local "make" make.T.Expr.ty f)
-      in
-      (* Default: the index function checked as a verb, and any other type checked with an error,
-         which lowering reads as [Error]. *)
-      let index_ty = match Tty.strip_mode index.T.Expr.ty with Tty.Verb iv -> iv.Tty.ret | _ -> Tty.Error in
-      (* The checker writes [index] as a lambda returning its parameter
-         converted, so its body is expanded in place with the position as
-         that parameter, and no function is lifted for it. *)
-      let converted =
-        match index.T.Expr.node with
-        | T.Expr.Lambda { params = [ p ]; body = { stats = [ { node = T.Stat.Return e; _ } ]; _ } } ->
-            Hashtbl.replace ctx.env p.T.Local.id (Type_layout.slot st p.T.Local.ty i);
-            e
-        (* Default: only a lambda that returns its converted parameter is expanded in place; any
-           other index is called. *)
-        | _ ->
-            let position = local "position" Tty.i64_primitive i in
-            { T.Expr.node = T.Expr.Call_value { callee = index; args = [ T.Arg.Value position ]; handler = None }; ty = index_ty; span }
+            ([ Stat.Let { id = f; value = w.value_of st ctx make } ], slot_local st ctx span "make" make.T.Expr.ty f)
       in
       let call =
         w.expr st ctx
-          { T.Expr.node = T.Expr.Call_value { callee = make; args = [ T.Arg.Value converted ]; handler = None }; ty = fv.Tty.ret; span }
+          {
+            T.Expr.node =
+              T.Expr.Call_value { callee = make; args = List.map (fun a -> T.Arg.Value a) (args i); handler = None };
+            ty = fv.Tty.ret;
+            span;
+          }
       in
       let index = { Expr.node = Expr.Local i; ty = Nodes.Ty.I64 } in
       let at =
@@ -246,11 +266,9 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
                args = [ ptr (Expr.Address slot); index; int n; int (stride st span e) ];
              })
       in
-      let whole = layout st span t in
       let body =
-        held
+        before @ held @ reserve
         @ [
-          Stat.Reserve { id = slot; scope = arena st ctx.scope; ty = arr; layout = whole };
           Stat.Repeat
             {
               count = int n;
@@ -266,14 +284,49 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
                     };
                 ];
             };
-          Stat.assign result
-            { Expr.node = Expr.Take { address = ptr (Expr.Address slot); layout = whole }; ty = arr };
         ]
+        @ finish
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = arr }
-  (* Default: the checker gives [ArrayRef.fill] only these arguments, so anything else is a compiler
-     bug and stops the build. *)
-  | _ -> wrong_arguments span "ArrayRef.fill"
+  (* Default: the checker gives these constructors only an array type and a function, so anything
+     else is a compiler bug and stops the build. *)
+  | _ -> wrong_arguments span constructor
+
+(* `ArrayRef.fill(n, make, index)`: [make] takes each position. *)
+let fill w st ctx span ~constructor make index t =
+  made_in_order w st ctx span ~constructor make ~args:(fun i -> [ position_as st ctx span index i ]) t
+
+(* `map(values, state, make, index)` of both arrays (generics.md §8.8): [make]
+   takes each element of [values], its position when [index] converts one,
+   and [state] when there is one. [values] and [state] are borrowed once,
+   before the first element, as a call borrows its arguments, and each
+   element is read as `values[position]`, so [make] borrows it in place. *)
+let map w st ctx span ~constructor (values : T.Expr.t) state make index t =
+  let borrowed name (a : T.Expr.t) =
+    let l = { T.Local.id = -fresh st; name; ty = Tty.strip_mode a.T.Expr.ty; span } in
+    let binds =
+      Lower_calls.bind_value w st ctx span ~is_mut:false ~viewed:false
+        (fun (p : T.Local.t) b -> Hashtbl.replace ctx.env p.T.Local.id b)
+        l a
+    in
+    (binds, { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span })
+  in
+  let lend_values, values = borrowed "values" values in
+  let lend_state, state =
+    match Option.map (borrowed "state") state with Some (binds, s) -> (binds, [ s ]) | None -> ([], [])
+  in
+  match Types.array_of values.T.Expr.ty with
+  | Some (element, _) ->
+      let args i =
+        let position = slot_local st ctx span "position" Tty.i64_primitive i in
+        let read =
+          T.Expr.Subscript { target = values; impl = Lower_calls.(intrinsic_ref (Lazy.force array_subscript)); args = [ position ] }
+        in
+        ({ T.Expr.node = read; ty = element; span } :: Option.to_list (Option.map (fun x -> position_as st ctx span x i) index))
+        @ state
+      in
+      made_in_order w st ctx span ~constructor ~before:(lend_values @ lend_state) make ~args t
+  | None -> wrong_arguments span constructor
 
 (* A string concept's text with values interpolated into it (types.md §2.7,
    §2.8): its fragments and values joined in written order, into a new
@@ -352,7 +405,17 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
      lowering never builds, is one too. *)
   | (Ti.New_list | Ti.List_literal), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
-  | Ti.Fill, [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | Ti.Fill, [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span ~constructor:spelling make index t
+  | Ti.Map { indexed; stateful }, T.Arg.Value values :: rest -> (
+      let map = map w st ctx span ~constructor:spelling values in
+      match (stateful, indexed, rest) with
+      | false, false, [ T.Arg.Value make ] -> map None make None t
+      | false, true, [ T.Arg.Value make; T.Arg.Value index ] -> map None make (Some index) t
+      | true, false, [ T.Arg.Value state; T.Arg.Value make ] -> map (Some state) make None t
+      | true, true, [ T.Arg.Value state; T.Arg.Value make; T.Arg.Value index ] -> map (Some state) make (Some index) t
+      (* Default: the row's flags fix the arguments the checker passes, so any others are a
+         compiler bug and stop the build. *)
+      | _ -> wrong_arguments span spelling)
   | Ti.Keys, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
   | Ti.Values, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | Ti.Array_literal, [ T.Arg.Value v ] -> (
@@ -408,7 +471,7 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
          a compiler bug and stops the build. *)
       | _ -> expected span "a string literal")
   | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
-  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Keys | Ti.Values | Ti.Array_literal
+  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Map _ | Ti.Keys | Ti.Values | Ti.Array_literal
       | Ti.Text_of_scalar | Ti.Scalar _ | Ti.Convert | Ti.Text_literal _ ),
       _ ) ->
       wrong_arguments span spelling

@@ -62,82 +62,71 @@
     │       │   │   └── body[2]: leave @2
     │       │   └── layout: lentWriteBack$Out
     │       ├── body[1] > let:
-    │       │   ├── local: #11
+    │       │   ├── local: #10
     │       │   └── value > expand:
     │       │       ├── type: [600 x i64]
-    │       │       ├── label: @9
-    │       │       ├── result: #10
-    │       │       ├── body[0] > reserve:
-    │       │       │   ├── local: #6
-    │       │       │   ├── scope: %5
-    │       │       │   ├── type: [600 x i64]
-    │       │       │   └── layout: %primitives$Array[%primitives$I64, 600]
-    │       │       ├── body[1] > repeat:
-    │       │       │   ├── count: 600 : i64
-    │       │       │   ├── pass: #7
-    │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #8
-    │       │       │   │   └── value > call value:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: function lentWriteBack$main()$lambda1
-    │       │       │   │       └── args[0]: local #7 : i64
-    │       │       │   └── body[1] > place:
-    │       │       │       ├── address > runtime:
-    │       │       │       │   ├── type: ptr
-    │       │       │       │   ├── fn: zane_array_at
-    │       │       │       │   ├── args[0]: address of #6 : ptr
-    │       │       │       │   ├── args[1]: local #7 : i64
-    │       │       │       │   ├── args[2]: 600 : i64
-    │       │       │       │   └── args[3]: 8 : i64
-    │       │       │       ├── value: local #8 : i64
-    │       │       │       └── layout: %primitives$I64
-    │       │       └── body[2] > assign:
-    │       │           ├── place: #10
-    │       │           └── value > take:
-    │       │               ├── type: [600 x i64]
-    │       │               ├── address: address of #6 : ptr
-    │       │               └── layout: %primitives$Array[%primitives$I64, 600]
+    │       │       ├── label: @8
+    │       │       ├── result: #9
+    │       │       └── body[0] > repeat:
+    │       │           ├── count: 600 : i64
+    │       │           ├── pass: #6
+    │       │           ├── body[0] > let:
+    │       │           │   ├── local: #7
+    │       │           │   └── value > call value:
+    │       │           │       ├── type: i64
+    │       │           │       ├── fn: function lentWriteBack$main()$lambda1
+    │       │           │       └── args[0]: local #6 : i64
+    │       │           └── body[1] > place:
+    │       │               ├── address > runtime:
+    │       │               │   ├── type: ptr
+    │       │               │   ├── fn: zane_array_at
+    │       │               │   ├── args[0]: address of #9 : ptr
+    │       │               │   ├── args[1]: local #6 : i64
+    │       │               │   ├── args[2]: 600 : i64
+    │       │               │   └── args[3]: 8 : i64
+    │       │               ├── value: local #7 : i64
+    │       │               └── layout: %primitives$I64
     │       ├── body[2] > hold:
-    │       │   ├── local: #17
+    │       │   ├── local: #16
     │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {[600 x i64], [600 x i64]}
-    │       │   │   ├── label: @15
-    │       │   │   ├── result: #16
+    │       │   │   ├── label: @14
+    │       │   │   ├── result: #15
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #14
-    │       │   │   │   └── value: local #11 : [600 x i64]
+    │       │   │   │   ├── local: #13
+    │       │   │   │   └── value: local #10 : [600 x i64]
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #16
+    │       │   │   │   ├── place: #15
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @15
+    │       │   │   │       ├── exit: @14
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[600 x i64], [600 x i64]}
-    │       │   │   │       │   ├── members[0] > member 0: local #14 : [600 x i64]
-    │       │   │   │       │   └── members[1] > member 1: local #11 : [600 x i64]
+    │       │   │   │       │   ├── members[0] > member 0: local #13 : [600 x i64]
+    │       │   │   │       │   └── members[1] > member 1: local #10 : [600 x i64]
     │       │   │   │       └── layout: lentWriteBack$Sky
-    │       │   │   └── body[2]: leave @15
+    │       │   │   └── body[2]: leave @14
     │       │   └── layout: lentWriteBack$Sky
     │       ├── body[3] > if:
     │       │   ├── cond: true : i1
     │       │   └── body[0] > scope:
-    │       │       ├── id: %23
+    │       │       ├── id: %22
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #19
+    │       │       │   ├── local: #18
     │       │       │   └── value > offset:
     │       │       │       ├── within: {[600 x i64], [600 x i64]}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #17 : ptr
+    │       │       │       └── base: address of #16 : ptr
     │       │       ├── body[1] > spawn:
-    │       │       │   ├── task: #21
-    │       │       │   ├── scope: %23
+    │       │       │   ├── task: #20
+    │       │       │   ├── scope: %22
     │       │       │   ├── thunk: zane.spawn.1
     │       │       │   ├── frame: {i64, ptr, [600 x i64]}
-    │       │       │   ├── args[0]: local #19 : ptr
+    │       │       │   ├── args[0]: local #18 : ptr
     │       │       │   ├── args[1] > snapshot:
     │       │       │   │   ├── type: [600 x i64]
-    │       │       │   │   └── ptr: local #19 : ptr
-    │       │       │   ├── dest: #22
+    │       │       │   │   └── ptr: local #18 : ptr
+    │       │       │   ├── dest: #21
     │       │       │   └── layout: %primitives$I64
     │       │       └── body[2] > eval > call:
     │       │           ├── type: void
@@ -148,14 +137,14 @@
     │       │               ├── op: ==
     │       │               ├── left > expand:
     │       │               │   ├── type: i64
-    │       │               │   ├── label: @24
-    │       │               │   ├── result: #25
-    │       │               │   ├── body[0]: join #21
+    │       │               │   ├── label: @23
+    │       │               │   ├── result: #24
+    │       │               │   ├── body[0]: join #20
     │       │               │   └── body[1] > assign:
-    │       │               │       ├── place: #25
+    │       │               │       ├── place: #24
     │       │               │       └── value > deref:
     │       │               │           ├── type: i64
-    │       │               │           └── ptr: address of #22 : ptr
+    │       │               │           └── ptr: address of #21 : ptr
     │       │               └── right: 1200 : i64
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
@@ -167,7 +156,7 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: lentWriteBack$stayed(this lentWriteBack$Sky)
-    │       │       │   └── args[0]: address of #17 : ptr
+    │       │       │   └── args[0]: address of #16 : ptr
     │       │       └── right: 180300 : i64
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
@@ -179,7 +168,7 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: lentWriteBack$moved(this lentWriteBack$Sky)
-    │       │       │   └── args[0]: address of #17 : ptr
+    │       │       │   └── args[0]: address of #16 : ptr
     │       │       └── right: 360600 : i64
     │       └── body[6] > return: unit : void
     ├── funcs[2] > func:
@@ -354,20 +343,20 @@
     │   └── body[2] > return: local #2 : i64
     ├── funcs[7] > func:
     │   ├── symbol: zane.spawn.1
-    │   ├── params[0]: local #20 : ptr
+    │   ├── params[0]: local #19 : ptr
     │   ├── ret: void
     │   ├── body[0] > store:
     │   │   ├── address > offset:
     │   │   │   ├── within: {i64, ptr, [600 x i64]}
     │   │   │   ├── path: 0
-    │   │   │   └── base: local #20 : ptr
+    │   │   │   └── base: local #19 : ptr
     │   │   └── value > call:
     │   │       ├── type: i64
     │   │       ├── fn: lentWriteBack$double(this lentWriteBack$Track)
     │   │       └── args[0] > offset:
     │   │           ├── within: {i64, ptr, [600 x i64]}
     │   │           ├── path: 2
-    │   │           └── base: local #20 : ptr
+    │   │           └── base: local #19 : ptr
     │   └── body[1] > eval > runtime:
     │       ├── type: void
     │       ├── fn: zane_writeback
@@ -376,11 +365,11 @@
     │       │   └── ptr > offset:
     │       │       ├── within: {i64, ptr, [600 x i64]}
     │       │       ├── path: 1
-    │       │       └── base: local #20 : ptr
+    │       │       └── base: local #19 : ptr
     │       ├── args[1] > offset:
     │       │   ├── within: {i64, ptr, [600 x i64]}
     │       │   ├── path: 2
-    │       │   └── base: local #20 : ptr
+    │       │   └── base: local #19 : ptr
     │       ├── args[2]: 4800 : i64
     │       └── args[3]: layout lentWriteBack$Track
     └── funcs[8] > func:

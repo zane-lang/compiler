@@ -2439,6 +2439,172 @@ package app
               expr Integer_lit | 11
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Peg | type Peg = #struct { depth Int; }
+  decl Verb Peg | Peg(depth Int) => init{ depth; }
+    param depth | depth Int
+    block | => init{ depth; }
+      stat Return | => init{ depth; }
+        expr Init | init{ depth; }
+          field depth | depth
+            expr Var depth | depth
+  decl Type Loop | type Loop = #struct { peg &Peg; }
+  decl Verb Loop | Loop(peg &Peg) => init{ peg; }
+    param peg | peg &Peg
+    block | => init{ peg; }
+      stat Return | => init{ peg; }
+        expr Init | init{ peg; }
+          field peg | peg
+            expr Var peg | peg
+  decl Verb mapped | Unit mapped(values Array[I … g.depth); return Unit(); }
+    param values | values Array[Int, 2]
+    param loop | loop Loop
+    block | { halves Array[Float, 2] = … g.depth); return Unit(); }
+      stat Let | halves Array[Float, 2] = @ … value Int) => Float(0.5));
+        local halves | halves
+        expr Construct @primitives$Array.map | @primitives$Array.map(valu … (value Int) => Float(0.5))
+          expr Var values | values
+          expr Lambda | Float(value Int) => Float(0.5)
+            param value | value Int
+            block | => Float(0.5)
+              stat Return | => Float(0.5)
+                expr Construct @primitives$F64 | Float(0.5)
+                  expr Decimal_lit | 0.5
+      stat Let | places Array[Int, 2] = @pr … value Int, at Int) => at);
+        local places | places
+        expr Construct @primitives$Array.map | @primitives$Array.map(valu … (value Int, at Int) => at)
+          expr Var values | values
+          expr Lambda | Int(value Int, at Int) => at
+            param value | value Int
+            param at | at Int
+            block | => at
+              stat Return | => at
+                expr Var at | at
+          expr Lambda | @primitives$Array.map(valu … (value Int, at Int) => at)
+            param position | @primitives$Array.map(valu … (value Int, at Int) => at)
+            block | @primitives$Array.map(valu … (value Int, at Int) => at)
+              stat Return | @primitives$Array.map(valu … (value Int, at Int) => at)
+                expr Var position | @primitives$Array.map(valu … (value Int, at Int) => at)
+      stat Let | depths Array[Int, 2] = @pr …  Loop) => from.peg.depth);
+        local depths | depths
+        expr Construct @primitives$Array.map | @primitives$Array.map(valu … m Loop) => from.peg.depth)
+          expr Var values | values
+          expr Var loop | loop
+          expr Lambda | Int(value Int, from Loop) => from.peg.depth
+            param value | value Int
+            param from | from Loop
+            block | => from.peg.depth
+              stat Return | => from.peg.depth
+                expr Field depth | from.peg.depth
+                  expr Field peg | from.peg
+                    expr Var from | from
+      stat Let | pegs @primitives$ArrayRef[ … t, from Loop) => Peg(at));
+        local pegs | pegs
+        expr Construct @primitives$ArrayRef.map | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+          expr Construct @primitives$ArrayRef | @primitives$ArrayRef([Int(1), Int(2)])
+            expr Array_lit | [Int(1), Int(2)]
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+              expr Construct @primitives$I64 | Int(2)
+                expr Integer_lit | 2
+          expr Var loop | loop
+          expr Lambda | ^Peg(value Int, at Int, from Loop) => Peg(at)
+            param value | value Int
+            param at | at Int
+            param from | from Loop
+            block | => Peg(at)
+              stat Return | => Peg(at)
+                expr Construct Peg | Peg(at)
+                  expr Var at | at
+          expr Lambda | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+            param position | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+            block | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+              stat Return | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+                expr Var position | @primitives$ArrayRef.map(@ … nt, from Loop) => Peg(at))
+      stat Let | lent @primitives$ArrayRef[ … s[Int(1)], pegs[Int(2)]]);
+        local lent | lent
+        expr Construct @primitives$ArrayRef.refs | @primitives$ArrayRef.refs([pegs[Int(1)], pegs[Int(2)]])
+          expr Array_lit | [pegs[Int(1)], pegs[Int(2)]]
+            expr Subscript | pegs[Int(1)]
+              expr Var pegs | pegs
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+            expr Subscript | pegs[Int(2)]
+              expr Var pegs | pegs
+              expr Construct @primitives$I64 | Int(2)
+                expr Integer_lit | 2
+      stat Let | read @primitives$ArrayRef[ … nt(peg Peg) => peg.depth);
+        local read | read
+        expr Construct @primitives$ArrayRef.map | @primitives$ArrayRef.map(l … Int(peg Peg) => peg.depth)
+          expr Var lent | lent
+          expr Lambda | Int(peg Peg) => peg.depth
+            param peg | peg Peg
+            block | => peg.depth
+              stat Return | => peg.depth
+                expr Field depth | peg.depth
+                  expr Var peg | peg
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb counts | Unit counts(loop Loop) { d … tie); }); return Unit(); }
+    param loop | loop Loop
+    block | { deepen Unit(this Int, fr … tie); }); return Unit(); }
+      stat Let | deepen Unit(this Int, from … eg.depth; return Unit(); }
+        local deepen | deepen
+        expr Lambda | Unit(this Int, from Loop)  … eg.depth; return Unit(); }
+          param this | Int
+          param from | from Loop
+          block | { this = from.peg.depth; return Unit(); }
+            stat Assign | this = from.peg.depth;
+              expr Var this | this
+              expr Field depth | from.peg.depth
+                expr Field peg | from.peg
+                  expr Var from | from
+            stat Return | return Unit();
+              expr Construct @primitives$Unit | Unit()
+      stat Let | reset Unit(this Int) mut { … = Int(0); return Unit(); }
+        local reset | reset
+        expr Lambda | Unit(this Int) mut { this = Int(0); return Unit(); }
+          param this | Int
+          block | { this = Int(0); return Unit(); }
+            stat Assign | this = Int(0);
+              expr Var this | this
+              expr Construct @primitives$I64 | Int(0)
+                expr Integer_lit | 0
+            stat Return | return Unit();
+              expr Construct @primitives$Unit | Unit()
+      stat Let | count Int(0);
+        local count | count
+        expr Construct @primitives$I64 | Int(0)
+          expr Integer_lit | 0
+      stat Expr | count!deepen(loop);
+        expr Call_value | count!deepen(loop)
+          expr Var deepen | deepen
+          expr Var count | count
+          expr Var loop | loop
+      stat Expr | count!reset();
+        expr Call_value | count!reset()
+          expr Var reset | reset
+          expr Var count | count
+      stat Expr | @controlflow$run(Int(1), { … r); count!deepen(tie); });
+        expr Call @controlflow$run | @controlflow$run(Int(1), { … ar); count!deepen(tie); })
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+          block | { near Peg = Peg(Int(2));  … ear); count!deepen(tie); }
+            stat Let | near Peg = Peg(Int(2));
+              local near | near
+              expr Construct Peg | Peg(Int(2))
+                expr Construct @primitives$I64 | Int(2)
+                  expr Integer_lit | 2
+            stat Let | tie Loop = Loop(near);
+              local tie | tie
+              expr Construct Loop | Loop(near)
+                expr Var near | near
+            stat Expr | count!deepen(tie);
+              expr Call_value | count!deepen(tie)
+                expr Var deepen | deepen
+                expr Var count | count
+                expr Var tie | tie
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
 package shapes
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Unit | alias Unit = @primitives$Unit

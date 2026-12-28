@@ -1,0 +1,289 @@
+└── program:
+    ├── entry: zane.start
+    ├── layouts[0] > layout:
+    │   ├── type: %primitives$String
+    │   └── positions[0]: text @0
+    ├── layouts[1] > layout:
+    │   ├── type: %primitives$Array[%primitives$I64, 3]
+    │   └── positions:
+    ├── layouts[2] > layout:
+    │   ├── type: %primitives$I64
+    │   └── positions:
+    ├── layouts[3] > layout:
+    │   ├── type: %primitives$Array[%primitives$String, 3]
+    │   └── positions[0]: array @0 of 3 %primitives$String (24 bytes apart)
+    ├── globals[0]: zane_self : i64, imported
+    ├── callbacks[0] > callback:
+    │   ├── symbol: mapInPlace$main()$lambda1
+    │   ├── entry: mapInPlace$entry mapInPlace$main()$lambda1
+    │   ├── takes[0]: i64
+    │   └── gives: i64
+    ├── callbacks[1] > callback:
+    │   ├── symbol: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1
+    │   ├── entry: mapInPlace$entry mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1
+    │   ├── takes[0]: i64
+    │   ├── takes[1]: i64
+    │   └── gives: i64
+    ├── funcs[0] > func:
+    │   ├── symbol: zane.start
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > eval > call:
+    │       ├── type: void
+    │       ├── fn: mapInPlace$main()
+    │       └── args:
+    ├── funcs[1] > func:
+    │   ├── symbol: mapInPlace$main()
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %6
+    │       ├── body[0] > hold:
+    │       │   ├── local: #5
+    │       │   ├── scope: %6
+    │       │   ├── value > call:
+    │       │   │   ├── type: [3 x handle]
+    │       │   │   ├── fn: mapInPlace$shown(%primitives$Array[%primitives$I64, 3])
+    │       │   │   └── args[0] > call:
+    │       │   │       ├── type: [3 x i64]
+    │       │   │       ├── fn: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)
+    │       │   │       ├── args[0] > expand:
+    │       │   │       │   ├── type: [3 x i64]
+    │       │   │       │   ├── label: @3
+    │       │   │       │   ├── result: #4
+    │       │   │       │   └── body[0] > repeat:
+    │       │   │       │       ├── count: 3 : i64
+    │       │   │       │       ├── pass: #1
+    │       │   │       │       ├── body[0] > let:
+    │       │   │       │       │   ├── local: #2
+    │       │   │       │       │   └── value > call value:
+    │       │   │       │       │       ├── type: i64
+    │       │   │       │       │       ├── fn: function mapInPlace$main()$lambda1
+    │       │   │       │       │       └── args[0]: local #1 : i64
+    │       │   │       │       └── body[1] > place:
+    │       │   │       │           ├── address > runtime:
+    │       │   │       │           │   ├── type: ptr
+    │       │   │       │           │   ├── fn: zane_array_at
+    │       │   │       │           │   ├── args[0]: address of #4 : ptr
+    │       │   │       │           │   ├── args[1]: local #1 : i64
+    │       │   │       │           │   ├── args[2]: 3 : i64
+    │       │   │       │           │   └── args[3]: 8 : i64
+    │       │   │       │           ├── value: local #2 : i64
+    │       │   │       │           └── layout: %primitives$I64
+    │       │   │       └── args[1]: 2 : i64
+    │       │   └── layout: %primitives$Array[%primitives$String, 3]
+    │       ├── body[1] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0] > deref:
+    │       │       ├── type: handle
+    │       │       └── ptr > runtime:
+    │       │           ├── type: ptr
+    │       │           ├── fn: zane_array_at
+    │       │           ├── args[0]: address of #5 : ptr
+    │       │           ├── args[1]: 3 : i64
+    │       │           ├── args[2]: 3 : i64
+    │       │           └── args[3]: 24 : i64
+    │       └── body[2] > return: unit : void
+    ├── funcs[2] > func:
+    │   ├── symbol: mapInPlace$main()$lambda1
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return: local #1 : i64
+    ├── funcs[3] > func:
+    │   ├── symbol: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)
+    │   ├── params[0]: local #1 : [3 x i64]
+    │   ├── params[1]: local #2 : i64
+    │   ├── ret: [3 x i64]
+    │   └── body[0] > return > expand:
+    │       ├── type: [3 x i64]
+    │       ├── label: @7
+    │       ├── result: #8
+    │       └── body[0] > repeat:
+    │           ├── count: 3 : i64
+    │           ├── pass: #5
+    │           ├── body[0] > let:
+    │           │   ├── local: #6
+    │           │   └── value > call value:
+    │           │       ├── type: i64
+    │           │       ├── fn: function mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1
+    │           │       ├── args[0] > deref:
+    │           │       │   ├── type: i64
+    │           │       │   └── ptr > runtime:
+    │           │       │       ├── type: ptr
+    │           │       │       ├── fn: zane_array_at
+    │           │       │       ├── args[0]: address of #1 : ptr
+    │           │       │       ├── args[1]: local #5 : i64
+    │           │       │       ├── args[2]: 3 : i64
+    │           │       │       └── args[3]: 8 : i64
+    │           │       └── args[1]: local #2 : i64
+    │           └── body[1] > place:
+    │               ├── address > runtime:
+    │               │   ├── type: ptr
+    │               │   ├── fn: zane_array_at
+    │               │   ├── args[0]: address of #8 : ptr
+    │               │   ├── args[1]: local #5 : i64
+    │               │   ├── args[2]: 3 : i64
+    │               │   └── args[3]: 8 : i64
+    │               ├── value: local #6 : i64
+    │               └── layout: %primitives$I64
+    ├── funcs[4] > func:
+    │   ├── symbol: mapInPlace$shown(%primitives$Array[%primitives$I64, 3])
+    │   ├── params[0]: local #1 : [3 x i64]
+    │   ├── ret: [3 x handle]
+    │   └── body[0] > scope:
+    │       ├── id: %8
+    │       └── body[0] > return > escape:
+    │           ├── exit: function
+    │           ├── value > expand:
+    │           │   ├── type: [3 x handle]
+    │           │   ├── label: @5
+    │           │   ├── result: #6
+    │           │   ├── body[0] > reserve:
+    │           │   │   ├── local: #7
+    │           │   │   ├── scope: %8
+    │           │   │   ├── type: [3 x handle]
+    │           │   │   └── layout: %primitives$Array[%primitives$String, 3]
+    │           │   ├── body[1] > repeat:
+    │           │   │   ├── count: 3 : i64
+    │           │   │   ├── pass: #3
+    │           │   │   ├── body[0] > let:
+    │           │   │   │   ├── local: #4
+    │           │   │   │   └── value > call value:
+    │           │   │   │       ├── type: handle
+    │           │   │   │       ├── fn: function mapInPlace$shown(%primitives$Array[%primitives$I64, 3])$lambda1
+    │           │   │   │       └── args[0] > deref:
+    │           │   │   │           ├── type: i64
+    │           │   │   │           └── ptr > runtime:
+    │           │   │   │               ├── type: ptr
+    │           │   │   │               ├── fn: zane_array_at
+    │           │   │   │               ├── args[0]: address of #1 : ptr
+    │           │   │   │               ├── args[1]: local #3 : i64
+    │           │   │   │               ├── args[2]: 3 : i64
+    │           │   │   │               └── args[3]: 8 : i64
+    │           │   │   └── body[1] > place:
+    │           │   │       ├── address > runtime:
+    │           │   │       │   ├── type: ptr
+    │           │   │       │   ├── fn: zane_array_at
+    │           │   │       │   ├── args[0]: address of #7 : ptr
+    │           │   │       │   ├── args[1]: local #3 : i64
+    │           │   │       │   ├── args[2]: 3 : i64
+    │           │   │       │   └── args[3]: 24 : i64
+    │           │   │       ├── value: local #4 : handle
+    │           │   │       └── layout: %primitives$String
+    │           │   └── body[2] > assign:
+    │           │       ├── place: #6
+    │           │       └── value > take:
+    │           │           ├── type: [3 x handle]
+    │           │           ├── address: address of #7 : ptr
+    │           │           └── layout: %primitives$Array[%primitives$String, 3]
+    │           └── layout: %primitives$Array[%primitives$String, 3]
+    ├── funcs[5] > func:
+    │   ├── symbol: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1
+    │   ├── params[0]: local #1 : i64
+    │   ├── params[1]: local #2 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return > binary:
+    │       ├── type: i64
+    │       ├── op: *
+    │       ├── left: local #1 : i64
+    │       └── right: local #2 : i64
+    ├── funcs[6] > func:
+    │   ├── symbol: mapInPlace$shown(%primitives$Array[%primitives$I64, 3])$lambda1
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: handle
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value > runtime:
+    │       │   ├── type: handle
+    │       │   ├── fn: zane_text_i64
+    │       │   └── args[0]: local #1 : i64
+    │       └── layout: %primitives$String
+    ├── funcs[7] > func:
+    │   ├── symbol: mapInPlace$main()$lambda1.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > store:
+    │   │   ├── address: local #1 : ptr
+    │   │   └── value > call:
+    │   │       ├── type: i64
+    │   │       ├── fn: mapInPlace$main()$lambda1
+    │   │       └── args[0] > deref:
+    │   │           ├── type: i64
+    │   │           └── ptr > deref:
+    │   │               ├── type: ptr
+    │   │               └── ptr > offset:
+    │   │                   ├── within: {ptr}
+    │   │                   ├── path: 0
+    │   │                   └── base: local #0 : ptr
+    │   └── body[3] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    └── funcs[8] > func:
+        ├── symbol: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1.adapter
+        ├── linkage: shared
+        ├── params[0]: local #0 : ptr
+        ├── params[1]: local #1 : ptr
+        ├── ret: void
+        ├── body[0] > let:
+        │   ├── local: #2
+        │   └── value > binary:
+        │       ├── type: i1
+        │       ├── op: ==
+        │       ├── left > deref:
+        │       │   ├── type: i64
+        │       │   └── ptr: global zane_self
+        │       └── right: 0 : i64
+        ├── body[1] > if:
+        │   ├── cond: local #2 : i1
+        │   └── body[0] > eval > runtime:
+        │       ├── type: void
+        │       ├── fn: zane_callback_attach
+        │       └── args:
+        ├── body[2] > store:
+        │   ├── address: local #1 : ptr
+        │   └── value > call:
+        │       ├── type: i64
+        │       ├── fn: mapInPlace$scaled(%primitives$Array[%primitives$I64, 3], %primitives$I64)$lambda1
+        │       ├── args[0] > deref:
+        │       │   ├── type: i64
+        │       │   └── ptr > deref:
+        │       │       ├── type: ptr
+        │       │       └── ptr > offset:
+        │       │           ├── within: {ptr, ptr}
+        │       │           ├── path: 0
+        │       │           └── base: local #0 : ptr
+        │       └── args[1] > deref:
+        │           ├── type: i64
+        │           └── ptr > deref:
+        │               ├── type: ptr
+        │               └── ptr > offset:
+        │                   ├── within: {ptr, ptr}
+        │                   ├── path: 1
+        │                   └── base: local #0 : ptr
+        └── body[3] > if:
+            ├── cond: local #2 : i1
+            └── body[0] > eval > runtime:
+                ├── type: void
+                ├── fn: zane_callback_detach
+                └── args:

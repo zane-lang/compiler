@@ -1,0 +1,17 @@
+/// A stop inside a `map`'s lambda, with some elements made and the rest not
+/// (generics.md §8.8): the third element reads past the end of the state, and
+/// the program stops with status 1 after what it wrote so far. The elements
+/// own blocks, and nothing ends one that was never made.
+package mapStops;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+@primitives$Unit main(console @capabilities$Console, arguments @capabilities$Arguments) {
+	names @primitives$List[String] = arguments:arguments();
+	greeting String.escaped("before\n");
+	console!print(greeting);
+	picked @primitives$Array[String, 4] = @primitives$Array.map(@primitives$Array.fill(4, Int(i Int) => i), names, String(i Int, names @primitives$List[String]) => names[i]);
+	console!print(picked[Int(1)]);
+	return @primitives$Unit();
+}

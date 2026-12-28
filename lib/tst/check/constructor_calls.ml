@@ -277,12 +277,11 @@ let names_what_it_builds env span built open_ (made : T.Expr.t) =
 
 (* `Type(x, y)` against the positional constructors among [cands]. *)
 let positional_constructor_call env ~flow ctx ?at span what { required; cands } handle actuals =
-  (* `ArrayRef.fill`'s last parameter, `index`, is the checker's, so it is
-     resolved without it (Supplied.fill_index). *)
+  (* The last parameter of a `fill`, or of a `map` with positions, is the
+     checker's `index`, so the call is resolved without it
+     (Supplied.position_index). *)
   let written (s : S.t) =
-    if Intrinsics.is_fill s then
-      { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params }
-    else s
+    if Intrinsics.takes_position s then { s with S.params = Intrinsics.written_params s } else s
   in
   let positional_cands = List.filter is_positional_constructor cands in
   match
@@ -294,15 +293,22 @@ let positional_constructor_call env ~flow ctx ?at span what { required; cands } 
       invalid span
   | Some (_, o) ->
       let o =
-        if Intrinsics.is_fill o.sig_ then
-          let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) positional_cands in
-          let make = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
-          let index =
-            (* Default: a fill constructor whose make parameter is not a one-parameter verb failed
-               to check, so the index is the error type. *)
-            match Ty.subst o.subst make.S.ty with Ty.Verb { Ty.params = [ i ]; _ } -> i | _ -> Ty.Error
+        if Intrinsics.takes_position o.sig_ then
+          (* Overloads for values and for references share a row, so the
+             parameters pick the resolved overload. *)
+          let full =
+            List.find
+              (fun (s : S.t) -> s.S.owner = o.sig_.S.owner && (written s).S.params = o.sig_.S.params)
+              positional_cands
           in
-          { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
+          let index =
+            match (List.nth full.S.params (List.length full.S.params - 1)).S.ty with
+            | Ty.Verb { Ty.ret; _ } -> Ty.subst o.subst ret
+            (* Default: the row's last parameter is the conversion of a position, a function; a
+               parameter of any other type is a table error the unit tests reject. *)
+            | _ -> Ty.Error
+          in
+          { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (position_index env span full index)) ] }
         else o
       in
       let well_formed = request env ~args:o.converted o.sig_ o.subst span in

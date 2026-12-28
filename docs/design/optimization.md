@@ -135,7 +135,7 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `ByteSet(flags)`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
-| `Array`, `ArrayRef`, `fill`, `[]` | `Record`, a counted loop, `Array_at` | computed |
+| `Array`, `ArrayRef`, `fill`, `map`, `[]` | `Record`, a counted loop, `Array_at` | computed |
 | `@controlflow$branch`, `repeat` | `If`, `Repeat` | computed |
 | `@controlflow$work`, `register` | `While`, and `Tick_start` and `Tick` around `register`'s steps | computed; `Tick_start` and `Tick` input |
 | `@primitives$WorkerPool`, `start`, `state`, `elements`, `finish`, a publish | `Workers_new`, `Workers_start`, `Workers_state`, `Workers_elements`, `Workers_finish`, `Workers_publish` | input |

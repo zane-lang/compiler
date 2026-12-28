@@ -61,13 +61,14 @@ val supplied_count : S.t -> int
 val pool_start_hidden : S.t -> int option
 val publish_function : S.t
 val worker : string * I.control * S.param list -> (string * string) * S.t
-val is_fill : S.t -> bool
+val takes_position : S.t -> bool
 val is_worker : S.t -> bool
 val functions : ((string * string) * S.t) list
 val find_functions : string -> string -> S.t list
 val namespaces : string list
 val concept_names : string list
 val every_verb : S.t list
+val written_params : S.t -> S.param list
 val signature_text : S.t -> string
 val signatures : string -> S.t list
 val signature : ?where:(S.t -> bool) -> I.lowering -> S.t

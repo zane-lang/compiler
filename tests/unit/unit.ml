@@ -273,8 +273,17 @@ let intrinsic_descriptions () =
       ("@primitives$start", "publish");
       ("@primitives$startAlone", "test");
       ("@primitives$ArrayRef.fill", "index");
+      ("@primitives$Array.map", "index");
+      ("@primitives$ArrayRef.map", "index");
     ];
-  check "fill shows make" (List.for_all (has_param "make") (texts "@primitives$ArrayRef.fill"))
+  check "fill shows make" (List.for_all (has_param "make") (texts "@primitives$ArrayRef.fill"));
+  (* `map` writes its state before the lambda (generics.md §8.8). *)
+  let shown spelling =
+    List.map (fun s -> List.map (fun (p : S.param) -> p.S.name) (TIntrinsics.written_params s)) (TIntrinsics.signatures spelling)
+  in
+  let forms = [ [ "values"; "make" ]; [ "values"; "make" ]; [ "values"; "state"; "make" ]; [ "values"; "state"; "make" ] ] in
+  check "Array.map shows its four forms" (shown "@primitives$Array.map" = forms);
+  check "ArrayRef.map shows them for values and for references" (shown "@primitives$ArrayRef.map" = forms @ forms)
 
 (* ---------------------------------------------------------------------- *)
 (* Type layout                                                            *)

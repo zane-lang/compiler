@@ -81,79 +81,57 @@
     │       │   │   └── body[2]: leave @2
     │       │   └── layout: lentArrays$Out
     │       ├── body[1] > let:
-    │       │   ├── local: #11
+    │       │   ├── local: #10
     │       │   └── value > expand:
     │       │       ├── type: [600 x i64]
-    │       │       ├── label: @9
-    │       │       ├── result: #10
-    │       │       ├── body[0] > reserve:
-    │       │       │   ├── local: #6
-    │       │       │   ├── scope: %5
-    │       │       │   ├── type: [600 x i64]
-    │       │       │   └── layout: %primitives$Array[%primitives$I64, 600]
-    │       │       ├── body[1] > repeat:
-    │       │       │   ├── count: 600 : i64
-    │       │       │   ├── pass: #7
-    │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #8
-    │       │       │   │   └── value > call value:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: function lentArrays$main()$lambda1
-    │       │       │   │       └── args[0]: local #7 : i64
-    │       │       │   └── body[1] > place:
-    │       │       │       ├── address > runtime:
-    │       │       │       │   ├── type: ptr
-    │       │       │       │   ├── fn: zane_array_at
-    │       │       │       │   ├── args[0]: address of #6 : ptr
-    │       │       │       │   ├── args[1]: local #7 : i64
-    │       │       │       │   ├── args[2]: 600 : i64
-    │       │       │       │   └── args[3]: 8 : i64
-    │       │       │       ├── value: local #8 : i64
-    │       │       │       └── layout: %primitives$I64
-    │       │       └── body[2] > assign:
-    │       │           ├── place: #10
-    │       │           └── value > take:
-    │       │               ├── type: [600 x i64]
-    │       │               ├── address: address of #6 : ptr
-    │       │               └── layout: %primitives$Array[%primitives$I64, 600]
+    │       │       ├── label: @8
+    │       │       ├── result: #9
+    │       │       └── body[0] > repeat:
+    │       │           ├── count: 600 : i64
+    │       │           ├── pass: #6
+    │       │           ├── body[0] > let:
+    │       │           │   ├── local: #7
+    │       │           │   └── value > call value:
+    │       │           │       ├── type: i64
+    │       │           │       ├── fn: function lentArrays$main()$lambda1
+    │       │           │       └── args[0]: local #6 : i64
+    │       │           └── body[1] > place:
+    │       │               ├── address > runtime:
+    │       │               │   ├── type: ptr
+    │       │               │   ├── fn: zane_array_at
+    │       │               │   ├── args[0]: address of #9 : ptr
+    │       │               │   ├── args[1]: local #6 : i64
+    │       │               │   ├── args[2]: 600 : i64
+    │       │               │   └── args[3]: 8 : i64
+    │       │               ├── value: local #7 : i64
+    │       │               └── layout: %primitives$I64
     │       ├── body[2] > let:
-    │       │   ├── local: #17
+    │       │   ├── local: #15
     │       │   └── value > expand:
     │       │       ├── type: [600 x i64]
-    │       │       ├── label: @15
-    │       │       ├── result: #16
-    │       │       ├── body[0] > reserve:
-    │       │       │   ├── local: #12
-    │       │       │   ├── scope: %5
-    │       │       │   ├── type: [600 x i64]
-    │       │       │   └── layout: %primitives$Array[%primitives$I64, 600]
-    │       │       ├── body[1] > repeat:
-    │       │       │   ├── count: 600 : i64
-    │       │       │   ├── pass: #13
-    │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #14
-    │       │       │   │   └── value > call value:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: function lentArrays$main()$lambda3
-    │       │       │   │       └── args[0]: local #13 : i64
-    │       │       │   └── body[1] > place:
-    │       │       │       ├── address > runtime:
-    │       │       │       │   ├── type: ptr
-    │       │       │       │   ├── fn: zane_array_at
-    │       │       │       │   ├── args[0]: address of #12 : ptr
-    │       │       │       │   ├── args[1]: local #13 : i64
-    │       │       │       │   ├── args[2]: 600 : i64
-    │       │       │       │   └── args[3]: 8 : i64
-    │       │       │       ├── value: local #14 : i64
-    │       │       │       └── layout: %primitives$I64
-    │       │       └── body[2] > assign:
-    │       │           ├── place: #16
-    │       │           └── value > take:
-    │       │               ├── type: [600 x i64]
-    │       │               ├── address: address of #12 : ptr
-    │       │               └── layout: %primitives$Array[%primitives$I64, 600]
+    │       │       ├── label: @13
+    │       │       ├── result: #14
+    │       │       └── body[0] > repeat:
+    │       │           ├── count: 600 : i64
+    │       │           ├── pass: #11
+    │       │           ├── body[0] > let:
+    │       │           │   ├── local: #12
+    │       │           │   └── value > call value:
+    │       │           │       ├── type: i64
+    │       │           │       ├── fn: function lentArrays$main()$lambda3
+    │       │           │       └── args[0]: local #11 : i64
+    │       │           └── body[1] > place:
+    │       │               ├── address > runtime:
+    │       │               │   ├── type: ptr
+    │       │               │   ├── fn: zane_array_at
+    │       │               │   ├── args[0]: address of #14 : ptr
+    │       │               │   ├── args[1]: local #11 : i64
+    │       │               │   ├── args[2]: 600 : i64
+    │       │               │   └── args[3]: 8 : i64
+    │       │               ├── value: local #12 : i64
+    │       │               └── layout: %primitives$I64
     │       ├── body[3] > hold:
-    │       │   ├── local: #18
+    │       │   ├── local: #16
     │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
@@ -161,46 +139,46 @@
     │       │   │   └── args:
     │       │   └── layout: %primitives$List[lentArrays$Pair]
     │       ├── body[4] > eval > push:
-    │       │   ├── list: address of #18 : ptr
+    │       │   ├── list: address of #16 : ptr
     │       │   ├── value > record:
     │       │   │   ├── type: {[600 x i64], [600 x i64]}
-    │       │   │   ├── members[0] > member 0: local #11 : [600 x i64]
-    │       │   │   └── members[1] > member 1: local #17 : [600 x i64]
+    │       │   │   ├── members[0] > member 0: local #10 : [600 x i64]
+    │       │   │   └── members[1] > member 1: local #15 : [600 x i64]
     │       │   ├── stride: 9600
     │       │   └── layout: lentArrays$Pair
     │       ├── body[5] > hold:
-    │       │   ├── local: #26
+    │       │   ├── local: #24
     │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
-    │       │   │   ├── label: @24
-    │       │   │   ├── result: #25
+    │       │   │   ├── label: @22
+    │       │   │   ├── result: #23
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #23
+    │       │   │   │   ├── local: #21
     │       │   │   │   └── value > record:
     │       │   │   │       ├── type: {[600 x i64], [600 x i64]}
-    │       │   │   │       ├── members[0] > member 0: local #11 : [600 x i64]
-    │       │   │   │       └── members[1] > member 1: local #17 : [600 x i64]
+    │       │   │   │       ├── members[0] > member 0: local #10 : [600 x i64]
+    │       │   │   │       └── members[1] > member 1: local #15 : [600 x i64]
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #25
+    │       │   │   │   ├── place: #23
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @24
+    │       │   │   │       ├── exit: @22
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
-    │       │   │   │       │   ├── members[0] > member 0: local #11 : [600 x i64]
-    │       │   │   │       │   ├── members[1] > member 1: local #23 : {[600 x i64], [600 x i64]}
+    │       │   │   │       │   ├── members[0] > member 0: local #10 : [600 x i64]
+    │       │   │   │       │   ├── members[1] > member 1: local #21 : {[600 x i64], [600 x i64]}
     │       │   │   │       │   ├── members[2] > member 2 > copy:
     │       │   │   │       │   │   ├── type: handle16
-    │       │   │   │       │   │   ├── value: local #18 : handle16
+    │       │   │   │       │   │   ├── value: local #16 : handle16
     │       │   │   │       │   │   └── layout: %primitives$List[lentArrays$Pair]
     │       │   │   │       │   └── members[3] > member 3: 0 : i64
     │       │   │   │       └── layout: lentArrays$Sky
-    │       │   │   └── body[2]: leave @24
+    │       │   │   └── body[2]: leave @22
     │       │   └── layout: lentArrays$Sky
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$add(this lentArrays$Sky)
-    │       │   └── args[0]: address of #26 : ptr
+    │       │   └── args[0]: address of #24 : ptr
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -213,7 +191,7 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       │       ├── path: 3
-    │       │       │       └── base: address of #26 : ptr
+    │       │       │       └── base: address of #24 : ptr
     │       │       └── right: 180300 : i64
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
@@ -225,17 +203,17 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: lentArrays$past(this lentArrays$Sky, %primitives$I64)
-    │       │       │   ├── args[0]: address of #26 : ptr
+    │       │       │   ├── args[0]: address of #24 : ptr
     │       │       │   └── args[1]: 41 : i64
     │       │       └── right: 42 : i64
     │       ├── body[9] > let:
-    │       │   ├── local: #27
+    │       │   ├── local: #25
     │       │   └── value: 0 : i64
     │       ├── body[10] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @29
+    │       │   ├── label: @27
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #28
+    │       │   │   ├── local: #26
     │       │   │   └── value > offset:
     │       │   │       ├── within: {[600 x i64], [600 x i64]}
     │       │   │       ├── path: 1
@@ -245,32 +223,32 @@
     │       │   │           ├── args[0] > offset:
     │       │   │           │   ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │   │           │   ├── path: 2
-    │       │   │           │   └── base: address of #26 : ptr
+    │       │   │           │   └── base: address of #24 : ptr
     │       │   │           ├── args[1]: 1 : i64
     │       │   │           └── args[2]: 9600 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count: 600 : i64
-    │       │   │   ├── pass: #31
+    │       │   │   ├── pass: #29
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #32
+    │       │   │   │   ├── local: #30
     │       │   │   │   └── value > deref:
     │       │   │   │       ├── type: i64
     │       │   │   │       └── ptr > runtime:
     │       │   │   │           ├── type: ptr
     │       │   │   │           ├── fn: zane_array_at
-    │       │   │   │           ├── args[0]: local #28 : ptr
-    │       │   │   │           ├── args[1]: local #31 : i64
+    │       │   │   │           ├── args[0]: local #26 : ptr
+    │       │   │   │           ├── args[1]: local #29 : i64
     │       │   │   │           ├── args[2]: 600 : i64
     │       │   │   │           └── args[3]: 8 : i64
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #27
+    │       │   │       ├── place: #25
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #27 : i64
-    │       │   │           └── right: local #32 : i64
+    │       │   │           ├── left: local #25 : i64
+    │       │   │           └── right: local #30 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @29
+    │       │   └── body[3]: leave @27
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -278,34 +256,34 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #27 : i64
+    │       │       ├── left: local #25 : i64
     │       │       └── right: 1200 : i64
     │       ├── body[12] > let:
-    │       │   ├── local: #34
+    │       │   ├── local: #32
     │       │   └── value > offset:
     │       │       ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       ├── path: 0
-    │       │       └── base: address of #26 : ptr
+    │       │       └── base: address of #24 : ptr
     │       ├── body[13] > let:
-    │       │   ├── local: #36
+    │       │   ├── local: #34
     │       │   └── value > deref:
     │       │       ├── type: [600 x i64]
-    │       │       └── ptr: local #34 : ptr
+    │       │       └── ptr: local #32 : ptr
     │       ├── body[14] > let:
-    │       │   ├── local: #37
+    │       │   ├── local: #35
     │       │   └── value: 2 : i64
     │       ├── body[15] > let:
-    │       │   ├── local: #38
+    │       │   ├── local: #36
     │       │   └── value: 77 : i64
     │       ├── body[16] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_array_at
-    │       │   │   ├── args[0]: address of #36 : ptr
-    │       │   │   ├── args[1]: local #37 : i64
+    │       │   │   ├── args[0]: address of #34 : ptr
+    │       │   │   ├── args[1]: local #35 : i64
     │       │   │   ├── args[2]: 600 : i64
     │       │   │   └── args[3]: 8 : i64
-    │       │   └── value: local #38 : i64
+    │       │   └── value: local #36 : i64
     │       ├── body[17] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -318,7 +296,7 @@
     │       │       │   └── ptr > runtime:
     │       │       │       ├── type: ptr
     │       │       │       ├── fn: zane_array_at
-    │       │       │       ├── args[0]: address of #36 : ptr
+    │       │       │       ├── args[0]: address of #34 : ptr
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
@@ -335,7 +313,7 @@
     │       │       │   └── ptr > runtime:
     │       │       │       ├── type: ptr
     │       │       │       ├── fn: zane_array_at
-    │       │       │       ├── args[0]: local #34 : ptr
+    │       │       │       ├── args[0]: local #32 : ptr
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
@@ -355,53 +333,53 @@
     │       │       │       ├── args[0] > offset:
     │       │       │       │   ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       │       │   ├── path: 0
-    │       │       │       │   └── base: address of #26 : ptr
+    │       │       │       │   └── base: address of #24 : ptr
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 2 : i64
     │       ├── body[20] > assign:
-    │       │   ├── place: #26.1
+    │       │   ├── place: #24.1
     │       │   └── value > expand:
     │       │       ├── type: {[600 x i64], [600 x i64]}
-    │       │       ├── label: @40
-    │       │       ├── result: #41
+    │       │       ├── label: @38
+    │       │       ├── result: #39
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #39
+    │       │       │   ├── local: #37
     │       │       │   └── value > offset:
     │       │       │       ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       │       ├── path: 1
-    │       │       │       └── base: address of #26 : ptr
+    │       │       │       └── base: address of #24 : ptr
     │       │       ├── body[1] > assign:
-    │       │       │   ├── place: #41
+    │       │       │   ├── place: #39
     │       │       │   └── value > expand:
     │       │       │       ├── type: {[600 x i64], [600 x i64]}
-    │       │       │       ├── label: @44
-    │       │       │       ├── result: #45
+    │       │       │       ├── label: @42
+    │       │       │       ├── result: #43
     │       │       │       ├── body[0] > let:
-    │       │       │       │   ├── local: #42
+    │       │       │       │   ├── local: #40
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: {[600 x i64], [600 x i64]}
     │       │       │       │       ├── path: 1
-    │       │       │       │       └── base: local #39 : ptr
+    │       │       │       │       └── base: local #37 : ptr
     │       │       │       ├── body[1] > let:
-    │       │       │       │   ├── local: #43
+    │       │       │       │   ├── local: #41
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: {[600 x i64], [600 x i64]}
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #39 : ptr
+    │       │       │       │       └── base: local #37 : ptr
     │       │       │       ├── body[2] > assign:
-    │       │       │       │   ├── place: #45
+    │       │       │       │   ├── place: #43
     │       │       │       │   └── value > record:
     │       │       │       │       ├── type: {[600 x i64], [600 x i64]}
     │       │       │       │       ├── members[0] > member 0 > deref:
     │       │       │       │       │   ├── type: [600 x i64]
-    │       │       │       │       │   └── ptr: local #42 : ptr
+    │       │       │       │       │   └── ptr: local #40 : ptr
     │       │       │       │       └── members[1] > member 1 > deref:
     │       │       │       │           ├── type: [600 x i64]
-    │       │       │       │           └── ptr: local #43 : ptr
-    │       │       │       └── body[3]: leave @44
-    │       │       └── body[2]: leave @40
+    │       │       │       │           └── ptr: local #41 : ptr
+    │       │       │       └── body[3]: leave @42
+    │       │       └── body[2]: leave @38
     │       ├── body[21] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -420,7 +398,7 @@
     │       │       │       │   └── base > offset:
     │       │       │       │       ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       │       │       ├── path: 1
-    │       │       │       │       └── base: address of #26 : ptr
+    │       │       │       │       └── base: address of #24 : ptr
     │       │       │       ├── args[1]: 600 : i64
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
@@ -443,60 +421,60 @@
     │       │       │       │   └── base > offset:
     │       │       │       │       ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │       │       │       ├── path: 1
-    │       │       │       │       └── base: address of #26 : ptr
+    │       │       │       │       └── base: address of #24 : ptr
     │       │       │       ├── args[1]: 600 : i64
     │       │       │       ├── args[2]: 600 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 600 : i64
     │       ├── body[23] > let:
-    │       │   ├── local: #46
+    │       │   ├── local: #44
     │       │   └── value: 0 : i64
     │       ├── body[24] > assign:
-    │       │   ├── place: #27
+    │       │   ├── place: #25
     │       │   └── value: 0 : i64
     │       ├── body[25] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @48
+    │       │   ├── label: @46
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #47
+    │       │   │   ├── local: #45
     │       │   │   └── value > offset:
     │       │   │       ├── within: {[600 x i64], [600 x i64]}
     │       │   │       ├── path: 1
     │       │   │       └── base > offset:
     │       │   │           ├── within: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │   │           ├── path: 1
-    │       │   │           └── base: address of #26 : ptr
+    │       │   │           └── base: address of #24 : ptr
     │       │   ├── body[1] > eval > expand:
     │       │   │   ├── type: void
-    │       │   │   ├── label: @49
+    │       │   │   ├── label: @47
     │       │   │   ├── body[0] > repeat:
     │       │   │   │   ├── count: 600 : i64
-    │       │   │   │   ├── pass: #51
+    │       │   │   │   ├── pass: #49
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #52
+    │       │   │   │   │   ├── local: #50
     │       │   │   │   │   └── value > deref:
     │       │   │   │   │       ├── type: i64
     │       │   │   │   │       └── ptr > runtime:
     │       │   │   │   │           ├── type: ptr
     │       │   │   │   │           ├── fn: zane_array_at
-    │       │   │   │   │           ├── args[0]: local #47 : ptr
-    │       │   │   │   │           ├── args[1]: local #51 : i64
+    │       │   │   │   │           ├── args[0]: local #45 : ptr
+    │       │   │   │   │           ├── args[1]: local #49 : i64
     │       │   │   │   │           ├── args[2]: 600 : i64
     │       │   │   │   │           └── args[3]: 8 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #27
+    │       │   │   │   │   ├── place: #25
     │       │   │   │   │   └── value > binary:
     │       │   │   │   │       ├── type: i64
     │       │   │   │   │       ├── op: +
-    │       │   │   │   │       ├── left: local #27 : i64
-    │       │   │   │   │       └── right: local #52 : i64
+    │       │   │   │   │       ├── left: local #25 : i64
+    │       │   │   │   │       └── right: local #50 : i64
     │       │   │   │   └── body[2] > assign:
-    │       │   │   │       ├── place: #46
-    │       │   │   │       └── value: local #52 : i64
+    │       │   │   │       ├── place: #44
+    │       │   │   │       └── value: local #50 : i64
     │       │   │   ├── body[1] > eval: unit : void
-    │       │   │   └── body[2]: leave @49
+    │       │   │   └── body[2]: leave @47
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @48
+    │       │   └── body[3]: leave @46
     │       ├── body[26] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -504,7 +482,7 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #27 : i64
+    │       │       ├── left: local #25 : i64
     │       │       └── right: 180300 : i64
     │       ├── body[27] > eval > call:
     │       │   ├── type: void
@@ -513,43 +491,43 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #46 : i64
+    │       │       ├── left: local #44 : i64
     │       │       └── right: 600 : i64
     │       ├── body[28] > assign:
-    │       │   ├── place: #27
+    │       │   ├── place: #25
     │       │   └── value: 0 : i64
     │       ├── body[29] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @56
+    │       │   ├── label: @54
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #55
+    │       │   │   ├── local: #53
     │       │   │   └── value > call:
     │       │   │       ├── type: ptr
     │       │   │       ├── fn: lentArrays$ones
     │       │   │       └── args:
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count: 600 : i64
-    │       │   │   ├── pass: #58
+    │       │   │   ├── pass: #56
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #59
+    │       │   │   │   ├── local: #57
     │       │   │   │   └── value > deref:
     │       │   │   │       ├── type: i64
     │       │   │   │       └── ptr > runtime:
     │       │   │   │           ├── type: ptr
     │       │   │   │           ├── fn: zane_array_at
-    │       │   │   │           ├── args[0]: local #55 : ptr
-    │       │   │   │           ├── args[1]: local #58 : i64
+    │       │   │   │           ├── args[0]: local #53 : ptr
+    │       │   │   │           ├── args[1]: local #56 : i64
     │       │   │   │           ├── args[2]: 600 : i64
     │       │   │   │           └── args[3]: 8 : i64
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #27
+    │       │   │       ├── place: #25
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #27 : i64
-    │       │   │           └── right: local #59 : i64
+    │       │   │           ├── left: local #25 : i64
+    │       │   │           └── right: local #57 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @56
+    │       │   └── body[3]: leave @54
     │       ├── body[30] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -557,76 +535,76 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #27 : i64
+    │       │       ├── left: local #25 : i64
     │       │       └── right: 600 : i64
     │       ├── body[31] > let:
-    │       │   ├── local: #61
+    │       │   ├── local: #59
     │       │   └── value > case:
     │       │       ├── type: packed <[600 x i64] | void>
     │       │       ├── index: 0
-    │       │       └── payload: local #11 : [600 x i64]
+    │       │       └── payload: local #10 : [600 x i64]
     │       ├── body[32] > let:
-    │       │   ├── local: #73
+    │       │   ├── local: #71
     │       │   └── value > expand:
     │       │       ├── type: i64
-    │       │       ├── label: @62
-    │       │       ├── result: #63
+    │       │       ├── label: @60
+    │       │       ├── result: #61
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #64
-    │       │       │   └── value: address of #61 : ptr
+    │       │       │   ├── local: #62
+    │       │       │   └── value: address of #59 : ptr
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: packed <[600 x i64] | void>
-    │       │           │   └── ptr: local #64 : ptr
+    │       │           │   └── ptr: local #62 : ptr
     │       │           ├── cases[0] > case 0[0] > let:
-    │       │           │   ├── local: #65
+    │       │           │   ├── local: #63
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <[600 x i64] | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #64 : ptr
+    │       │           │       └── base: local #62 : ptr
     │       │           ├── cases[0] > case 0[1] > let:
-    │       │           │   ├── local: #66
+    │       │           │   ├── local: #64
     │       │           │   └── value: 0 : i64
     │       │           ├── cases[0] > case 0[2] > eval > expand:
     │       │           │   ├── type: void
-    │       │           │   ├── label: @67
+    │       │           │   ├── label: @65
     │       │           │   ├── body[0] > repeat:
     │       │           │   │   ├── count: 600 : i64
-    │       │           │   │   ├── pass: #69
+    │       │           │   │   ├── pass: #67
     │       │           │   │   ├── body[0] > let:
-    │       │           │   │   │   ├── local: #70
+    │       │           │   │   │   ├── local: #68
     │       │           │   │   │   └── value > deref:
     │       │           │   │   │       ├── type: i64
     │       │           │   │   │       └── ptr > runtime:
     │       │           │   │   │           ├── type: ptr
     │       │           │   │   │           ├── fn: zane_array_at
-    │       │           │   │   │           ├── args[0]: local #65 : ptr
-    │       │           │   │   │           ├── args[1]: local #69 : i64
+    │       │           │   │   │           ├── args[0]: local #63 : ptr
+    │       │           │   │   │           ├── args[1]: local #67 : i64
     │       │           │   │   │           ├── args[2]: 600 : i64
     │       │           │   │   │           └── args[3]: 8 : i64
     │       │           │   │   └── body[1] > assign:
-    │       │           │   │       ├── place: #66
+    │       │           │   │       ├── place: #64
     │       │           │   │       └── value > binary:
     │       │           │   │           ├── type: i64
     │       │           │   │           ├── op: +
-    │       │           │   │           ├── left: local #66 : i64
-    │       │           │   │           └── right: local #70 : i64
+    │       │           │   │           ├── left: local #64 : i64
+    │       │           │   │           └── right: local #68 : i64
     │       │           │   ├── body[1] > eval: unit : void
-    │       │           │   └── body[2]: leave @67
+    │       │           │   └── body[2]: leave @65
     │       │           ├── cases[0] > case 0[3] > assign:
-    │       │           │   ├── place: #63
-    │       │           │   └── value: local #66 : i64
-    │       │           ├── cases[0] > case 0[4]: leave @62
+    │       │           │   ├── place: #61
+    │       │           │   └── value: local #64 : i64
+    │       │           ├── cases[0] > case 0[4]: leave @60
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #72
+    │       │           │   ├── local: #70
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <[600 x i64] | void>
     │       │           │       ├── path: 1
-    │       │           │       └── base: local #64 : ptr
+    │       │           │       └── base: local #62 : ptr
     │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #63
+    │       │           │   ├── place: #61
     │       │           │   └── value: 0 : i64
-    │       │           └── cases[1] > case 1[2]: leave @62
+    │       │           └── cases[1] > case 1[2]: leave @60
     │       ├── body[33] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lentArrays$check(this lentArrays$Out, %primitives$Bool)
@@ -634,7 +612,7 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #73 : i64
+    │       │       ├── left: local #71 : i64
     │       │       └── right: 180300 : i64
     │       └── body[34] > return: unit : void
     ├── funcs[2] > func:
@@ -772,50 +750,37 @@
     │   │   │   │   ├── fn: zane_constant_begin
     │   │   │   │   └── args[0]: global lentArrays$ones.state
     │   │   │   └── right: 1 : i64
-    │   │   └── body[0] > scope:
-    │   │       ├── id: %6
-    │   │       ├── body[0] > store:
-    │   │       │   ├── address: global lentArrays$ones.value
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: [600 x i64]
-    │   │       │       ├── label: @4
-    │   │       │       ├── result: #5
-    │   │       │       ├── body[0] > reserve:
-    │   │       │       │   ├── local: #1
-    │   │       │       │   ├── scope: %6
-    │   │       │       │   ├── type: [600 x i64]
-    │   │       │       │   └── layout: %primitives$Array[%primitives$I64, 600]
-    │   │       │       ├── body[1] > repeat:
-    │   │       │       │   ├── count: 600 : i64
-    │   │       │       │   ├── pass: #2
-    │   │       │       │   ├── body[0] > let:
-    │   │       │       │   │   ├── local: #3
-    │   │       │       │   │   └── value > call value:
-    │   │       │       │   │       ├── type: i64
-    │   │       │       │   │       ├── fn: function lentArrays$ones$lambda1
-    │   │       │       │   │       └── args[0]: local #2 : i64
-    │   │       │       │   └── body[1] > place:
-    │   │       │       │       ├── address > runtime:
-    │   │       │       │       │   ├── type: ptr
-    │   │       │       │       │   ├── fn: zane_array_at
-    │   │       │       │       │   ├── args[0]: address of #1 : ptr
-    │   │       │       │       │   ├── args[1]: local #2 : i64
-    │   │       │       │       │   ├── args[2]: 600 : i64
-    │   │       │       │       │   └── args[3]: 8 : i64
-    │   │       │       │       ├── value: local #3 : i64
-    │   │       │       │       └── layout: %primitives$I64
-    │   │       │       └── body[2] > assign:
-    │   │       │           ├── place: #5
-    │   │       │           └── value > take:
-    │   │       │               ├── type: [600 x i64]
-    │   │       │               ├── address: address of #1 : ptr
-    │   │       │               └── layout: %primitives$Array[%primitives$I64, 600]
-    │   │       └── body[1] > eval > runtime:
-    │   │           ├── type: void
-    │   │           ├── fn: zane_constant_end
-    │   │           ├── args[0]: global lentArrays$ones.state
-    │   │           ├── args[1]: global lentArrays$ones.value
-    │   │           └── args[2]: layout %primitives$Array[%primitives$I64, 600]
+    │   │   ├── body[0] > store:
+    │   │   │   ├── address: global lentArrays$ones.value
+    │   │   │   └── value > expand:
+    │   │   │       ├── type: [600 x i64]
+    │   │   │       ├── label: @3
+    │   │   │       ├── result: #4
+    │   │   │       └── body[0] > repeat:
+    │   │   │           ├── count: 600 : i64
+    │   │   │           ├── pass: #1
+    │   │   │           ├── body[0] > let:
+    │   │   │           │   ├── local: #2
+    │   │   │           │   └── value > call value:
+    │   │   │           │       ├── type: i64
+    │   │   │           │       ├── fn: function lentArrays$ones$lambda1
+    │   │   │           │       └── args[0]: local #1 : i64
+    │   │   │           └── body[1] > place:
+    │   │   │               ├── address > runtime:
+    │   │   │               │   ├── type: ptr
+    │   │   │               │   ├── fn: zane_array_at
+    │   │   │               │   ├── args[0]: address of #4 : ptr
+    │   │   │               │   ├── args[1]: local #1 : i64
+    │   │   │               │   ├── args[2]: 600 : i64
+    │   │   │               │   └── args[3]: 8 : i64
+    │   │   │               ├── value: local #2 : i64
+    │   │   │               └── layout: %primitives$I64
+    │   │   └── body[1] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_constant_end
+    │   │       ├── args[0]: global lentArrays$ones.state
+    │   │       ├── args[1]: global lentArrays$ones.value
+    │   │       └── args[2]: layout %primitives$Array[%primitives$I64, 600]
     │   └── body[1] > return: global lentArrays$ones.value
     ├── funcs[8] > func:
     │   ├── symbol: lentArrays$ones$lambda1

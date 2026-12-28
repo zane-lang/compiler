@@ -135,6 +135,128 @@
   (diff golden/arguments.out arguments.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/arrayMaps))
+ (targets arrayMaps.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build arrayMaps.exe --package fixtures/arrayMaps)))
+
+(rule
+ (deps (source_tree fixtures/arrayMaps))
+ (targets arrayMaps.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build arrayMaps.optimized.exe --optimize --package fixtures/arrayMaps)))
+
+(rule
+ (deps (source_tree fixtures/arrayMaps))
+ (targets arrayMaps.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build arrayMaps.tiered.exe --tiered --package fixtures/arrayMaps)))
+
+(rule
+ (deps (source_tree fixtures/arrayMaps))
+ (targets arrayMaps.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up arrayMaps.tier1 --package fixtures/arrayMaps)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    arrayMaps.checked.out.actual
+    (run ./arrayMaps.exe "a" "b")))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    arrayMaps.unchecked.out.actual
+    (run ./arrayMaps.exe "a" "b")))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    arrayMaps.optimized.checked.out.actual
+    (run ./arrayMaps.optimized.exe "a" "b")))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    arrayMaps.optimized.unchecked.out.actual
+    (run ./arrayMaps.optimized.exe "a" "b")))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.optimized.unchecked.out.actual)))
+
+(rule
+ (deps arrayMaps.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./arrayMaps.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    arrayMaps.tiered.checked.out.actual
+    (run ./arrayMaps.tiered.exe "a" "b")))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.tiered.checked.out.actual)))
+
+(rule
+ (deps arrayMaps.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./arrayMaps.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    arrayMaps.tiered.unchecked.out.actual
+    (run ./arrayMaps.tiered.exe "a" "b")))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/arrayMaps.out arrayMaps.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/arrayrefs))
  (action
   (with-stdout-to
@@ -8803,6 +8925,140 @@
   (diff golden/mapEntries.out mapEntries.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/mapInPlace))
+ (action
+  (with-stdout-to
+   mapInPlace.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/mapInPlace))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.cgt mapInPlace.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/mapInPlace))
+ (targets mapInPlace.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapInPlace.exe --package fixtures/mapInPlace)))
+
+(rule
+ (deps (source_tree fixtures/mapInPlace))
+ (targets mapInPlace.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapInPlace.optimized.exe --optimize --package fixtures/mapInPlace)))
+
+(rule
+ (deps (source_tree fixtures/mapInPlace))
+ (targets mapInPlace.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapInPlace.tiered.exe --tiered --package fixtures/mapInPlace)))
+
+(rule
+ (deps (source_tree fixtures/mapInPlace))
+ (targets mapInPlace.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapInPlace.tier1 --package fixtures/mapInPlace)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapInPlace.checked.out.actual
+    (run ./mapInPlace.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapInPlace.unchecked.out.actual
+    (run ./mapInPlace.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapInPlace.optimized.checked.out.actual
+    (run ./mapInPlace.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapInPlace.optimized.unchecked.out.actual
+    (run ./mapInPlace.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapInPlace.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapInPlace.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapInPlace.tiered.checked.out.actual
+    (run ./mapInPlace.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.tiered.checked.out.actual)))
+
+(rule
+ (deps mapInPlace.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapInPlace.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapInPlace.tiered.unchecked.out.actual
+    (run ./mapInPlace.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapInPlace.out mapInPlace.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/mapRefValues))
  (targets mapRefValues.exe)
  (action
@@ -8923,6 +9179,140 @@
  (alias runtest)
  (action
   (diff golden/mapRefValues.out mapRefValues.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/mapStops))
+ (targets mapStops.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapStops.exe --package fixtures/mapStops)))
+
+(rule
+ (deps (source_tree fixtures/mapStops))
+ (targets mapStops.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapStops.optimized.exe --optimize --package fixtures/mapStops)))
+
+(rule
+ (deps (source_tree fixtures/mapStops))
+ (targets mapStops.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapStops.tiered.exe --tiered --package fixtures/mapStops)))
+
+(rule
+ (deps (source_tree fixtures/mapStops))
+ (targets mapStops.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapStops.tier1 --package fixtures/mapStops)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    mapStops.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.exe "a" "b"))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    mapStops.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.exe "a" "b"))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    mapStops.optimized.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.optimized.exe "a" "b"))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    mapStops.optimized.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.optimized.exe "a" "b"))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapStops.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapStops.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    mapStops.tiered.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.tiered.exe "a" "b"))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.tiered.checked.out.actual)))
+
+(rule
+ (deps mapStops.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapStops.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    mapStops.tiered.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./mapStops.tiered.exe "a" "b"))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapStops.out mapStops.tiered.unchecked.out.actual)))
 
 (rule
  (deps (source_tree fixtures/math))

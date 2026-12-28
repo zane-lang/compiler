@@ -59,7 +59,7 @@ let rows () =
           List.iteri
             (fun k what ->
               let i = n - supplied + k in
-              let expected = match what with I.Test -> "test" | I.Publish_value -> "publish" | I.Fill_index -> "index" in
+              let expected = match what with I.Test -> "test" | I.Publish_value -> "publish" | I.Position_index -> "index" in
               check (name ^ ": supplied parameter " ^ string_of_int i ^ " is " ^ expected)
                 (i >= 0 && params.(i).S.name = expected))
             r.I.supplied;
@@ -79,8 +79,11 @@ let rows () =
               check (name ^ ": a start supplies test") (List.mem I.Test r.I.supplied)
           | None -> ());
           if I.is_worker r then check (name ^ ": a worker supplies test") (r.I.supplied = [ I.Test ]);
-          check (name ^ ": only fill supplies an index")
-            (List.mem I.Fill_index r.I.supplied = (r.I.lowering = I.Construct I.Fill)))
+          check (name ^ ": only fill, and map with positions, supplies an index")
+            (List.mem I.Position_index r.I.supplied
+            = List.mem r.I.lowering
+                (I.Construct I.Fill
+                :: List.map (fun stateful -> I.Construct (I.Map { indexed = true; stateful })) [ false; true ])))
     TIntrinsics.every_verb;
   let lowered l = List.exists (fun (s : S.t) -> match s.S.owner with S.Intrinsic r -> r.I.lowering = l | _ -> false) TIntrinsics.every_verb in
   List.iter (fun m -> check ("@math$" ^ I.math_name m ^ " has a row") (lowered (I.Math m))) I.maths;
