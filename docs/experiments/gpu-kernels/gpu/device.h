@@ -21,6 +21,8 @@ void zane_gpu_free(zane_gpu_memory *memory);
 void zane_gpu_input(zane_gpu *gpu, zane_gpu_memory *memory);
 /* Runs `kernel` `count` times on the inputs named since the last run. */
 zane_gpu_memory *zane_gpu_run(zane_gpu *gpu, zane_bytes kernel, int64_t count);
+/* The same, once for each element of the list that is the first input. */
+zane_gpu_memory *zane_gpu_map(zane_gpu *gpu, zane_bytes kernel);
 
 /* Waits for the runs before it and copies the bytes back. */
 zane_bytes zane_gpu_read(zane_gpu *gpu, zane_gpu_memory *memory);

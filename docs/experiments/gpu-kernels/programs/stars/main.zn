@@ -35,9 +35,7 @@ Unit?@primitives$String main(gpu Gpu, console @capabilities$Console) {
 		(i);
 		stars!push(Star(Vec(F32.round(i), F32.round(i * i / 7)), F32.round(i) * 0.5, Bool(i / 3 * 3 ~= i), i));
 	}
-	there Buffer[List[Star]] = gpu!upload(stars);
-	pulls Buffer[List[F32]] = gpu!fill(1000, there, F32(i Int, all List[Star]) { return total(all, all[i]); });
-	made List[F32] = gpu!read(pulls);
+	made List[F32] = gpu!map(stars, stars, F32(star Star, all List[Star]) => total(all, star));
 	same Int = Int(0);
 	loop(1000) {
 		(i);

@@ -666,7 +666,7 @@ file against the code.
 
 ## `Cgt.Nodes.Ty.t`
 
-### With a default arm (75)
+### With a default arm (77)
 
 - `box_block` in `lib/cgt/build.ml`
 - `boxed_value` in `lib/cgt/build.ml`
@@ -694,6 +694,7 @@ file against the code.
 - `Ty.size_align` in `lib/cgt/nodes.ml`
 - `Ty.spare` in `lib/cgt/nodes.ml`
 - `Ty.tight` in `lib/cgt/nodes.ml`
+- `crossing_header` in `lib/cgt/nodes.ml`
 - `case_tag` in `lib/cgt/type_layout.ml`
 - `positions` in `lib/cgt/type_layout.ml`
 - `expr` in `lib/codegen/emit.ml`
@@ -720,6 +721,7 @@ file against the code.
 - `place` in `lib/kernel/translate.ml`
 - `ptr_like` in `lib/kernel/translate.ml`
 - `rename_typed` in `lib/kernel/translate.ml`
+- `several` in `lib/kernel/translate.ml`
 - `cases` in `lib/kernel/wgsl.ml`
 - `float` in `lib/kernel/wgsl.ml`
 - `int` in `lib/kernel/wgsl.ml`

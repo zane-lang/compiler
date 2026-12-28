@@ -48,6 +48,8 @@ type value =
   | Slot of binding * int list
   | List of { items : address; count : string }
   | Fields of value array
+  (* A member that is a shader value, still in its place in an input. *)
+  | Placed of address * Ty.t
   | Code of string
 
 and state =
@@ -201,8 +203,7 @@ let rec rename f v =
     | Buffer b -> Buffer { b with offset = f "u32" b.offset }
   in
   match v with
-  | Nothing | Code _ | Slot _ -> v
-  | Atom _ -> v
+  | Nothing | Code _ | Slot _ | Atom _ | Placed _ -> v
   | Address a -> Address (address a)
   | List { items; count } -> List { items = address items; count = f "i64" count }
   | Fields vs -> Fields (Array.map (rename f) vs)
@@ -244,11 +245,14 @@ let rec overwrite st old v =
   | Slot (a, x), Slot (b, y) when a == b && x = y -> ()
   | _ -> refuse "%s" same_shape
 
-(* A place read through a variable that a later statement may give another
-   remainder: the remainder is not known in such a place. *)
-let rec loosened = function
+(* [v] as the value of variables, which later statements overwrite: a member
+   still in an input is read, and the remainder of a place that a later
+   statement may give another one is not known. *)
+let rec loosened st = function
   | Address (Buffer b) -> Address (Buffer { b with rem = None })
-  | Fields vs -> Fields (Array.map loosened vs)
+  | List { items = Buffer b; count } -> List { items = Buffer { b with rem = None }; count }
+  | Fields vs -> Fields (Array.map (loosened st) vs)
+  | Placed (a, ty) -> load st a ty
   | v -> v
 
 let read_state st b =
@@ -265,13 +269,34 @@ let rec at_path st b v = function
       | Fields vs -> at_path st b vs.(i) rest
       | _ -> refuse "reads a member of a value that has none in a shader")
 
+(* What the members [into] of the local [b] lead to: a place, when they lead
+   into a shader value that is in an input or in a variable; otherwise
+   [None], and [Slot (b, into)] stands for the part. *)
+let spot st b into =
+  let rec within a ty = function [] -> a | i :: rest -> within (member st a ty i) (part ty i) rest in
+  let rec go v ty into =
+    match (v, into) with
+    | Fields vs, i :: rest -> go vs.(i) (part ty i) rest
+    | Placed (Buffer a, _), _ -> Some (within (Buffer { a with owner = Some b.key }) ty into)
+    | Placed (a, _), _ -> Some (within a ty into)
+    | Atom x, _ -> (
+        match (b.state, into) with
+        | Moving _, _ -> Some (within (Var { root = x; steps = [] }) ty into)
+        | _, [] -> None
+        (* The part of a value that has a name only gets a variable to be a
+           part of. *)
+        | _ -> raise (Copy b.key))
+    | _ -> None
+  in
+  match b.state with Fixed v | Moving v when not (shader b.ty) -> go v b.ty into | Fixed _ | Moving _ | Unset | In_place _ -> None
+
 (* A local's first value or a later one. [again] is whether the program may
    assign the local after this. *)
 let assign st b ~again v =
   match b.state with
-  | Moving old -> overwrite st old (loosened v)
+  | Moving old -> overwrite st old (loosened st v)
   | (Unset | Fixed _ | In_place _) when again ->
-      let v = loosened v in
+      let v = loosened st v in
       b.state <-
         Moving
           (rename_typed st
@@ -602,7 +627,9 @@ let rec expr st fr (e : Expr.t) : value =
       Atom (named st (p "%s(%s)" (Wgsl.name st.wgsl e.Expr.ty) (String.concat ", " (p "%du" index :: List.map part (Wgsl.held ts)))))
   | Expr.Offset { base; within; path } -> (
       match expr st fr base with
-      | Slot (b, into) when not (shader within) -> Slot (b, into @ path)
+      | Slot (b, into) -> (
+          let into = into @ path in
+          match spot st b into with Some a -> Address a | None -> Slot (b, into))
       | v -> (
           let walk (a, within) i = (member st a within i, part within i) in
           match v with
@@ -652,7 +679,7 @@ and place st fr (e : Expr.t) =
           | 1 -> `Value (Atom (if e.Expr.ty = Ty.I32 then named st (p "i32(%s)" (hidden st "i64" count)) else count))
           | _ -> refuse "reads how many elements a list has room for")
       (* Default: a struct's members are values already, whatever the type. *)
-      | `Value (Fields vs), _ -> `Value vs.(index)
+      | `Value (Fields vs), _ -> ( match vs.(index) with Placed (a, _) -> `Address a | v -> `Value v)
       | `Value (Atom a), (Ty.Sum _ | Ty.Packed (Ty.Sum _)) -> `Value (Atom (p "%s.p%d" a index))
       (* Default: only a sum names its members by case. *)
       | `Value (Atom a), _ -> `Value (Atom (p "%s.m%d" a index))
@@ -762,7 +789,7 @@ and bind_value st fr id ty v =
   let b = binding fr id ty in
   if Wgsl.empty ty then b.state <- Fixed Nothing
   else if shader ty && (Hashtbl.mem fr.assigned id || Hashtbl.mem fr.taken id) then store_local st b v
-  else assign st b ~again:(Hashtbl.mem fr.assigned id) v
+  else assign st b ~again:(Hashtbl.mem fr.assigned id || Hashtbl.mem st.copied b.key) v
 
 and store_local st b v =
   let a = own_variable st b in
@@ -777,9 +804,9 @@ and stats st fr body = List.iter (fun s -> if st.dead = None then reached (fun (
 (* A store of [v] into the part of the local [b] that [into] leads to. *)
 and store_slot st b into v =
   match (into, b.state) with
-  | [], Moving old -> overwrite st old (loosened v)
+  | [], Moving old -> overwrite st old (loosened st v)
   | [], Unset -> assign st b ~again:true v
-  | _, Moving old -> overwrite st (at_path st b old into) (loosened v)
+  | _, Moving old -> overwrite st (at_path st b old into) (loosened st v)
   | _ -> if Hashtbl.mem st.copied b.key then refuse "%s" same_shape else raise (Copy b.key)
 
 and store st fr address v =
@@ -861,8 +888,42 @@ and give st b v =
 (* ---------------------------------------------------------------------- *)
 
 (* What an argument of the kernel is read from: a buffer that holds one
-   value, or one that holds a list's elements, [stride] bytes apart. *)
-type input = Value | Elements of int
+   value; one that holds a list's elements, a number of bytes apart; one that
+   holds a struct with lists (Cgt.Nodes.crossing_header); or, for the first
+   argument of `mapKernel`, the invocation's own element of a list. *)
+type input = Value | Elements of int | Several | Each of int
+
+(* The struct of type [ty] whose bytes [buffer] holds: each member in its
+   place, and each list with the offset and the count that the header gives. *)
+let several st buffer ty =
+  let header = crossing_header ty in
+  let left = ref (List.combine (Ty.members header) (Ty.member_offsets header)) in
+  let next () =
+    match !left with
+    | (ty, at) :: rest ->
+        left := rest;
+        (Buffer { buffer; offset = p "%du" at; rem = Some (at land 3); owner = None }, ty)
+    | [] -> Diagnostic.bug "kernel: a header without a member"
+  in
+  let number () =
+    match next () with
+    | place, ty -> ( match load st place ty with Atom a -> a | _ -> Diagnostic.bug "kernel: a header's number is none")
+  in
+  let rec value (ty : Ty.t) =
+    match ty with
+    | Ty.Handle | Ty.Handle16 ->
+        let at = number () in
+        let count = number () in
+        List { items = Buffer { buffer; offset = named st (p "u32(%s)" at); rem = Some 0; owner = None }; count }
+    | (Ty.Struct ts | Ty.Packed (Ty.Struct ts)) when Ty.holds_address ty ->
+        (* In the members' order, which the header has. *)
+        Fields (Array.of_list (List.rev (List.fold_left (fun vs t -> value t :: vs) [] ts)))
+    (* Default: a member of any other type holds no list, and the header holds the member itself. *)
+    | _ ->
+        let place, _ = next () in
+        if Wgsl.empty ty then Nothing else Placed (place, ty)
+  in
+  value ty
 
 let group_size = 64
 
@@ -877,30 +938,62 @@ let shader_of st ~make ~index ~stride:out_stride ~inputs =
   let counts =
     List.mapi
       (fun k (_, i) ->
-        match i with Value -> "" | Elements stride -> p "let count%d = i64(sizes[%d] / %du);\n" k (k + 1) stride)
+        match i with Value | Several -> "" | Elements stride | Each stride -> p "let count%d = i64(sizes[%d] / %du);\n" k (k + 1) stride)
       given
   in
-  let f_index = func index in
   let around = opened st [] made in
-  let position = opened st [ -1 ] f_index in
-  (match f_index.Func.params with
-  | [ (id, ty) ] -> bind_value st position id ty (Atom "position")
-  | _ -> refuse "takes a position that is not made from one number");
-  let at = run st position f_index in
-  (match made.Func.params with
-  | (id, ty) :: params ->
-      bind_value st around id ty at;
-      List.iteri
-        (fun k ((id, ty), (buffer, input)) ->
-          let whole = Buffer { buffer; offset = "0u"; rem = Some 0; owner = None } in
-          let b = binding around id ty in
-          match input with
-          | Elements _ -> bind_value st around id ty (List { items = whole; count = p "count%d" k })
-          | Value when Wgsl.empty ty -> b.state <- Fixed Nothing
-          | Value when Hashtbl.mem around.assigned id || Hashtbl.mem st.copied b.key -> store_local st b (load st whole ty)
-          | Value -> b.state <- In_place whole)
-        (List.combine params given)
-  | [] -> refuse "takes no position");
+  let at =
+    Option.map
+      (fun index ->
+        let f = func index in
+        let position = opened st [ -1 ] f in
+        (match f.Func.params with
+        | [ (id, ty) ] -> bind_value st position id ty (Atom "position")
+        | _ -> refuse "takes a position that is not made from one number");
+        run st position f)
+      index
+  in
+  let in_place (id, ty) whole =
+    let b = binding around id ty in
+    if Wgsl.empty ty then b.state <- Fixed Nothing
+    else if Hashtbl.mem around.assigned id || Hashtbl.mem st.copied b.key then store_local st b (load st whole ty)
+    else b.state <- In_place whole
+  in
+  let argument ((id, ty) as param) (buffer, input) =
+    let whole = Buffer { buffer; offset = "0u"; rem = Some 0; owner = None } in
+    match input with
+    | Value -> in_place param whole
+    | Elements _ -> bind_value st around id ty (List { items = whole; count = "count" ^ String.sub buffer 2 (String.length buffer - 2) })
+    | Several -> bind_value st around id ty (several st buffer ty)
+    | Each stride ->
+        check st "position" "count0";
+        in_place param (element st whole "position" stride)
+  in
+  let first, given_later = match given with ((_, Each _) as element) :: rest -> ([ element ], rest) | _ -> ([], given) in
+  let rec arguments params given =
+    match (params, given) with
+    | [], [] -> ()
+    | param :: params, input :: given ->
+        argument param input;
+        arguments params given
+    | _ -> Diagnostic.bug "kernel: an argument without an input"
+  in
+  let params = made.Func.params in
+  let params =
+    match (first, params) with
+    | [ element ], param :: rest ->
+        argument param element;
+        rest
+    | _ -> params
+  in
+  let params =
+    match (at, params) with
+    | Some at, (id, ty) :: rest ->
+        bind_value st around id ty at;
+        rest
+    | _ -> params
+  in
+  arguments params given_later;
   let v = run st around made in
   let size = if Wgsl.empty made.Func.ret then 0 else fst (Ty.size_align made.Func.ret) in
   let words = max 1 ((size + 3) / 4) in
@@ -922,7 +1015,10 @@ let shader_of st ~make ~index ~stride:out_stride ~inputs =
   end;
   String.concat ""
     ([
-       p "// zane kernel stride=%d inputs=%d float64=%d\n" out_stride (List.length given) (if st.wgsl.Wgsl.wide_float then 1 else 0);
+       p "// zane kernel stride=%d each=%d inputs=%d float64=%d\n" out_stride
+         (match first with [ (_, Each stride) ] -> stride | _ -> 0)
+         (List.length given)
+         (if st.wgsl.Wgsl.wide_float then 1 else 0);
        "@group(0) @binding(0) var<storage, read> sizes: array<u32>;\n";
        "@group(0) @binding(1) var<storage, read_write> stopped: array<atomic<u32>, 8>;\n";
        p "@group(0) @binding(2) var<storage, read_write> made: array<%s>;\n" (if shared then "atomic<u32>" else "u32");
@@ -945,8 +1041,9 @@ let shader_of st ~make ~index ~stride:out_stride ~inputs =
     @ counts
     @ [ Buffer.contents st.vars; Buffer.contents st.out; "}\n" ])
 
-(* The shader that calls [make] with each position, which [index] makes from
-   its number, and the values in the input buffers. *)
+(* The shader that calls [make] with its own element when the first input is
+   [Each], with each position when [index] makes one from its number, and with
+   the values in the other input buffers. *)
 let kernel ~funcs ~constant ~make ~index ~stride ~inputs =
   let copied = Hashtbl.create 8 in
   let rec go () =

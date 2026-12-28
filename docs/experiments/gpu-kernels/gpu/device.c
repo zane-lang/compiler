@@ -256,6 +256,10 @@ zane_gpu_memory *zane_gpu_run(zane_gpu *gpu, zane_bytes kernel, int64_t count) {
 	return made;
 }
 
+zane_gpu_memory *zane_gpu_map(zane_gpu *gpu, zane_bytes kernel) {
+	return zane_gpu_run(gpu, kernel, (int64_t)gpu->inputs[0]->used / fact(kernel, "each="));
+}
+
 zane_bytes zane_gpu_read(zane_gpu *gpu, zane_gpu_memory *memory) {
 	uint64_t size = memory->room + STATUS_BYTES;
 	WGPUBuffer near = new_buffer(gpu, size, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);

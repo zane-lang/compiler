@@ -1164,11 +1164,26 @@ module Constant = struct
 end
 
 (* Experimental (docs/experiments/gpu-kernels): the function that lowering
-   names in the call it writes for `@primitives$String.kernel(make)`, with the
-   function value and the conversion of a position as its arguments. No
-   program defines it: [Kernel.Program] replaces every such call by the
-   kernel's text before any later stage reads the program. *)
+   names in the call it writes for `@primitives$String.kernel(make)` and
+   `mapKernel` ([Lower_data.kernel] writes the arguments). No program defines
+   it: [Kernel.Program] replaces every such call by the kernel's text before
+   any later stage reads the program. *)
 let kernel_call = "@gpu.kernel"
+
+(* Experimental (docs/experiments/gpu-kernels): the first bytes of a struct
+   of type [t] that holds lists, as `@primitives$toBytes` writes it. They are
+   each member that holds no list, as it is stored, and for each list the
+   offset of its first element from the start of the bytes and its count. A
+   struct inside [t] that holds a list gives its members in its place. *)
+let crossing_header t =
+  let rec members (t : Ty.t) =
+    match t with
+    | Ty.Handle | Ty.Handle16 -> [ Ty.I64; Ty.I64 ]
+    | (Ty.Struct ts | Ty.Packed (Ty.Struct ts)) when Ty.holds_address t -> List.concat_map members ts
+    (* Default: a type of any other layout holds no list, so its bytes are the header's. *)
+    | _ -> [ t ]
+  in
+  Ty.Packed (Ty.Struct (members t))
 
 module Program = struct
   type t = {

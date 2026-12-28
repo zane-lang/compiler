@@ -18,11 +18,13 @@ Unit push(this Row[T Type], value T) mut { this._items!push(value); return Unit(
 T at(this Row[T Type], slot Slot) => this._items[slot.at];
 
 String shader(like S Type, make [R Type|Slot, S]) => @primitives$String.kernel(make);
+String shader(like T Type, make [R Type|T, Slot]) => @primitives$String.mapKernel(make);
 
 Unit main(console @capabilities$Console) {
 	row Row[Money] = Row(Money);
 	row!push(Money(I64(150)));
 	console!print(shader(row, Money(slot Slot, all Row[Money]) => all:at(slot) + all:at(slot)));
+	console!print(shader(Money(I64(1)), Money(each Money, slot Slot) => each + Money(slot.at)));
 	bytes String = @primitives$toBytes(row);
 	back Row[Money] = @primitives$fromBytes(Row[Money], bytes);
 	console!print(String.escaped("// "));

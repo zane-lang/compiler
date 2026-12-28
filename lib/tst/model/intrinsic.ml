@@ -297,10 +297,13 @@ type construct =
   (* `EventSource.every`, a timer. *)
   | Every
   (* Experimental (docs/experiments/gpu-kernels), present only with
-     `ZANE_GPU=1`: `String.kernel`, the WGSL of a function value;
+     `ZANE_GPU=1`: `String.kernel`, the WGSL of a function of a position;
+     `String.mapKernel`, the WGSL of a function of a list's element, with the
+     position when [indexed] and a state when [stateful], as `map` has;
      `@primitives$toBytes`, the bytes a value or a list's elements are stored
      in; and `@primitives$fromBytes`, the value or list such bytes hold. *)
   | Kernel
+  | Map_kernel of { indexed : bool; stateful : bool }
   | To_bytes
   | From_bytes
 

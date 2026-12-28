@@ -209,7 +209,7 @@ let dump_opt =
 let gpu =
   off_unless_one "ZANE_GPU" ~home:(Experiment "gpu-kernels")
     ~about:
-      "the intrinsics that turn a function value into a GPU kernel and lists into bytes exist \
+      "the intrinsics that turn a function value into a GPU kernel and values into bytes exist \
        (Kernel.Program)"
 
 (* ---------------------------------------------------------------------- *)

@@ -6,9 +6,9 @@ import core$;
 type Gpu = #extern{ cType = "zane_gpu"; global = "zane_gpu_here"; }
 type _Memory = #handle{ cType = "zane_gpu_memory"; free = "zane_gpu_free"; }
 
-/// A `T` in the GPU's memory: a value that holds no list, string, reference
-/// or boxed member, or a list of such values. `T` may be a type of any
-/// package.
+/// A `T` in the GPU's memory. `T` is made of numbers, `Bool`s, structs,
+/// variants and arrays, or is a list of these, or is a struct whose members are
+/// such values and lists side by side. It may be a type of any package.
 type Buffer[T Type] = #struct {
 	_memory _Memory;
 }
@@ -38,14 +38,62 @@ T read(this Gpu, buffer Buffer[T Type]) mut {
 	return @primitives$fromBytes(T, bytes);
 }
 
-/// The list of `make`'s results at the positions 1 through `count`, which the
-/// GPU computes at the same time, in no order. The list stays on the GPU, where
-/// a later `fill` can read it. `make` is a function that the build knows, and
-/// every verb it calls runs on the GPU too: it can call any verb of any package
-/// that makes no list, string or boxed value and reaches no capability.
-^Buffer[List[R]] fill(this Gpu, count Int, make [R Type|Int]) mut =>
+// Runs of plain values
+
+/// The list of `make`'s results at the positions 1 through `count`:
+/// `gpu!fill(3, Int(i Int) => i * i)` holds 1, 4 and 9, as
+/// `List.fill` gives on the CPU. The GPU computes the results at the same time,
+/// in no order. `make` is a function that the build knows, and every verb it
+/// calls runs on the GPU too: it can call any verb of any package that makes no
+/// list, string or boxed value and reaches no capability.
+///
+/// `fill` and `map` copy their arguments to the GPU and the list back in every
+/// call. Several runs over the same data keep it on the GPU in a `Buffer`.
+List[R] fill(this Gpu, count Int, make [R Type|Int]) mut {
+	made Buffer[List[R]] = this!fillBuffer(count, make);
+	return this!read(made);
+}
+/// The same, with `state`, which `make` receives after the position: a value
+/// that `upload` takes, so a struct may pass several lists.
+List[R] fill(this Gpu, count Int, state S Type, make [R Type|Int, S]) mut {
+	near Buffer[S] = this!upload(state);
+	made Buffer[List[R]] = this!fill(count, near, make);
+	return this!read(made);
+}
+/// The list of `make`'s results on the elements of `values`, in their order,
+/// as `values:map(make)` gives on the CPU.
+List[R] map(this Gpu, values List[T Type], make [R Type|T]) mut {
+	near Buffer[List[T]] = this!upload(values);
+	made Buffer[List[R]] = this!map(near, make);
+	return this!read(made);
+}
+/// The same, with each element's position, counted from 1.
+List[R] map(this Gpu, values List[T Type], make [R Type|T, Int]) mut {
+	near Buffer[List[T]] = this!upload(values);
+	made Buffer[List[R]] = this!map(near, make);
+	return this!read(made);
+}
+/// The same, with `state`, which `make` receives last.
+List[R] map(this Gpu, values List[T Type], state S Type, make [R Type|T, S]) mut {
+	near Buffer[List[T]] = this!upload(values);
+	beside Buffer[S] = this!upload(state);
+	made Buffer[List[R]] = this!map(near, beside, make);
+	return this!read(made);
+}
+List[R] map(this Gpu, values List[T Type], state S Type, make [R Type|T, Int, S]) mut {
+	near Buffer[List[T]] = this!upload(values);
+	beside Buffer[S] = this!upload(state);
+	made Buffer[List[R]] = this!map(near, beside, make);
+	return this!read(made);
+}
+
+// Runs over buffers, whose results stay on the GPU
+
+/// `fill` whose list stays on the GPU, where a later run can read it.
+^Buffer[List[R]] fillBuffer(this Gpu, count Int, make [R Type|Int]) mut =>
 	Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
-/// The same, with `a`, which `make` receives after the position.
+/// `fill` over values that are on the GPU already. `make` receives them after
+/// the position.
 ^Buffer[List[R]] fill(this Gpu, count Int, a Buffer[A Type], make [R Type|Int, A]) mut {
 	this!_input(a._memory);
 	return Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
@@ -61,6 +109,25 @@ T read(this Gpu, buffer Buffer[T Type]) mut {
 	this!_input(c._memory);
 	return Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
 }
+/// `map` over a list, and a state, that are on the GPU already.
+^Buffer[List[R]] map(this Gpu, values Buffer[List[T Type]], make [R Type|T]) mut {
+	this!_input(values._memory);
+	return Buffer._of(List[R], this!_map(@primitives$String.mapKernel(make)));
+}
+^Buffer[List[R]] map(this Gpu, values Buffer[List[T Type]], make [R Type|T, Int]) mut {
+	this!_input(values._memory);
+	return Buffer._of(List[R], this!_map(@primitives$String.mapKernel(make)));
+}
+^Buffer[List[R]] map(this Gpu, values Buffer[List[T Type]], state Buffer[S Type], make [R Type|T, S]) mut {
+	this!_input(values._memory);
+	this!_input(state._memory);
+	return Buffer._of(List[R], this!_map(@primitives$String.mapKernel(S, make)));
+}
+^Buffer[List[R]] map(this Gpu, values Buffer[List[T Type]], state Buffer[S Type], make [R Type|T, Int, S]) mut {
+	this!_input(values._memory);
+	this!_input(state._memory);
+	return Buffer._of(List[R], this!_map(@primitives$String.mapKernel(S, make)));
+}
 
 @primitives$Bool _start(this Gpu) mut foreign "zane_gpu_start";
 @primitives$String _problem(this Gpu) foreign "zane_gpu_problem";
@@ -69,4 +136,5 @@ T read(this Gpu, buffer Buffer[T Type]) mut {
 ^_Memory _upload(this Gpu, bytes @primitives$String) mut foreign "zane_gpu_upload";
 @primitives$Unit _input(this Gpu, memory _Memory) mut foreign "zane_gpu_input";
 ^_Memory _run(this Gpu, kernel @primitives$String, count @primitives$I64) mut foreign "zane_gpu_run";
+^_Memory _map(this Gpu, kernel @primitives$String) mut foreign "zane_gpu_map";
 @primitives$String _read(this Gpu, memory _Memory) mut foreign "zane_gpu_read";

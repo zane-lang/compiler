@@ -10,7 +10,7 @@ results are checked and its speed on a GPU is unknown.
 
 The experiment started on commit `a945ea0`, with `zane-lang/std` at `f448149`.
 Its switch, `ZANE_GPU=1`, exists, and it is off by default: without it, a
-program cannot name the three intrinsics below.
+program cannot name the intrinsics below.
 
 ## How to build and run
 
@@ -41,28 +41,51 @@ GPU itself. A machine without one can use lavapipe through
 ```zane
 type Star = struct { place Vec; mass F32; alive Bool; id Int; }
 
-near Buffer[List[Star]] = gpu!upload(stars);
-pulls Buffer[List[F32]] = gpu!fill(1000, near, F32(i Int, all List[Star]) => total(all, all[i]));
-made List[F32] = gpu!read(pulls);
+// One result for each star.
+pulls List[F32] = gpu!map(stars, stars, F32(star Star, all List[Star]) => total(all, star));
+
+// One result for each position from 1 through the count.
+pixels List[Color] = gpu!fill(1920 * 1080, scene, Color(i Int, scene Scene) => trace(scene, i));
 ```
 
-`fill` calls the lambda once for each position from 1 through 1000, at the same
-time and in no order. `total` is a normal verb that the CPU can call too. A
-`Buffer` stays in the GPU's memory, and a later `fill` can take it as an input.
+`map` calls the lambda once for each element of its first argument, and `fill`
+calls it once for each position from 1 through the count. The calls run at the
+same time and in no order. `total` and `trace` are normal verbs that the CPU can
+call too. The names are the CPU's, `List.fill` and `values:map(make)`.
 
-## Step 1: three intrinsics
+The second argument is the state, which every call receives and which either
+verb can go without. `map` can also pass each element's position, before the
+state. A state is a value, a list, or a struct whose members are values and
+lists, such as a `Scene` with a list of shapes and a list of lights.
 
-**Design.** The compiler gains three intrinsics, whose signatures name only
+Both verbs copy their arguments to the GPU and the results back in every call. A
+program that runs several kernels over the same data keeps it on the GPU:
+
+```zane
+near Buffer[List[Star]] = gpu!upload(stars);
+ids Buffer[List[Int]] = gpu!map(near, Int(star Star) => star.id);
+made List[Int] = gpu!read(ids);
+```
+
+`map` and `fill` return a `Buffer` when their arguments are buffers. A `fill`
+without a state has no argument that shows which one the caller wants, so its
+buffer form has a name of its own, `fillBuffer`.
+
+## Step 1: the intrinsics
+
+**Design.** The compiler gains intrinsics, whose signatures name only
 type parameters and `@primitives$` types:
 
 | Intrinsic | Gives |
 |---|---|
 | `@primitives$String.kernel(make)` | The WGSL text of a compute shader that calls `make` with each position and with up to four inputs |
+| `@primitives$String.mapKernel(make)` | The same for a `make` that receives an element of the first input, then its position or a state or both (step 5) |
 | `@primitives$toBytes(value)` | The bytes that a value, or each element of a list, is stored in |
 | `@primitives$fromBytes(T, bytes)` | The `T` that such bytes hold |
 
 Every rule about them is a rule about layouts. A type may be used when its
-layout holds no address, or when the layout is one list of such values.
+layout holds no address, when the layout is one list of such values, or when it
+is a struct of both (step 5).
 Lowering (`Lower_data.stored`) checks it and points at the call. The compiler
 converts the position to the lambda's own position type as it does for
 `Array.fill`, by the implicit constructor that type declares.
@@ -102,7 +125,7 @@ An index out of range cannot stop a shader. The invocation records the index and
 ends, later kernels do nothing, and the next `gpu!read` stops the program with
 the usual `index out of range`.
 
-**Results.** `programs/agreement` runs 40 checks, and all of them pass in
+**Results.** `programs/agreement` ran 40 checks, and all of them passed in
 unoptimized and optimized builds:
 
 - 35 compare the results of one function at 300 positions on the CPU and the
@@ -136,11 +159,41 @@ table compares two ways of using the CPU, and says nothing about a GPU.
 
 | Optimized build | CPU, 1 thread | Shader on 4 threads, second run |
 |---|---|---|
-| 16-byte elements | 53 ms | 32 ms |
-| 21-byte elements | 51 ms | 52 ms |
+| 16-byte elements | 53 ms | 31 ms |
+| 21-byte elements | 51 ms | 51 ms |
 
 The times are of one run each. The 21-byte elements start at any byte, so the
 shader reads each member from two words. The CPU has no such cost.
+
+## Step 5: `map`, and a state with several lists
+
+**Design.** The first version had only `fill` over buffers, so the shortest
+program took three calls, and a state could be one value or one list.
+
+- **The one-call verbs** are written in Zane in the `gpu` package: they upload,
+  run and read back.
+- **`mapKernel`** passes the element itself. `gpu`'s `map` cannot wrap its `make`
+  in a lambda that reads `all[i]`, because a lambda cannot use the verb's
+  parameter `make`. A version for a state takes the state's type as an argument,
+  `mapKernel(S, make)`, because a function of two arguments does not show whether
+  the second is a position or a state.
+- **A struct with lists** becomes one block of bytes. A header holds each member
+  that is not a list, and for each list the offset of its first element and its
+  count. The elements follow, each list from a multiple of 4 bytes. In the
+  shader, each list is then a place in the one buffer, and a member is read only
+  where the kernel uses it. Lists may be members of a struct inside the struct.
+
+Lists inside a list, a variant or an array stay refused, as do strings,
+references and boxed members. A kernel's result may not hold a list, because
+each call would need its own room.
+
+**Results.** Six more checks in `programs/agreement` pass, 46 in all, in
+unoptimized and optimized builds. They cover each form of `map` on plain values
+and on buffers, a chain of four runs, an empty list, a state with four lists and
+an array, a kernel that writes to its copy of that state, and the same struct
+sent to the GPU and back. An index out of range in a state's list stops the
+program, and `@primitives$fromBytes` stops on bytes too short for the lists their
+header names.
 
 ## Limits of the devices
 
@@ -164,8 +217,13 @@ Browsers offer neither.
 - **Unused bytes.** A variant's shorter payload leaves bytes that hold whatever
   was in memory, and `toBytes` copies them. Two equal variants can therefore
   give different bytes.
+- **Changing a buffer in place.** A run always makes a new buffer. `each` is the
+  name kept for a verb that updates the elements of a buffer, where each call
+  may write only its own element.
+- **Lists inside elements.** A list of structs that hold lists needs an offset
+  and a count for every element.
 - **Work the prototype has no form for.** A kernel makes one value for each
-  position. Sums over a list, writes to chosen positions and shared memory
+  position or element. Sums over a list, writes to chosen positions and shared memory
   between invocations need further intrinsics.
 - **Repeated reads.** The shader checks an index each time the program writes
   it, even twice in a row. The effect on speed is unmeasured.

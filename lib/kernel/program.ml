@@ -1,10 +1,10 @@
 (* The kernels of a program (docs/experiments/gpu-kernels). Lowering writes
-   `@primitives$String.kernel(make)` as a call of [Nodes.kernel_call] on two
-   function values, `make` and the conversion of a position, and what the
+   `@primitives$String.kernel(make)` and `mapKernel(make)` as a call of
+   [Nodes.kernel_call] on `make`, the conversion of a position, and what the
    layouts of the result and of each argument are. Here every such call
    becomes the text of the shader [Translate] makes.
 
-   A shader's text needs the functions themselves, and a verb such as `run(n,
+   A shader's text needs the functions themselves, and a verb such as `fill(n,
    make)` has only parameters that hold them. So a verb whose parameter
    reaches a kernel is copied once for each function its callers pass, and
    the original, which no call names any longer, is dropped. *)
@@ -64,8 +64,24 @@ let number (e : Expr.t) = match e.Expr.node with Expr.Int i -> Int64.to_int i | 
 
 let rec inputs = function
   | [] -> []
-  | kind :: stride :: rest -> (if number kind = 0 then Translate.Value else Translate.Elements (number stride)) :: inputs rest
+  | kind :: size :: rest ->
+      let input =
+        match number kind with
+        | 0 -> Translate.Value
+        | 1 -> Translate.Elements (number size)
+        | 2 -> Translate.Several
+        | _ -> Translate.Each (number size)
+      in
+      input :: inputs rest
   | [ _ ] -> Diagnostic.bug "kernel: an argument without its layout"
+
+(* The arguments of a kernel's call (Cgt.Lower_data.kernel): the function,
+   the conversion of a position when the function takes one, and the
+   layouts. *)
+let arguments = function
+  | positioned :: make :: rest when number positioned = 0 -> (make, None, rest)
+  | _ :: make :: index :: rest -> (make, Some index, rest)
+  | _ -> Diagnostic.bug "kernel: a call without a function"
 
 let resolved (p : Program.t) =
   let funcs = Hashtbl.create 256 in
@@ -104,9 +120,10 @@ let resolved (p : Program.t) =
         Traverse.walk_stats
           (fun e ->
             match e.Expr.node with
-            | Expr.Call { fn; args = make :: index :: _ } when fn = kernel_call ->
+            | Expr.Call { fn; args } when fn = kernel_call ->
+                let make, index, _ = arguments args in
                 need f make;
-                need f index
+                Option.iter (need f) index
             | Expr.Call { fn; args } when Hashtbl.mem needed fn -> List.iter (fun i -> need f (List.nth args i)) (needs fn)
             (* Default: only a call passes a function to a kernel. *)
             | _ -> ())
@@ -158,8 +175,10 @@ let resolved (p : Program.t) =
     in
     let rec expr (e : Expr.t) =
       match e.Expr.node with
-      | Expr.Call { fn; args = make :: index :: stride :: rest } when fn = kernel_call ->
-          Some { e with Expr.node = Expr.Text (kernel (symbol make) (symbol index) (number stride) (inputs rest)) }
+      | Expr.Call { fn; args } when fn = kernel_call ->
+          let make, index, layouts = arguments args in
+          let stride, given = match layouts with stride :: rest -> (number stride, inputs rest) | [] -> (1, []) in
+          Some { e with Expr.node = Expr.Text (kernel (symbol make) (Option.map symbol index) stride given) }
       | Expr.Call { fn; args } when Hashtbl.mem needed fn ->
           let given = List.map (fun i -> (i, symbol (List.nth args i))) (List.sort compare (needs fn)) in
           Some { e with Expr.node = Expr.Call { fn = copy fn given; args = List.map (Traverse.map_expr expr (fun _ -> None)) args } }

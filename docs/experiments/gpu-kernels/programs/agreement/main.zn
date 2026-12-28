@@ -139,14 +139,13 @@ Unit report(this Out, name String, same Bool) mut {
 Unit compare(this Out, name String, make [R Type|Int]) mut {
 	here List[R] = List(R);
 	loop(300) { (i); here!push(make(i)); }
-	there Buffer[List[R]] = this.gpu!fill(300, make);
-	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!read(there))));
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, make))));
 	return Unit();
 }
 /// The same by a text of each result, for a type with bytes that nothing is
 /// stored in: a variant's payload room past a shorter payload.
 Unit compareText(this Out, name String, make [R Type|Int], text [String|R]) mut {
-	there List[R] = this.gpu!read(this.gpu!fill(300, make));
+	there List[R] = this.gpu!fill(300, make);
 	same Bool = Bool(true);
 	loop(300) {
 		(i);
@@ -162,9 +161,7 @@ Unit compareText(this Out, name String, make [R Type|Int], text [String|R]) mut 
 Unit compareOver(this Out, name String, values List[T Type], make [R Type|Int, List[T]]) mut {
 	here List[R] = List(R);
 	loop(300) { (i); here!push(make(i, values)); }
-	near Buffer[List[T]] = this.gpu!upload(values);
-	there Buffer[List[R]] = this.gpu!fill(300, near, make);
-	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!read(there))));
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, values, make))));
 	return Unit();
 }
 
@@ -188,7 +185,7 @@ F32 _approximate(which Int, x F32) {
 }
 F32 _approximateAt(i Int) => _approximate(_rest(i, 13) + 1, F32.round(i / 13 + 1) / 25.0);
 Unit approximate(this Out) mut {
-	there List[F32] = this.gpu!read(this.gpu!fill(300, F32(i Int) => _approximateAt(i)));
+	there List[F32] = this.gpu!fill(300, F32(i Int) => _approximateAt(i));
 	close Bool = Bool(true);
 	loop(300) {
 		(i);
@@ -215,7 +212,7 @@ Unit inputs(this Out, stars List[Star]) mut {
 	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
 	near Buffer[List[Star]] = this.gpu!upload(stars);
 	camera Buffer[View] = this.gpu!upload(view);
-	first Buffer[List[Int]] = this.gpu!fill(300, Int(i Int) => i * i);
+	first Buffer[List[Int]] = this.gpu!fillBuffer(300, Int(i Int) => i * i);
 	second List[F32] = this.gpu!read(this.gpu!fill(300, camera, near, first,
 		F32(i Int, view View, all List[Star], sums List[Int]) => seen(i, view, all, sums)));
 	squares List[Int] = List(Int);
@@ -227,12 +224,87 @@ Unit inputs(this Out, stars List[Star]) mut {
 	nothing Buffer[List[Int]] = this.gpu!upload(List(Int));
 	sizes List[Int] = this.gpu!read(this.gpu!fill(3, nothing, Int(i Int, all List[Int]) => all:size() + i));
 	this!report("empty list", sizes[3] == 3 and sizes:size() == 3);
-	none List[Int] = this.gpu!read(this.gpu!fill(0, Int(i Int) => i));
+	none List[Int] = this.gpu!fill(0, Int(i Int) => i);
 	this!report("no positions", none:size() == 0);
-	many List[I32] = this.gpu!read(this.gpu!fill(5000000, I32(i Int) => I32.wrap(i)));
+	many List[I32] = this.gpu!fill(5000000, I32(i Int) => I32.wrap(i));
 	right Bool = many:size() == 5000000;
 	loop(many:size()) { (i); if(many[i] ~= I32.wrap(i)) { right = Bool(false); } }
 	this!report("5000000 positions", right);
+	return Unit();
+}
+
+/// Two lists of one element type and one of another, a struct with a list
+/// inside the struct, and an array.
+type Sky = struct { flags List[U8]; view View; near Pair; steps Array[Int, 4]; more List[Star]; none List[Int]; }
+Sky(flags List[U8], view View, near Pair, steps Array[Int, 4], more List[Star], none List[Int]) => init{ flags; view; near; steps; more; none; }
+type Pair = struct { stars List[Star]; first Int; }
+Pair(stars List[Star], first Int) => init{ stars; first; }
+Int gathered(i Int, sky Sky) {
+	pair Pair = sky.near;
+	sum Int = Int(sky.flags[i]) + sky.steps[_rest(i, 4) + 1] + pair.first + pair.stars[i].id;
+	sum = sum + sky.more:size() * 1000 + sky.none:size() * 100000 + sky.view.least;
+	if(F32(0.0) < sky.view.from.y * sky.more[1].place.y) { sum = sum + 7; }
+	return sum;
+}
+/// Writes to a copy of the state, and to one of two lists chosen while it
+/// runs, both of one input.
+Int written(i Int, sky Sky) {
+	mine Sky = sky;
+	mine.steps[2] = mine.steps[2] + i;
+	mine.view.least = mine.view.least * 3;
+	mine.near.first = Int(50);
+	stars List[Star] = mine.near.stars;
+	if(100 < i) { stars = mine.more; }
+	return mine.steps[2] + sky.steps[2] * 10 + mine.view.least + sky.view.least + mine.near.first + sky.near.first
+		+ stars[_rest(i, 2) + 1].id + stars:size();
+}
+String skyText(s Sky) =>
+	String(@primitives$toBytes(s.flags)) + String(@primitives$toBytes(s.near.stars)) + String(@primitives$toBytes(s.more)) + String(s.none:size())
+	+ " " + String(s.view.from.x) + " " + String(s.view.scale) + " " + String(s.view.least) + " " + String(s.near.first) + " " + String(s.steps[4]);
+Unit states(this Out, stars List[Star], bytes List[U8]) mut {
+	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
+	more List[Star] = List([starAt(3), starAt(4), starAt(11)]);
+	sky Sky = Sky(bytes, view, Pair(stars, Int(77)), Array([Int(4), Int(3), Int(2), Int(1)]), more, List(Int));
+	this!compareState("lists in a struct", sky, Int(i Int, sky Sky) => gathered(i, sky));
+	this!compareState("write to a copied state", sky, Int(i Int, sky Sky) => written(i, sky));
+	this!report("struct with lists to the GPU and back", skyText(this.gpu!read(this.gpu!upload(sky))) == skyText(sky));
+	return Unit();
+}
+/// The same for a function of a state.
+Unit compareState(this Out, name String, state S Type, make [R Type|Int, S]) mut {
+	here List[R] = List(R);
+	loop(300) { (i); here!push(make(i, state)); }
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, state, make))));
+	return Unit();
+}
+/// Each form of `map`, on plain values and on buffers.
+Unit maps(this Out, stars List[Star], answers List[Answer], bytes List[U8]) mut {
+	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
+	marks List[Star] = this.gpu!map(stars, Star(s Star) => Star(s.place, s.mass * 2.0, s.alive, s.id + 1));
+	codes List[Int] = this.gpu!map(answers, Int(a Answer, i Int) => code(a) * i);
+	shifted List[F32] = this.gpu!map(stars, view, F32(s Star, v View) => s.place.x * v.scale + v.from.y);
+	turned List[Int] = this.gpu!map(bytes, stars, Int(b U8, i Int, all List[Star]) => Int(b) + all[301 - i].id);
+	right Bool = marks:size() == 300 and codes:size() == 300 and shifted:size() == 300 and turned:size() == 300;
+	loop(300) {
+		(i);
+		if(marks[i].id ~= stars[i].id + 1 or marks[i].place.y ~= stars[i].place.y or marks[i].alive ~= stars[i].alive) { right = Bool(false); }
+		if(codes[i] ~= code(answers[i]) * i) { right = Bool(false); }
+		if(shifted[i] ~= stars[i].place.x * view.scale + view.from.y) { right = Bool(false); }
+		if(turned[i] ~= Int(bytes[i]) + stars[301 - i].id) { right = Bool(false); }
+	}
+	this!report("map of plain values", right);
+
+	near Buffer[List[Star]] = this.gpu!upload(stars);
+	camera Buffer[View] = this.gpu!upload(view);
+	ids Buffer[List[Int]] = this.gpu!map(near, Int(s Star) => s.id);
+	numbered Buffer[List[Int]] = this.gpu!map(ids, Int(id Int, i Int) => id - i);
+	moved Buffer[List[Int]] = this.gpu!map(numbered, camera, Int(n Int, v View) => n + v.least);
+	last List[Int] = this.gpu!read(this.gpu!map(moved, near, Int(n Int, i Int, all List[Star]) => n - all[i].id));
+	chained Bool = last:size() == 300;
+	loop(last:size()) { (i); if(last[i] ~= 9 - i) { chained = Bool(false); } }
+	this!report("map of buffers, four in a row", chained);
+	empty List[Int] = this.gpu!map(List(Int), Int(n Int) => n);
+	this!report("map of an empty list", empty:size() == 0);
 	return Unit();
 }
 
@@ -289,6 +361,8 @@ Unit?@primitives$String main(gpu Gpu, console @capabilities$Console) {
 	out!compareOver("bytes", bytes, Int(i Int, all List[U8]) => Int(all[i]) + all:size());
 	out!approximate();
 	out!inputs(stars);
+	out!maps(stars, answers, bytes);
+	out!states(stars, bytes);
 	out.console!print(String(out.failed) + " differ\n");
 	return Unit();
 }

@@ -1,5 +1,5 @@
 == plain
-// zane kernel stride=8 inputs=1 float64=0
+// zane kernel stride=8 each=0 inputs=1 float64=0
 @group(0) @binding(0) var<storage, read> sizes: array<u32>;
 @group(0) @binding(1) var<storage, read_write> stopped: array<atomic<u32>, 8>;
 @group(0) @binding(2) var<storage, read_write> made: array<u32>;
@@ -28,6 +28,34 @@ let t9 = t7 + t8;
 v4 = t9;
 let t10 = v4;
 write_i64_dd1d2623(0u, t10);
+for (var i = 0u; i < 2u; i++) { made[number * 2u + i] = element[i]; }
+}
+// zane kernel stride=8 each=8 inputs=1 float64=0
+@group(0) @binding(0) var<storage, read> sizes: array<u32>;
+@group(0) @binding(1) var<storage, read_write> stopped: array<atomic<u32>, 8>;
+@group(0) @binding(2) var<storage, read_write> made: array<u32>;
+@group(0) @binding(3) var<storage, read> in0: array<u32>;
+var<private> element: array<u32, 2>;
+fn stop(index: i64, count: i64) { if (atomicAdd(&stopped[0], 1u) == 0u) { let i = bitcast<u64>(index); let n = bitcast<u64>(count); atomicStore(&stopped[1], u32(i & 4294967295lu)); atomicStore(&stopped[2], u32(i >> 32u)); atomicStore(&stopped[3], u32(n & 4294967295lu)); atomicStore(&stopped[4], u32(n >> 32u)); } }
+fn word_in0_0(o: u32) -> u32 { return in0[o >> 2u]; }
+fn read_in0_i64_0_dd1d2623(o: u32) -> i64 { return bitcast<i64>(u64(word_in0_0(o)) | (u64(word_in0_0(o + 4u)) << 32u)); }
+fn put_word(o: u32, v: u32) { let w = o >> 2u; let s = (o & 3u) * 8u; element[w] |= v << s; if (s != 0u) { element[w + 1u] |= v >> (32u - s); } }
+fn write_i64_dd1d2623(o: u32, v: i64) { let b = bitcast<u64>(v); put_word(o, u32(b & 4294967295lu)); put_word(o + 4u, u32(b >> 32u)); }
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+let number = id.x + id.y * groups.x * 64u;
+if (number >= sizes[0] || atomicLoad(&stopped[0]) != 0u) { return; }
+if (arrayLength(&made) == 0u || arrayLength(&in0) == 0u) { return; }
+let position = i64(number) + 1li;
+let count0 = i64(sizes[1] / 8u);
+var v5: i64;
+if (position < 1li || position > count0) { stop(position, count0); return; }
+let t3 = u32(position - 1li) * 8u;
+let t6 = read_in0_i64_0_dd1d2623(t3);
+let t7 = t6 + position;
+v5 = t7;
+let t8 = v5;
+write_i64_dd1d2623(0u, t8);
 for (var i = 0u; i < 2u; i++) { made[number * 2u + i] = element[i]; }
 }
 // 150
@@ -81,16 +109,22 @@ same    value, list and earlier result as inputs
 same    empty list
 same    no positions
 same    5000000 positions
+same    map of plain values
+same    map of buffers, four in a row
+same    map of an empty list
+same    lists in a struct
+same    write to a copied state
+same    struct with lists to the GPU and back
 0 differ
 status 0
 == bodies
 llvmpipe (LLVM 20.1.2, 256 bits)
 16-byte elements, CPU: 53 ms
 21-byte elements, CPU: 51 ms
-16-byte elements, GPU, run 1: 52 ms
+16-byte elements, GPU, run 1: 46 ms
 21-byte elements, GPU, run 1: 55 ms
 largest relative difference: 2.1799413e-7 and 2.1799413e-7
-16-byte elements, GPU, run 2: 32 ms
-21-byte elements, GPU, run 2: 52 ms
+16-byte elements, GPU, run 2: 31 ms
+21-byte elements, GPU, run 2: 51 ms
 largest relative difference: 2.1799413e-7 and 2.1799413e-7
 status 0
