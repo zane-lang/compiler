@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# run STD [PROGRAM...]: builds each program with the `zanec` of this checkout
+# and runs it. STD is a clone of zane-lang/std. Set ZANEC_FLAGS=--optimize for
+# optimized builds, and VK_ICD_FILENAMES to pick a Vulkan driver.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+std=$(cd "${1:?usage: run STD [PROGRAM...]}" && pwd)
+shift
+[ $# -gt 0 ] || set -- plain stop stars agreement bodies
+[ -f "$here/gpu/webgpu.h" ] || "$here/fetch.sh"
+if [ -z "${ZANE_GPU_LIBRARY:-}" ]; then
+	ZANE_GPU_LIBRARY=$(find "$here/build" -name '*wgpu_native*' | head -1)
+	export ZANE_GPU_LIBRARY
+fi
+for program; do
+	echo "== $program"
+	# shellcheck disable=SC2086 # the flags are words
+	ZANE_GPU=1 "$root/_build/default/bin/zanec/zanec.exe" ${ZANEC_FLAGS:-} --build "$here/build/$program.exe" \
+		--package app="$here/programs/$program" --package gpu="$here/gpu" --package core="$std/lib/core" --package math="$std/lib/math"
+	status=0
+	"$here/build/$program.exe" || status=$?
+	echo "status $status"
+done

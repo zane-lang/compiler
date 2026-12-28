@@ -1,0 +1,85 @@
+/// Times the pull of every star on every other, computed by the same verb on
+/// one CPU thread and on the GPU, for a type whose members all take 4 bytes
+/// and for one of 21 bytes, whose elements start at any byte.
+package app;
+
+import core$;
+import gpu$;
+
+type Even = struct { x F32; y F32; mass F32; size F32; }
+Even(x F32, y F32, mass F32, size F32) => init{ x; y; mass; size; }
+type Odd = struct { x F32; y F32; mass F32; id Int; alive Bool; }
+Odd(x F32, y F32, mass F32, id Int, alive Bool) => init{ x; y; mass; id; alive; }
+
+F32 pull(dx F32, dy F32, mass F32) => mass / (dx * dx + dy * dy + F32(0.01));
+F32 evenTotal(i Int, all List[Even]) {
+	me Even = all[i];
+	sum F32 = F32(0.0);
+	loop(all:size()) { (k); sum = sum + pull(all[k].x - me.x, all[k].y - me.y, all[k].mass); }
+	return sum;
+}
+F32 oddTotal(i Int, all List[Odd]) {
+	me Odd = all[i];
+	sum F32 = F32(0.0);
+	loop(all:size()) { (k); sum = sum + pull(all[k].x - me.x, all[k].y - me.y, all[k].mass); }
+	return sum;
+}
+
+/// The largest difference of two results over the size of the first.
+F32 apart(left List[F32], right List[F32]) {
+	most F32 = F32(0.0);
+	loop(left:size()) {
+		(i);
+		d F32 = (left[i] - right[i]) / left[i];
+		if(d < F32(0.0)) { d = ~d; }
+		if(most < d) { most = d; }
+	}
+	return most;
+}
+type Out = #struct { console &@capabilities$Console; clock &Clock; }
+Out(console &@capabilities$Console, clock &Clock) => init{ console; clock; }
+Unit lap(this Out, what String, start Int) mut {
+	this.console!print(what + String((this.clock:monotonicNanoseconds() - start) / 1000000) + " ms\n");
+	return Unit();
+}
+
+Unit?@primitives$String main(gpu Gpu, clock Clock, console @capabilities$Console) {
+	gpu!start() ? why { abort @primitives$String(why); }
+	console!print(gpu:name() + "\n");
+	out Out(console, clock);
+	n Int = Int(8192);
+	evens List[Even] = List(Even);
+	odds List[Odd] = List(Odd);
+	loop(n) {
+		(i);
+		x F32 = F32.round(i - i / 97 * 97);
+		y F32 = F32.round(i - i / 89 * 89);
+		evens!push(Even(x, y, F32.round(i), F32(1.0)));
+		odds!push(Odd(x, y, F32.round(i), i, Bool(true)));
+	}
+
+	start Int = clock:monotonicNanoseconds();
+	evenHere List[F32] = List(F32);
+	loop(n) { (i); evenHere!push(evenTotal(i, evens)); }
+	out!lap("16-byte elements, CPU: ", start);
+	start = clock:monotonicNanoseconds();
+	oddHere List[F32] = List(F32);
+	loop(n) { (i); oddHere!push(oddTotal(i, odds)); }
+	out!lap("21-byte elements, CPU: ", start);
+
+	evenNear Buffer[List[Even]] = gpu!upload(evens);
+	oddNear Buffer[List[Odd]] = gpu!upload(odds);
+	// The first run of a kernel compiles it, and the second is the kernel
+	// alone.
+	loop(2) {
+		(round);
+		start = clock:monotonicNanoseconds();
+		evenThere List[F32] = gpu!read(gpu!fill(n, evenNear, F32(i Int, all List[Even]) => evenTotal(i, all)));
+		out!lap("16-byte elements, GPU, run " + String(round) + ": ", start);
+		start = clock:monotonicNanoseconds();
+		oddThere List[F32] = gpu!read(gpu!fill(n, oddNear, F32(i Int, all List[Odd]) => oddTotal(i, all)));
+		out!lap("21-byte elements, GPU, run " + String(round) + ": ", start);
+		console!print(String("largest relative difference: ") + String(apart(evenHere, evenThere)) + " and " + String(apart(oddHere, oddThere)) + "\n");
+	}
+	return Unit();
+}

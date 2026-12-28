@@ -1,0 +1,72 @@
+package gpu;
+
+import core$;
+
+/// The GPU, which an entry point receives as a parameter, `gpu Gpu`.
+type Gpu = #extern{ cType = "zane_gpu"; global = "zane_gpu_here"; }
+type _Memory = #handle{ cType = "zane_gpu_memory"; free = "zane_gpu_free"; }
+
+/// A `T` in the GPU's memory: a value that holds no list, string, reference
+/// or boxed member, or a list of such values. `T` may be a type of any
+/// package.
+type Buffer[T Type] = #struct {
+	_memory _Memory;
+}
+Buffer[T]._of(T Type, memory ^_Memory) => init{ _memory = memory; }
+
+/// Opens the GPU, and aborts with the reason when there is none that kernels
+/// can run on. A program calls it before any other verb of this package.
+Unit?String start(this Gpu) mut {
+	if(~Bool(this!_start())) {
+		abort String(this:_problem());
+	}
+	return Unit();
+}
+String name(this Gpu) => String(this:_name());
+
+/// Copies `value` to the GPU.
+^Buffer[T] upload(this Gpu, value T Type) mut => Buffer._of(T, this!_upload(@primitives$toBytes(value)));
+
+/// Copies the value back, once every run before it is over. The program stops
+/// here when a kernel read an index out of range.
+T read(this Gpu, buffer Buffer[T Type]) mut {
+	bytes @primitives$String = this!_read(buffer._memory);
+	if(Bool(this:_stopped())) {
+		none List[Int] = List(Int);
+		@controlflow$branch(none[1] == 0, {});
+	}
+	return @primitives$fromBytes(T, bytes);
+}
+
+/// The list of `make`'s results at the positions 1 through `count`, which the
+/// GPU computes at the same time, in no order. The list stays on the GPU, where
+/// a later `fill` can read it. `make` is a function that the build knows, and
+/// every verb it calls runs on the GPU too: it can call any verb of any package
+/// that makes no list, string or boxed value and reaches no capability.
+^Buffer[List[R]] fill(this Gpu, count Int, make [R Type|Int]) mut =>
+	Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
+/// The same, with `a`, which `make` receives after the position.
+^Buffer[List[R]] fill(this Gpu, count Int, a Buffer[A Type], make [R Type|Int, A]) mut {
+	this!_input(a._memory);
+	return Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
+}
+^Buffer[List[R]] fill(this Gpu, count Int, a Buffer[A Type], b Buffer[B Type], make [R Type|Int, A, B]) mut {
+	this!_input(a._memory);
+	this!_input(b._memory);
+	return Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
+}
+^Buffer[List[R]] fill(this Gpu, count Int, a Buffer[A Type], b Buffer[B Type], c Buffer[C Type], make [R Type|Int, A, B, C]) mut {
+	this!_input(a._memory);
+	this!_input(b._memory);
+	this!_input(c._memory);
+	return Buffer._of(List[R], this!_run(@primitives$String.kernel(make), @primitives$I64(count)));
+}
+
+@primitives$Bool _start(this Gpu) mut foreign "zane_gpu_start";
+@primitives$String _problem(this Gpu) foreign "zane_gpu_problem";
+@primitives$String _name(this Gpu) foreign "zane_gpu_name";
+@primitives$Bool _stopped(this Gpu) foreign "zane_gpu_stopped";
+^_Memory _upload(this Gpu, bytes @primitives$String) mut foreign "zane_gpu_upload";
+@primitives$Unit _input(this Gpu, memory _Memory) mut foreign "zane_gpu_input";
+^_Memory _run(this Gpu, kernel @primitives$String, count @primitives$I64) mut foreign "zane_gpu_run";
+@primitives$String _read(this Gpu, memory _Memory) mut foreign "zane_gpu_read";
