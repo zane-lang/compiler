@@ -10,8 +10,8 @@ shift
 [ $# -gt 0 ] || set -- plain damaged stop stars agreement bodies
 [ -f "$here/gpu/webgpu.h" ] || "$here/fetch.sh"
 if [ -z "${ZANE_GPU_LIBRARY:-}" ]; then
-	ZANE_GPU_LIBRARY=$(find "$here/build" -name '*wgpu_native*' | head -1)
-	export ZANE_GPU_LIBRARY
+	library=$(find "$here/build" -name '*wgpu_native*' | head -1)
+	[ -z "$library" ] || export ZANE_GPU_LIBRARY="$library"
 fi
 for program; do
 	echo "== $program"

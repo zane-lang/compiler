@@ -26,11 +26,11 @@ READ = {
 
 def build(exe, *flags, switch):
     command = [ZANEC, "--build", str(exe), *flags, "--package", str(FIXTURE)]
-    return subprocess.run(command, capture_output=True, text=True, timeout=300, env={**os.environ, "ZANE_GPU": switch})
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=300, env={**os.environ, "ZANE_GPU": switch})
 
 
 def run(exe, check, *args):
-    return subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=60,
+    return subprocess.run([str(exe), *args], capture_output=True, text=True, encoding="utf-8", timeout=60,
                           env={**os.environ, "ZANE_CHECK": check})
 
 

@@ -105,6 +105,7 @@ bool zane_gpu_start(zane_gpu *gpu) {
 	void *library = dlopen(path ? path : "libwgpu_native.so", RTLD_NOW);
 	if (!library) {
 		const char *why = dlerror();
+		if (!why) why = "unknown error";
 		return failed(gpu, "wgpu-native could not be opened: ", why, strlen(why));
 	}
 #define FIND(name)                                                                                                     \
@@ -174,7 +175,11 @@ zane_gpu_memory *zane_gpu_upload(zane_gpu *gpu, zane_bytes bytes) {
 }
 
 void zane_gpu_input(zane_gpu *gpu, zane_gpu_memory *memory) {
-	if (gpu->input_count < MOST_INPUTS) gpu->inputs[gpu->input_count++] = memory;
+	if (gpu->input_count == MOST_INPUTS) {
+		fprintf(stderr, "a kernel takes at most %d inputs\n", MOST_INPUTS);
+		exit(1);
+	}
+	gpu->inputs[gpu->input_count++] = memory;
 }
 
 /* The pipeline of a kernel, compiled the first time it runs. */
