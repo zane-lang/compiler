@@ -242,6 +242,9 @@ Int size() => String(@primitives$toBytes(Int(5))):byteCount();
 n Int = comptime size();   // rejected: it reaches an input
 ```
 
+The one form that evaluates is `fromBytes(@primitives$Unit, …)`, which reads no
+bytes.
+
 To reconcile the two, the evaluator would write a value in the layout of the
 target machine and read it back from it.
 
