@@ -533,6 +533,15 @@ class StampTest(ServerTest):
         self.assertIn("geo$Point", norm["detail"])
         self.assertNotIn("%", norm["detail"])
 
+    def test_the_signatures_of_a_merged_completion(self):
+        text = self.text.replace("return Unit();", "k = scal|\n\treturn Unit();")
+        line, character = position_of(text, "|")
+        self.client.change(self.main, text.replace("|", ""))
+        (scaled,) = self.client.at("textDocument/completion", self.main, line, character)["items"]
+        for shown in (scaled["detail"], scaled["documentation"]["value"]):
+            self.assertIn("geo$Point", shown)
+            self.assertNotIn("%", shown)
+
 
 class DefinitionTest(ServerTest):
     def test_into_another_package(self):
@@ -896,6 +905,52 @@ Mine g() => f(Mine);
         line, character = position_of(text, "|")
         self.client.change(path, text.replace("|", ""), version=5)
         return {i["label"]: i for i in self.client.at("textDocument/completion", path, line, character)["items"]}
+
+    def only(self, path, text):
+        """The one item of the completion at `|` in `text`."""
+        line, character = position_of(text, "|")
+        self.client.change(path, text.replace("|", ""), version=5)
+        (found,) = self.client.at("textDocument/completion", path, line, character)["items"]
+        return found
+
+    def assert_merges(self, item, *signatures):
+        self.assertEqual(item["detail"], f"{signatures[0]} (+{len(signatures) - 1} more)")
+        self.assertEqual(item["documentation"]["value"], "```zane\n" + "\n".join(signatures) + "\n```")
+
+    def test_the_overloads_of_a_name_share_one_item(self):
+        f64 = "@primitives$F64"
+        scaled = (f"{f64} scaled(geo$Point)", f"{f64} scaled(geo$Point, {f64})")
+        self.assert_merges(self.only(self.main, self.text.replace("return Unit();", "k = scal|\n\treturn Unit();")), *scaled)
+        single = "import geo$Pair as Twin;"
+        self.assert_merges(self.only(self.main, self.text.replace(single, "import geo$sca|;")), *scaled)
+        extra = self.root / "bin" / "app" / "extra.zn"
+        text = self.client.open(extra)
+        self.assert_merges(self.only(extra, text.replace("g$pick(a, b)", "g$sca|")), *scaled)
+
+    def test_the_overloads_of_a_method_share_one_item(self):
+        geo = self.client.open(self.geo)
+        # The method of any subject comes last, though its text comes first,
+        # and the `mut` overload is offered only after `!`.
+        geo += "\nFloat grow(this Point, by Float) => by;\nBool grow(this T Type) => true;\n"
+        geo += "Unit grow(this Point) mut { return Unit(); }\nFloat f(p Point) => p"
+        item = self.only(self.geo, geo + ":gro|;\n")
+        f64 = "@primitives$F64"
+        self.assert_merges(item, f"{f64} grow(this geo$Point, {f64})", "@primitives$Bool grow(this T)")
+        self.assertEqual(item["sortText"], "0grow")
+        self.assertNotIn("more", self.only(self.geo, geo + "!gro|;\n")["detail"])
+
+    def test_the_overloads_of_an_associated_member_share_one_item(self):
+        geo = self.client.open(self.geo)
+        item = self.only(self.geo, geo + "\nPoint.zero(x Float) => init{ x; y = x; }\nPoint f() => Point.ze|;\n")
+        self.assertIn("(+1 more)", item["detail"])
+        self.assertEqual(item["documentation"]["value"].count("zero("), 2)
+
+    def test_the_overloads_of_an_intrinsic_are_listed_before_its_description(self):
+        shown = self.only(self.main, self.text.replace("return Unit();", "x = @math$sq|\n\treturn Unit();"))["documentation"]["value"]
+        self.assertLess(shown.index("@math$sqrt(value @primitives$F64)"), shown.index("The square root"))
+        integer = self.only(self.main, self.text.replace("c Color", "c @primitives$I32|"))
+        self.assertTrue(integer["detail"].startswith("type @primitives$I32 (+"), integer)
+        self.assertIn("```zane\ntype @primitives$I32\n", integer["documentation"]["value"])
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
