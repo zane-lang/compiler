@@ -1163,14 +1163,14 @@ module Constant = struct
   type t = { maker : string; state : string; value : string }
 end
 
-(* Experimental (docs/experiments/gpu-kernels): the function that lowering
+(* For GPU kernels (spec kernels.md): the function that lowering
    names in the call it writes for `@primitives$String.kernel(make)` and
    `mapKernel` ([Lower_data.kernel] writes the arguments). No program defines
    it: [Kernel.Program] replaces every such call by the kernel's text before
    any later stage reads the program. *)
 let kernel_call = "@gpu.kernel"
 
-(* Experimental (docs/experiments/gpu-kernels): the first bytes of a struct
+(* For `toBytes` (spec kernels.md §4.2): the first bytes of a struct
    of type [t] that holds lists, as `@primitives$toBytes` writes it. They are
    each member that holds no list, as it is stored, and for each list the
    offset of its first element from the start of the bytes and its count. A

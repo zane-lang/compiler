@@ -574,78 +574,74 @@ let constructors =
           [ param "flags" (prim I.Array_ref ~args:[ Ty.Type (prim I.Bool); Ty.Number (Ty.Known 256) ]) ]
           (prim I.Byte_set) );
     ]
-  (* Experimental (docs/experiments/gpu-kernels). `String.kernel(make)` gives
+  (* GPU kernels (spec kernels.md §2). `String.kernel(make)` gives
      the WGSL of a compute shader that calls `make` once per invocation with
      the invocation's position, counted from 1, as an `I`, as `fill` does, and
      up to four further arguments, each read from a buffer. None of its rules
      names a type of any package: each is about the layout of `R` or of an
      argument, and Kernel.Program checks it. *)
   @
-  if not (Switches.get Switches.gpu) then []
-  else
-    (* An element, an input and a result move between memories, so each is a
-       value. A position never leaves its call. *)
-    let generic name = Ty.fresh_param params ~name ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
-    let position () = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-    let function_ params ret = Ty.Verb { Ty.this_ = None; params; ret; abort = None; is_mut = false } in
-    let kernel arguments =
-      let made = generic "R" and index = position () in
-      let given = List.map generic arguments in
-      ctor
-        ~generics:(made :: index :: given)
-        ~member:"kernel" ~supplied:[ I.Position_index ] I.String I.Kernel
-        [
-          param "make" (function_ (List.map (fun p -> Ty.Param p) (index :: given)) (Ty.Param made));
-          param "index" (function_ [ prim I.I64 ] (Ty.Param index));
+  (* An element, an input and a result move between memories, so each is a
+     value. A position never leaves its call. *)
+  let generic name = Ty.fresh_param params ~name ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let position () = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let function_ params ret = Ty.Verb { Ty.this_ = None; params; ret; abort = None; is_mut = false } in
+  let kernel arguments =
+    let made = generic "R" and index = position () in
+    let given = List.map generic arguments in
+    ctor
+      ~generics:(made :: index :: given)
+      ~member:"kernel" ~supplied:[ I.Position_index ] I.String I.Kernel
+      [
+        param "make" (function_ (List.map (fun p -> Ty.Param p) (index :: given)) (Ty.Param made));
+        param "index" (function_ [ prim I.I64 ] (Ty.Param index));
+      ]
+      (prim I.String)
+  in
+  (* `String.mapKernel(make)` calls `make` once for each element of the
+     list in the first buffer, with the element, then its position when
+     [indexed], then the state in the second buffer when [stateful], as
+     `Array.map` does. The type of a state is an argument of its own, since
+     a state and a position look alike in `make`'s type. *)
+  let map_kernel (indexed, stateful) =
+    let made = generic "R" and source = generic "T" and index = position () and state = generic "S" in
+    let given present x = if present then [ x ] else [] in
+    ctor
+      ~generics:([ source; made ] @ given indexed index @ given stateful state)
+      ~member:"mapKernel" ~supplied:(given indexed I.Position_index) I.String
+      (I.Map_kernel { indexed; stateful })
+      (given stateful (param ~binds:state "S" (Ty.Concept Ty.Type_value))
+      @ [
+          param "make"
+            (function_ ((Ty.Param source :: given indexed (Ty.Param index)) @ given stateful (Ty.Param state)) (Ty.Param made));
         ]
-        (prim I.String)
-    in
-    (* `String.mapKernel(make)` calls `make` once for each element of the
-       list in the first buffer, with the element, then its position when
-       [indexed], then the state in the second buffer when [stateful], as
-       `Array.map` does. The type of a state is an argument of its own, since
-       a state and a position look alike in `make`'s type. *)
-    let map_kernel (indexed, stateful) =
-      let made = generic "R" and source = generic "T" and index = position () and state = generic "S" in
-      let given present x = if present then [ x ] else [] in
-      ctor
-        ~generics:([ source; made ] @ given indexed index @ given stateful state)
-        ~member:"mapKernel" ~supplied:(given indexed I.Position_index) I.String
-        (I.Map_kernel { indexed; stateful })
-        (given stateful (param ~binds:state "S" (Ty.Concept Ty.Type_value))
-        @ [
-            param "make"
-              (function_ ((Ty.Param source :: given indexed (Ty.Param index)) @ given stateful (Ty.Param state)) (Ty.Param made));
-          ]
-        @ given indexed (param "index" (function_ [ prim I.I64 ] (Ty.Param index))))
-        (prim I.String)
-    in
-    List.map kernel [ []; [ "A" ]; [ "A"; "B" ]; [ "A"; "B"; "C" ]; [ "A"; "B"; "C"; "D" ] ]
-    @ List.map map_kernel [ (false, false); (true, false); (false, true); (true, true) ]
+      @ given indexed (param "index" (function_ [ prim I.I64 ] (Ty.Param index))))
+      (prim I.String)
+  in
+  List.map kernel [ []; [ "A" ]; [ "A"; "B" ]; [ "A"; "B"; "C" ]; [ "A"; "B"; "C"; "D" ] ]
+  @ List.map map_kernel [ (false, false); (true, false); (false, true); (true, true) ]
 
-(* Experimental (docs/experiments/gpu-kernels): `@primitives$toBytes(value)`
+(* Values as bytes (spec kernels.md §4.2): `@primitives$toBytes(value)`
    gives the bytes that a value, or each element of a list, is stored in, and
    `@primitives$fromBytes(T, bytes)` the `T` that such bytes hold. `T` is any
    value type whose layout names no memory but its own, a list of such
    values, or a struct of both, a package's own wrapper included; lowering checks it
    (Lower_data.stored). *)
 let byte_functions =
-  if not (Switches.get Switches.gpu) then []
-  else
-    let f name lowering generic params ret =
-      let spelling = "@primitives$" ^ name in
-      ( ("primitives", name),
-        verb ~generics:[ generic ] ~namespace:"primitives" ~kind:S.Function ~name:spelling
-          ~row:(I.make spelling (I.Construct lowering)) params ret )
-    in
-    let stored () = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
-    let from = stored () and into = stored () in
-    [
-      f "toBytes" I.To_bytes from [ param "value" (Ty.Param from) ] (prim I.String);
-      f "fromBytes" I.From_bytes into
-        [ param ~binds:into "T" (Ty.Concept Ty.Type_value); param "bytes" (prim I.String) ]
-        (Ty.Param into);
-    ]
+  let f name lowering generic params ret =
+    let spelling = "@primitives$" ^ name in
+    ( ("primitives", name),
+      verb ~generics:[ generic ] ~namespace:"primitives" ~kind:S.Function ~name:spelling
+        ~row:(I.make spelling (I.Construct lowering)) params ret )
+  in
+  let stored () = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let from = stored () and into = stored () in
+  [
+    f "toBytes" I.To_bytes from [ param "value" (Ty.Param from) ] (prim I.String);
+    f "fromBytes" I.From_bytes into
+      [ param ~binds:into "T" (Ty.Concept Ty.Type_value); param "bytes" (prim I.String) ]
+      (Ty.Param into);
+  ]
 
 let subscripts =
   let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in

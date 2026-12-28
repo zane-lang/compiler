@@ -16,7 +16,7 @@ fi
 for program; do
 	echo "== $program"
 	# shellcheck disable=SC2086 # the flags are words
-	ZANE_GPU=1 "$root/_build/default/bin/zanec/zanec.exe" ${ZANEC_FLAGS:-} --build "$here/build/$program.exe" \
+	"$root/_build/default/bin/zanec/zanec.exe" ${ZANEC_FLAGS:-} --build "$here/build/$program.exe" \
 		--package app="$here/programs/$program" --package gpu="$here/gpu" --package core="$std/lib/core" --package math="$std/lib/math"
 	status=0
 	"$here/build/$program.exe" || status=$?

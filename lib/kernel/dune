@@ -1,10 +1,9 @@
-; Experimental (docs/experiments/gpu-kernels): GPU kernels, which exist only
-; with `ZANE_GPU=1`. [Wgsl] writes the shader's types, the functions that read
-; and write a value in the bytes Zane lays it out in, and one shader
-; expression for each scalar operation; [Translate] turns a function of the
-; code-generation tree, and everything it calls, into a compute shader; and
-; [Program] finds the function each kernel is made from and replaces the
-; kernel's call by its text.
+; GPU kernels (spec kernels.md, docs/experiments/gpu-kernels). [Wgsl] writes
+; the shader's types, the functions that read and write a value in the bytes
+; Zane lays it out in, and one shader expression for each scalar operation;
+; [Translate] turns a function of the code-generation tree, and everything it
+; calls, into a compute shader; and [Program] finds the function each kernel
+; is made from and replaces the kernel's call by its text.
 (library
  (name kernel)
  (libraries cgt diagnostic optimize))

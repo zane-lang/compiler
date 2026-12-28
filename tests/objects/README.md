@@ -125,11 +125,12 @@ program linked from several objects wrote.
   list. Each object has its own walk table for that type, and
   `pools_test.py` checks that the program prints the events' sum, in plain
   and optimized builds.
-- `kernels` is a program for the GPU experiment
-  (docs/experiments/gpu-kernels). `kernels_test.py` builds it with
-  `ZANE_GPU=1`, plain and optimized, and checks that it prints a kernel's
-  shader and stops at bytes that hold no value. It also checks that a build
-  without the switch refuses the program. No test runs a shader.
+- `kernels` is a program that makes a GPU kernel
+  (docs/experiments/gpu-kernels). `kernels_test.py` builds it, plain and
+  optimized, and checks that it prints a kernel's shader and stops at bytes
+  that hold no value. It also links a program against a library's object, each
+  with a kernel of its own, and checks that `toBytes` hands on no byte that an
+  overwritten value left. No test runs a shader.
 - `layout` is a project laid out in `lib/` and `bin/`: `math`, which `gui`
   and its subpackage `gui.opengl` share, `_shaders`, private to the project,
   and the program `viewer`. Every library package is built into an object of
