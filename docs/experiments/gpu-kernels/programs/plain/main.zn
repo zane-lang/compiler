@@ -1,0 +1,34 @@
+/// A kernel in a program that imports no package but `gpu`'s foreign verbs'
+/// own: every type here is the program's or `@primitives$`'s, the position's
+/// type `Slot` included. The compiler treats these as it treats `core`'s.
+package app;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+type Slot = struct { at I64; }
+implicit Slot(at I64) => init{ at; }
+type Money = struct { cents I64; }
+Money(cents I64) => init{ cents; }
+Money +(left Money, right Money) => Money(@operators$add(left.cents, right.cents));
+type Row[T Type] = struct { _items @primitives$List[T]; }
+Row[T](T Type) => init{ _items = @primitives$List(T); }
+Unit push(this Row[T Type], value T) mut { this._items!push(value); return Unit(); }
+T at(this Row[T Type], slot Slot) => this._items[slot.at];
+
+String shader(like S Type, make [R Type|Slot, S]) => @primitives$String.kernel(make);
+String shader(like T Type, make [R Type|T, Slot]) => @primitives$String.mapKernel(make);
+
+Unit main(console @capabilities$Console) {
+	row Row[Money] = Row(Money);
+	row!push(Money(I64(150)));
+	console!print(shader(row, Money(slot Slot, all Row[Money]) => all:at(slot) + all:at(slot)));
+	console!print(shader(Money(I64(1)), Money(each Money, slot Slot) => each + Money(slot.at)));
+	bytes String = @primitives$toBytes(row);
+	back Row[Money] = @primitives$fromBytes(Row[Money], bytes);
+	console!print(String.escaped("// "));
+	console!print(String(back:at(Slot(I64(1))).cents));
+	console!print(String.escaped("\n"));
+	return Unit();
+}

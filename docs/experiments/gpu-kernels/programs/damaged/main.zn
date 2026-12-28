@@ -1,0 +1,83 @@
+/// `@primitives$fromBytes` on bytes that hold no value (spec kernels.md §4.2).
+/// Started without an argument, it reads valid bytes of every type below.
+/// Started with a case number, it reads bytes that the program damaged, and
+/// has to stop.
+package app;
+
+import core$;
+
+type Color = enum [ red, green, blue ];
+type Marked = struct { on Bool; at Int; }
+Marked(on Bool, at Int) => init{ on; at; }
+/// Has no spare byte, so a tag stands before the payload.
+type Shape = variant { dot Unit; line Float; ring Marked; }
+/// Its other cases are unused values of `some`'s flag.
+type Maybe = variant { some Marked; none Unit; lost Unit; }
+type Row = struct { colors Array[Color, 3]; shape Shape; }
+Row(colors Array[Color, 3], shape Shape) => init{ colors; shape; }
+type Scene = struct { flag Bool; rows List[Row]; numbers List[Int]; }
+Scene(flag Bool, rows List[Row], numbers List[Int]) => init{ flag; rows; numbers; }
+
+/// `value`'s bytes with the byte `at` replaced.
+@primitives$String with(bytes @primitives$String, at Int, byte Int) {
+	out List[@primitives$U8] = List(@primitives$U8);
+	loop(Int(bytes:byteCount())) {
+		(i);
+		if(i == at) { out!push(@primitives$U8.wrap(@primitives$I64(byte))); }
+		if(i ~= at) { out!push(bytes:byteAt(@primitives$I64(i))); }
+	}
+	return @primitives$toBytes(out);
+}
+Int colorNumber(color Color) => match (color) { red => Int(1); green => Int(2); blue => Int(3); }
+Int shapeNumber(shape Shape) => match (shape) { u dot => Int(1); f line => Int(2); m ring => m.at; }
+Int maybeNumber(maybe Maybe) => match (maybe) { m some => m.at; u none => Int(1); u lost => Int(2); }
+Scene scene() {
+	rows List[Row] = List(Row);
+	rows!push(Row(Array([Color.red, Color.green, Color.blue]), Shape.ring(Marked(3 == 3, 7))));
+	rows!push(Row(Array([Color.blue, Color.blue, Color.red]), Shape.line(Float(1.5))));
+	return Scene(3 == 3, rows, List([Int(4), Int(5)]));
+}
+
+/// The argument `i` as a number, 0 when it is none.
+Int number(words @primitives$List[@primitives$String], i Int) => Int(words[@primitives$I64(i)]:parseI64() ?? @primitives$I64(0));
+
+/// Reads test `number`'s value from its bytes, of which the program replaced
+/// the byte `at` with `byte`. An `at` of 0 changes no byte.
+Int damaged(test Int, at Int, byte Int) {
+	if(test == 1) {
+		return colorNumber(@primitives$fromBytes(Color, with(@primitives$toBytes(Color.red), at, byte)));
+	}
+	if(test == 2) {
+		read Bool = @primitives$fromBytes(Bool, with(@primitives$toBytes(3 == 3), at, byte));
+		if(read) { return Int(1); }
+		return Int(0);
+	}
+	if(test == 3) {
+		return shapeNumber(@primitives$fromBytes(Shape, with(@primitives$toBytes(Shape.line(Float(1.5))), at, byte)));
+	}
+	if(test == 4) {
+		return maybeNumber(@primitives$fromBytes(Maybe, with(@primitives$toBytes(Maybe.some(Marked(3 == 3, 7))), at, byte)));
+	}
+	if(test == 5) {
+		rows List[Row] = @primitives$fromBytes(List[Row], with(@primitives$toBytes(scene().rows), at, byte));
+		return colorNumber(rows[1].colors[1]) + shapeNumber(rows[2].shape);
+	}
+	if(test == 6) {
+		read Scene = @primitives$fromBytes(Scene, with(@primitives$toBytes(scene()), at, byte));
+		return read.numbers[1] + read.rows:size();
+	}
+	return Int(0);
+}
+
+Unit?@primitives$String main(console Console, arguments @capabilities$Arguments) {
+	given List[String] = List(String);
+	words @primitives$List[@primitives$String] = arguments:arguments();
+	loop(Int(words:size())) { (i); given!push(String(words[@primitives$I64(i)])); }
+	if(given:size() == 3) {
+		n Int = damaged(number(words, 1), number(words, 2), number(words, 3));
+		console!print("read " + String(n) + "\n");
+		return Unit();
+	}
+	loop(6) { (i); console!print(String(i) + ": " + String(damaged(i, 0, 0)) + "\n"); }
+	return Unit();
+}

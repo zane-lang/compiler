@@ -52,3 +52,18 @@ let read_outside () = !Eval.read_outside
 type clock = Eval.clock = Live | Recorded of int64 list ref | Replayed of (unit -> int64 option)
 
 let comptime = Comptime.run
+
+module Value = Value
+
+let constants (p : Program.t) =
+  let prog = Eval.program_of p in
+  Constants.find prog p;
+  let types = Hashtbl.create 16 and found = Hashtbl.create 16 in
+  List.iter (fun (g : Global.t) -> Hashtbl.replace types g.Global.symbol g.Global.ty) p.Program.globals;
+  List.iter
+    (fun (k : Constant.t) ->
+      match (Hashtbl.find_opt prog.Eval.constants k.Constant.state, Hashtbl.find_opt types k.Constant.value) with
+      | Some { Eval.known = Some c; _ }, Some ty -> Hashtbl.replace found k.Constant.maker (ty, c)
+      | _ -> ())
+    p.Program.constants;
+  found

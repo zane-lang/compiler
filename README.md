@@ -94,7 +94,7 @@ archive by hand, and for how releases are published, see
 | Path | What it holds |
 |---|---|
 | `bin/zanec/` | The compiler's entry point |
-| `lib/` | One library per stage (`cst`, `sst`, `tst`, `cgt`, `optimize`, `codegen`), the `driver` that runs them, the `language_server`, and their shared parts: `source`, `diagnostic`, `foreign` (C code in packages), `cache` |
+| `lib/` | One library per stage (`cst`, `sst`, `tst`, `cgt`, `optimize`, `codegen`), the `driver` that runs them, the `language_server`, and their shared parts: `source`, `diagnostic`, `foreign` (C code in packages), `cache`. `kernel` is the GPU experiment ([`docs/experiments/gpu-kernels/`](docs/experiments/gpu-kernels/README.md)) |
 | `runtime/` | The C runtime every program links with |
 | `grammar/` | The grammar and lexer, from which the parser and editor grammars are generated ([`grammar/README.md`](grammar/README.md)) |
 | `tests/` | The test suites, one directory each ([`tests/README.md`](tests/README.md)) |

@@ -1,0 +1,15 @@
+/// The program stops with "index out of range" when it reads the result of a
+/// kernel that read an index out of range.
+package app;
+
+import core$;
+import gpu$;
+
+Unit?@primitives$String main(gpu Gpu, console @capabilities$Console) {
+	gpu!start() ? why { abort @primitives$String(why); }
+	there Buffer[List[Int]] = gpu!upload(List([Int(1), Int(2), Int(3)]));
+	made Buffer[List[Int]] = gpu!fill(4, there, Int(i Int, all List[Int]) => all[i]);
+	console!print(String("filled\n"));
+	console!print(String(gpu!read(made)[1]) + "\n");
+	return Unit();
+}

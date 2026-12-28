@@ -1,0 +1,113 @@
+/// A kernel's shader, and values read back from bytes. Without arguments the
+/// program writes the shader's text. With two, it reads the value that the
+/// first one numbers, from bytes whose first byte the second one replaces.
+package kernels;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias U8 = @primitives$U8;
+alias Unit = @primitives$Unit;
+
+type Slot = struct { at I64; }
+implicit Slot(at I64) => init{ at; }
+type Color = enum [ red, green ];
+/// More members than one byte tells apart, so a value is four bytes.
+type Wide = enum [
+	waa, wab, wac, wad, wae, waf, wag, wah, wai, waj, wak, wal, wam, wan, wao, wap, waq, war, was,
+	wat, wau, wav, waw, wax, way, waz, wba, wbb, wbc, wbd, wbe, wbf, wbg, wbh, wbi, wbj, wbk, wbl,
+	wbm, wbn, wbo, wbp, wbq, wbr, wbs, wbt, wbu, wbv, wbw, wbx, wby, wbz, wca, wcb, wcc, wcd, wce,
+	wcf, wcg, wch, wci, wcj, wck, wcl, wcm, wcn, wco, wcp, wcq, wcr, wcs, wct, wcu, wcv, wcw, wcx,
+	wcy, wcz, wda, wdb, wdc, wdd, wde, wdf, wdg, wdh, wdi, wdj, wdk, wdl, wdm, wdn, wdo, wdp, wdq,
+	wdr, wds, wdt, wdu, wdv, wdw, wdx, wdy, wdz, wea, web, wec, wed, wee, wef, weg, weh, wei, wej,
+	wek, wel, wem, wen, weo, wep, weq, wer, wes, wet, weu, wev, wew, wex, wey, wez, wfa, wfb, wfc,
+	wfd, wfe, wff, wfg, wfh, wfi, wfj, wfk, wfl, wfm, wfn, wfo, wfp, wfq, wfr, wfs, wft, wfu, wfv,
+	wfw, wfx, wfy, wfz, wga, wgb, wgc, wgd, wge, wgf, wgg, wgh, wgi, wgj, wgk, wgl, wgm, wgn, wgo,
+	wgp, wgq, wgr, wgs, wgt, wgu, wgv, wgw, wgx, wgy, wgz, wha, whb, whc, whd, whe, whf, whg, whh,
+	whi, whj, whk, whl, whm, whn, who, whp, whq, whr, whs, wht, whu, whv, whw, whx, why, whz, wia,
+	wib, wic, wid, wie, wif, wig, wih, wii, wij, wik, wil, wim, win, wio, wip, wiq, wir, wis, wit,
+	wiu, wiv, wiw, wix, wiy, wiz, wja, wjb, wjc, wjd, wje, wjf, wjg, wjh, wji, wjj, wjk, wjl, wjm,
+	wjn, wjo, wjp, wjq, wjr, wjs, wjt, wju, wjv, wjw
+];
+type Empty = struct { none Unit; }
+Empty(none Unit) => init{ none; }
+type Lists = struct { small I64; large @primitives$List[I64]; }
+Lists(small I64, large @primitives$List[I64]) => init{ small; large; }
+type Shape = variant { dot I64; line I64; }
+type Colors = struct { items @primitives$Array[Color, 2]; }
+Colors(items @primitives$Array[Color, 2]) => init{ items; }
+
+String shader(like S Type, make [R Type|Slot, S]) => @primitives$String.kernel(make);
+
+/// `bytes` with `byte` in place of its first one.
+String damaged(bytes String, byte I64) {
+	out @primitives$List[U8] = @primitives$List(U8);
+	out!push(U8.wrap(byte));
+	i I64(1);
+	@controlflow$repeat(@operators$add(bytes:byteCount(), @operators$negate(I64(1))), {
+		i = @operators$add(i, I64(1));
+		out!push(bytes:byteAt(i));
+	});
+	return @primitives$toBytes(out);
+}
+I64 number(color Color) => match (color) { red => I64(1); green => I64(2); }
+I64 number(shape Shape) => match (shape) { d dot => d; l line => l; }
+
+I64 read(value I64, byte I64) {
+	result I64(0);
+	@controlflow$branch(@operators$equal(value, I64(1)), {
+		result = number(@primitives$fromBytes(Color, damaged(@primitives$toBytes(Color.red), byte)));
+	});
+	@controlflow$branch(@operators$equal(value, I64(2)), {
+		result = number(@primitives$fromBytes(Shape, damaged(@primitives$toBytes(Shape.line(I64(0))), byte)));
+	});
+	@controlflow$branch(@operators$equal(value, I64(3)), {
+		colors Colors(@primitives$Array([Color.red, Color.green]));
+		result = number(@primitives$fromBytes(Colors, damaged(@primitives$toBytes(colors), byte)).items[I64(2)]);
+	});
+	@controlflow$branch(@operators$equal(value, I64(4)), {
+		yes Bool = @primitives$fromBytes(Bool, damaged(@primitives$toBytes(@operators$equal(byte, byte)), byte));
+		@controlflow$branch(yes, { result = I64(1); });
+	});
+	// One byte, of the four a `Wide` takes.
+	@controlflow$branch(@operators$equal(value, I64(5)), {
+		one @primitives$List[U8] = @primitives$List(U8);
+		one!push(U8.wrap(byte));
+		wide Wide = @primitives$fromBytes(Wide, @primitives$toBytes(one));
+		result = I64(1);
+	});
+	// Values without bytes.
+	@controlflow$branch(@operators$equal(value, I64(6)), {
+		none Unit = @primitives$fromBytes(Unit, @primitives$toBytes(Unit()));
+		empty Empty = @primitives$fromBytes(Empty, @primitives$toBytes(Empty(none)));
+		units @primitives$List[Unit] = @primitives$List(Unit);
+		units!push(empty.none);
+		units!push(none);
+		result = @primitives$fromBytes(@primitives$List[Unit], @primitives$toBytes(units)):size();
+	});
+	// A list whose count, the third number of the bytes, the program replaces.
+	@controlflow$branch(@operators$equal(value, I64(7)), {
+		large @primitives$List[I64] = @primitives$List(I64);
+		large!push(I64(5));
+		large!push(I64(6));
+		bytes String = @primitives$toBytes(Lists(I64(4), large));
+		words @primitives$List[I64] = @primitives$fromBytes(@primitives$List[I64], bytes);
+		words[I64(3)] = @operators$multiply(byte, byte);
+		lists Lists = @primitives$fromBytes(Lists, @primitives$toBytes(words));
+		result = lists.large:size();
+	});
+	return result;
+}
+
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
+	args @primitives$List[String] = runtime:arguments();
+	@controlflow$branch(@operators$equal(args:size(), I64(2)), {
+		value I64 = args[I64(1)]:parseI64() ?? I64(0);
+		byte I64 = args[I64(2)]:parseI64() ?? I64(0);
+		console!print(String(read(value, byte)));
+	});
+	@controlflow$branch(@operators$equal(args:size(), I64(0)), {
+		console!print(shader(I64(3), I64(slot Slot, state I64) => @operators$multiply(slot.at, state)));
+	});
+	return Unit();
+}

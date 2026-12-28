@@ -2077,8 +2077,8 @@ test passing.
     Both let LLVM read a slot ahead of a branch: a list reached through
     `this` or kept in `main`'s frame has its count and block loaded once
     before a loop that checks its indices, rather than after each check.
-  - *Some runtime functions' behaviour.* `zane_out_of_range` and
-    `zane_too_deep` stop the program, so they are cold and do not return;
+  - *Some runtime functions' behaviour.* `zane_out_of_range`,
+    `zane_bad_bytes` and `zane_too_deep` stop the program, so they are cold and do not return;
     `zane_text_equal` only reads memory, so what LLVM read before a call to
     it still holds after. A list's push, reserve and room look the handle's
     address up to find its region but keep no pointer to it

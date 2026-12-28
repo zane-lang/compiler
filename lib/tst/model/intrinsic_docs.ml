@@ -391,6 +391,25 @@ let hidden =
        function it receives (concurrency.md §6.5)." );
   ]
 
-let all = namespaces @ types @ control_flow @ operators @ math @ methods @ constructors @ hidden
+(* Experimental (docs/experiments/gpu-kernels). *)
+let gpu =
+  if not (Switches.get Switches.gpu) then []
+  else
+    [
+      ( "@primitives$String.kernel",
+        "The WGSL text of a compute shader that calls `make` once per invocation, with the invocation's position, \
+         counted from 1, and the values in its input buffers. `make` is a function that the build knows." );
+      ( "@primitives$String.mapKernel",
+        "The WGSL text of a compute shader that calls `make` once per element of the list in its first input \
+         buffer. `make` may also take the position, counted from 1, and then a state of type `S`, which the second \
+         input buffer holds." );
+      ( "@primitives$toBytes",
+        "The bytes that a value, or each element of a list, is stored in. A struct may hold such values and lists \
+         side by side. No part may be a string, a list inside a list, a reference or a boxed member." );
+      ( "@primitives$fromBytes",
+        "The `T` that the bytes hold, as `@primitives$toBytes` gave them in the same build." );
+    ]
+
+let all = gpu @ namespaces @ types @ control_flow @ operators @ math @ methods @ constructors @ hidden
 
 let find spelling = List.assoc_opt spelling all

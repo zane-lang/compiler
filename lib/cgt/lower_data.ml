@@ -363,6 +363,340 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
      compiler bug and stops the build. *)
   | _ -> expected span "a string literal"
 
+(* Experimental (docs/experiments/gpu-kernels). What [spelling] moves as
+   bytes: a value that names no memory outside its own bytes; a list of such
+   values, of whatever type its package wraps the list in; or a struct of
+   both. A string, a list inside an element, a reference or a box is an
+   address, which is not valid in another buffer. *)
+type part =
+  | Plain
+  (* A list, with the bytes from one element to the next and an element's
+     layout. *)
+  | Listed of int * Nodes.Ty.t
+  (* A struct that holds a list: its members in its layout's order. *)
+  | Members of part list
+
+type stored = Whole of int | Elements of int * Nodes.Ty.t | Several of part list
+
+let stored st span spelling (t : Tty.t) =
+  let plain t = not (Nodes.Ty.holds_address (ty st span t)) in
+  let rec part t =
+    let t = Tty.strip_mode t in
+    match Types.element t with
+    (* A byte set and a `ListRef` are laid out as a list too, but the runtime
+       builds the tables in a byte set, and a `ListRef` is a reference (spec
+       kernels.md §4.1). *)
+    | Some _ when not (Tst.Ty.is_prim Ti.List t) -> None
+    | Some e -> if plain e then Some (Listed (max 1 (stride st span e), ty st span e)) else None
+    | None when plain t -> Some Plain
+    | None -> (
+        match Types.definition st.types t with
+        | Some (Types.Struct ms) when not (Types.is_reference st.types t) -> (
+            let parts = List.map (fun (_, m) -> if Types.boxed st.types t m then None else part m) (placed_members st t ms) in
+            match parts with
+            | [ only ] when Types.collapsed st.types t -> only
+            | _ -> if List.mem None parts then None else Some (Members (List.map Option.get parts)))
+        | Some (Types.Distinct u) -> part u
+        (* Default: a type of any other definition that holds an address holds no list that a
+           member names. *)
+        | _ -> None)
+  in
+  match part t with
+  | Some Plain -> Whole (fst (Nodes.Ty.size_align (ty st span (Tty.strip_mode t))))
+  | Some (Listed (size, element)) -> Elements (size, element)
+  | Some (Members parts) -> Several parts
+  | None ->
+      refuse span
+        (Printf.sprintf
+           "`%s` moves only a value that holds no address, a list of such values, or a struct of these, and `%s` holds a string, a byte set, \
+            a list inside a list or a variant, a reference or a boxed member"
+           spelling (Tty.to_string t))
+
+let int64 node = { Expr.node; ty = Nodes.Ty.I64 }
+let int_ k = int64 (Expr.Int (Int64.of_int k))
+
+(* A list's handle over [count] elements that begin at [items], which owns
+   nothing: another value's storage holds them. *)
+let view items (count : Expr.t) =
+  let handle = Nodes.Ty.list_handle () in
+  (* Default: only [Handle16] counts in 32 bits; the other handle holds the count as it is. *)
+  let word = match handle with Nodes.Ty.Handle16 -> { Expr.node = Expr.Convert count; ty = Nodes.Ty.I32 } | _ -> count in
+  { Expr.node = Expr.Record [ (0, items); (1, word); (2, word) ]; ty = handle }
+
+(* The count of the handle [h], as an `i64`. *)
+let count_of (h : Expr.t) =
+  match h.Expr.ty with
+  | Nodes.Ty.Handle16 ->
+      int64 (Expr.Convert { Expr.node = Expr.Member { value = h; index = 1 }; ty = Nodes.Ty.I32 })
+  (* Default: only [Handle16] counts in 32 bits; the other handle holds the count as it is. *)
+  | _ -> int64 (Expr.Member { value = h; index = 1 })
+
+let items_of h = ptr (Expr.Member { value = h; index = 0 })
+
+(* `@primitives$String.kernel(make)`, and `mapKernel(make)` with [each]: the
+   call that [Kernel.Program] replaces by the shader's text. Its arguments
+   are whether [make] takes a position (1) or not (0), [make], the conversion
+   of a position when it takes one, and the bytes from one result to the
+   next. Two numbers follow for each other argument of [make], a code and a
+   size: a value (0) and its size, a list (1) and the bytes from one element
+   to the next, a struct that holds lists (2) and 0, or the element that
+   `mapKernel` passes (3) and the bytes to the next. *)
+let kernel w st ctx span spelling ~each (make : T.Expr.t) (index : T.Expr.t option) : Expr.t =
+  match Tty.strip_mode make.T.Expr.ty with
+  | Tty.Verb { params; ret; _ } ->
+      let single what t =
+        match stored st span spelling t with
+        | Whole _ -> max 1 (stride st span t)
+        | Elements _ | Several _ -> refuse span (Printf.sprintf "`%s` %s, and `%s` holds a list" spelling what (Tty.to_string t))
+      in
+      let result = single "makes one value without lists for each call" ret in
+      let element, params =
+        match params with
+        | t :: rest when each -> ([ int_ 3; int_ (single "passes one element without lists to each call" t) ], rest)
+        | _ -> ([], params)
+      in
+      let given = if index = None then params else List.tl params in
+      let input t =
+        match stored st span spelling t with
+        | Whole size -> [ int_ 0; int_ size ]
+        | Elements (size, _) -> [ int_ 1; int_ size ]
+        | Several _ -> [ int_ 2; int_ 0 ]
+      in
+      let make = w.value_of st ctx make in
+      let functions = match index with None -> [ int_ 0; make ] | Some i -> [ int_ 1; make; w.value_of st ctx i ] in
+      let args = functions @ (int_ result :: element) @ List.concat_map input given in
+      { Expr.node = Expr.Call { fn = Nodes.kernel_call; args }; ty = Nodes.Ty.Handle }
+  (* Default: the signature takes a function there, so any other type is a compiler bug and stops the build. *)
+  | _ -> expected span "a function value"
+
+let arithmetic op left right = int64 (Expr.Binary { op; left; right })
+let plus = arithmetic Expr.Add
+let times = arithmetic Expr.Mul
+
+(* [n] bytes and the rest of their last word of 4. *)
+let whole_words n = times (arithmetic Expr.Div (plus n (int_ 3)) (int_ 4)) (int_ 4)
+
+let append ~list ~from ~count ~stride =
+  let args = [ ptr (Expr.Address list); ptr (Expr.Address from); int_ 1; count; int_ stride ] in
+  Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.List_append; args }; ty = Nodes.Ty.Void }
+
+(* The bytes of [held], a struct that holds lists: its header
+   ([Nodes.crossing_header]), then each list's elements, each from a multiple
+   of 4 bytes, and a last word of zeros, so that an empty list too starts
+   inside the bytes. Gives the statements to run first, and the list of the
+   bytes. *)
+let several_bytes st parts (held : Expr.t) =
+  let local id = int64 (Expr.Local id) in
+  let lists = ref [] in
+  let rec members part (e : Expr.t) =
+    match part with
+    | Plain -> [ e ]
+    | Listed (size, _) ->
+        let at = fresh st and n = fresh st in
+        lists := (at, n, size, e) :: !lists;
+        [ local at; local n ]
+    | Members parts ->
+        let member i part ty = members part { Expr.node = Expr.Member { value = e; index = i }; ty } in
+        List.concat (List.mapi (fun i (p, t) -> member i p t) (List.combine parts (Nodes.Ty.members e.Expr.ty)))
+  in
+  let header_ty = Nodes.crossing_header held.Expr.ty in
+  let header = { Expr.node = Expr.Record (List.mapi (fun i e -> (i, e)) (members (Members parts) held)); ty = header_ty } in
+  let size = fst (Nodes.Ty.size_align header_ty) in
+  let lists = List.rev !lists in
+  let place (next, lets) (at, n, size, e) =
+    let lets = Stat.Let { id = n; value = count_of e } :: Stat.Let { id = at; value = next } :: lets in
+    (plus (local at) (whole_words (times (local n) (int_ size))), lets)
+  in
+  let stop, lets = List.fold_left place (int_ ((size + 3) / 4 * 4), []) lists in
+  let first = fresh st and zeros = fresh st and bytes = fresh st in
+  let copied items count =
+    let from = fresh st in
+    [ Stat.Let { id = from; value = view items count }; append ~list:bytes ~from ~count ~stride:1 ]
+  in
+  let padding count = copied (ptr (Expr.Address zeros)) count in
+  let elements (_, n, size, e) =
+    let used = fresh st in
+    Stat.Let { id = used; value = times (local n) (int_ size) }
+    :: (copied (items_of e) (local used) @ padding (plus (whole_words (local used)) (times (local used) (int_ (-1)))))
+  in
+  let room = { Expr.node = Expr.Runtime { fn = Runtime.List_room; args = [ ptr (Expr.Address bytes); int_ 1; plus stop (int_ 4) ] }; ty = Nodes.Ty.Void } in
+  let body =
+    (Stat.Eval room :: copied (ptr (Expr.Address first)) (int_ size))
+    @ padding (int_ (-size land 3))
+    @ List.concat_map elements lists
+    @ padding (int_ 4)
+  in
+  ( List.rev lets @ [ Stat.Let { id = first; value = header }; Stat.Let { id = zeros; value = int_ 0 } ],
+    { Expr.node = Expr.Make_list { list = bytes; body }; ty = Nodes.Ty.list_handle () } )
+
+(* `@primitives$toBytes(value)`: a string of the bytes the value, or each of
+   the list's elements, is stored in, or of [several_bytes]. *)
+let to_bytes w st ctx span spelling (value : T.Expr.t) : Expr.t =
+  let v = fresh st and result = fresh st in
+  let lent = w.borrow st ctx span value in
+  let held = { Expr.node = Expr.Local v; ty = lent.Expr.ty } in
+  let first, bytes =
+    match stored st span spelling value.T.Expr.ty with
+    | Whole size -> ([], view (ptr (Expr.Address v)) (int_ size))
+    | Elements (size, _) -> ([], view (items_of held) (times (count_of held) (int_ size)))
+    | Several parts ->
+        let lets, made = several_bytes st parts held in
+        let bytes = fresh st in
+        let u8 = Tst.Intrinsics.prim Ti.U8 in
+        let hold = bind st ctx.scope span (Tst.Intrinsics.prim ~args:[ Tty.Type u8 ] Ti.List) bytes made in
+        (lets @ [ hold ], { Expr.node = Expr.Local bytes; ty = made.Expr.ty })
+  in
+  let made = { Expr.node = Expr.Runtime { fn = Runtime.Text_bytes; args = [ bytes ] }; ty = Nodes.Ty.Handle } in
+  let body = (Stat.Let { id = v; value = lent } :: first) @ [ Stat.assign result made ] in
+  { Expr.node = Expr.Expand { label = fresh st; body; result = Some result }; ty = Nodes.Ty.Handle }
+
+(* Stops the program at bytes that hold no value (spec kernels.md §4.2). *)
+let bad_bytes = Stat.Eval { Expr.node = Expr.Runtime { fn = Runtime.Bad_bytes; args = [] }; ty = Nodes.Ty.Void }
+
+(* Whether [n] is less than [low] or more than [high]. *)
+let outside n low high =
+  let flag op left right = { Expr.node = Expr.Binary { op; left; right }; ty = Nodes.Ty.I1 } in
+  flag Expr.Add (flag Expr.Less n low) (flag Expr.Less high n)
+
+(* The statements that stop the program unless a value of the layout [t]
+   starts at the byte [start] of those [byte_at] gives the addresses of (spec
+   kernels.md §4.2). A flag is 0 or 1. A sum's tag names one of its cases, and
+   only that case's payload is checked. A sum whose cases but one are unused
+   values of a byte of that one's payload has no tag, so any other value of
+   the byte is that payload's to check. *)
+let rec checked st byte_at start (t : Nodes.Ty.t) =
+  let module Ty = Nodes.Ty in
+  let from k = if k = 0 then start else plus start (int_ k) in
+  let number k ty = int64 (Expr.Convert { Expr.node = Expr.Deref (byte_at (from k)); ty }) in
+  (* The tag or flag [ty] at [start], one of [count] numbers from 0. *)
+  let counted ty count =
+    let id = fresh st in
+    let n = int64 (Expr.Local id) in
+    (n, [ Stat.Let { id; value = number 0 ty }; Stat.If { cond = outside n (int_ 0) (int_ (count - 1)); body = [ bad_bytes ] } ])
+  in
+  let tagged ty ts =
+    let tag, first = counted ty (List.length ts) in
+    let payload i p =
+      match checked st byte_at (from (Ty.payload_at t)) p with
+      | [] -> []
+      | body -> [ Stat.If { cond = { Expr.node = Expr.Binary { op = Expr.Eq; left = tag; right = int_ i }; ty = Ty.I1 }; body } ]
+    in
+    first @ List.concat (List.mapi payload ts)
+  in
+  match t with
+  | Ty.I1 -> snd (counted Ty.I8 2)
+  | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.concat (List.map2 (fun k m -> checked st byte_at (from k) m) (Ty.member_offsets t) ts)
+  | Ty.Array (e, n) ->
+      let size, align = Ty.size_align e in
+      each_checked st byte_at start e ~count:(int_ n) ~stride:(Ty.round_up size align)
+  | Ty.Packed (Ty.Sum ts) -> tagged Ty.I8 ts
+  | Ty.Sum ts -> (
+      match Ty.byte_niche ts with
+      | None -> tagged Ty.I32 ts
+      | Some { Ty.case; at; first; count; _ } ->
+          let id = fresh st in
+          let body = checked st byte_at start (List.nth ts case) in
+          let own = outside (int64 (Expr.Local id)) (int_ first) (int_ (first + count - 1)) in
+          [ Stat.Let { id; value = number at Ty.I8 }; Stat.If { cond = own; body } ])
+  | Ty.Packed t -> checked st byte_at start t
+  | Ty.Void | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> []
+  | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> Diagnostic.bug "lowering: an address among a value's bytes"
+
+(* [checked] for each of [count] values of [t], [stride] bytes apart. The loop
+   is a [While], because codegen marks a [Repeat] of a small constant
+   count for LLVM to unroll whole, and LLVM warns when it cannot unroll the
+   loop, as it cannot here. *)
+and each_checked st byte_at start t ~count ~stride =
+  let passed = fresh st in
+  let before = int64 (Expr.Local passed) in
+  match checked st byte_at (plus start (times before (int_ stride))) t with
+  | [] -> []
+  | body ->
+      let cond = { Expr.node = Expr.Binary { op = Expr.Less; left = before; right = count }; ty = Nodes.Ty.I1 } in
+      [ Stat.Let { id = passed; value = int_ 0 }; Stat.While { cond; body = body @ [ Stat.assign passed (plus before (int_ 1)) ] } ]
+
+(* `@primitives$fromBytes(T, bytes)`: the value, or the list, that the
+   string's bytes hold. A list leaves out bytes past its last whole element,
+   and a value reads the first element of the bytes, so too few of them stop
+   the program as an index out of range does. That test runs first, then
+   [checked], and only then does anything read the bytes as a value. *)
+let from_bytes w st ctx span spelling (bytes : T.Expr.t) (t : Tty.t) : Expr.t =
+  let text = w.borrow st ctx span bytes in
+  let b = fresh st in
+  let held = { Expr.node = Expr.Local b; ty = text.Expr.ty } in
+  let hold = Stat.Let { id = b; value = text } in
+  let whole size = arithmetic Expr.Div (count_of held) (int_ size) in
+  let at index count stride = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ items_of held; index; count; int_ stride ] }) in
+  let byte_at start = at (plus start (int_ 1)) (count_of held) 1 in
+  let filled first (value : Expr.t) =
+    let result = fresh st in
+    { Expr.node = Expr.Expand { label = fresh st; body = first @ [ Stat.assign result value ]; result = Some result }; ty = value.Expr.ty }
+  in
+  match stored st span spelling t with
+  (* A value without bytes is read from none, and `Unit` has no value to store. *)
+  | Whole 0 when ty st span t = Nodes.Ty.Void ->
+      { Expr.node = Expr.Expand { label = fresh st; body = [ hold ]; result = None }; ty = Nodes.Ty.Void }
+  | Whole 0 -> filled [ hold ] { Expr.node = Expr.Deref (items_of held); ty = ty st span t }
+  | Whole size ->
+      let lowered = ty st span t and first = fresh st in
+      filled
+        (hold :: Stat.Let { id = first; value = at (int_ 1) (whole size) size } :: checked st byte_at (int_ 0) lowered)
+        { Expr.node = Expr.Deref (ptr (Expr.Local first)); ty = lowered }
+  | Elements (size, element) ->
+      let n = fresh st and from = fresh st and list = fresh st in
+      let count = int64 (Expr.Local n) in
+      let body =
+        (hold :: Stat.Let { id = n; value = whole size } :: each_checked st byte_at (int_ 0) element ~count ~stride:size)
+        @ [ Stat.Let { id = from; value = view (items_of held) count }; append ~list ~from ~count ~stride:size ]
+      in
+      { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
+  | Several parts ->
+      let lowered = ty st span t in
+      let header = Nodes.crossing_header lowered in
+      let size = fst (Nodes.Ty.size_align header) in
+      let first = fresh st and left = ref (List.mapi (fun i k -> (i, k)) (Nodes.Ty.member_offsets header)) in
+      (* The header's next member, and the byte it starts at. *)
+      let next ty =
+        match !left with
+        | (i, start) :: rest ->
+            left := rest;
+            let base = ptr (Expr.Local first) in
+            ({ Expr.node = Expr.Deref (ptr (Expr.Offset { base; within = header; path = [ i ] })); ty }, int_ start)
+        | [] -> Diagnostic.bug ~span "lowering: a header without a member"
+      in
+      let member ty = fst (next ty) in
+      let listed size element =
+        let start = fresh st and n = fresh st and items = fresh st and from = fresh st and list = fresh st in
+        let start_value = member Nodes.Ty.I64 in
+        let count_value = member Nodes.Ty.I64 in
+        let start_ = int64 (Expr.Local start) and count = int64 (Expr.Local n) in
+        let first_item = ptr (Expr.Local items) in
+        (* The elements that fit after [start]. *)
+        let most = arithmetic Expr.Div (plus (count_of held) (times start_ (int_ (-1)))) (int_ size) in
+        let body =
+          [
+            Stat.Let { id = start; value = start_value };
+            Stat.Let { id = n; value = count_value };
+            Stat.Let { id = items; value = byte_at start_ };
+            Stat.If { cond = outside count (int_ 0) most; body = [ bad_bytes ] };
+          ]
+          @ each_checked st byte_at start_ element ~count ~stride:size
+          @ [ Stat.Let { id = from; value = view first_item count }; append ~list ~from ~count ~stride:size ]
+        in
+        { Expr.node = Expr.Make_list { list; body }; ty = Nodes.Ty.list_handle () }
+      in
+      let rec value part ty =
+        match part with
+        | Plain -> (
+            let read, start = next ty in
+            match checked st byte_at start ty with [] -> read | checks -> filled checks read)
+        | Listed (size, element) -> listed size element
+        | Members parts ->
+            let members = List.mapi (fun i (p, t) -> (i, value p t)) (List.combine parts (Nodes.Ty.members ty)) in
+            { Expr.node = Expr.Record members; ty }
+      in
+      filled [ hold; Stat.Let { id = first; value = at (int_ 1) (whole size) size } ] (value (Members parts) lowered)
+
 (* A storage primitive's constructor: `Unit` has no storage, a list starts
    empty, and the other primitives embed their literal. An array's literal
    is its elements, each a value moved into its place, in the order
@@ -416,6 +750,17 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
       (* Default: the row's flags fix the arguments the checker passes, so any others are a
          compiler bug and stop the build. *)
       | _ -> wrong_arguments span spelling)
+  | Ti.Kernel, [ T.Arg.Value make; T.Arg.Value index ] -> kernel w st ctx span spelling ~each:false make (Some index)
+  | Ti.Map_kernel { indexed; stateful }, _ -> (
+      (* The state's type comes first and takes no part in the call. *)
+      match (indexed, if stateful && args <> [] then List.tl args else args) with
+      | false, [ T.Arg.Value make ] -> kernel w st ctx span spelling ~each:true make None
+      | true, [ T.Arg.Value make; T.Arg.Value index ] -> kernel w st ctx span spelling ~each:true make (Some index)
+      (* Default: the row's flags fix the arguments the checker passes, so any others are a
+         compiler bug and stop the build. *)
+      | _ -> wrong_arguments span spelling)
+  | Ti.To_bytes, [ T.Arg.Value value ] -> to_bytes w st ctx span spelling value
+  | Ti.From_bytes, [ _; T.Arg.Value bytes ] -> from_bytes w st ctx span spelling bytes t
   | Ti.Keys, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
   | Ti.Values, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | Ti.Array_literal, [ T.Arg.Value v ] -> (
@@ -471,7 +816,8 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
          a compiler bug and stops the build. *)
       | _ -> expected span "a string literal")
   | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
-  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Map _ | Ti.Keys | Ti.Values | Ti.Array_literal
+  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Map _ | Ti.Kernel | Ti.To_bytes | Ti.From_bytes
+      | Ti.Keys | Ti.Values | Ti.Array_literal
       | Ti.Text_of_scalar | Ti.Scalar _ | Ti.Convert | Ti.Text_literal _ ),
       _ ) ->
       wrong_arguments span spelling

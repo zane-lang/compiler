@@ -1,0 +1,369 @@
+/// Runs each function below on the CPU and on the GPU and compares the bytes
+/// of the results. The functions cover each kind of type a kernel can take
+/// and make, each scalar operation at its edge values, and each way out of a
+/// verb's body.
+package app;
+
+import core$;
+import gpu$;
+import math$;
+
+// Types of this package, which no other package and no compiler rule names.
+type Vec = struct { x F32; y F32; }
+Vec(x F32, y F32) => init{ x; y; }
+/// 21 bytes, so that an element starts at any byte.
+type Star = struct { place Vec; mass F32; alive Bool; id Int; }
+Star(place Vec, mass F32, alive Bool, id Int) => init{ place; mass; alive; id; }
+type Shape = variant { circle F32; box Vec; star Star; none Unit; }
+/// One byte: the cases without a payload take values a `Bool` never has.
+type Answer = variant { said Bool; unasked Unit; refused Unit; }
+type Kind = enum [ small, large, huge ];
+type Grid = struct { cells Array[I32, 6]; row Array[Shape, 2]; tail U8; }
+Grid(cells Array[I32, 6], row Array[Shape, 2], tail U8) => init{ cells; row; tail; }
+type Metres = Int;
+
+table List[Int] = List([Int(5), Int(0) - 7, Int(0), Int(9223372036854775807), Int(0) - 2147483648]);
+floats List[F32] = List([F32(0.0), F32(1.5), F32(0.0) - 2.5, F32(3.5), F32(0.0) - 0.1, F32(100000000000.0), F32(0.0000001)]);
+
+Int _rest(i Int, by Int) => i - i / by * by;
+Int pick(i Int) => table[_rest(i, 5) + 1];
+F32 pickFloat(i Int) => floats[_rest(i, 7) + 1];
+
+Shape shapeAt(i Int) {
+	k Int = _rest(i, 4);
+	if(k == 0) { return Shape.none(Unit()); }
+	if(k == 1) { return Shape.circle(F32.round(i)); }
+	if(k == 2) { return Shape.box(Vec(F32.round(i), F32(0.5))); }
+	return Shape.star(starAt(i));
+}
+Star starAt(i Int) => Star(Vec(F32.round(i), F32.round(i * 3)), F32(0.25), i < 10, i * 1000000007);
+F32 area(s Shape) => match(s) {
+	r circle => r * r;
+	b box => b.x * b.y;
+	t star => t.mass + t.place.y;
+	none => F32(0.0) - 1.0;
+}
+Answer answerAt(i Int) {
+	k Int = _rest(i, 4);
+	if(k == 0) { return Answer.unasked(Unit()); }
+	if(k == 1) { return Answer.refused(Unit()); }
+	return Answer.said(Bool(k == 2));
+}
+Int code(a Answer) => match(a) {
+	b said => _bit(b);
+	unasked => Int(10);
+	refused => Int(20);
+}
+Int _bit(b Bool) {
+	if(b) { return Int(1); }
+	return Int(0);
+}
+Grid gridAt(i Int) {
+	cells Array[I32, 6] = Array.fill(6, I32(k Int) => I32.wrap(k * 1000));
+	cells[_rest(i, 6) + 1] = I32.wrap(i * 4294967);
+	return Grid(cells, Array([shapeAt(i), shapeAt(i + 1)]), U8.wrap(i));
+}
+Int _odd(v F32) {
+	if(v ~= v) { return Int(1); }
+	return Int.truncate(v);
+}
+Int _bits(a Int, b Int) =>
+	bitXor(bitAnd(a, b), bitOr(a, 12345)) + bitNot(b) + shiftLeft(a, b) + shiftRight(a, b)
+	+ shiftRightLogical(a, b + 1) + rotateLeft(a, b) + rotateRight(a, b) + popCount(a) * 3
+	+ leadingZeros(b) * 5 + trailingZeros(b) * 7 + leadingZeros(a) + trailingZeros(a) + abs(a)
+	+ min(a, b) * 11 + max(a, b) * 13;
+I32 _bits(a I32, b I32) =>
+	bitXor(bitAnd(a, b), bitOr(a, I32(12345))) + bitNot(b) + shiftLeft(a, b) + shiftRight(a, b)
+	+ shiftRightLogical(a, b) + rotateLeft(a, b) + rotateRight(a, b) + popCount(a) * 3
+	+ leadingZeros(b) * 5 + trailingZeros(b) * 7 + leadingZeros(a) + trailingZeros(a) + abs(a);
+Float _exact(a Float, b Float) =>
+	floor(a) + ceil(a) * 2.0 + trunc(a) * 4.0 + roundEven(a) * 8.0 + min(a, b) + max(a, b)
+	+ copySign(b, a) + abs(a);
+Shape _same(s Shape) => s;
+/// Writes to a copy of a value the kernel only reads.
+I32 _turned(g Grid) {
+	mine Grid = g;
+	mine.cells[2] = mine.cells[3] + 7;
+	mine.tail = U8(9);
+	return mine.cells[2] + g.cells[2] + I32(mine.tail);
+}
+/// Returns from inside two loops.
+Int search(i Int) {
+	loop(20) {
+		(a);
+		loop(20) {
+			(b);
+			if(a * b == i) { return a * 100 + b; }
+			if(b * b == i + 400) { return Int(0) - 1; }
+		}
+	}
+	return Int(0) - 2;
+}
+Int collatz(n Int) {
+	x Int = n;
+	steps Int = Int(0);
+	loop(1000) {
+		if(x == 1) { return steps; }
+		half Int = x / 2;
+		even Bool = half * 2 == x;
+		even:else() { x = x * 3 + 1; }
+		if(even) { x = half; }
+		steps = steps + 1;
+	}
+	return steps;
+}
+
+String shapeText(s Shape) => match(s) {
+	r circle => "circle " + String(r);
+	b box => "box " + String(b.x) + " " + String(b.y);
+	t star => "star " + String(t.place.x) + " " + String(t.place.y) + " " + String(t.mass) + " " + String(t.id) + String(t.alive);
+	none => String("none");
+}
+String gridText(g Grid) {
+	out String = shapeText(g.row[1]) + shapeText(g.row[2]) + String(g.tail);
+	loop(6) { (i); out = out + " " + String(g.cells[i]); }
+	return out;
+}
+
+type Out = #struct { console &@capabilities$Console; gpu &Gpu; failed Int; }
+Out(console &@capabilities$Console, gpu &Gpu) => init{ console; gpu; failed = Int(0); }
+Unit report(this Out, name String, same Bool) mut {
+	if(same) { this.console!print("same    " + name + "\n"); }
+	same:else() {
+		this.console!print("DIFFERS " + name + "\n");
+		this.failed = this.failed + 1;
+	}
+	return Unit();
+}
+
+Unit compare(this Out, name String, make [R Type|Int]) mut {
+	here List[R] = List(R);
+	loop(300) { (i); here!push(make(i)); }
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, make))));
+	return Unit();
+}
+/// The same by a text of each result, for a type with bytes that nothing is
+/// stored in: a variant's payload room past a shorter payload.
+Unit compareText(this Out, name String, make [R Type|Int], text [String|R]) mut {
+	there List[R] = this.gpu!fill(300, make);
+	same Bool = Bool(true);
+	loop(300) {
+		(i);
+		if(text(make(i)) ~= text(there[i])) {
+			if(same) { this.console!print(String(i) + ": " + text(make(i)) + " and " + text(there[i]) + "\n"); }
+			same = Bool(false);
+		}
+	}
+	this!report(name, same);
+	return Unit();
+}
+/// The same for a function of a list's elements, which cross to the GPU.
+Unit compareOver(this Out, name String, values List[T Type], make [R Type|Int, List[T]]) mut {
+	here List[R] = List(R);
+	loop(300) { (i); here!push(make(i, values)); }
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, values, make))));
+	return Unit();
+}
+
+/// The approximate functions of a 32-bit float, whose last digits are the
+/// GPU's own.
+F32 _approximate(which Int, x F32) {
+	v @primitives$F32 = @primitives$F32(x);
+	if(which == 1) { return F32(@math$sin(v)); }
+	if(which == 2) { return F32(@math$cos(v)); }
+	if(which == 3) { return F32(@math$tan(v)); }
+	if(which == 4) { return F32(@math$asin(v)); }
+	if(which == 5) { return F32(@math$acos(v)); }
+	if(which == 6) { return F32(@math$atan(v)); }
+	if(which == 7) { return F32(@math$atan2(v, @primitives$F32(F32(0.0) - 0.5))); }
+	if(which == 8) { return F32(@math$exp(v)); }
+	if(which == 9) { return F32(@math$log(v)); }
+	if(which == 10) { return F32(@math$pow(v, @primitives$F32(1.7))); }
+	if(which == 11) { return F32(@math$pow(@primitives$F32(~x), @primitives$F32(3.0))); }
+	if(which == 12) { return F32(@math$hypot(v, @primitives$F32(2.0))); }
+	return F32(@math$cbrt(v));
+}
+F32 _approximateAt(i Int) => _approximate(_rest(i, 13) + 1, F32.round(i / 13 + 1) / 25.0);
+Unit approximate(this Out) mut {
+	there List[F32] = this.gpu!fill(300, F32(i Int) => _approximateAt(i));
+	close Bool = Bool(true);
+	loop(300) {
+		(i);
+		off F32 = there[i] - _approximateAt(i);
+		// A NaN is unequal to itself, and no comparison finds it too large.
+		if(off * off > F32(0.00000009) or off ~= off) {
+			close = Bool(false);
+			this.console!print(String(_rest(i, 13) + 1) + ": " + String(_approximateAt(i)) + " and " + String(there[i]) + "\n");
+		}
+	}
+	this!report("F32 approximate functions, within 0.0003", close);
+	return Unit();
+}
+
+type View = struct { from Vec; scale F32; least Int; }
+View(from Vec, scale F32, least Int) => init{ from; scale; least; }
+F32 seen(i Int, view View, all List[Star], sums List[Int]) {
+	if(i < view.least) { return F32(0.0); }
+	return (all[i].place.x + view.from.y) * view.scale + F32.round(sums[i]);
+}
+/// Several inputs, one of them a single value and one the result of an
+/// earlier run; an empty list; no positions; and more positions than one
+/// side of a dispatch holds.
+Unit inputs(this Out, stars List[Star]) mut {
+	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
+	near Buffer[List[Star]] = this.gpu!upload(stars);
+	camera Buffer[View] = this.gpu!upload(view);
+	first Buffer[List[Int]] = this.gpu!fillBuffer(300, Int(i Int) => i * i);
+	second List[F32] = this.gpu!read(this.gpu!fill(300, camera, near, first,
+		F32(i Int, view View, all List[Star], sums List[Int]) => seen(i, view, all, sums)));
+	squares List[Int] = List(Int);
+	loop(300) { (i); squares!push(i * i); }
+	same Bool = Bool(true);
+	loop(300) { (i); if(second[i] ~= seen(i, view, stars, squares)) { same = Bool(false); } }
+	this!report("value, list and earlier result as inputs", same);
+
+	nothing Buffer[List[Int]] = this.gpu!upload(List(Int));
+	sizes List[Int] = this.gpu!read(this.gpu!fill(3, nothing, Int(i Int, all List[Int]) => all:size() + i));
+	this!report("empty list", sizes[3] == 3 and sizes:size() == 3);
+	none List[Int] = this.gpu!fill(0, Int(i Int) => i);
+	this!report("no positions", none:size() == 0);
+	many List[I32] = this.gpu!fill(5000000, I32(i Int) => I32.wrap(i));
+	right Bool = many:size() == 5000000;
+	loop(many:size()) { (i); if(many[i] ~= I32.wrap(i)) { right = Bool(false); } }
+	this!report("5000000 positions", right);
+	return Unit();
+}
+
+/// Two lists of one element type and one of another, a struct with a list
+/// inside the struct, and an array.
+type Sky = struct { flags List[U8]; view View; near Pair; steps Array[Int, 4]; more List[Star]; none List[Int]; }
+Sky(flags List[U8], view View, near Pair, steps Array[Int, 4], more List[Star], none List[Int]) => init{ flags; view; near; steps; more; none; }
+type Pair = struct { stars List[Star]; first Int; }
+Pair(stars List[Star], first Int) => init{ stars; first; }
+Int gathered(i Int, sky Sky) {
+	pair Pair = sky.near;
+	sum Int = Int(sky.flags[i]) + sky.steps[_rest(i, 4) + 1] + pair.first + pair.stars[i].id;
+	sum = sum + sky.more:size() * 1000 + sky.none:size() * 100000 + sky.view.least;
+	if(F32(0.0) < sky.view.from.y * sky.more[1].place.y) { sum = sum + 7; }
+	return sum;
+}
+/// Writes to a copy of the state, and to one of two lists chosen while it
+/// runs, both of one input.
+Int written(i Int, sky Sky) {
+	mine Sky = sky;
+	mine.steps[2] = mine.steps[2] + i;
+	mine.view.least = mine.view.least * 3;
+	mine.near.first = Int(50);
+	stars List[Star] = mine.near.stars;
+	if(100 < i) { stars = mine.more; }
+	return mine.steps[2] + sky.steps[2] * 10 + mine.view.least + sky.view.least + mine.near.first + sky.near.first
+		+ stars[_rest(i, 2) + 1].id + stars:size();
+}
+String skyText(s Sky) =>
+	String(@primitives$toBytes(s.flags)) + String(@primitives$toBytes(s.near.stars)) + String(@primitives$toBytes(s.more)) + String(s.none:size())
+	+ " " + String(s.view.from.x) + " " + String(s.view.scale) + " " + String(s.view.least) + " " + String(s.near.first) + " " + String(s.steps[4]);
+Unit states(this Out, stars List[Star], bytes List[U8]) mut {
+	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
+	more List[Star] = List([starAt(3), starAt(4), starAt(11)]);
+	sky Sky = Sky(bytes, view, Pair(stars, Int(77)), Array([Int(4), Int(3), Int(2), Int(1)]), more, List(Int));
+	this!compareState("lists in a struct", sky, Int(i Int, sky Sky) => gathered(i, sky));
+	this!compareState("write to a copied state", sky, Int(i Int, sky Sky) => written(i, sky));
+	this!report("struct with lists to the GPU and back", skyText(this.gpu!read(this.gpu!upload(sky))) == skyText(sky));
+	return Unit();
+}
+/// The same for a function of a state.
+Unit compareState(this Out, name String, state S Type, make [R Type|Int, S]) mut {
+	here List[R] = List(R);
+	loop(300) { (i); here!push(make(i, state)); }
+	this!report(name, String(@primitives$toBytes(here)) == String(@primitives$toBytes(this.gpu!fill(300, state, make))));
+	return Unit();
+}
+/// Each form of `map`, on plain values and on buffers.
+Unit maps(this Out, stars List[Star], answers List[Answer], bytes List[U8]) mut {
+	view View = View(Vec(F32(1.0), F32(2.0)), F32(0.5), Int(9));
+	marks List[Star] = this.gpu!map(stars, Star(s Star) => Star(s.place, s.mass * 2.0, s.alive, s.id + 1));
+	codes List[Int] = this.gpu!map(answers, Int(a Answer, i Int) => code(a) * i);
+	shifted List[F32] = this.gpu!map(stars, view, F32(s Star, v View) => s.place.x * v.scale + v.from.y);
+	turned List[Int] = this.gpu!map(bytes, stars, Int(b U8, i Int, all List[Star]) => Int(b) + all[301 - i].id);
+	right Bool = marks:size() == 300 and codes:size() == 300 and shifted:size() == 300 and turned:size() == 300;
+	loop(300) {
+		(i);
+		if(marks[i].id ~= stars[i].id + 1 or marks[i].place.y ~= stars[i].place.y or marks[i].alive ~= stars[i].alive) { right = Bool(false); }
+		if(codes[i] ~= code(answers[i]) * i) { right = Bool(false); }
+		if(shifted[i] ~= stars[i].place.x * view.scale + view.from.y) { right = Bool(false); }
+		if(turned[i] ~= Int(bytes[i]) + stars[301 - i].id) { right = Bool(false); }
+	}
+	this!report("map of plain values", right);
+
+	near Buffer[List[Star]] = this.gpu!upload(stars);
+	camera Buffer[View] = this.gpu!upload(view);
+	ids Buffer[List[Int]] = this.gpu!map(near, Int(s Star) => s.id);
+	numbered Buffer[List[Int]] = this.gpu!map(ids, Int(id Int, i Int) => id - i);
+	moved Buffer[List[Int]] = this.gpu!map(numbered, camera, Int(n Int, v View) => n + v.least);
+	last List[Int] = this.gpu!read(this.gpu!map(moved, near, Int(n Int, i Int, all List[Star]) => n - all[i].id));
+	chained Bool = last:size() == 300;
+	loop(last:size()) { (i); if(last[i] ~= 9 - i) { chained = Bool(false); } }
+	this!report("map of buffers, four in a row", chained);
+	empty List[Int] = this.gpu!map(List(Int), Int(n Int) => n);
+	this!report("map of an empty list", empty:size() == 0);
+	return Unit();
+}
+
+Unit?@primitives$String main(gpu Gpu, console @capabilities$Console) {
+	gpu!start() ? why { abort @primitives$String(why); }
+	out Out(console, gpu);
+	stars List[Star] = List(Star);
+	shapes List[Shape] = List(Shape);
+	answers List[Answer] = List(Answer);
+	grids List[Grid] = List(Grid);
+	bytes List[U8] = List(U8);
+	loop(300) {
+		(i);
+		stars!push(starAt(i));
+		shapes!push(shapeAt(i));
+		answers!push(answerAt(i));
+		grids!push(gridAt(i));
+		bytes!push(U8.wrap(i * 7));
+	}
+	out!compare("position", Int(i Int) => i);
+	out!compare("struct", Star(i Int) => starAt(i));
+	out!compareText("variant", Shape(i Int) => shapeAt(i), String(s Shape) => shapeText(s));
+	out!compare("variant in one byte", Answer(i Int) => answerAt(i));
+	out!compareText("arrays in a struct", Grid(i Int) => gridAt(i), String(g Grid) => gridText(g));
+	out!compare("Bool", Bool(i Int) => i < 7);
+	out!compare("U8", U8(i Int) => U8.wrap(i * 13));
+	out!compare("return from loops", Int(i Int) => search(i));
+	out!compare("collatz", Int(i Int) => collatz(i));
+	out!compare("constant list", Int(i Int) => pick(i));
+	out!compare("I64 add", Int(i Int) => pick(i) + pick(i / 5));
+	out!compare("I64 multiply", Int(i Int) => pick(i) * pick(i / 5) * i);
+	out!compare("I64 divide", Int(i Int) => pick(i) / pick(i / 5));
+	out!compare("I32 divide", I32(i Int) => I32.wrap(pick(i)) / I32.wrap(pick(i / 5)));
+	out!compare("I64 compare", Bool(i Int) => pick(i) < pick(i / 5));
+	out!compare("F32 round", F32(i Int) => F32.round(pick(i) / i));
+	out!compare("F32 add", F32(i Int) => pickFloat(i) + pickFloat(i / 7));
+	out!compare("F32 multiply", F32(i Int) => pickFloat(i) * pickFloat(i / 7));
+	out!compare("F32 truncate", Int(i Int) => Int.truncate(pickFloat(i) * 1000000000.0));
+	out!compare("Float", Float(i Int) => Float(pickFloat(i)) * 1.1 + Float(i));
+	out!compare("Float truncate", I32(i Int) => I32.truncate(Float(pickFloat(i)) * 1000.0));
+	out!compare("NaN and infinity", Int(i Int) => _odd(pickFloat(i) / pickFloat(i / 7)));
+	out!compare("Int bits", Int(i Int) => _bits(pick(i), i));
+	out!compare("I32 bits", I32(i Int) => _bits(I32.wrap(pick(i) * 77), I32.wrap(i)));
+	out!compare("Float exact functions", Float(i Int) => _exact(Float(pickFloat(i)) * 1.3, Float(i)));
+	out!compareOver("read structs", stars, F32(i Int, all List[Star]) => all[i].place.y + all[301 - i].mass);
+	out!compareOver("copy structs", stars, Star(i Int, all List[Star]) => all[301 - i]);
+	out!compareOver("match variants", shapes, F32(i Int, all List[Shape]) => area(all[i]));
+	out!compareOver("copy variants", shapes, F32(i Int, all List[Shape]) => area(_same(all[301 - i])));
+	out!compareOver("match one byte", answers, Int(i Int, all List[Answer]) => code(all[i]));
+	out!compareOver("copy one byte", answers, Answer(i Int, all List[Answer]) => all[301 - i]);
+	out!compareOver("arrays in structs", grids, I32(i Int, all List[Grid]) => all[i].cells[_rest(i, 6) + 1]);
+	out!compareOver("variants in arrays", grids, F32(i Int, all List[Grid]) => area(all[i].row[2]));
+	out!compareOver("copy arrays", grids, I32(i Int, all List[Grid]) => _turned(all[301 - i]));
+	out!compareOver("bytes", bytes, Int(i Int, all List[U8]) => Int(all[i]) + all:size());
+	out!approximate();
+	out!inputs(stars);
+	out!maps(stars, answers, bytes);
+	out!states(stars, bytes);
+	out.console!print(String(out.failed) + " differ\n");
+	return Unit();
+}

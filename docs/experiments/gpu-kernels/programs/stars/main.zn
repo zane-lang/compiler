@@ -1,0 +1,46 @@
+package app;
+
+import core$;
+import gpu$;
+
+type Vec = struct { x F32; y F32; }
+Vec(x F32, y F32) => init{ x; y; }
+type Star = struct { place Vec; mass F32; alive Bool; id Int; }
+Star(place Vec, mass F32, alive Bool, id Int) => init{ place; mass; alive; id; }
+
+softening F32 = F32(0.01);
+
+F32 pull(star Star, other Star) {
+	if(star.id == other.id or ~other.alive) {
+		return F32(0.0);
+	}
+	dx F32 = other.place.x - star.place.x;
+	dy F32 = other.place.y - star.place.y;
+	return other.mass / (dx * dx + dy * dy + softening);
+}
+F32 total(stars List[Star], star Star) {
+	sum F32 = F32(0.0);
+	loop(stars:size()) {
+		(i);
+		sum = sum + pull(star, stars[i]);
+	}
+	return sum;
+}
+
+Unit?@primitives$String main(gpu Gpu, console @capabilities$Console) {
+	gpu!start() ? why { abort @primitives$String(why); }
+	console!print(gpu:name() + "\n");
+	stars List[Star] = List(Star);
+	loop(1000) {
+		(i);
+		stars!push(Star(Vec(F32.round(i), F32.round(i * i / 7)), F32.round(i) * 0.5, Bool(i / 3 * 3 ~= i), i));
+	}
+	made List[F32] = gpu!map(stars, stars, F32(star Star, all List[Star]) => total(all, star));
+	same Int = Int(0);
+	loop(1000) {
+		(i);
+		if(made[i] == total(stars, stars[i])) { same = same + 1; }
+	}
+	console!print(String(same) + " of 1000 equal, first " + String(made[1]) + " and " + String(total(stars, stars[1])) + "\n");
+	return Unit();
+}

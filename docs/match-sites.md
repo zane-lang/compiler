@@ -192,7 +192,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (181)
+### With a default arm (182)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -206,6 +206,7 @@ file against the code.
 - `grouped` in `lib/cgt/lower_calls.ml`
 - `inert` in `lib/cgt/lower_calls.ml`
 - `plain_value` in `lib/cgt/lower_calls.ml`
+- `kernel` in `lib/cgt/lower_data.ml`
 - `made_in_order` in `lib/cgt/lower_data.ml`
 - `position_as` in `lib/cgt/lower_data.ml`
 - `primitive` in `lib/cgt/lower_data.ml`
@@ -418,7 +419,7 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (111)
+### With a default arm (118)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
@@ -498,6 +499,13 @@ file against the code.
 - `slot_of` in `lib/codegen/loop_shapes.ml`
 - `handed` in `lib/codegen/pool_cache.ml`
 - `pool_locals` in `lib/codegen/pool_cache.ml`
+- `is_kernel` in `lib/kernel/program.ml`
+- `number` in `lib/kernel/program.ml`
+- `resolved` in `lib/kernel/program.ml`
+- `resolver` in `lib/kernel/program.ml`
+- `expr` in `lib/kernel/translate.ml`
+- `opened` in `lib/kernel/translate.ml`
+- `place` in `lib/kernel/translate.ml`
 - `site` in `lib/optimize/comptime.ml`
 - `own` in `lib/optimize/comptime_writes.ml`
 - `weigh` in `lib/optimize/eval.ml`
@@ -552,7 +560,7 @@ file against the code.
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (74)
+### With a default arm (79)
 
 - `expand` in `lib/cgt/lower_calls.ml`
 - `calls` in `lib/cgt/memo.ml`
@@ -604,6 +612,11 @@ file against the code.
 - `searches` in `lib/codegen/loop_shapes.ml`
 - `settles` in `lib/codegen/loop_shapes.ml`
 - `pool_locals` in `lib/codegen/pool_cache.ml`
+- `resolver` in `lib/kernel/program.ml`
+- `exits` in `lib/kernel/translate.ml`
+- `expr` in `lib/kernel/translate.ml`
+- `opened` in `lib/kernel/translate.ml`
+- `run` in `lib/kernel/translate.ml`
 - `stat` in `lib/optimize/eval.ml`
 - `weigh` in `lib/optimize/eval.ml`
 - `binds_ref` in `lib/optimize/fold.ml`
@@ -629,7 +642,7 @@ file against the code.
 - `fits` in `lib/optimize/strip.ml`
 - `func` in `lib/optimize/strip.ml`
 
-### Without a default arm (18)
+### Without a default arm (19)
 
 - `changes_stat` in `lib/cgt/list_pure.ml`
 - `alone` in `lib/cgt/memo.ml`
@@ -645,6 +658,7 @@ file against the code.
 - `layout` in `lib/codegen/frames.ml`
 - `readable` in `lib/codegen/lookahead.ml`
 - `light` in `lib/codegen/loop_shapes.ml`
+- `stat` in `lib/kernel/translate.ml`
 - `reached` in `lib/optimize/comptime_writes.ml`
 - `wide` in `lib/optimize/fold.ml`
 - `writes` in `lib/optimize/fold.ml`
@@ -652,13 +666,15 @@ file against the code.
 
 ## `Cgt.Nodes.Ty.t`
 
-### With a default arm (55)
+### With a default arm (77)
 
 - `box_block` in `lib/cgt/build.ml`
 - `boxed_value` in `lib/cgt/build.ml`
 - `primitive_op` in `lib/cgt/build.ml`
+- `count_of` in `lib/cgt/lower_data.ml`
 - `primitive` in `lib/cgt/lower_data.ml`
 - `record` in `lib/cgt/lower_data.ml`
+- `view` in `lib/cgt/lower_data.ml`
 - `call` in `lib/cgt/lower_intrinsics.ml`
 - `one_byte` in `lib/cgt/lower_intrinsics.ml`
 - `binary` in `lib/cgt/machine.ml`
@@ -678,6 +694,7 @@ file against the code.
 - `Ty.size_align` in `lib/cgt/nodes.ml`
 - `Ty.spare` in `lib/cgt/nodes.ml`
 - `Ty.tight` in `lib/cgt/nodes.ml`
+- `crossing_header` in `lib/cgt/nodes.ml`
 - `case_tag` in `lib/cgt/type_layout.ml`
 - `positions` in `lib/cgt/type_layout.ml`
 - `expr` in `lib/codegen/emit.ml`
@@ -696,6 +713,25 @@ file against the code.
 - `own_lists` in `lib/codegen/loop_shapes.ml`
 - `memo` in `lib/codegen/memos.ml`
 - `c_modules` in `lib/driver/driver.ml`
+- `constant` in `lib/kernel/translate.ml`
+- `expr` in `lib/kernel/translate.ml`
+- `literal` in `lib/kernel/translate.ml`
+- `member` in `lib/kernel/translate.ml`
+- `part` in `lib/kernel/translate.ml`
+- `place` in `lib/kernel/translate.ml`
+- `ptr_like` in `lib/kernel/translate.ml`
+- `rename_typed` in `lib/kernel/translate.ml`
+- `several` in `lib/kernel/translate.ml`
+- `cases` in `lib/kernel/wgsl.ml`
+- `float` in `lib/kernel/wgsl.ml`
+- `int` in `lib/kernel/wgsl.ml`
+- `is_nan` in `lib/kernel/wgsl.ml`
+- `name` in `lib/kernel/wgsl.ml`
+- `negative` in `lib/kernel/wgsl.ml`
+- `operation` in `lib/kernel/wgsl.ml`
+- `read` in `lib/kernel/wgsl.ml`
+- `sum_form` in `lib/kernel/wgsl.ml`
+- `write` in `lib/kernel/wgsl.ml`
 - `call` in `lib/optimize/c_cross.ml`
 - `read` in `lib/optimize/c_cross.ml`
 - `write` in `lib/optimize/c_cross.ml`
@@ -710,7 +746,7 @@ file against the code.
 - `locate` in `lib/optimize/value.ml`
 - `ty_at` in `lib/optimize/value.ml`
 
-### Without a default arm (11)
+### Without a default arm (13)
 
 - `Ty.children` in `lib/cgt/nodes.ml`
 - `Ty.count_scalars` in `lib/cgt/nodes.ml`
@@ -721,5 +757,7 @@ file against the code.
 - `floats` in `lib/codegen/call_pieces.ml`
 - `pieces` in `lib/codegen/call_pieces.ml`
 - `access` in `lib/codegen/emit_runtime.ml`
+- `empty` in `lib/kernel/wgsl.ml`
+- `plain` in `lib/kernel/wgsl.ml`
 - `size_steps` in `lib/optimize/eval.ml`
 - `zero` in `lib/optimize/value.ml`

@@ -72,6 +72,9 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) (passed r [ T.Arg.Value value ]) None
         e.T.Expr.ty
+  (* `toBytes` and `fromBytes` read their type argument, as a constructor does. *)
+  | T.Expr.Call { callee = { owner = S.Intrinsic { Ti.lowering = Ti.Construct (Ti.To_bytes | Ti.From_bytes); _ }; signature; _ }; args; handler = None } ->
+      Lower_data.primitive walk st ctx span signature args e.T.Expr.ty
   (* A call to an intrinsic, by the lowering variant on its row
      (Tst.Intrinsic.lowering). *)
   | T.Expr.Call { callee = { owner = S.Intrinsic r; _ }; args; handler } -> (

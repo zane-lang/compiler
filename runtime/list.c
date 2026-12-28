@@ -18,6 +18,13 @@ void zane_out_of_range(void) {
 	zane_stops("index out of range\n");
 }
 
+/* Experimental (docs/experiments/gpu-kernels). `@primitives$fromBytes` found a
+   flag, an enum member or a variant case that does not exist, or a list
+   whose length its bytes cannot hold (spec kernels.md §4.2). */
+void zane_bad_bytes(void) {
+	zane_stops("the bytes hold no value of the type\n");
+}
+
 /* `@primitives$List(T)` and `@primitives$ListRef(T)`: empty, owning no block. Emitted code makes the
    same empty handle itself (docs/design/lowering.md §9). */
 void zane_list_new(zane_list *out) { *out = ZL_MAKE(NULL, 0, 0); }

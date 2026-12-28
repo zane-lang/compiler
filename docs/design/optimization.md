@@ -153,6 +153,7 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | a foreign call reading or writing a capability | `Foreign_call` | input, and left in place |
 | a foreign handle a call into C gives | `Handle_made` | computed |
 | a null handle a call into C gives | `No_object` | input |
+| bytes that hold no value of the type `@primitives$fromBytes` reads (experimental) | `Bad_bytes` | input |
 | an abort of `main`, which ends the program | `Main_aborted`, called only by the start function | input |
 
 `arguments`, `monotonicNanoseconds` and the filesystem's operations are
