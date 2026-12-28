@@ -1,0 +1,85 @@
+/// Lists that a function fills in a loop and returns, so the function opens
+/// no scope and each list's handle is a local of its own. `through` hands
+/// `scaled`'s list on. `sorted` fills two lists in turn, reads one back while
+/// it grows, and starts a list again on each pass of an outer loop. `added`
+/// gives the list to a function that pushes to it and reads its size.
+package handed;
+
+alias Int = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Int plus(a Int, b Int) => @operators$add(a, b);
+Int modulo(a Int, b Int) => plus(a, @operators$negate(@operators$multiply(@operators$divide(a, b), b)));
+
+List[Int] scaled(values List[Int], by Int, make [Int|Int, Int]) {
+	out List[Int] = @primitives$List(Int);
+	@controlflow$repeat(values:size(), {
+		(i);
+		out!push(make(values[i], by));
+	});
+	return out;
+}
+List[Int] through(values List[Int], by Int) => scaled(values, by, Int(value Int, by Int) => modulo(plus(value, by), Int(1000)));
+
+/// The odd values of `values`, then the even values, by way of a list that
+/// each of the two passes makes again.
+List[Int] sorted(values List[Int]) {
+	out List[Int] = @primitives$List(Int);
+	@controlflow$repeat(Int(2), {
+		(pass);
+		some List[Int] = @primitives$List(Int);
+		@controlflow$repeat(values:size(), {
+			(i);
+			@controlflow$branch(@operators$equal(modulo(values[i], Int(2)), modulo(pass, Int(2))), {
+				some!push(values[i]);
+			});
+		});
+		@controlflow$repeat(some:size(), {
+			(i);
+			out!push(some[i]);
+			out[out:size()] = plus(out[out:size()], some[some:size()]);
+		});
+	});
+	return out;
+}
+
+Unit add(this List[Int], count Int) mut {
+	@controlflow$branch(@operators$lessThan(Int(0), count), {
+		this!push(this:size());
+		this!add(plus(count, Int(~1)));
+	});
+	return Unit();
+}
+List[Int] added(count Int) {
+	out List[Int] = @primitives$List(Int);
+	@controlflow$repeat(count, {
+		(i);
+		out!push(i);
+		out!add(modulo(i, Int(3)));
+	});
+	return out;
+}
+
+Int sum(values List[Int]) {
+	total Int = Int(0);
+	@controlflow$repeat(values:size(), {
+		(i);
+		total = modulo(plus(@operators$multiply(total, Int(31)), values[i]), Int(1000003));
+	});
+	return total;
+}
+
+Unit main(console @capabilities$Console, arguments @capabilities$Arguments) {
+	size Int = arguments:arguments()[Int(1)]:parseI64() ?? Int(0);
+	list List[Int] = added(size);
+	@controlflow$repeat(Int(3), {
+		(pass);
+		list = through(list, pass);
+	});
+	console!print(String(sum(list)));
+	console!print(String(" "));
+	console!print(String(sum(sorted(list))));
+	return Unit();
+}

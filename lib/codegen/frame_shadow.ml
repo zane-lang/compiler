@@ -1,4 +1,4 @@
-(* Frame slots kept in registers.
+(* Frame slots, and the handles of lists held in no scope, kept in registers.
 
    A held local lives in its scope's frame, which the runtime places, so
    LLVM keeps every slot in memory: a list's count and block are loaded
@@ -20,7 +20,13 @@
    writes the slot too. The record's skip and an inline scope entry's
    room check name the frame without reaching its slots. A frame whose
    address escapes by any other route (an offset that is not a constant, a
-   merge with another pointer) is left alone. *)
+   merge with another pointer) is left alone.
+
+   A list's handle in a function that opens no scope sits in an alloca, and
+   the call that grows the list is given its address, so SROA leaves the
+   handle in memory as well. The pass gives the fields of such an alloca
+   copies in the same way ([grown]). An alloca has no record, so its slots
+   start at its first byte. *)
 
 let callee i =
   let n = Llvm.num_operands i in
@@ -227,7 +233,11 @@ let predecessors f =
   Llvm.iter_blocks (fun b -> List.iter (fun s -> Hashtbl.add preds s b) (successors b)) f;
   preds
 
-let mark = Int64.of_int Abi.mark_size
+let is_alloca v = Llvm.classify_value v = Llvm.ValueKind.Instruction Llvm.Opcode.Alloca
+
+(* The size of the scope's record at the start of [base]. An alloca starts
+   with no record. *)
+let record base = if is_alloca base then 0L else Int64.of_int Abi.mark_size
 
 (* The frames: what an `llvm.assume` names, and a merge of frames. Where
    LLVM threads a scope's entry into its fast and slow paths, each path
@@ -392,7 +402,7 @@ let given (u : uses) p i =
    use that may reach its slots unseen. *)
 let visit_frame dl ~followed ~parallel base =
   let u = { loads = []; stores = []; calls = []; escaped = false; stored = false; kept = [] } in
-  let seen = seeds parallel base and visited = ref [] in
+  let seen = seeds parallel base and visited = ref [] and mark = record base in
   let at i = match offset_from dl seen base i with Some (Some o) -> o | _ -> raise (Escapes_at i) in
   let rec visit p off = Llvm.iter_uses (fun x -> use p off (Llvm.user x)) p
   and use p off i =
@@ -444,7 +454,7 @@ let covers dl (o', t') (o, t) = o' <= o && Int64.add o' (size dl t') >= Int64.ad
    copy is written back to first, and a store of more (a list's count and
    room stored as one pair, as copying the list into a struct does) fills
    the copy again. *)
-let slots_of dl u =
+let slots_of dl base u =
   let accesses =
     List.map (fun (i, o) -> (o, Llvm.type_of i)) u.loads
     @ List.map (fun (i, o) -> (o, Llvm.type_of (Llvm.operand i 0))) u.stores
@@ -456,7 +466,7 @@ let slots_of dl u =
     let fits (o', t') = (o' = o && t' == t) || covers dl (o', t') (o, t) in
     if scalar t && List.for_all fits overlapping then Some (o, t) else None
   in
-  List.sort_uniq compare (List.map snd (List.filter (fun (_, o) -> o >= mark) u.loads)) |> List.filter_map slot
+  List.sort_uniq compare (List.map snd (List.filter (fun (_, o) -> o >= record base) u.loads)) |> List.filter_map slot
 
 (* One frame being rewritten: its copies, each an offset, a type and the
    alloca, and what the passes over it share. *)
@@ -874,7 +884,7 @@ let shadow_frame ctx dl f ~dom ~joined ~parallel base (u : uses) slots =
   let addressed = u.calls in
   let calls = ref u.calls in
   if u.escaped then calls_after f (Lazy.force dom) base calls;
-  let uses = List.filter_map (fun (i, o) -> if o >= mark then Some i else None) (u.loads @ u.stores) @ addressed in
+  let uses = List.filter_map (fun (i, o) -> if o >= record base then Some i else None) (u.loads @ u.stores) @ addressed in
   let home = Llvm.instr_parent base in
   let live = live_blocks f home uses in
   let at_entry = Llvm.builder_at ctx (Llvm.instr_begin (Llvm.entry_block f)) in
@@ -904,6 +914,90 @@ let shadow_frame ctx dl f ~dom ~joined ~parallel base (u : uses) slots =
   List.iter (rewrite_load s dirt st) u.loads;
   List.iter (rewrite_store s) u.stores;
   List.iter (rewrite_call s dirt st) s.calls
+
+(* The instructions that use [v] and that [keep] accepts. *)
+let users keep v = Llvm.fold_left_uses (fun us x -> let i = Llvm.user x in if keep i then i :: us else us) [] v
+
+let calls_named names i =
+  Llvm.classify_value i = Llvm.ValueKind.Instruction Llvm.Opcode.Call
+  && match callee i with Some n -> List.exists (fun p -> starts p n) names | None -> false
+
+(* The most blocks that shadowing a function's allocas may walk: the analysis
+   walks every block of the function for each alloca. The largest functions
+   of `tests/perf` have a few hundred blocks. The `main` of `std`'s `core`
+   tests has 6,000 blocks and 16 such allocas, which would lengthen its
+   build by a sixth. *)
+let budget = 65_536
+
+(* [f]'s lifetime markers. *)
+let lifetimes f =
+  let of_block found b =
+    Llvm.fold_left_instrs (fun found i -> if calls_named [ "llvm.lifetime." ] i then i :: found else found) found b
+  in
+  Llvm.fold_left_blocks of_block [] f
+
+(* Whether marker [i] marks alloca [base], or an address in it. *)
+let marks dl base i =
+  List.exists
+    (fun k -> offset_from dl (Hashtbl.create 4) base (Llvm.operand i k) <> None)
+    (List.init (Llvm.num_operands i - 1) Fun.id)
+
+(* Whether a path leads from call [c] back to its block and passes none of
+   the blocks [starts]. *)
+let repeats ~starts c =
+  let home = Llvm.instr_parent c and seen = Hashtbl.create 16 in
+  let rec from b = List.exists into (successors b)
+  and into b =
+    (not (List.memq b starts))
+    && (b == home
+       || (not (Hashtbl.mem seen b))
+          && begin
+               Hashtbl.replace seen b ();
+               from b
+             end)
+  in
+  from home
+
+(* The allocas that a call which grows a list is given, where that call runs
+   more than once in one lifetime of the alloca. A list that an outer loop
+   makes again on each pass and that grows once is not one: its copies would
+   save nothing and take registers from the loops around it (tests/perf
+   `subjects`). *)
+let grown dl fr f =
+  let markers = lazy (lifetimes f) in
+  let filled base =
+    match users (calls_named Frame_scopes.list_calls) base with
+    | [] -> false
+    | calls ->
+        let starts =
+          List.filter (fun i -> calls_named [ "llvm.lifetime.start" ] i && marks dl base i) (Lazy.force markers)
+          |> List.map Llvm.instr_parent
+        in
+        List.exists (repeats ~starts) calls
+  in
+  Llvm.fold_left_instrs
+    (fun found i -> if is_alloca i && (not (is_frame fr i)) && filled i then i :: found else found)
+    [] (Llvm.entry_block f)
+
+(* Shadows one alloca of [grown]. Growth keeps no address it is given, so
+   where no other callee keeps one, only a call given an address in the
+   alloca reaches it. The rewrite may write the alloca back outside its
+   lifetime markers, where LLVM may give its bytes to another alloca, so the
+   markers go and the alloca lives as long as its function's call.
+   [markers] holds the function's markers that are left. *)
+let shadow_grown ctx dl f ~dom ~markers base =
+  match visit_frame dl ~followed:(fun _ -> true) ~parallel:[] base with
+  | exception Escapes_at _ -> ()
+  | u ->
+      let growth = function Some n -> List.mem n Frame_scopes.list_calls | None -> false in
+      if (not u.stored) && List.for_all growth u.kept then u.escaped <- false;
+      let slots = slots_of dl base u in
+      if slots <> [] then begin
+        let its, others = List.partition (marks dl base) !markers in
+        List.iter Llvm.delete_instruction its;
+        markers := others;
+        shadow_frame ctx dl f ~dom ~joined:[] ~parallel:[] base u slots
+      end
 
 let func ctx dl (f : Llvm.llvalue) =
   let fr = find_frames f in
@@ -935,11 +1029,15 @@ let func ctx dl (f : Llvm.llvalue) =
     | exception Escapes_at _ -> ()
     | u ->
         clean := base :: !clean;
-        let slots = slots_of dl u in
+        let slots = slots_of dl base u in
         if slots <> [] then shadow_frame ctx dl f ~dom ~joined:!joined ~parallel base u slots
   in
   let order = List.filter (fun b -> not (List.memq b fr.merges)) fr.all @ List.rev fr.merges in
-  List.iter (fun base -> if ready base then one base) order
+  List.iter (fun base -> if ready base then one base) order;
+  match grown dl fr f with
+  | [] -> ()
+  | bases when List.length bases * Array.length (Llvm.basic_blocks f) > budget -> ()
+  | bases -> List.iter (shadow_grown ctx dl f ~dom ~markers:(ref (lifetimes f))) bases
 
 let run m =
   let ctx = Llvm.module_context m in

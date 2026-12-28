@@ -715,7 +715,10 @@ where a call is, leaves out of line.
   `subjects`, a tape machine held in a struct local, 9.1% more optimized,
   `workers` 6.4% more optimized and 8.4% more tiered, `bits` 21% and
   `paths` 11% more optimized, with every store written through and a
-  frame its scope enters inline left in memory
+  frame its scope enters inline left in memory; a call that returns a
+  list of 2000 three-`Float` structs, which a second function fills in a
+  loop, takes 3.3 µs without the copies of the list's handle and 2.1 µs with
+  them
 
 Each slot of a placed frame that is loaded and stored whole, as one
 scalar type, gets a copy in an alloca, filled where the frame is placed;
@@ -735,6 +738,16 @@ the slot as well. A wider access may hold the whole slot: a load of it
 reads the frame, and a store of it fills the copy again, which is how a
 list's count keeps its copy in a struct that a list was copied into, its
 count and room stored as one pair.
+
+A list that a function fills and returns is held in no scope when the
+function holds nothing else, so its handle is an alloca rather than a
+frame's slot. The call that grows the list is given the alloca's address,
+so SROA leaves the handle in memory, and each push would load and store the
+count. The pass gives such an alloca's fields copies as it does a frame's
+slots, where the call that grows the list runs more than once in one
+lifetime of the alloca. It leaves the allocas of a function in memory when
+their number times the function's blocks passes 65,536, which bounds the
+time the pass takes.
 
 After a call, only the copies it may have written are filled again: those
 a `memset`, `memcpy` or `memmove` of a constant length covers (none when it

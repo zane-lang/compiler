@@ -2337,7 +2337,9 @@ test passing.
     whose address a spawned call or a stored pointer may reach is written
     through on every store instead, a frame placed on two paths is the
     phi that joins them, and a frame its scope enters inline, whose
-    record's skip and room check name its address, is a frame too
+    record's skip and room check name its address, is a frame too; the
+    handle of a list that a function grows in a loop and holds in no scope,
+    an alloca whose address each growth is given, gets the same copies
     (`Frame_shadow`);
   - a check of an index that a later check of the same index follows on a
     straight path takes the smaller bound, and the later check always passes

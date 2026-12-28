@@ -462,6 +462,35 @@ class FactsTests(unittest.TestCase):
                 run(ZANEC, "--tier-up", f"{exe}.tier1", *packages(name))
                 self.assertEqual(run_tiered(exe, size), printed)
 
+    def test_a_returned_lists_handle_stays_in_registers(self):
+        # A function that fills a list in a loop and returns it opens no
+        # scope, so the list's handle is an alloca, and each call that grows
+        # the list is given its address. Frame_shadow keeps the count in a
+        # register: no push stores the count into the alloca. A push's own
+        # store carries the handle's alias tag, and a store that writes a
+        # copy back before a call carries none.
+        ir = run(ZANEC, "--ll", "--optimize", *packages("handed"))
+        body = re.search(r"(?ms)^define [^\n]*@zane_main\(.*?^}", ir).group(0)
+        handles = set(re.findall(r"(?m)^\s*(%[\w.]+) = alloca \{ ptr, i32, i32 \}", body))
+        slots = {name for name, base in re.findall(
+            r"(?m)^\s*(%[\w.]+) = getelementptr [^\n]*ptr (%[\w.]+), i64 \d+$", body) if base in handles}
+        self.assertTrue(slots)
+        self.assertIn("@zane_list_push(", body)
+        pushed = [line for line, slot in re.findall(r"(?m)^(\s*store i32 [^,]+, ptr (%[\w.]+),.*!tbaa.*)$", body)
+                  if slot in slots]
+        self.assertEqual(pushed, [])
+        with tempfile.TemporaryDirectory() as temp:
+            printed = {0: "0 0", 2: "681143 270823", 1000: "530034 636778"}
+            for optimize in [[], ["--optimize"]]:
+                exe = Path(temp) / "handed"
+                run(ZANEC, "--build", exe, *optimize, *packages("handed"))
+                for size, out in printed.items():
+                    self.assertEqual(run_program(exe, size), out, optimize)
+            exe = Path(temp) / "handed.tiered"
+            run(ZANEC, "--build", exe, "--tiered", *packages("handed"))
+            run(ZANEC, "--tier-up", f"{exe}.tier1", *packages("handed"))
+            self.assertEqual(run_tiered(exe, 1000), printed[1000])
+
     def test_runs_of_pushes_make_room_once(self):
         # A new list pushed to four times in a row makes room for all four
         # at its first push, so the room is compared once, and the other
