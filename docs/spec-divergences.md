@@ -193,7 +193,7 @@ the requested block size is exactly twice its current block size."
 
 **Compiler** — a list whose doubled capacity would pass 2^32 − 1 elements
 grows to a capacity of exactly 2^32 − 1 (`zane_list_grow`,
-`runtime/list.c`), since a 32-bit capacity cannot hold the doubled one. A
+`runtime/list.c`), since a 32-bit capacity cannot hold the doubled capacity. A
 list of 2^31 elements therefore takes another push, where a runtime that
 doubled exactly would have to stop at 2^31. `tests/runtime/long_lists.c`
 holds both the growth and the stop past 2^32 − 1.
