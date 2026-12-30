@@ -301,6 +301,12 @@ then run it again, read the golden diff and promote that.
   (`stackPush`) or pops an empty stack on its first step (`stackPop`), and the
   program stops with status 1, in every build: the optimized builds check the
   pop on the way into the loop alone (`lib/codegen/carried_checks.ml`).
+- `stackShrink` runs the same worker, and on its third walk each step removes
+  a cell from the first list before it pops. The list's size falls below the
+  stack's height, and a pop reads past the list's end and stops the program
+  with status 1, in every build. The pop's check compares the height with a
+  size that changes inside the loop, so the optimized builds keep that check
+  in the loop (`lib/codegen/carried_checks.ml`).
 - `mainAborts` aborts `main`, whose abort type is `@primitives$String`: the
   program ends with status 1 after what it wrote so far, and writes the
   message and a line feed to stderr (packages.md §6.3). `mainAbortForwarded`

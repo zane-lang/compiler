@@ -33,12 +33,19 @@
    values the edge sees: each is defined in a block that dominates the check,
    or is [bound], defined outside the loop.
 
-   Then `t - 1 <u bound` holds on every step after the first, by induction,
-   and the header branches instead on a phi that is the check of the
-   entering value on each edge into the loop, computed at the end of the
-   block the edge leaves, and passes on each edge back round. The first
-   step is checked as before, on the same values, and a program that
-   enters with an out-of-range height stops where it stopped. *)
+   Then `t - 1 <u bound` holds on every step after the first, by induction.
+   The pass moves the check to the end of each block that enters the loop,
+   on the value that block brings in, and makes the header's branch pass.
+   The first step is checked as before, on the same values, and a program
+   that enters with an out-of-range height stops where it stopped.
+
+   The proof compares values, never memory: [bound] is one LLVM value, and
+   every check the proof uses compares with that same value. A loop that
+   shrinks or replaces a list it checks against, with `remove`,
+   `swapRemove` or a new list written to the list's field, reads the list's
+   size again inside the loop, so its checks compare with a size defined in
+   the loop, and the pass leaves that loop alone (tests/codegen's
+   stackShrink). *)
 
 let is_phi v =
   match Llvm.classify_value v with Llvm.ValueKind.Instruction Llvm.Opcode.PHI -> true | _ -> false

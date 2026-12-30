@@ -14251,6 +14251,140 @@
   (diff golden/stackPush.out stackPush.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/stackShrink))
+ (targets stackShrink.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build stackShrink.exe --package fixtures/stackShrink)))
+
+(rule
+ (deps (source_tree fixtures/stackShrink))
+ (targets stackShrink.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build stackShrink.optimized.exe --optimize --package fixtures/stackShrink)))
+
+(rule
+ (deps (source_tree fixtures/stackShrink))
+ (targets stackShrink.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build stackShrink.tiered.exe --tiered --package fixtures/stackShrink)))
+
+(rule
+ (deps (source_tree fixtures/stackShrink))
+ (targets stackShrink.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up stackShrink.tier1 --package fixtures/stackShrink)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    stackShrink.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    stackShrink.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    stackShrink.optimized.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    stackShrink.optimized.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.optimized.exe))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.optimized.unchecked.out.actual)))
+
+(rule
+ (deps stackShrink.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./stackShrink.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    stackShrink.tiered.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.tiered.checked.out.actual)))
+
+(rule
+ (deps stackShrink.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./stackShrink.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    stackShrink.tiered.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./stackShrink.tiered.exe))))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/stackShrink.out stackShrink.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/stringArrays))
  (targets stringArrays.exe)
  (action
