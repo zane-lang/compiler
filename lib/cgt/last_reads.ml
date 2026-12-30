@@ -126,18 +126,20 @@ and address_place t (e : Expr.t) =
   | _ -> None
 
 (* The address of [p], through struct members alone: a member of anything
-   else, such as a list's count, is no place a value can move out of. *)
+   else, such as a list's count, is no place a value can move out of. A binder
+   can still name a local that [resolve] took out of the candidates, and
+   nothing moves out of that local either. *)
 let address t p =
   let base = { Expr.node = Expr.Address p.local; ty = Ty.Ptr } in
-  let within = Hashtbl.find t.candidates p.local in
   let rec inside ty = function
     | [] -> true
     | i :: path -> ( match List.nth_opt (Ty.members ty) i with Some ty -> inside ty path | None -> false)
   in
-  match p.path with
-  | [] -> Some base
-  | path when inside within path -> Some { Expr.node = Expr.Offset { base; within; path }; ty = Ty.Ptr }
-  | _ :: _ -> None
+  match (Hashtbl.find_opt t.candidates p.local, p.path) with
+  | None, _ -> None
+  | Some _, [] -> Some base
+  | Some within, path when inside within path -> Some { Expr.node = Expr.Offset { base; within; path }; ty = Ty.Ptr }
+  | Some _, _ :: _ -> None
 
 let names t x = Option.value ~default:[] (Hashtbl.find_opt t.names x)
 

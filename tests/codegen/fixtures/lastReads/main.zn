@@ -241,6 +241,44 @@ Bool spawned() {
 	return all(@operators$equal(total, Int(123)), @operators$equal(@operators$add(digits(a), digits(b)), Int(1357)));
 }
 
+/// A binder borrows a member of a local that a spawned call may still read,
+/// so what the binder reads is copied, while another local moves.
+Bool lentMember() {
+	p Pair = Pair(Int(2));
+	free List[Int] = counted(Int(2));
+	other List[Int] = @primitives$List(Int);
+	total Int = spawn digits(p.a);
+	@controlflow$run(p.a, {
+		(v);
+		other = v;
+		other!push(Int(4));
+	});
+	b List[Int] = free;
+	b!push(Int(3));
+	return all(reads(other, Int(124)), @operators$equal(@operators$add(total, digits(b)), Int(135)));
+}
+
+type Name = struct {
+	text String;
+}
+
+Name(text String) => init{ text; }
+Bool ==(left Name, right Name) => @operators$equal(left.text, right.text);
+
+/// Reads the entries only in a condition.
+Bool single(entries @concepts$Map[Name, String]) {
+	found Bool = false;
+	@controlflow$branch(@operators$equal(@primitives$List.values(entries):size(), Int(1)), { found = true; });
+	return found;
+}
+
+/// The second entry replaces the first, so the branch inside the condition
+/// that would move the first value does not run, and the drain ends it.
+Bool skipped() => single({
+	Name(String("a")), @operators$concat(String("x"), String(Int(1)));
+	Name(String("a")), @operators$concat(String("y"), String(Int(2)));
+});
+
 /// Read by a block that ends the round early, and by the rest of the round.
 Int early(rounds Int) {
 	total Int(0);
@@ -282,6 +320,8 @@ Unit main(console @capabilities$Console) {
 	out!check(shared());
 	out!check(replaced());
 	out!check(spawned());
+	out!check(lentMember());
+	out!check(skipped());
 	out!check(@operators$equal(early(Int(3)), Int(136)));
 	return Unit();
 }

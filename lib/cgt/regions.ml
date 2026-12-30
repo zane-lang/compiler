@@ -862,14 +862,14 @@ let unheld ~moved (f : Func.t) =
     !taken = 1 && !addressed = 1
   in
   (* The code that runs on every path, and once: without the bodies of
-     branches and loops. *)
-  let certain =
-    map_stats (fun _ -> None) (function
-      | Stat.If { cond = e; _ } | Stat.While { cond = e; _ } | Stat.Repeat { count = e; _ } | Stat.Switch { value = e; _ } ->
-          Some [ Stat.Eval e ]
-      (* Default: any other statement runs its parts each time it runs. *)
-      | _ -> None)
+     branches and loops, those inside a condition included. *)
+  let rec bare = function
+    | Stat.If { cond = e; _ } | Stat.While { cond = e; _ } | Stat.Repeat { count = e; _ } | Stat.Switch { value = e; _ } ->
+        Some [ Stat.Eval (map_expr (fun _ -> None) bare e) ]
+    (* Default: any other statement runs its parts each time it runs. *)
+    | _ -> None
   in
+  let certain = map_stats (fun _ -> None) bare in
   (* Whether every way through [after] passes the take from [h]: no statement
      before the statement that holds the take may leave. *)
   let rec reached h = function
