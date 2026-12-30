@@ -1632,9 +1632,9 @@
     │       │   │   │       │   └── payload > convert:
     │       │   │   │       │       ├── type: box32
     │       │   │   │       │       └── value > box:
-    │       │   │   │       │           ├── value > copy:
+    │       │   │   │       │           ├── value > take:
     │       │   │   │       │           │   ├── type: <void | box32>
-    │       │   │   │       │           │   ├── value: local #2 : <void | box32>
+    │       │   │   │       │           │   ├── address: address of #2 : ptr
     │       │   │   │       │           │   └── layout: folding$Countdown
     │       │   │   │       │           └── layout: folding$Countdown
     │       │   │   │       └── layout: folding$Countdown

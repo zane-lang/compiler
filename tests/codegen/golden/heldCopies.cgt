@@ -209,9 +209,9 @@
     │       │   │   │   ├── place: #37
     │       │   │   │   └── value > escape:
     │       │   │   │       ├── exit: @36
-    │       │   │   │       ├── value > copy:
+    │       │   │   │       ├── value > take:
     │       │   │   │       │   ├── type: handle16
-    │       │   │   │       │   ├── value: local #6 : handle16
+    │       │   │   │       │   ├── address: address of #6 : ptr
     │       │   │   │       │   └── layout: %primitives$List[heldCopies$Star]
     │       │   │   │       └── layout: heldCopies$Chart
     │       │   │   └── body[1]: leave @36

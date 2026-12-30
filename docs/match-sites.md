@@ -419,8 +419,16 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (118)
+### With a default arm (126)
 
+- `address_place` in `lib/cgt/last_reads.ml`
+- `expr` in `lib/cgt/last_reads.ml`
+- `given` in `lib/cgt/last_reads.ml`
+- `if_` in `lib/cgt/last_reads.ml`
+- `resolve` in `lib/cgt/last_reads.ml`
+- `stat` in `lib/cgt/last_reads.ml`
+- `still_names` in `lib/cgt/last_reads.ml`
+- `value_place` in `lib/cgt/last_reads.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
 - `body` in `lib/cgt/lower_foreign.ml`
@@ -434,21 +442,21 @@ file against the code.
 - `weight` in `lib/cgt/memo.ml`
 - `Expr.runtime_call` in `lib/cgt/nodes.ml`
 - `arenaless_of` in `lib/cgt/regions.ml`
-- `assigned_moves` in `lib/cgt/regions.ml`
-- `borrowed` in `lib/cgt/regions.ml`
 - `checked` in `lib/cgt/regions.ml`
 - `ex` in `lib/cgt/regions.ml`
 - `fold` in `lib/cgt/regions.ml`
 - `foldable` in `lib/cgt/regions.ml`
+- `given_up` in `lib/cgt/regions.ml`
 - `held_params` in `lib/cgt/regions.ml`
 - `holds_in` in `lib/cgt/regions.ml`
+- `last_moves` in `lib/cgt/regions.ml`
 - `lent_place` in `lib/cgt/regions.ml`
 - `moved_on` in `lib/cgt/regions.ml`
 - `needed` in `lib/cgt/regions.ml`
-- `returned_moves` in `lib/cgt/regions.ml`
 - `sink_holds` in `lib/cgt/regions.ml`
 - `take_params` in `lib/cgt/regions.ml`
 - `taken_params` in `lib/cgt/regions.ml`
+- `unheld` in `lib/cgt/regions.ml`
 - `expanded_expr` in `lib/cgt/traverse.ml`
 - `leaves` in `lib/cgt/traverse.ml`
 - `call` in `lib/codegen/emit.ml`
@@ -560,8 +568,10 @@ file against the code.
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (79)
+### With a default arm (81)
 
+- `resolve` in `lib/cgt/last_reads.ml`
+- `writes` in `lib/cgt/last_reads.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
 - `calls` in `lib/cgt/memo.ml`
 - `least` in `lib/cgt/memo.ml`
@@ -570,18 +580,18 @@ file against the code.
 - `weight` in `lib/cgt/memo.ml`
 - `Stat.explicit` in `lib/cgt/nodes.ml`
 - `arenaless_of` in `lib/cgt/regions.ml`
-- `assigned_moves` in `lib/cgt/regions.ml`
 - `checked` in `lib/cgt/regions.ml`
 - `fold` in `lib/cgt/regions.ml`
 - `foldable` in `lib/cgt/regions.ml`
 - `held_params` in `lib/cgt/regions.ml`
 - `holds_in` in `lib/cgt/regions.ml`
+- `last_moves` in `lib/cgt/regions.ml`
 - `moved_on` in `lib/cgt/regions.ml`
 - `needed` in `lib/cgt/regions.ml`
 - `prune` in `lib/cgt/regions.ml`
-- `returned_moves` in `lib/cgt/regions.ml`
 - `run~2` in `lib/cgt/regions.ml`
 - `sink_holds` in `lib/cgt/regions.ml`
+- `unheld` in `lib/cgt/regions.ml`
 - `expanded_stat` in `lib/cgt/traverse.ml`
 - `unwritten` in `lib/codegen/emit.ml`
 - `attempt` in `lib/codegen/interleave.ml`
@@ -642,8 +652,9 @@ file against the code.
 - `fits` in `lib/optimize/strip.ml`
 - `func` in `lib/optimize/strip.ml`
 
-### Without a default arm (19)
+### Without a default arm (20)
 
+- `stat` in `lib/cgt/last_reads.ml`
 - `changes_stat` in `lib/cgt/list_pure.ml`
 - `alone` in `lib/cgt/memo.ml`
 - `stat` in `lib/cgt/regions.ml`

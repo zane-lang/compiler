@@ -168,7 +168,10 @@
     │       │   │       └── value > call:
     │       │   │           ├── type: {handle, i64, handle}
     │       │   │           ├── fn: defaults$Person{name %primitives$String; age %primitives$I64}
-    │       │   │           ├── args[0]: local #22 : handle
+    │       │   │           ├── args[0] > copy:
+    │       │   │           │   ├── type: handle
+    │       │   │           │   ├── value: local #22 : handle
+    │       │   │           │   └── layout: %primitives$String
     │       │   │           └── args[1]: local #20 : i64
     │       │   └── layout: defaults$Person
     │       ├── body[6] > hold:
@@ -177,11 +180,7 @@
     │       │   ├── value > call:
     │       │   │   ├── type: {handle, i64, handle}
     │       │   │   ├── fn: defaults$Person{name %primitives$String; age %primitives$I64}
-    │       │   │   ├── args[0] > held:
-    │       │   │   │   ├── local: #26
-    │       │   │   │   ├── scope: %5
-    │       │   │   │   ├── value: "ada" : handle
-    │       │   │   │   └── layout: %primitives$String
+    │       │   │   ├── args[0]: "ada" : handle
     │       │   │   └── args[1]: 0 : i64
     │       │   └── layout: defaults$Person
     │       ├── body[7] > eval > call:
@@ -441,14 +440,11 @@
     │           ├── exit: function
     │           ├── value > record:
     │           │   ├── type: {handle, i64, handle}
-    │           │   ├── members[0] > member 0 > copy:
-    │           │   │   ├── type: handle
-    │           │   │   ├── value: local #1 : handle
-    │           │   │   └── layout: %primitives$String
+    │           │   ├── members[0] > member 0: local #1 : handle
     │           │   ├── members[1] > member 1: local #2 : i64
-    │           │   └── members[2] > member 2 > copy:
+    │           │   └── members[2] > member 2 > take:
     │           │       ├── type: handle
-    │           │       ├── value: local #7 : handle
+    │           │       ├── address: address of #7 : ptr
     │           │       └── layout: %primitives$String
     │           └── layout: defaults$Person
     └── funcs[5] > func:

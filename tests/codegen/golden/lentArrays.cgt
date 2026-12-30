@@ -167,9 +167,9 @@
     │       │   │   │       │   ├── type: {[600 x i64], {[600 x i64], [600 x i64]}, handle16, i64}
     │       │   │   │       │   ├── members[0] > member 0: local #10 : [600 x i64]
     │       │   │   │       │   ├── members[1] > member 1: local #21 : {[600 x i64], [600 x i64]}
-    │       │   │   │       │   ├── members[2] > member 2 > copy:
+    │       │   │   │       │   ├── members[2] > member 2 > take:
     │       │   │   │       │   │   ├── type: handle16
-    │       │   │   │       │   │   ├── value: local #16 : handle16
+    │       │   │   │       │   │   ├── address: address of #16 : ptr
     │       │   │   │       │   │   └── layout: %primitives$List[lentArrays$Pair]
     │       │   │   │       │   └── members[3] > member 3: 0 : i64
     │       │   │   │       └── layout: lentArrays$Sky

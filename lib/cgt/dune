@@ -4,7 +4,8 @@
 ; [Verbs], [Outcome] and [Build], with the [Lower_*] modules lowering the
 ; rest outside its recursion and [Capture] passing their arguments to
 ; concept-typed parameters; [Program] lowers a whole program with the
-; walk, [Regions] places its arenas, [Traverse] walks and rewrites the tree
+; walk, [Regions] places its arenas and moves the values [Last_reads] finds
+; are not read again, [Traverse] walks and rewrites the tree
 ; for every pass over it, and [To_tree_graph] renders it for `--cgt`.
 (library
  (name cgt)

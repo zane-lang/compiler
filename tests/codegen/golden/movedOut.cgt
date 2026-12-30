@@ -105,26 +105,19 @@
     │       │   │       │       ├── index: 0
     │       │   │       │       └── value: local #10 : <handle | handle | void>
     │       │   │       ├── cases[0] > case 0[1]: leave @8
-    │       │   │       └── cases[1] > case 1[0] > scope:
-    │       │   │           ├── id: %12
-    │       │   │           ├── body[0] > hold:
-    │       │   │           │   ├── local: #11
-    │       │   │           │   ├── scope: %12
-    │       │   │           │   ├── value > payload:
-    │       │   │           │   │   ├── type: handle
-    │       │   │           │   │   ├── index: 1
-    │       │   │           │   │   └── value: local #10 : <handle | handle | void>
-    │       │   │           │   └── layout: movedOut$Text
-    │       │   │           ├── body[1] > assign:
-    │       │   │           │   ├── place: #9
-    │       │   │           │   └── value > escape:
-    │       │   │           │       ├── exit: @8
-    │       │   │           │       ├── value > take:
-    │       │   │           │       │   ├── type: handle
-    │       │   │           │       │   ├── address: address of #11 : ptr
-    │       │   │           │       │   └── layout: movedOut$Text
-    │       │   │           │       └── layout: movedOut$Text
-    │       │   │           └── body[2]: leave @8
+    │       │   │       ├── cases[1] > case 1[0] > let:
+    │       │   │       │   ├── local: #11
+    │       │   │       │   └── value > payload:
+    │       │   │       │       ├── type: handle
+    │       │   │       │       ├── index: 1
+    │       │   │       │       └── value: local #10 : <handle | handle | void>
+    │       │   │       ├── cases[1] > case 1[1] > assign:
+    │       │   │       │   ├── place: #9
+    │       │   │       │   └── value > escape:
+    │       │   │       │       ├── exit: @8
+    │       │   │       │       ├── value: local #11 : handle
+    │       │   │       │       └── layout: movedOut$Text
+    │       │   │       └── cases[1] > case 1[2]: leave @8
     │       │   └── layout: movedOut$Text
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
@@ -226,26 +219,19 @@
     │       │   │       │       ├── index: 0
     │       │   │       │       └── value: local #26 : <handle | handle | void>
     │       │   │       ├── cases[0] > case 0[1]: leave @24
-    │       │   │       └── cases[1] > case 1[0] > scope:
-    │       │   │           ├── id: %28
-    │       │   │           ├── body[0] > hold:
-    │       │   │           │   ├── local: #27
-    │       │   │           │   ├── scope: %28
-    │       │   │           │   ├── value > payload:
-    │       │   │           │   │   ├── type: handle
-    │       │   │           │   │   ├── index: 1
-    │       │   │           │   │   └── value: local #26 : <handle | handle | void>
-    │       │   │           │   └── layout: movedOut$Text
-    │       │   │           ├── body[1] > assign:
-    │       │   │           │   ├── place: #25
-    │       │   │           │   └── value > escape:
-    │       │   │           │       ├── exit: @24
-    │       │   │           │       ├── value > take:
-    │       │   │           │       │   ├── type: handle
-    │       │   │           │       │   ├── address: address of #27 : ptr
-    │       │   │           │       │   └── layout: movedOut$Text
-    │       │   │           │       └── layout: movedOut$Text
-    │       │   │           └── body[2]: leave @24
+    │       │   │       ├── cases[1] > case 1[0] > let:
+    │       │   │       │   ├── local: #27
+    │       │   │       │   └── value > payload:
+    │       │   │       │       ├── type: handle
+    │       │   │       │       ├── index: 1
+    │       │   │       │       └── value: local #26 : <handle | handle | void>
+    │       │   │       ├── cases[1] > case 1[1] > assign:
+    │       │   │       │   ├── place: #25
+    │       │   │       │   └── value > escape:
+    │       │   │       │       ├── exit: @24
+    │       │   │       │       ├── value: local #27 : handle
+    │       │   │       │       └── layout: movedOut$Text
+    │       │   │       └── cases[1] > case 1[2]: leave @24
     │       │   └── layout: movedOut$Text
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
@@ -279,37 +265,32 @@
     │       │   │       ├── body[0] > if:
     │       │   │       │   ├── cond: true : i1
     │       │   │       │   └── body:
-    │       │   │       ├── body[1] > hold:
+    │       │   │       ├── body[1] > let:
     │       │   │       │   ├── local: #39
-    │       │   │       │   ├── scope: %36
-    │       │   │       │   ├── value > call:
-    │       │   │       │   │   ├── type: handle
-    │       │   │       │   │   ├── fn: movedOut$Text(%primitives$String)
-    │       │   │       │   │   └── args[0] > runtime:
-    │       │   │       │   │       ├── type: handle
-    │       │   │       │   │       ├── fn: zane_text_join
-    │       │   │       │   │       ├── args[0] > held:
-    │       │   │       │   │       │   ├── local: #35
-    │       │   │       │   │       │   ├── scope: %36
-    │       │   │       │   │       │   ├── value: "p" : handle
-    │       │   │       │   │       │   └── layout: %primitives$String
-    │       │   │       │   │       └── args[1] > held:
-    │       │   │       │   │           ├── local: #37
-    │       │   │       │   │           ├── scope: %36
-    │       │   │       │   │           ├── value > runtime:
-    │       │   │       │   │           │   ├── type: handle
-    │       │   │       │   │           │   ├── fn: zane_text_i64
-    │       │   │       │   │           │   └── args[0]: local #31 : i64
-    │       │   │       │   │           └── layout: %primitives$String
-    │       │   │       │   └── layout: movedOut$Text
+    │       │   │       │   └── value > call:
+    │       │   │       │       ├── type: handle
+    │       │   │       │       ├── fn: movedOut$Text(%primitives$String)
+    │       │   │       │       └── args[0] > runtime:
+    │       │   │       │           ├── type: handle
+    │       │   │       │           ├── fn: zane_text_join
+    │       │   │       │           ├── args[0] > held:
+    │       │   │       │           │   ├── local: #35
+    │       │   │       │           │   ├── scope: %36
+    │       │   │       │           │   ├── value: "p" : handle
+    │       │   │       │           │   └── layout: %primitives$String
+    │       │   │       │           └── args[1] > held:
+    │       │   │       │               ├── local: #37
+    │       │   │       │               ├── scope: %36
+    │       │   │       │               ├── value > runtime:
+    │       │   │       │               │   ├── type: handle
+    │       │   │       │               │   ├── fn: zane_text_i64
+    │       │   │       │               │   └── args[0]: local #31 : i64
+    │       │   │       │               └── layout: %primitives$String
     │       │   │       ├── body[2] > assign:
     │       │   │       │   ├── place: #33
     │       │   │       │   └── value > escape:
     │       │   │       │       ├── exit: @32
-    │       │   │       │       ├── value > take:
-    │       │   │       │       │   ├── type: handle
-    │       │   │       │       │   ├── address: address of #39 : ptr
-    │       │   │       │       │   └── layout: movedOut$Text
+    │       │   │       │       ├── value: local #39 : handle
     │       │   │       │       └── layout: movedOut$Text
     │       │   │       └── body[3]: leave @32
     │       │   └── layout: movedOut$Text

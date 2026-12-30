@@ -451,9 +451,9 @@
     │       ├── body[25] > hold:
     │       │   ├── local: #46
     │       │   ├── scope: %5
-    │       │   ├── value > copy:
+    │       │   ├── value > take:
     │       │   │   ├── type: packed <i64 | box32>
-    │       │   │   ├── value: local #38 : packed <i64 | box32>
+    │       │   │   ├── address: address of #38 : ptr
     │       │   │   └── layout: arrays$Tree
     │       │   └── layout: arrays$Tree
     │       ├── body[26] > eval > call:

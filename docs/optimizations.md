@@ -186,19 +186,24 @@ and its other arguments read nothing that could reach the owner, so the
 member is read where it is; a place a spawned call may write back is
 still copied.
 
-### A held local moved at its last read
+### A value local moved at its last read
 
 - **Builds:** every build
-- **Where:** `lib/cgt/regions.ml` (`assigned_moves`, `taken_params`)
+- **Where:** `lib/cgt/last_reads.ml`, `lib/cgt/regions.ml` (`last_moves`,
+  `unheld`, `taken_params`)
 - **Design:** [`design/lowering.md`](design/lowering.md) §9
 - **Effect:** `tests/perf` `phrases`, a string extended and assigned back
   each round, takes 14% more estimated cycles plain and 7% more optimized
-  with the copy
+  with the copy. A constructor that builds a list of 4,000,000 `Int`s in a
+  local and stores it with `init{ values; }` runs 2.6 million instructions
+  instead of 5.4 million optimized, and peaks at 34 MB instead of 67 MB
 
-A held local whose last read in its scope copies it into another place,
-as `current = combined` does, is moved there instead, as a return moves
-it: nothing reads the slot again before the scope drains it. Only
-straight-line code, `if` bodies and expansions are looked into.
+A copy of a local, or of a member of a struct local, becomes a move when no
+code reads that place again: in a field, a call's argument, a push, an
+assignment or a return, in each branch of an `if` and its `else`, and in a
+loop whose next round gives the local a new value first. A local passed at
+its last read to a parameter the callee stores is moved into the callee. A
+local that a spawned call was given keeps its copies.
 
 ### Arenas only for blocks that need one
 
@@ -229,15 +234,13 @@ nothing observes ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/s
 - a function whose body is one arena holding only kept owners opens none,
   and makes its values directly in the caller's innermost region, so
   nothing is relocated on return;
-- a value parameter only read to be copied once takes its argument instead:
-  a fresh argument is moved in rather than held and copied. A function whose
+- a value parameter whose last read copies it into what the body keeps takes
+  its argument instead: a fresh argument, or a local the caller does not read
+  again, is moved in rather than held and copied. A function whose
   calls must keep their signature (one another package's object defines, one
   this object exports, or one called through its address), such as core's
   `String(@primitives$String)`, gets a local copy that takes it, which only
   calls passing a fresh argument use;
-- a local returned, aborted with, or returned to an expansion is moved out of
-  its slot rather than copied, since the exit ends it, unless the function
-  spawns;
 - an arena left holding nothing is dropped.
 
 ### Value parameters are borrowed
@@ -647,8 +650,8 @@ remaining iterations run unchanged.
   literal per call, takes 4.3 times the estimated cycles optimized with
   the local held
 
-A local whose value folds to a string literal, never assigned, moved or
-lent by address, is bound to the constant rather than held in its scope's
+A local whose value folds to a string literal, never assigned or lent by
+address, is bound to the constant rather than held in its scope's
 frame, and a scope it leaves empty is dropped, so the function places,
 zeroes and drains no frame on each call.
 

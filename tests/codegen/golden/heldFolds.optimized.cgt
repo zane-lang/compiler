@@ -64,18 +64,18 @@
     │       │   │   ├── fn: heldFolds$Row[heldFolds$Row[%primitives$I64]](%primitives$I64, heldFolds$Row[%primitives$I64])
     │       │   │   ├── args[0]: 2 : i64
     │       │   │   └── args[1] > held:
-    │       │   │       ├── local: #20
+    │       │   │       ├── local: #21
     │       │   │       ├── scope: %5
     │       │   │       ├── value > make list:
     │       │   │       │   ├── type: handle16
-    │       │   │       │   ├── list: #19
+    │       │   │       │   ├── list: #20
     │       │   │       │   ├── body[0] > eval > push:
-    │       │   │       │   │   ├── list: address of #19 : ptr
+    │       │   │       │   │   ├── list: address of #20 : ptr
     │       │   │       │   │   ├── value: 1 : i64
     │       │   │       │   │   ├── stride: 8
     │       │   │       │   │   └── layout: %primitives$I64
     │       │   │       │   └── body[1] > eval > push:
-    │       │   │       │       ├── list: address of #19 : ptr
+    │       │   │       │       ├── list: address of #20 : ptr
     │       │   │       │       ├── value: 1 : i64
     │       │   │       │       ├── stride: 8
     │       │   │       │       └── layout: %primitives$I64
@@ -144,7 +144,24 @@
     │       │       │           ├── index: 1
     │       │       │           └── value: local #6 : handle16
     │       │       └── layout: %primitives$String
-    │       └── body[5] > return: unit : void
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: heldFolds$say(this heldFolds$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #18
+    │       │       ├── scope: %5
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: heldFolds$marked(%primitives$I64)
+    │       │       │   └── args[0] > convert:
+    │       │       │       ├── type: i64
+    │       │       │       └── value > member:
+    │       │       │           ├── type: i32
+    │       │       │           ├── index: 1
+    │       │       │           └── value: local #6 : handle16
+    │       │       └── layout: %primitives$String
+    │       └── body[6] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: heldFolds$Row[%primitives$I64](%primitives$I64, %primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -198,13 +215,44 @@
     │       ├── exit: function
     │       ├── value: local #3 : handle16
     │       └── layout: heldFolds$Row[heldFolds$Row[%primitives$I64]]
-    └── funcs[4] > func:
-        ├── symbol: heldFolds$say(this heldFolds$Out, %primitives$String)
-        ├── params[0]: local #1 : ptr
-        ├── params[1]: local #2 : handle
-        ├── ret: void
-        ├── body[0] > eval > runtime:
-        │   ├── type: void
-        │   ├── fn: zane_print
-        │   └── args[0]: local #2 : handle
-        └── body[1] > return: unit : void
+    ├── funcs[4] > func:
+    │   ├── symbol: heldFolds$say(this heldFolds$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   ├── body[0] > eval > runtime:
+    │   │   ├── type: void
+    │   │   ├── fn: zane_print
+    │   │   └── args[0]: local #2 : handle
+    │   └── body[1] > return: unit : void
+    └── funcs[5] > func:
+        ├── symbol: heldFolds$marked(%primitives$I64)
+        ├── params[0]: local #1 : i64
+        ├── ret: handle
+        └── body[0] > scope:
+            ├── id: %3
+            ├── body[0] > hold:
+            │   ├── local: #2
+            │   ├── scope: %3
+            │   ├── value: "few" : handle
+            │   └── layout: %primitives$String
+            ├── body[1] > let:
+            │   ├── local: #4
+            │   └── value: "many" : handle
+            ├── body[2] > if:
+            │   ├── cond > binary:
+            │   │   ├── type: i1
+            │   │   ├── op: <
+            │   │   ├── left: 5 : i64
+            │   │   └── right: local #1 : i64
+            │   └── body[0] > overwrite:
+            │       ├── address: address of #2 : ptr
+            │       ├── value: "many" : handle
+            │       └── layout: %primitives$String
+            └── body[3] > return > escape:
+                ├── exit: function
+                ├── value > take:
+                │   ├── type: handle
+                │   ├── address: address of #2 : ptr
+                │   └── layout: %primitives$String
+                └── layout: %primitives$String

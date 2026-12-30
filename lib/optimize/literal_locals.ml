@@ -5,8 +5,9 @@
    block, so it is held (Build.bind) and its function places a frame for
    the scope that holds it, zeroes it, links it and drains it on each
    call, before the fold has seen that the value is constant bytes, which
-   own nothing. A literal never assigned, moved or lent by address needs
-   no slot: its reads already read the constant.
+   own nothing. A literal never assigned or lent by address needs no slot:
+   its reads already read the constant, and a move out of the slot, which
+   nothing reads afterwards, is a read too.
 
    The scope then holds nothing. Regions dropped such scopes before the
    fold, except one a fresh owner passed to a callee that may drop it
@@ -24,19 +25,25 @@ let reads =
   Cgt.Runtime.[ Array_at; List_at; Out_of_range; Text_equal; Text_hash; Text_find_pair; Text_find_any; Too_deep ]
 
 let func (f : Func.t) =
-  (* Locals whose slot is lent, moved out of or stored to. *)
-  let barred = Hashtbl.create 16 in
+  (* Each held literal's local, and how often its slot is lent or stored to.
+     The address in a move out of the slot does not lend it. *)
+  let literals = Hashtbl.create 16 and lent = Hashtbl.create 16 in
+  let count v n = Hashtbl.replace lent v (n + Option.value ~default:0 (Hashtbl.find_opt lent v)) in
   walk_stats
     (fun e ->
       match e.Expr.node with
-      | Expr.Address v -> Hashtbl.replace barred v ()
-      | Expr.Take { address = { Expr.node = Expr.Address v; _ }; _ } -> Hashtbl.replace barred v ()
-      (* Default: only an address and a take from a slot bar a local; any other expression bars
-         none. *)
+      | Expr.Address v -> count v 1
+      | Expr.Take { address = { Expr.node = Expr.Address v; _ }; _ } -> count v (-1)
+      | Expr.Held { id; value = { Expr.node = Expr.Text _; _ }; _ } -> Hashtbl.replace literals id ()
+      (* Default: only an address names a slot, and only [Held] holds a value. *)
       | _ -> ())
-    (* Default: only an assignment bars a local; any other statement bars none. *)
-    (function Stat.Assign { place; _ } -> Hashtbl.replace barred place.Expr.local () | _ -> ())
+    (function
+      | Stat.Assign { place; _ } -> count place.Expr.local 1
+      | Stat.Hold { id; value = { Expr.node = Expr.Text _; _ }; _ } -> Hashtbl.replace literals id ()
+      (* Default: only an assignment stores to a local, and only a hold holds a value. *)
+      | _ -> ())
     f.Func.body;
+  let slotless id = Hashtbl.mem literals id && Hashtbl.find_opt lent id |> Option.value ~default:0 = 0 in
   let freed = Hashtbl.create 4 in
   let top = ref (largest_id f.Func.body) in
   let fresh () =
@@ -48,19 +55,21 @@ let func (f : Func.t) =
       (fun e ->
         match e.Expr.node with
         (* A borrowed text becomes a `let` in the expansion it stands for. *)
-        | Expr.Held { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when not (Hashtbl.mem barred id) ->
+        | Expr.Held { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when slotless id ->
             Hashtbl.replace freed scope ();
             let label = fresh () and result = fresh () in
             let body = [ Stat.Let { id; value }; Stat.assign result { Expr.node = Expr.Local id; ty = value.Expr.ty } ] in
             Some { e with Expr.node = Expr.Expand { label; body; result = Some result } }
-        (* Default: only a borrowed text whose slot nothing lends, moves or stores becomes a let;
-           any other expression keeps its form. *)
+        | Expr.Take { address = { Expr.node = Expr.Address v; _ }; _ } when slotless v ->
+            Some { e with Expr.node = Expr.Local v }
+        (* Default: only a borrowed text whose slot nothing lends or stores to becomes a let, and
+           only a move out of such a slot becomes a read; any other expression keeps its form. *)
         | _ -> None)
       (function
-        | Stat.Hold { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when not (Hashtbl.mem barred id) ->
+        | Stat.Hold { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when slotless id ->
             Hashtbl.replace freed scope ();
             Some [ Stat.Let { id; value } ]
-        (* Default: only a held text whose slot nothing lends, moves or stores becomes a let; any
+        (* Default: only a held text whose slot nothing lends or stores to becomes a let; any
            other statement keeps its form. *)
         | _ -> None)
       f.Func.body

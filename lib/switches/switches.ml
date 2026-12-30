@@ -126,7 +126,7 @@ let loop_ranges =
 
 let assign_let =
   on_unless_zero "ZANE_ASSIGN_LET" ~home:goose
-    ~about:"a value moved into a place it alone takes is built there (Cgt.Regions)"
+    ~about:"a local moved on once, on every path, is held in no slot of its scope's arena (Cgt.Regions)"
 
 let partial_inline =
   on_unless_zero "ZANE_PARTIAL_INLINE" ~home:goose

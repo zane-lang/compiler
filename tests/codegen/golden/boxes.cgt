@@ -1525,9 +1525,9 @@
     │       │   │   │       │   └── layout: boxes$Countdown
     │       │   │   │       ├── body[1] > let:
     │       │   │   │       │   ├── local: #181
-    │       │   │   │       │   └── value > copy:
+    │       │   │   │       │   └── value > take:
     │       │   │   │       │       ├── type: <void | box32>
-    │       │   │   │       │       ├── value: local #179 : <void | box32>
+    │       │   │   │       │       ├── address: address of #179 : ptr
     │       │   │   │       │       └── layout: boxes$Countdown
     │       │   │   │       └── body[2] > overwrite:
     │       │   │   │           ├── address: address of #179 : ptr

@@ -6901,6 +6901,140 @@
   (diff golden/largeArrays.out largeArrays.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/lastReads))
+ (action
+  (with-stdout-to
+   lastReads.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/lastReads))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.cgt lastReads.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/lastReads))
+ (targets lastReads.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lastReads.exe --package fixtures/lastReads)))
+
+(rule
+ (deps (source_tree fixtures/lastReads))
+ (targets lastReads.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lastReads.optimized.exe --optimize --package fixtures/lastReads)))
+
+(rule
+ (deps (source_tree fixtures/lastReads))
+ (targets lastReads.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lastReads.tiered.exe --tiered --package fixtures/lastReads)))
+
+(rule
+ (deps (source_tree fixtures/lastReads))
+ (targets lastReads.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up lastReads.tier1 --package fixtures/lastReads)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lastReads.checked.out.actual
+    (run ./lastReads.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lastReads.unchecked.out.actual
+    (run ./lastReads.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lastReads.optimized.checked.out.actual
+    (run ./lastReads.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lastReads.optimized.unchecked.out.actual
+    (run ./lastReads.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.optimized.unchecked.out.actual)))
+
+(rule
+ (deps lastReads.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lastReads.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lastReads.tiered.checked.out.actual
+    (run ./lastReads.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.tiered.checked.out.actual)))
+
+(rule
+ (deps lastReads.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lastReads.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lastReads.tiered.unchecked.out.actual
+    (run ./lastReads.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lastReads.out lastReads.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/lentArrays))
  (action
   (with-stdout-to
