@@ -225,6 +225,12 @@ then run it again, read the golden diff and promote that.
   with an `&` type, and an `ArrayRef.roaming` literal of references. Then
   `List`, `ListRef`, `ListRef.refs` and `ListRef.roaming` built from
   literals, and an `Array` made by `Array.fill`.
+- `literalLists` is lists made from an array literal by a verb written out
+  where it is called, or by a spawned call (docs/design/lowering.md low-L11).
+  The literal's elements own blocks: strings joined when the program runs,
+  lists and structs that hold a string. The list owns the only copy of each
+  element, so a checked build ends every block at the drain. Literals of
+  scalars, references and owners are covered too.
 - `headers` writes list elements, and what they own, between reads that need
   the list's current count or block: a field written and read again through
   the list, a push that grows the list between two reads of one element, a

@@ -8169,6 +8169,128 @@
   (diff golden/literalElements.out literalElements.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/literalLists))
+ (targets literalLists.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build literalLists.exe --package fixtures/literalLists)))
+
+(rule
+ (deps (source_tree fixtures/literalLists))
+ (targets literalLists.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build literalLists.optimized.exe --optimize --package fixtures/literalLists)))
+
+(rule
+ (deps (source_tree fixtures/literalLists))
+ (targets literalLists.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build literalLists.tiered.exe --tiered --package fixtures/literalLists)))
+
+(rule
+ (deps (source_tree fixtures/literalLists))
+ (targets literalLists.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up literalLists.tier1 --package fixtures/literalLists)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    literalLists.checked.out.actual
+    (run ./literalLists.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    literalLists.unchecked.out.actual
+    (run ./literalLists.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    literalLists.optimized.checked.out.actual
+    (run ./literalLists.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    literalLists.optimized.unchecked.out.actual
+    (run ./literalLists.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.optimized.unchecked.out.actual)))
+
+(rule
+ (deps literalLists.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./literalLists.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    literalLists.tiered.checked.out.actual
+    (run ./literalLists.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.tiered.checked.out.actual)))
+
+(rule
+ (deps literalLists.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./literalLists.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    literalLists.tiered.unchecked.out.actual
+    (run ./literalLists.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/literalLists.out literalLists.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/longChain))
  (targets longChain.exe)
  (action

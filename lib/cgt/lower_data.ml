@@ -57,8 +57,8 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
       let made, push = new_list w st ctx span "elements" t in
       { Expr.node = Expr.Make_list { list = made; body = List.map push values }; ty = ty st span t }
   (* A literal that an expanded verb or a spawned call made into its array
-     where it was written (Lower_calls.held_argument, Lower_spawn.specialized): each element is read
-     out of that array in turn, as a local, and pushed. *)
+     where it was written (Lower_calls.held_argument, Lower_spawn.specialized): each element is
+     pushed from that array in turn, through a local. *)
   | T.Expr.Var (T.Name_ref.Local held) -> (
       match (Tst.Entries.ty T.Part.Elements lit.T.Expr.ty, Tst.Entries.count lit.T.Expr.ty) with
       | Some e, Some (Tty.Known n) ->
@@ -70,18 +70,23 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
             | _ -> expected span "an array literal"
           in
           let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
-          let slot = ref_slot e in
+          (* Each element is copied once, and the list owns the copy. The push copies a value it reads from
+             a place, so a value's local names the element where the array holds it. The push moves an
+             owner instead, so an owner's local holds a copy: the array keeps its own elements, which the
+             body may read again and which a spawned call only borrows. *)
           let element k =
             let at = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ base; int k; int n; int (stride st span e) ] }) in
-            let read = { Expr.node = Expr.Deref at; ty = (if slot then Nodes.Ty.Ref else ty st span e) } in
-            let value =
-              if slot then loaded_ref ~slot read
-              else if owns st span e then { read with Expr.node = Expr.Copy { value = read; layout = layout st span e } }
-              else read
-            in
             let id = fresh st in
+            let binding, value =
+              if owned st e then
+                let t = ty st span e in
+                let read = { Expr.node = Expr.Deref at; ty = t } in
+                let copy = Expr.Copy { value = read; layout = layout st span e } in
+                (Type_layout.slot st e id, if owns st span e then { Expr.node = copy; ty = t } else read)
+              else ((if ref_slot e then Ref_slot id else Pointer id), at)
+            in
             let l = { T.Local.id = -id; name = "element"; ty = e; span } in
-            Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st e id);
+            Hashtbl.replace ctx.env l.T.Local.id binding;
             [ Stat.Let { id; value }; push { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = e; span } ]
           in
           let body = List.concat_map element (List.init n (fun k -> k + 1)) in
