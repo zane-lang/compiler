@@ -2,8 +2,8 @@
 /// bedcov does (zane-lang/compiler#397), walks trees one level deeper each
 /// time, and on the fourth walk, which needs seven cells, pushes past the
 /// lists' end and stops with a failing status, after what it wrote so far:
-/// no build takes the pushes' checks out of the worker's loop, though the
-/// optimized ones make the pop's check on the way into it alone
+/// no build takes the pushes' checks out of the worker's loop, though an
+/// optimized build makes the pop's check on the way into the loop alone
 /// (Carried_checks; docs/design/lowering.md §9, "After the passes").
 package stackPush;
 

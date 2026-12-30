@@ -5,18 +5,19 @@
    `a <= b` is `~(b < a)` and `a ~= b` is `~(a == b)` in `core`, so an `if`
    on either branches on `xor c, true`, with `c` the compare. `core`'s `elif`
    after it branches on `~this and condition`, which the passes before have
-   made `c and condition`; jump threading makes the two one chain only when it
-   can tell what `c` is on each edge into the `elif`. It asks LazyValueInfo,
-   which reads what an edge knows from the value its branch tests: the
-   `xor`, not `c`, so it learns nothing, and the chain tests the `if`'s
-   condition again after the `if`'s body. Instruction combining, which would
+   made `c and condition`; jump threading makes the two one chain only when
+   LLVM's LazyValueInfo determines the value of `c` on each edge into the
+   `elif`. LazyValueInfo derives facts about an edge only from the value its
+   branch tests, here the `xor` rather than `c`, so LLVM derives no value of
+   `c`, and the chain tests the `if`'s condition again after the `if`'s
+   body. Instruction combining, which would
    make the same swap, runs only after this jump threading, and the jump
    threading after the inliner sees the `if`'s body inlined, where
    LazyValueInfo gives up on any loop in it (zane-lang/compiler#397).
 
    Each conditional branch on `xor v, true`, with [v] an `i1`, branches on [v]
    instead, to the block it went to when the negation was false, and the
-   other way round. A branch with weights is left as it is. The `xor` stays
+   other way round. The pass leaves a branch with weights unchanged. The `xor` stays
    for its other users; one with none is removed by the passes after. *)
 
 (* The value [x] negates, when [x] is `xor v, true` either way round. *)

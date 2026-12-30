@@ -987,8 +987,8 @@ both of its halves reach LLVM as code. Jump threading, run while each
 turns a cheap `if` body into selects, and both bodies run every time round
 a loop. In an optimized build, a branch on a negation, as an `if` on `a <= b`
 (`~(b < a)` in `core`) makes, first branches on the value negated with its
-ways swapped: jump threading learns what an edge implies only from the
-value its branch tests, so the `elif` after such an `if` tested the
+ways swapped: LLVM derives the facts jump threading uses about an edge only
+from the value its branch tests, so the `elif` after such an `if` tested the
 comparison again, and when the `if`'s body holds a loop no later pass makes
 up for it.
 

@@ -2120,8 +2120,8 @@ test passing.
   that jump threading, a branch on a negation branches on the value negated,
   its two ways swapped (`lib/codegen/negated_branches.ml`, run between the
   halves `Passes.halves` cuts the pipeline into): `a <= b` is `~(b < a)` in
-  `core`, and jump threading learns what an edge implies only from the value
-  its branch tests, so an `if` on a negated comparison left the `elif` after
+  `core`, and LLVM derives the facts jump threading uses about an edge only
+  from the value its branch tests, so an `if` on a negated comparison left the `elif` after
   it testing the comparison again; instruction combining makes the same
   swap, but only after this jump threading, and the jump threading after
   the inliner gives up on an `if` body that holds a loop. Promoting
