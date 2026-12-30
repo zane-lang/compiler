@@ -81,8 +81,11 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
             let binding, value =
               if owned st e then
                 let read = { Expr.node = Expr.Deref at; ty = ty st span e } in
-                let copy = Expr.Copy { value = read; layout = layout st span e } in
-                (Type_layout.slot st e id, if owns st span e then { read with Expr.node = copy } else read)
+                let value =
+                  if owns st span e then { read with Expr.node = Expr.Copy { value = read; layout = layout st span e } }
+                  else read
+                in
+                (Type_layout.slot st e id, value)
               else ((if ref_slot e then Ref_slot id else Pointer id), at)
             in
             let l = { T.Local.id = -id; name = "element"; ty = e; span } in
