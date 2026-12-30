@@ -982,7 +982,8 @@ let rewrites tm m =
 
 (* The module emitted for *target* made ready to be written: its shared
    functions in COMDATs, its stack probed, and its passes run, the optimized
-   passes when *optimize* and tier 1's for [Tier1] ([Passes.pipeline]). A
+   passes when *optimize* and tier 1's for [Tier1] ([Passes.pipeline]), in
+   the two [Passes.halves] with [Negated_branches] run between them. A
    program behaves the same either way (docs/design/lowering.md §7). A
    [tier] of a tiered build is fingerprinted
    first, then made tier 0 or tier 1 around its passes (docs/design/tiers.md);

@@ -1179,6 +1179,52 @@ let unswitching () =
         let rec go i = i + n <= String.length p && (String.sub p i n = on || go (i + 1)) in
         go 0))
 
+(* Each conditional branch on `xor v, true`, with the constant on either
+   side, branches on v with its targets swapped; a branch with weights, and
+   a branch on a value that is no negation, is left as it was
+   (Negated_branches). *)
+let negated_branches () =
+  let ctx = Llvm.create_context () in
+  let ir =
+    {|define i1 @f(i64 %a, i1 %c) {
+entry:
+  %lt = icmp slt i64 %a, 3
+  %n = xor i1 %lt, true
+  br i1 %n, label %left, label %b1
+left:
+  %m = xor i1 true, %c
+  br i1 %m, label %b1, label %b2
+b1:
+  %w = xor i1 %c, true
+  br i1 %w, label %b2, label %b3, !prof !0
+b2:
+  br i1 %c, label %b3, label %exit
+b3:
+  br label %exit
+exit:
+  ret i1 %n
+}
+!0 = !{!"branch_weights", i32 1, i32 9}
+|}
+  in
+  let m = Llvm_irreader.parse_ir ctx (Llvm.MemoryBuffer.of_string ir) in
+  Codegen__Negated_branches.run m;
+  let f = Option.get (Llvm.lookup_function "f" m) in
+  let branch name =
+    let b = List.find (fun b -> Llvm.value_name (Llvm.value_of_block b) = name) (Array.to_list (Llvm.basic_blocks f)) in
+    let t = Option.get (Llvm.block_terminator b) in
+    let target i = Llvm.value_name (Llvm.operand t i) in
+    (Llvm.value_name (Llvm.operand t 0), target 2, target 1)
+  in
+  check "a branch on `xor %lt, true` branches on %lt, swapped" (branch "entry" = ("lt", "b1", "left"));
+  check "a branch on `xor true, %c` branches on %c, swapped" (branch "left" = ("c", "b2", "b1"));
+  check "a branch with weights keeps its negation" (branch "b1" = ("w", "b2", "b3"));
+  check "a branch on a plain i1 is left as it was" (branch "b2" = ("c", "b3", "exit"));
+  let exit = List.find (fun b -> Llvm.value_name (Llvm.value_of_block b) = "exit") (Array.to_list (Llvm.basic_blocks f)) in
+  check "the negation keeps its other users" (Llvm.value_name (Llvm.operand (Option.get (Llvm.block_terminator exit)) 0) = "n");
+  Llvm.dispose_module m;
+  Llvm.dispose_context ctx
+
 (* The optimized and tier-1 pipelines are cut at their added jump threading,
    which opens the second half, so Negated_branches runs just before it;
    the halves name the passes the whole does, in order (Passes.halves). *)
@@ -1661,6 +1707,7 @@ let () =
   alignment ();
   unswitching ();
   pipeline_halves ();
+  negated_branches ();
   growing_types ();
   fixpoint_chain ();
   runtime_abi ();

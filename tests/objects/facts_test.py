@@ -578,6 +578,28 @@ class FactsTests(unittest.TestCase):
         for test in tests:
             self.assertNotRegex(main, r"= (?:and|or|select) i1 [^\n]*" + re.escape(test) + r"\b")
 
+    def test_a_popped_height_is_checked_on_the_way_into_the_loop(self):
+        # The worker in `walk` pops its stack at the top of each step, at
+        # `t - 1` for the height `t` that the loop carries round, and each
+        # push that raises `t` is itself checked against the same count. So
+        # each back edge brings `t` back within [1, count], and the loop's
+        # header branches on no check of `t - 1`; the check is made once on
+        # the way in (Carried_checks). tests/codegen's stackPush and
+        # stackPop fixtures stop out of range in this shape.
+        ir = run(ZANEC, "--ll", "--optimize", "--package", str(PERF / "stacks"))
+        main = re.search(r"^define [^\n]*@zane_main\(.*?^}$", ir, re.S | re.M).group()
+        popped = 0
+        for block in main.split("\n\n"):
+            phis = set(re.findall(r"^\s*(%[\w.]+) = phi i64 ", block, re.M))
+            for minus in re.findall(r"^\s*(%[\w.]+) = add (?:nsw )?i64 (%[\w.]+), -1$", block, re.M):
+                if minus[1] not in phis:
+                    continue
+                popped += 1
+                checks = re.findall(r"^\s*(%[\w.]+) = icmp ult i64 " + re.escape(minus[0]) + r",", block, re.M)
+                branch = re.search(r"^\s*br i1 (%[\w.]+),", block, re.M)
+                self.assertFalse(branch and branch.group(1) in checks, block)
+        self.assertTrue(popped)
+
     def test_a_packed_sums_case_is_picked_without_a_branch(self):
         # Each health is packed as a one-byte tag and eight bytes. Its
         # payload is read beside its tag, so testing the case and the

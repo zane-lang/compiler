@@ -828,15 +828,19 @@ push still checks its own index.
 ### LLVM's `-O2` pipeline
 
 - **Builds:** optimized only
-- **Where:** `lib/codegen/passes.ml` (`optimized`, `run`),
-  `lib/codegen/build.ml` (`prepare`, `level`)
+- **Where:** `lib/codegen/passes.ml` (`optimized`, `halves`),
+  `lib/codegen/negated_branches.ml`, `lib/codegen/build.ml` (`prepare`, `level`)
 - **Design:** [`design/optimization.md`](design/optimization.md) opt-O11, opt-O12
 - **Effect:** not measured
 
 The module goes through LLVM's `default<O2>` pipeline: inlining, constant
 folding, dead-code removal, common subexpressions, loop hoisting,
 unrolling and vectorization, with the passes the next entries name added
-to it. The runtime is compiled with `-O2` too, and so is the runtime linked by
+to it. The pipeline runs in two halves, cut before the jump threading it
+adds, and between them `Negated_branches` makes each branch on a negated
+compare a branch on the compare itself ("An `elif` joined to the `if`
+before it" below). The runtime is compiled with `-O2` too, and so is the
+runtime linked by
 tier 0 of a tiered build, since tier 1 calls it
 ([`design/tiers.md`](design/tiers.md) tier-T5). The
 compiler implements a transformation itself only where it rests on a Zane

@@ -4,7 +4,7 @@
 /// lists' end and stops with a failing status, after what it wrote so far:
 /// no build takes the pushes' checks out of the worker's loop, though the
 /// optimized ones make the pop's check on the way into it alone
-/// (Carried_checks; docs/design/lowering.md §9).
+/// (Carried_checks; docs/design/lowering.md §9, "After the passes").
 package stackPush;
 
 alias Int = @primitives$I64;

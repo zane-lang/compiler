@@ -4,7 +4,7 @@
 /// reads below the lists' start, and stops with a failing status, after what
 /// it wrote so far: the optimized builds make the pop's check on the way into
 /// the worker's loop alone (Carried_checks), and it still stops the step that
-/// enters it (docs/design/lowering.md §9).
+/// enters it (docs/design/lowering.md §9, "After the passes").
 package stackPop;
 
 alias Int = @primitives$I64;
