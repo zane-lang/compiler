@@ -1,0 +1,157 @@
+/// A tree walked by a worker that keeps its own stack, as plb2's bedcov
+/// does (zane-lang/compiler#397): the nodes of an implicit binary tree over
+/// a list, laid out as in a sorted array, are visited from the root by a
+/// worker whose step pops a node off a stack of three lists and either sums
+/// the small subtree under it, or pushes the node back with its left child,
+/// or pushes its right child, chosen by an `if`, an `elif` and an `else`.
+/// The `if` tests `k <= 2`, a negated comparison, and its body is a loop.
+/// The size is how many walks are made, each with its own threshold.
+package stacks;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
+	@controlflow$branch(condition, body);
+	return condition;
+}
+
+Unit elif(this Bool, condition Bool, body @concepts$Block[@primitives$Unit]) mut {
+	@controlflow$branch(@operators$conjoin(@operators$not(this), condition), body);
+	this = @operators$disjoin(this, condition);
+	return Unit();
+}
+
+Unit else(this Bool, body @concepts$Block[@primitives$Unit]) {
+	@controlflow$branch(@operators$not(this), body);
+	return Unit();
+}
+
+Unit loop(start Int, end Int, body @concepts$Block[Int]) {
+	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(start)), Int(1)), {
+		(pass);
+		@controlflow$run(@operators$add(start, @operators$add(pass, @operators$negate(Int(1)))), body);
+	});
+	return Unit();
+}
+
+Unit work(this S Type, step [Bool|this S] mut) mut {
+	this!@controlflow$work(step);
+	return Unit();
+}
+
+/// The size the program was started with: its first argument, or
+/// `fallback` when it has none or the first spells no integer.
+Int size(runtime @capabilities$Arguments, fallback Int) {
+	args List[String] = runtime:arguments();
+	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
+		return fallback;
+	});
+	return args[Int(1)]:parseI64() ?? fallback;
+}
+
+Int plus(a Int, b Int) => @operators$add(a, b);
+Int minus(a Int, b Int) => @operators$add(a, @operators$negate(b));
+Bool atMost(a Int, b Int) => @operators$not(@operators$lessThan(b, a));
+Bool same(a Int, b Int) => @operators$equal(a, b);
+Int bit(k Int) => @math$shiftLeft(Int(1), k);
+
+/// The tree's nodes are `values`, `n` of them; the stack is `t` cells of
+/// `sx` (node), `sk` (level) and `sw` (0 until the left child is pushed).
+type Walk = struct {
+	values List[Int];
+	n Int;
+	levels Int;
+	sx List[Int];
+	sk List[Int];
+	sw List[Int];
+	t Int;
+	low Int;
+	total Int;
+}
+
+Walk(levels Int) {
+	n Int = minus(bit(levels), Int(1));
+	values List[Int] = @primitives$List(Int);
+	loop(Int(1), n) {
+		(i);
+		values!push(@math$bitAnd(@operators$multiply(i, Int(7919)), Int(1023)));
+	}
+	sx List[Int] = @primitives$List(Int);
+	sk List[Int] = @primitives$List(Int);
+	sw List[Int] = @primitives$List(Int);
+	loop(Int(1), Int(64)) {
+		(i);
+		sx!push(Int(0));
+		sk!push(Int(0));
+		sw!push(Int(0));
+	}
+	return init{ values; n; levels; sx; sk; sw; t = Int(0); low = Int(0); total = Int(0); }
+}
+
+Unit pushCell(this Walk, x Int, k Int, w Int) mut {
+	this.t = plus(this.t, Int(1));
+	this.sx[this.t] = x;
+	this.sk[this.t] = k;
+	this.sw[this.t] = w;
+	return Unit();
+}
+
+/// Adds every node's value from `i0` before `i1` that is at least `low`.
+Unit scan(this Walk, i0 Int, i1 Int) mut {
+	loop(i0, minus(i1, Int(1))) {
+		(i);
+		v Int = this.values[plus(i, Int(1))];
+		if(atMost(this.low, v)) {
+			this.total = plus(this.total, v);
+		}
+	}
+	return Unit();
+}
+
+/// Walks the tree from the root, leaving out each left subtree whose root's
+/// value is below `low`.
+Unit walk(this Walk, low Int) mut {
+	this.low = low;
+	this.t = Int(0);
+	root Int = this.levels;
+	this!pushCell(minus(bit(minus(root, Int(1))), Int(1)), minus(root, Int(1)), Int(0));
+	this!work(Bool(this Walk) mut {
+		x Int = this.sx[this.t];
+		k Int = this.sk[this.t];
+		w Int = this.sw[this.t];
+		this.t = minus(this.t, Int(1));
+		small Bool = if(atMost(k, Int(2))) {
+			i0 Int = @math$shiftLeft(@math$shiftRight(x, k), k);
+			this!scan(i0, plus(i0, minus(bit(plus(k, Int(1))), Int(1))));
+		}
+		small!elif(same(w, Int(0))) {
+			y Int = minus(x, bit(minus(k, Int(1))));
+			this!pushCell(x, k, Int(1));
+			if(atMost(this.low, this.values[plus(y, Int(1))])) {
+				this!pushCell(y, minus(k, Int(1)), Int(0));
+			}
+		}
+		small:else() {
+			if(@operators$lessThan(this.values[plus(x, Int(1))], Int(900))) {
+				this!pushCell(plus(x, bit(minus(k, Int(1)))), minus(k, Int(1)), Int(0));
+			}
+		}
+		return @operators$lessThan(Int(0), this.t);
+	});
+	return Unit();
+}
+
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
+	walks Int = size(runtime, Int(100));
+	w Walk = Walk(Int(12));
+	loop(Int(1), walks) {
+		(q);
+		w!walk(@math$bitAnd(@operators$multiply(q, Int(37)), Int(1023)));
+	}
+	console!print(@operators$concat(String(w.total), String.escaped("\n")));
+	return Unit();
+}

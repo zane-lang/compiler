@@ -1179,6 +1179,25 @@ let unswitching () =
         let rec go i = i + n <= String.length p && (String.sub p i n = on || go (i + 1)) in
         go 0))
 
+(* The optimized and tier-1 pipelines are cut at their added jump threading,
+   which opens the second half, so Negated_branches runs just before it;
+   the halves name the passes the whole does, in order (Passes.halves). *)
+let pipeline_halves () =
+  let cut name p =
+    match Codegen__Passes.halves p with
+    | None -> check (name ^ " is cut at its jump threading") false
+    | Some (first, rest) ->
+        let opening = "function<eager-inv>(jump-threading)" in
+        let n = String.length opening and m = String.length first in
+        check (name ^ "'s second half opens with the jump threading")
+          (String.length rest >= n && String.sub rest 0 n = opening);
+        check (name ^ "'s halves are its passes in order")
+          (String.sub first 0 (m - 1) ^ ",jump-threading)" ^ String.sub rest n (String.length rest - n) = p)
+  in
+  cut "the optimized pipeline" Codegen__Passes.optimized;
+  cut "the tier-1 pipeline" Codegen__Passes.tier1;
+  check "the unoptimized pipeline is not cut" (Codegen__Passes.halves Codegen__Passes.unoptimized = None)
+
 (* A target is refused unless its pointers are 8 bytes and it aligns `i64`
    and `double` to 8 (docs/design/platforms.md). No 64-bit LLVM target
    aligns either below that, so the layouts are written out here. *)
@@ -1641,6 +1660,7 @@ let () =
   Member_order.run ();
   alignment ();
   unswitching ();
+  pipeline_halves ();
   growing_types ();
   fixpoint_chain ();
   runtime_abi ();

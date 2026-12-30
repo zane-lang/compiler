@@ -8,7 +8,10 @@
    other way to the condition alone, which makes the two the one chain C's
    `else if` is. It has to see the branches as they were written: the CFG
    simplifier turns a cheap `if` body into selects, and then both bodies'
-   work runs every time round a loop. *)
+   work runs every time round a loop. An `if` on a negated comparison, such
+   as `a <= b`, branches on `xor c, true`, from which jump threading learns
+   nothing about the compare `c`; [Negated_branches] makes it a branch on `c`
+   first ([halves]). *)
 
 (* The passes an unoptimized build runs (docs/design/optimization.md opt-O12):
    inlining the functions [Wrappers.mark] picks, which takes the call out of
@@ -26,7 +29,8 @@ let unoptimized =
 (* An optimized build's passes: LLVM's `-O2` with two added
    (lib/llvm/config/discover.ml). Jump threading runs at the end of the
    first function simplification, once each function's locals are in registers
-   and before the inliner's passes make a branch a select. Inductive range
+   and before the inliner's passes make a branch a select, with
+   [Negated_branches] run just before it ([halves]). Inductive range
    check elimination (IRCE) runs where `-O2` has just rotated each loop and
    hoisted what it reads: it splits a loop that checks a list index into a
    main loop whose checks it has proved pass and the checked iterations
@@ -114,6 +118,22 @@ let llvm_options =
      of the first r + 1 of 7 to 12 elements, r mostly 1 or 2, made a call
      into the C library per permutation. *)
   @ [ "-disable-loop-idiom-memcpy" ]
+
+(* [pipeline] cut where the first function simplification of [optimized]
+   and [tier1] reaches its jump threading, which then opens a second function
+   pass of its own before the rest; [Negated_branches] runs between the two.
+   Each function goes through the same passes in the same order either way.
+   [None] when [pipeline] has no such jump threading, as [unoptimized] has
+   not. *)
+let halves pipeline =
+  let marker = ",early-cse<>,jump-threading)" in
+  let n = String.length marker and len = String.length pipeline in
+  let rec find i = if i + n > len then None else if String.sub pipeline i n = marker then Some i else find (i + 1) in
+  Option.map
+    (fun i ->
+      let cut = i + String.length ",early-cse<>" in
+      (String.sub pipeline 0 cut ^ ")", "function<eager-inv>(jump-threading)" ^ String.sub pipeline (i + n) (len - i - n)))
+    (find 0)
 
 (* [unoptimized], [optimized] when *optimize*, or [tier1] for *tier1*,
    for [triple]. *)

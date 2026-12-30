@@ -268,6 +268,11 @@ repo's `langbench/` and print what it prints at the same size.
     checks too.
   - `refills`: a bit writer's `memset` and push fill again only the frame
     slots they write.
+  - `stacks`: a tree walk by a worker that keeps its own stack in three
+    lists, the shape of plb2's bedcov, tests `k <= 2` once: the `elif` and
+    `else` after the `if` on that negated comparison, whose body is a loop,
+    form one chain; and its pop is checked on the way into the loop alone,
+    since its pushes' checks keep the height in range.
   - `cursor`: a whitespace skip whose counter only steps is weighted as a
     search.
   - `skips`: so is one whose block parameter, a copy of the counter, the

@@ -13,6 +13,7 @@ import unittest
 
 ZANEC = str(Path(sys.argv.pop(1)).resolve())
 FACTS = Path(__file__).resolve().parent / "fixtures/facts"
+PERF = Path(__file__).resolve().parent.parent / "perf"
 STAMP = "v1.0%0123456789abcdef%"
 SNAPSHOT = re.compile(r"load atomic|@zane_snapshot\(")
 # A call that may read a frame: any but an LLVM intrinsic other than the
@@ -563,6 +564,19 @@ class FactsTests(unittest.TestCase):
         for optimize in [[], ["--optimize"]]:
             ir = run(ZANEC, "--ll", *optimize, *packages("bounce"))
             self.assertNotRegex(ir, r"select i1 [^,]*, double", optimize)
+
+    def test_an_elif_after_a_negated_test_joins_the_if(self):
+        # `atMost(k, 2)` reaches LLVM as the negation of `2 < k`, and the
+        # `if`'s body runs a loop; the branch on the negation is made a
+        # branch on the compare before jump threading reads it
+        # (Negated_branches), so the `elif` and the `else` after it do not
+        # test the compare again, and neither is made a select of it.
+        ir = run(ZANEC, "--ll", "--optimize", "--package", str(PERF / "stacks"))
+        main = re.search(r"^define [^\n]*@zane_main\(.*?^}$", ir, re.S | re.M).group()
+        tests = re.findall(r"^\s*(%[\w.]+) = icmp (?:sgt i64 %[\w.]+, 2|slt i64 %[\w.]+, 3)$", main, re.M)
+        self.assertTrue(tests)
+        for test in tests:
+            self.assertNotRegex(main, r"= (?:and|or|select) i1 [^\n]*" + re.escape(test) + r"\b")
 
     def test_a_packed_sums_case_is_picked_without_a_branch(self):
         # Each health is packed as a one-byte tag and eight bytes. Its

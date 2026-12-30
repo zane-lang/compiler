@@ -293,6 +293,14 @@ then run it again, read the golden diff and promote that.
 - `bounds` indexes past an array's end: the program stops with status 1 after
   what it wrote so far, and writes the reason to stderr. `boundsNegative` does
   the same with a negative index.
+- `stackPush` and `stackPop` run a worker that keeps its own stack in three
+  lists, popped at the top of each step and pushed by a method, the shape of
+  plb2's bedcov (zane-lang/compiler#397), with the walk inlined into `main`'s
+  loop so the stack's height is a value the worker's loop carries. The walks
+  that fit print their sums; then one pushes past the lists' end
+  (`stackPush`) or pops an empty stack on its first step (`stackPop`), and the
+  program stops with status 1, in every build: the optimized builds check the
+  pop on the way into the loop alone (`lib/codegen/carried_checks.ml`).
 - `mainAborts` aborts `main`, whose abort type is `@primitives$String`: the
   program ends with status 1 after what it wrote so far, and writes the
   message and a line feed to stderr (packages.md §6.3). `mainAbortForwarded`
