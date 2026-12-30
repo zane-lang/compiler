@@ -7,9 +7,11 @@
    - A `^T` parameter is kept when every way out of its function has moved
      it on: into the result, into a place the caller lent, or into a callee
      that keeps it in turn.
-   - A value parameter that the body copies once into what it keeps is
-     taken instead: a fresh argument is moved in, and any other is copied
-     where the call is.
+   - A value parameter that the body moves into what it keeps is taken
+     instead: a fresh argument, or a local the caller does not read again, is
+     moved in, and any other is copied where the call is.
+   - A value local moves, rather than being copied, where the function reads
+     it for the last time (Last_reads).
    - A block keeps the arena lowering noted for a fresh owner only when the
      callee can drop the owner, so the owner's blocks are freed when the
      block drains rather than piling up in an enclosing region. An arena in
@@ -377,9 +379,10 @@ let keeping funcs =
   done;
   keeps
 
-(* A value parameter the body only copies, once, into what it keeps: the
-   copy is the body's only read of it. Such a parameter takes its argument,
-   so a fresh one is moved in rather than held by the caller and copied.
+(* A value parameter the body moves into what it keeps by a copy that is the
+   body's last read of it, on every way out. Such a parameter takes its
+   argument, so a fresh one is moved in rather than held by the caller and
+   copied.
 
    A local function nothing takes the address of is rewritten in place, and
    every call copies a place it passes there instead. Any other function
@@ -401,36 +404,35 @@ let taken_params funcs ~keeps =
         f.Func.body)
     funcs;
   let table = Hashtbl.create 16 in
-  (* Every read of [p] in [f]'s body, in order. *)
-  let reads_of (f : Func.t) p =
-    let reads = ref [] in
-    walk_stats
-      (fun e ->
-        match e.Expr.node with
-        | Expr.Local x when x = p -> reads := e :: !reads
-        | Expr.Copy { value = { Expr.node = Expr.Local x; _ }; _ } when x = p ->
-            reads := e :: !reads
-        (* Default: only a read of [p], bare or copied, counts as a read of the parameter; any other
-           expression does not. *)
-        | _ -> ())
-      (fun _ -> ())
-      f.Func.body;
-    List.rev !reads
+  (* Each copy in [f]'s body that is the last read of a parameter, with the
+     parameter: found once, since [take] asks again as it finds more. *)
+  let last_copies =
+    let found = Hashtbl.create 64 in
+    fun (f : Func.t) ->
+      match Hashtbl.find_opt found f.Func.symbol with
+      | Some copies -> copies
+      | None ->
+          let copies = ref [] in
+          let copied (p : Last_reads.place) ~address:_ e =
+            if p.Last_reads.path = [] then copies := (p.Last_reads.local, e) :: !copies;
+            None
+          in
+          ignore (Last_reads.rewrite ~candidates:f.Func.params ~copied f.Func.body);
+          Hashtbl.replace found f.Func.symbol !copies;
+          !copies
   in
   let rec take (f : Func.t) held j (p, t) =
-    if t <> Ty.Ptr then
-      (* The copy is found before the read inside it. *)
-      match reads_of f p with
-      | [ ({ Expr.node = Expr.Copy { layout; _ }; _ } as copy); _ ] when not (List.mem j held) ->
+    if t <> Ty.Ptr && not (List.mem j held) then
+      match List.filter_map (fun (q, e) -> if q = p then Some e else None) (last_copies f) with
+      | { Expr.node = Expr.Copy { layout; _ }; _ } :: _ as copies ->
           if
             followed f ~entry:true
               ~start:(fun _ -> false)
-              ~event:(fun e -> e == copy)
+              ~event:(fun e -> List.memq e copies)
               ~refills:(fun _ -> false)
               ~keeps:taken_keeps
-          then Hashtbl.replace table (f.Func.symbol, j) (copy, layout)
-      (* Default: a parameter read other than once through a single copy is not taken, which keeps
-         the copy. *)
+          then Hashtbl.replace table (f.Func.symbol, j) (copies, layout)
+      (* Default: a parameter with no copy as its last read is not taken. *)
       | _ -> ()
   (* A taken parameter keeps a fresh argument too: the callee, or its
      taking copy, is given the value itself. *)
@@ -460,19 +462,24 @@ let taken_params funcs ~keeps =
    parameters. *)
 let taking symbol = symbol ^ ".taken"
 
-(* For an argument that its caller held a borrowed fresh value in before the
-   call read it (Lower.borrow): the value itself. *)
-(* Default: only [Held] marks a borrowed fresh value; the call gets any other argument unchanged. *)
-let borrowed (e : Expr.t) = match e.Expr.node with Expr.Held { value; _ } -> Some value | _ -> None
+(* The value an argument gives its callee, when the callee may take it: a fresh
+   value its caller held to lend it (Lower.borrow), or a local moved at its
+   last read (last_moves). *)
+let given_up (e : Expr.t) =
+  match e.Expr.node with
+  | Expr.Held { value; _ } -> Some value
+  | Expr.Take _ -> Some e
+  (* Default: any other argument is a place the caller still reads, or a value that owns nothing. *)
+  | _ -> None
 
 let take_params funcs (table, cloned) =
   if Hashtbl.length table = 0 then (funcs, fun s -> s)
   else
-    let copies = Hashtbl.fold (fun _ (copy, _) acc -> copy :: acc) table [] in
+    let copies = Hashtbl.fold (fun _ (copies, _) acc -> copies @ acc) table [] in
     (* In a function that takes its parameters, each taken parameter's copy
        is the parameter itself. *)
     let fe (e : Expr.t) =
-      if List.exists (fun c -> c == e) copies then
+      if List.memq e copies then
         (* Default: only a taken parameter's copy is replaced by the parameter itself; any other
            expression keeps its form. *)
         match e.Expr.node with Expr.Copy { value; _ } -> Some value | _ -> None
@@ -480,9 +487,9 @@ let take_params funcs (table, cloned) =
     in
     let used = Hashtbl.create 16 in
     (* A call to [fn], each argument passed as its parameter takes it. A
-       function rewritten in place takes a borrowed fresh value as the value
-       itself and copies any other argument in. A cloned function is called
-       unchanged unless a fresh value is passed to a taken parameter; then
+       function rewritten in place takes a value given up (given_up) as the
+       value itself and copies any other argument in. A cloned function is called
+       unchanged unless a value is given up to a taken parameter; then
        its copy is called, and takes the arguments as a function rewritten
        in place does. *)
     let rec call_site ~own (e : Expr.t) =
@@ -491,10 +498,10 @@ let take_params funcs (table, cloned) =
           let args = List.map (map_expr (call_site ~own) (fun _ -> None)) args in
           let taken j = Hashtbl.find_opt table (fn, j) in
           let fresh =
-            List.mapi (fun j x -> Option.is_some (taken j) && Option.is_some (borrowed x)) args
+            List.mapi (fun j x -> Option.is_some (taken j) && Option.is_some (given_up x)) args
           in
           let pass j (x : Expr.t) =
-            match (taken j, borrowed x) with
+            match (taken j, given_up x) with
             | None, _ -> x
             | Some _, Some v -> v
             | Some (_, layout), None -> { x with Expr.node = Expr.Copy { value = x; layout } }
@@ -715,97 +722,6 @@ let arenaless_of funcs =
   done;
   get
 
-(* A value a `return` copies out of a slot of the function's own is moved
-   out instead, since the return ends the slot and nothing reads it again
-   (memory.md §2.3): out of any held slot for a return from the function,
-   and out of a slot held in an arena the expansion opens for a return to
-   the expansion.
-   A function that spawns keeps its copies, since a spawned call may still
-   read the slot until the drain joins it. *)
-let returned_moves (f : Func.t) =
-  let spawns =
-    (* Default: only [Spawn] spawns; any other statement spawns nothing. *)
-    exists_in f.Func.body ~expr:(fun _ -> false) ~stat:(function Stat.Spawn _ -> true | _ -> false)
-  in
-  if spawns then f
-  else
-    (* The slots held in an arena opened inside [body]. *)
-    let holds_inside body =
-      let scopes = ref [] and holds = ref [] in
-      walk_stats
-        (* Default: only [Held] holds a slot; any other expression holds none. *)
-        (fun e -> match e.Expr.node with Expr.Held { id; scope; _ } -> holds := (id, scope) :: !holds | _ -> ())
-        (function
-          | Stat.Scope { id; _ } -> scopes := id :: !scopes
-          | Stat.Hold { id; scope; _ } -> holds := (id, scope) :: !holds
-          (* Default: only a scope and a hold are recorded; any other statement records nothing. *)
-          | _ -> ())
-        body;
-      List.filter_map (fun (h, scope) -> if List.mem scope !scopes then Some h else None) !holds
-    in
-    let all = holds_in f.Func.body in
-    (* [value], an escape of a copy out of one of [holds], as a move. *)
-    let rec moved holds (value : Expr.t) =
-      let rebuilt node = { value with Expr.node } in
-      match value.Expr.node with
-      | Expr.Escape
-          ({
-             value =
-               { Expr.node = Expr.Copy { value = { Expr.node = Expr.Local h; _ }; layout }; ty };
-             _;
-           } as x)
-        when List.mem h holds ->
-          let address = { Expr.node = Expr.Address h; ty = Ty.Ptr } in
-          let take = { Expr.node = Expr.Take { address; layout }; ty } in
-          Some (rebuilt (Expr.Escape { x with value = take }))
-      (* An abort's value escapes twice: once as the `abort` hands it on,
-         once as the function's outcome. *)
-      | Expr.Escape ({ value = { Expr.node = Expr.Escape _; _ } as inner; _ } as x) ->
-          moved holds inner
-          |> Option.map (fun inner -> rebuilt (Expr.Escape { x with value = inner }))
-      | Expr.Case { index; payload } ->
-          Option.map (fun payload -> rebuilt (Expr.Case { index; payload })) (moved holds payload)
-      (* Default: only a copy from a held slot, an abort's double escape, and a case over one can
-         move out of the slot; any other expression keeps its copy. *)
-      | _ -> None
-    in
-    (* [exits] is each expansion the code is in: its label, the local its
-       result is stored in, and the slots held in arenas the expansion
-       opens. *)
-    let rec stats exits = function
-      | Stat.Assign ({ place = { Expr.local; deref = false; path = []; _ }; value } as a)
-        :: (Stat.Leave l :: _ as rest) ->
-          let value = expr exits value in
-          let value =
-            match List.assoc_opt l exits with
-            | Some (result, holds) when result = Some local ->
-                Option.value ~default:value (moved holds value)
-            | _ -> value
-          in
-          Stat.Assign { a with value } :: stats exits rest
-      (* Default: only an assignment followed by a [Leave] stores an expansion's result; any other
-         list of statements is walked on. *)
-      | Stat.Return value :: rest ->
-          let value = expr exits value in
-          Stat.Return (Option.value ~default:value (moved all value)) :: stats exits rest
-      (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
-      | s :: rest -> map_stat_parts (expr exits) (stats exits) s :: stats exits rest
-      | [] -> []
-    and expr exits (e : Expr.t) =
-      match e.Expr.node with
-      | Expr.Expand { label; body; result } ->
-          let exits = (label, (result, holds_inside body)) :: exits in
-          { e with Expr.node = Expr.Expand { label; body = stats exits body; result } }
-      (* Default: only an expansion adds an exit; any other expression is walked part by part. *)
-      | _ -> map_expr_parts (expr exits) (stats exits) e
-    in
-    { f with Func.body = stats [] f.Func.body }
-
-(* A held local whose last read in its scope copies it into another place
-   is moved there instead, as a return
-   moves it (returned_moves): nothing reads the slot again before the scope
-   drains it, and the move leaves it vacant. Only straight-line code, `if`
-   bodies and expansions are looked into; a copy inside a loop is left. *)
 (* A hold read once, as an argument of the call the next statement makes,
    held in that argument instead, as lowering holds a fresh argument
    (Lower.borrow): then a callee that takes the parameter is given the value
@@ -898,239 +814,90 @@ let sink_holds (f : Func.t) =
   and expr e = map_expr_parts expr stats e in
   { f with Func.body = stats f.Func.body }
 
-let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
-  let spawns =
-    (* Default: only [Spawn] spawns; any other statement spawns nothing. *)
-    exists_in f.Func.body ~expr:(fun _ -> false) ~stat:(function Stat.Spawn _ -> true | _ -> false)
+(* A value local moved, rather than copied, where it is read for the last time
+   (Last_reads, memory.md §2.3): out of its slot into the place its copy was
+   going to, or, for an argument the callee stores ([given]), into the callee.
+   [given fn j] is the layout of parameter [j] of [fn] when [fn] takes it.
+   Each local moved whole is added to [moved], under its function's symbol. *)
+let last_moves ~moved ?(given = fun _ _ -> None) (f : Func.t) =
+  let candidates = ref [] in
+  walk_stats
+    (fun _ -> ())
+    (function
+      | Stat.Hold { id; value; _ } when List.mem id f.Func.values -> candidates := (id, value.Expr.ty) :: !candidates
+      (* Default: only a hold fills a slot that a move can leave vacant. *)
+      | _ -> ())
+    f.Func.body;
+  let take ~address layout (e : Expr.t) =
+    (* Default: a member's address leaves the rest of its local in the slot. *)
+    (match address.Expr.node with Expr.Address h -> Hashtbl.replace moved (f.Func.symbol, h) () | _ -> ());
+    Some { e with Expr.node = Expr.Take { address; layout } }
   in
-  if spawns then f
-  else
-    let mentions h stats =
-      exists_in stats
-        (* Default: only a local and an address name [h]; any other expression does not. *)
-        ~expr:(fun e -> match e.Expr.node with Expr.Local x | Expr.Address x -> x = h | _ -> false)
-        (* Default: only an assignment to [h] mentions it as a statement; the expressions in any
-           other statement are checked one by one. *)
-        ~stat:(function Stat.Assign { place = { Expr.local; _ }; _ } -> local = h | _ -> false)
-    in
-    let take_whole h (value : Expr.t) =
-      match value.Expr.node with
-      | Expr.Copy { value = { Expr.node = Expr.Local x; _ }; layout } when x = h ->
-          Some { value with Expr.node = Expr.Take { address = { Expr.node = Expr.Address h; ty = Ty.Ptr }; layout } }
-      (* Default: only a copy of [h] becomes a move; any other value keeps its form. *)
-      | _ -> None
-    in
-    let take h (value : Expr.t) =
-      match value.Expr.node with
-      | Expr.Copy _ -> take_whole h value
-      | Expr.Call ({ fn; args } as c) -> (
-          (* A copy passed to a parameter its callee owns is a fresh owner
-             the callee receives, so a last read passed to such a parameter
-             moves, when no other argument reads it. *)
-          let reads a = mentions h [ Stat.Eval a ] in
-          match List.partition reads args with
-          | [ _ ], _ -> (
-              let moved = List.mapi (fun j a -> if reads a && owned fn j then take_whole h a else None) args in
-              match List.exists Option.is_some moved with
-              | true ->
-                  Some
-                    { value with Expr.node = Expr.Call { c with args = List.map2 (fun a m -> Option.value m ~default:a) args moved } }
-              | false -> None)
-          | _ -> None)
-      (* Default: a last read that is not the only argument reading [h] keeps its copy. *)
-      | _ -> None
-    in
-    (* [stats], after which nothing reads [h], with the last read of [h]
-       in them a move when it is a copy. *)
-    let rec last h stats =
-      (* Searching from the end: the first statement found that mentions [h]
-       holds its last read. *)
-      let rec split after = function
-        | [] -> None
-        | s :: earlier -> if mentions h [ s ] then Some (List.rev earlier, s, after) else split (s :: after) earlier
-      in
-      let split before stats = split before (List.rev stats) in
-      match split [] stats with
-      | None -> stats
-      | Some (before, s, rest) -> exclusive h before s @ (stat h s :: rest)
-    (* [before] with the `then` branch of [s]'s `if` moving [h] too, when
-       [s] is the `else` of a flag: `let f = { …; if(c) { T }; f := c }`
-       at some point in [before], nothing after it mentions [h] but [s], and [s]
-       is `{ if(~f) { E }; … }`. `else` runs only when `then` did not, so a
-       copy that is last in T is the last read on its path. *)
-    and exclusive h before (s : Stat.t) =
-      let flag =
-        match s with
-        | Stat.Eval
-            {
-              Expr.node =
-                Expr.Expand
-                  { body = Stat.If { cond = { Expr.node = Expr.Flip { Expr.node = Expr.Local f; _ }; _ }; _ } :: _; _ };
-              _;
-            } ->
-            Some f
-        (* Default: only a call whose arguments read [h] or a copy can move; any other value keeps
-           its copy. *)
-        | _ -> None
-      in
-      match flag with
-      | None -> before
-      | Some f ->
-          let rec then_ r = function
-            | Stat.If { cond = { Expr.node = Expr.Local c; _ } as cond; body = t }
-              :: (Stat.Assign { place = { Expr.local = r'; _ }; value = { Expr.node = Expr.Local c'; _ } } :: _ as tail)
-              when r' = r && c' = c && not (mentions h tail) ->
-                Some (Stat.If { cond; body = last h t } :: tail)
-            (* Reads of [h] before the `if`, such as its condition's, come
-               before the move. *)
-            (* Default: only an [if] that assigns the flag after it ends the search; any other
-               statement is kept before it. *)
-            | s :: tail -> Option.map (fun tail -> s :: tail) (then_ r tail)
-            (* Default: only a statement list ending at the flag's [if] has a [then] branch to move
-               in. *)
-            | _ -> None
-          in
-          let rec back after = function
-            | [] -> None
-            | Stat.Let { id; value = { Expr.node = Expr.Expand ({ body; result = Some r; _ } as x); _ } as v } :: earlier
-              when id = f ->
-                (* A write to the flag between the two branches could run
-                   both. *)
-                let flag_written =
-                  exists_in after ~expr:(fun _ -> false)
-                    (* Default: only an assignment to the flag writes the flag; any other statement
-                       does not. *)
-                    ~stat:(function Stat.Assign { place = { Expr.local; _ }; _ } -> local = f | _ -> false)
-                in
-                if mentions h after || flag_written then None
-                else
-                  Option.map
-                    (fun body ->
-                      List.rev_append earlier
-                        (Stat.Let { id; value = { v with Expr.node = Expr.Expand { x with body } } } :: after))
-                    (then_ r body)
-            (* Default: any other statement before the flag is kept as it is. *)
-            | s :: earlier -> back (s :: after) earlier
-          in
-          Option.value (back [] (List.rev before)) ~default:before
-    and stat h (s : Stat.t) =
-      match s with
-      | Stat.Overwrite ({ address; value; _ } as o) when not (mentions h [ Stat.Eval address ]) -> (
-          match take h value with Some value -> Stat.Overwrite { o with value } | None -> s)
-      | Stat.Assign ({ place; value } as a) when place.Expr.local <> h -> (
-          match take h value with Some value -> Stat.Assign { a with value } | None -> s)
-      (* A copy bound to a fresh local, as a call's argument is before the
-         callee places it, moves the same way. *)
-      | Stat.Let ({ value; _ } as l) -> ( match take h value with Some value -> Stat.Let { l with value } | None -> s)
-      | Stat.If { cond; body } when not (mentions h [ Stat.Eval cond ]) -> Stat.If { cond; body = last h body }
-      | Stat.Scope ({ body; _ } as sc) -> Stat.Scope { sc with body = last h body }
-      | Stat.Eval ({ Expr.node = Expr.Expand ({ body; _ } as x); _ } as e) ->
-          Stat.Eval { e with Expr.node = Expr.Expand { x with body = last h body } }
-      (* A push's value runs before its list makes room, so it is the last
-         read when the list does not name [h]. *)
-      | Stat.Eval ({ Expr.node = Expr.Push p; _ } as e) when not (mentions h [ Stat.Eval p.list ]) -> (
-          match take h p.value with
-          | Some value -> Stat.Eval { e with Expr.node = Expr.Push { p with value } }
-          | None -> s)
-      (* Default: an evaluation of any other expression, a new node included, may hold the last
-         read of [h] too, which [take] finds. *)
-      | Stat.Eval value -> ( match take h value with Some value -> Stat.Eval value | None -> s)
-      | Stat.Return value -> ( match take h value with Some value -> Stat.Return value | None -> s)
-      (* Default: only an evaluation, a push and a return can move the last read of [h]; any other
-         statement keeps its copy. *)
-      | _ -> s
-    in
-    let rec stats = function
-      | Stat.Scope ({ id; body } as sc) :: rest ->
-          let rec within = function
-            | (Stat.Hold { id = h; scope; value; _ } as hold) :: after when scope = id ->
-                let inner = within after in
-                (* A local whose address is taken may be read through a
-                   reference after its last read by name, so it keeps its
-                   copies. *)
-                let addressed_before =
-                  (* Default: only [Address] takes the address of [h]; any other expression does
-                     not. *)
-                  exists_in inner ~expr:(fun e -> match e.Expr.node with Expr.Address x -> x = h | _ -> false) ~stat:(fun _ -> false)
-                in
-                let after = if addressed_before then inner else last h inner in
-                (* Only a hold this pass gave its move: a hold a return
-                   already moved is left to fold. *)
-                let moved_here = after != inner && after <> inner in
-                (* Taken once and otherwise only read: no slot is needed,
-                   as fold finds for a returned owner. *)
-                let takes = ref 0 and addressed = ref 0 in
-                walk_stats
-                  (fun e ->
-                    match e.Expr.node with
-                    | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h -> incr takes
-                    | Expr.Address x when x = h -> incr addressed
-                    (* Default: only a take from [h] and the address of [h] are counted; any other
-                       expression is neither. *)
-                    | _ -> ())
-                  (fun _ -> ())
-                  after;
-                (* The hold is removed only when the move happens on every
-                   path: a take in an `if` body leaves the skipped path with
-                   the block, which the hold drains. *)
-                let unconditional =
-                  let outside_ifs =
-                    map_stats (fun _ -> None)
-                      (* Default: only an [if] has its body dropped; any other statement is kept. *)
-                      (function Stat.If { cond; _ } -> Some [ Stat.If { cond; body = [] } ] | _ -> None)
-                  in
-                  let takes_h stats =
-                    exists_in (outside_ifs stats)
-                      ~expr:(fun e ->
-                        (* Default: only a take from [h] moves the owner out; any other expression
-                           does not. *)
-                        match e.Expr.node with Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } -> x = h | _ -> false)
-                      ~stat:(fun _ -> false)
-                  in
-                  (* No statement before the statement that moves the hold
-                     may leave: a return there would leave with the block
-                     unmoved. *)
-                  let rec reached = function
-                    | [] -> false
-                    | s :: rest -> if takes_h [ s ] then reaches s else (not (leaves [ s ])) && reached rest
-                  (* The statement that moves the hold: a block's body is
-                     followed inside, and any other statement has no way
-                     out. *)
-                  and reaches (s : Stat.t) =
-                    match s with
-                    | Stat.Scope { body; _ } | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } -> reached body
-                    (* Default: any other statement reaches its end unless it returns or leaves. *)
-                    | _ ->
-                        not
-                          (exists_in [ s ] ~expr:(fun _ -> false) ~stat:(function
-                            | Stat.Return _ | Stat.Leave _ -> true
-                            (* Default: only a return and a leave end the path early; any other
-                               statement does not. *)
-                            | _ -> false))
-                  in
-                  reached after
-                in
-                if moved_here && unconditional && !takes = 1 && !addressed = 1 && Switches.get Switches.assign_let then
-                  let fe (e : Expr.t) =
-                    match e.Expr.node with
-                    | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h ->
-                        Some { e with Expr.node = Expr.Local h }
-                    (* Default: only a take from [h] becomes a read of the local; any other
-                       expression keeps its form. *)
-                    | _ -> None
-                  in
-                  Stat.Let { id = h; value } :: map_stats fe (fun _ -> None) after
-                else hold :: after
-            (* Default: any other statement inside the scope is walked part by part. *)
-            | s :: after -> map_stat_parts expr stats s :: within after
-            | [] -> []
-          in
-          Stat.Scope { sc with body = within body } :: stats rest
-      (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
-      | s :: rest -> map_stat_parts expr stats s :: stats rest
-      | [] -> []
-    and expr e = map_expr_parts expr stats e in
-    { f with Func.body = stats f.Func.body }
+  let copied _ ~address (e : Expr.t) =
+    (* Default: [copied] is asked about copies alone. *)
+    match e.Expr.node with Expr.Copy { layout; _ } -> take ~address layout e | _ -> None
+  in
+  let lent fn j ~address e = Option.bind (given fn j) (fun layout -> take ~address layout e) in
+  { f with Func.body = Last_reads.rewrite ~candidates:!candidates ~copied ~lent f.Func.body }
+
+(* A hold that [last_moves] moved on is a `let` when the value is moved once,
+   on every path, and the slot's address is otherwise not used: no path leaves
+   the value in the slot for the scope to drain. *)
+let unheld ~moved (f : Func.t) =
+  let takes h (e : Expr.t) =
+    match e.Expr.node with
+    | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } -> x = h
+    (* Default: only a take from [h] moves the value out. *)
+    | _ -> false
+  in
+  let moved_once h after =
+    let taken = ref 0 and addressed = ref 0 in
+    walk_stats
+      (fun e ->
+        if takes h e then incr taken;
+        (* Default: only [Address] names the slot rather than the value. *)
+        match e.Expr.node with Expr.Address x when x = h -> incr addressed | _ -> ())
+      (fun _ -> ())
+      after;
+    !taken = 1 && !addressed = 1
+  in
+  (* The code that runs on every path, and once: without the bodies of
+     branches and loops, those inside a condition included. *)
+  let rec bare = function
+    | Stat.If { cond = e; _ } | Stat.While { cond = e; _ } | Stat.Repeat { count = e; _ } | Stat.Switch { value = e; _ } ->
+        Some [ Stat.Eval (map_expr (fun _ -> None) bare e) ]
+    (* Default: any other statement runs its parts each time it runs. *)
+    | _ -> None
+  in
+  let certain = map_stats (fun _ -> None) bare in
+  (* Whether every way through [after] passes the take from [h]: no statement
+     before the statement that holds the take may leave. *)
+  let rec reached h = function
+    | [] -> false
+    | s :: rest ->
+        if exists_in (certain [ s ]) ~expr:(takes h) ~stat:(fun _ -> false) then reaches h s
+        else (not (leaves [ s ])) && reached h rest
+  and reaches h (s : Stat.t) =
+    match s with
+    | Stat.Scope { body; _ } | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } -> reached h body
+    (* Default: any other statement reaches the take unless it can return or leave first. *)
+    | _ ->
+        not
+          (exists_in [ s ] ~expr:(fun _ -> false) ~stat:(function
+            | Stat.Return _ | Stat.Leave _ -> true
+            (* Default: only a return and a leave end the path early. *)
+            | _ -> false))
+  in
+  let read_for h (e : Expr.t) = if takes h e then Some { e with Expr.node = Expr.Local h } else None in
+  let rec stats = function
+    | Stat.Hold { id = h; value; _ } :: after
+      when Hashtbl.mem moved (f.Func.symbol, h) && moved_once h after && reached h after ->
+        Stat.Let { id = h; value = expr value } :: stats (map_stats (read_for h) (fun _ -> None) after)
+    (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
+    | s :: rest -> map_stat_parts expr stats s :: stats rest
+    | [] -> []
+  and expr e = map_expr_parts expr stats e in
+  if Switches.get Switches.assign_let then { f with Func.body = stats f.Func.body } else f
 
 (* Every hold, reservation and spawn is inside the arena it names, which
    the pass relies on when it takes an arena away. *)
@@ -1163,15 +930,21 @@ let checked (f : Func.t) =
   f
 
 let run ~wants (p : Nodes.Program.t) =
-  let funcs = List.map (fun f -> assigned_moves (sink_holds (returned_moves f))) p.Nodes.Program.funcs in
+  let moved = Hashtbl.create 64 in
+  let funcs = List.map (fun f -> last_moves ~moved (sink_holds f)) p.Nodes.Program.funcs in
   let keeps = keeping funcs in
-  let ((table, cloned) as taken) = taken_params funcs ~keeps in
+  let ((table, _) as taken) = taken_params funcs ~keeps in
+  let given fn j = Option.map snd (Hashtbl.find_opt table (fn, j)) in
+  let funcs = if Hashtbl.length table = 0 then funcs else List.map (last_moves ~moved ~given) funcs in
   let funcs, origin = take_params funcs taken in
-  (* A parameter its callee owns: a parameter that a function rewritten in
-     place takes, or that its taking copy takes. A cloned function, called
-     unchanged, borrows. *)
-  let owned fn j = (not (Hashtbl.mem cloned fn)) && Hashtbl.mem table (origin fn, j) in
-  let funcs = List.map (assigned_moves ~owned) funcs in
+  (* A function's taking copy moves the locals its function does. *)
+  let funcs =
+    List.map
+      (fun (f : Func.t) ->
+        let symbol = f.Func.symbol in
+        { (unheld ~moved { f with Func.symbol = origin symbol }) with Func.symbol })
+      funcs
+  in
   let keeps fn j = keeps (origin fn) j in
   List.iter
     (fun (f : Func.t) ->

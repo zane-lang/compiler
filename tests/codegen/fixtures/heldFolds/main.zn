@@ -2,7 +2,8 @@
 /// a scope holds, folded inside the expression that holds it, is held by
 /// the scope again, which ends its block. Here the inner list the outer
 /// one copies is folded to pushes, and the program's arguments keep the
-/// rest from folding.
+/// rest from folding. A local that folds to a string literal needs no slot,
+/// even when a branch moves the literal on.
 package heldFolds;
 
 alias I64 = @primitives$I64;
@@ -38,10 +39,19 @@ Unit say(this Out, text String) mut {
 	return Unit();
 }
 
+/// `mark` moves in the branch, and the optimized build holds only `name`.
+String marked(n I64) {
+	name String("few");
+	mark String("many");
+	@controlflow$branch(@operators$lessThan(I64(5), n), { name = mark; });
+	return name;
+}
+
 Unit main(out Out, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	nested Row[Row[I64]] = Row(I64(2), Row(I64(2), I64(1)));
 	out!say(String(nested[I64(1)]:size()));
 	out!say(String(args:size()));
+	out!say(marked(args:size()));
 	return Unit();
 }

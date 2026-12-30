@@ -1104,8 +1104,8 @@ test passing.
     that every way out moves on opens none, so the blocks it makes are made where
     its result goes and nothing relocates it, and a value parameter copied
     once into what the callee keeps takes a fresh argument as it is, through
-    a local copy of a callee whose calls keep their signature. A returned
-    local is moved out of its slot. A block
+    a local copy of a callee whose calls keep their signature. A value local
+    is moved at its last read (§9). A block
     that moves a fresh owner into a callee that can drop it keeps an arena,
     so the owner goes with the block. Issue
     [#210](https://github.com/zane-lang/compiler/issues/210).
@@ -1186,26 +1186,42 @@ test passing.
     a spawn, a reserved slot, an arena nested in its body, or a callee lent
     one of its slots that opens an arena keeps its own, since the runtime
     takes a slot outside every arena to be in the innermost arena's region.
-  - A value parameter the body only reads to copy it once into what it
-    keeps takes its argument: a fresh one is moved in rather than held by
-    the caller and copied. A function no other object calls, and none
-    calls through its address, is changed in place, and a place is copied
-    where the call is. Any other function with a body here keeps the calls
+  - A value parameter whose last read copies it into what the body keeps, on
+    every way out, takes its argument: a fresh one, or a local the caller
+    does not read again, is moved in rather than copied. A function no other
+    object calls, and none calls through its address, is changed in place,
+    and a place is copied where the call is. Any other function with a body here keeps the calls
     it was compiled for: one another package's object defines, one this
     object exports, one called through its address. It gets a local copy,
-    `<symbol>.taken`, that takes the parameter, and only a call that passes
-    a fresh argument there calls the copy; a call that passes a place calls
+    `<symbol>.taken`, that takes the parameter, and only a call that moves
+    an argument in calls the copy; a call that passes a place calls
     the function as it is, which copies. So core's `String(@primitives$String)`
     takes a foreign call's fresh string with no copy, and the arena that
     only held it goes, so the bytes are made where the result ends and its
     escape moves nothing. The copy is kept and judged as its function is.
-  - A `return`, an `abort` or a return to an expansion of a value held in
-    a slot of the function's own moves it out of the slot instead of
-    copying it: the exit ends the slot, so nothing reads it again
+  - A value local moves, rather than being copied, where the function reads
+    it for the last time
     ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.3).
-    A return to an expansion does so only for a slot in an arena the
-    expansion opens. A function that spawns keeps the copy, since a
-    spawned call may read the slot until the drain joins it.
+    `lib/cgt/last_reads.ml` finds those reads with one walk from the
+    function's end to its start, keeping the places that code further on may
+    read: each a local, or a member of a struct local. A `return` leaves
+    nothing to read, a return to an expansion leaves what is read after the
+    expansion, a loop's body is followed by its next round, and overwriting a
+    whole local ends the reads of its old value.
+    - An `else` is lowered to a test of the flag its `if` left in a local, so
+      the walk keeps, with a place only the `else` reads, the flag's value
+      under which it is read. Both branches then move a local that each reads
+      last.
+    - A local that holds a place's address, or a handle read out of the
+      place, stands for the place: a read of a block's binder is a read of
+      the local it borrows. An operand that has run still reads its place
+      while the operands after it run, so `f(xs, xs)` copies the second.
+    - A local given to a spawned call, or that the call's result goes to,
+      keeps its copies, since the call may use the slot until the drain
+      joins it.
+
+    A local moved whole, once and on every path needs no slot in the arena,
+    so its hold becomes a `let`, and an arena left holding nothing goes.
   - A block that moves a fresh owner into a callee's `^T` parameter keeps
     an arena when the callee can drop it, so the owner's blocks go when the
     block drains (below); for one that keeps it, the block opens none for
@@ -1774,8 +1790,9 @@ test passing.
   whole where it is stored from a place ([`memory.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/memory.md) §2.3), and passed
   as it is where it is only read: a value parameter is read-only (§2.9), so
   the caller keeps it, and a fresh one is held in the caller's scope first.
-  A callee that stores its parameter copies it, except where it copies the
-  parameter once into what it keeps: then a fresh argument is moved in,
+  A callee that stores its parameter copies it, except where that copy is
+  its last read of the parameter: then a fresh argument, or a local the
+  caller does not read again, is moved in,
   into the callee or its local copy, and not held (§9).
 - **A case read of an owner.** What a case read gives is its payload, which
   the variant keeps, or what its handler resolves, which is fresh. So a read

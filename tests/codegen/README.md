@@ -247,16 +247,25 @@ then run it again, read the golden diff and promote that.
   one that pushes into a list its caller lent open no arena, and `keeping.cgt`
   shows their owners held in slots of their own. A callee that drops a
   parameter keeps its arena, and so does a loop that moves fresh owners into
-  it, on every pass; a value parameter copied once into the result takes a
-  fresh argument and copies a place where the call is; a function that lends
+  it, on every pass; a value parameter whose last read copies it into the
+  result takes a fresh argument, or a local the caller does not read again,
+  and copies any other place where the call is; a function that lends
   a slot to a callee with an arena keeps its own; and a spawned call builds
   its result over the spawning context's blocks. Every check prints `yes`
   when it holds, and a checked drain stops a program with a block still out.
 - `movedOut` moves a value that owns a block out of a local of the
   function's own on a `return`, an `abort` and a return to an expansion,
-  where `movedOut.cgt` shows a take; a function that spawns keeps its copy.
+  where `movedOut.cgt` shows a take; a local lent to a spawned call keeps its
+  copy.
   Every check prints `yes` when it holds, and a checked drain stops a
   program whose moved local's blocks are ended twice or left out.
+- `lastReads` moves a value local where it is read for the last time: into a
+  field, a stored argument, a list, each branch of an `if`, and each round of
+  a loop. `lastReads.cgt` shows a take at each, and a copy at each read
+  followed by another: the next round, code after both branches,
+  a borrowing binder, an earlier operand, a spawned call. Every check prints
+  `yes` when it holds, and a checked drain stops a program whose moved
+  local's blocks are ended twice or left out.
 - `spawns` is step 8: calls started with `spawn` run on the pool's threads.
   Their results come home when read or when their block drains, which waits for
   every call spawned in it, and a checked drain stops a program that ends
@@ -373,7 +382,8 @@ then run it again, read the golden diff and promote that.
   optimization.md opt-O7): a list a call makes, held as the argument of a call
   that copies it, folds to its pushes and is held by the same scope again,
   so the checked optimized build ends its block at the drain. The program's
-  arguments keep the rest of `main` from folding.
+  arguments keep the rest of `main` from folding. A local that folds to a
+  string literal is held in no slot, though a branch moves the literal.
 - `replayed` is what stage 5 keeps: output made while a value is computed,
   replayed in order; calls past the step budget, the depth and the size cap,
   left to run; a slot read when the program runs, after a store made by

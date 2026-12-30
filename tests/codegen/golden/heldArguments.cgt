@@ -129,9 +129,9 @@
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[600 x i64], handle16, i64}
     │       │   │   │       │   ├── members[0] > member 0: local #7 : [600 x i64]
-    │       │   │   │       │   ├── members[1] > member 1 > copy:
+    │       │   │   │       │   ├── members[1] > member 1 > take:
     │       │   │   │       │   │   ├── type: handle16
-    │       │   │   │       │   │   ├── value: local #6 : handle16
+    │       │   │   │       │   │   ├── address: address of #6 : ptr
     │       │   │   │       │   │   └── layout: %primitives$List[%primitives$Array[%primitives$I64, 600]]
     │       │   │   │       │   └── members[2] > member 2: 0 : i64
     │       │   │   │       └── layout: heldArguments$Sky

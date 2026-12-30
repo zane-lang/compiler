@@ -846,7 +846,10 @@ let rec expr run fr (e : Expr.t) : v =
       | t ->
           sized run t;
           let v = load p in
-          store p t (vacate run.prog.layouts layout t v);
+          (* A known text is constant bytes, which own no block, and nothing
+             reads the place again, so the place keeps the text: emptying it
+             would leave a store in the program (Literal_locals). *)
+          (match v with VText _ -> () | _ -> store p t (vacate run.prog.layouts layout t v));
           v)
   | Expr.Copy { value; layout } ->
       let v = expr run fr value in

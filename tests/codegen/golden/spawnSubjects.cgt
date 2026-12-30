@@ -994,9 +994,9 @@
     │       │   └── layout: %primitives$String
     │       ├── body[31] > eval > push:
     │       │   ├── list: address of #134 : ptr
-    │       │   ├── value > copy:
+    │       │   ├── value > take:
     │       │   │   ├── type: handle16
-    │       │   │   ├── value: local #135 : handle16
+    │       │   │   ├── address: address of #135 : ptr
     │       │   │   └── layout: %primitives$List[%primitives$String]
     │       │   ├── stride: 16
     │       │   └── layout: %primitives$List[%primitives$String]

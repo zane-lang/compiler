@@ -1,0 +1,327 @@
+/// A value local that owns a block, moved instead of copied by its last read
+/// (memory.md §2.3, docs/design/lowering.md §9), wherever that read is: a
+/// field, a call's argument, a push, one branch of an `if`, a round of a loop.
+/// The second half holds the reads that must keep their copy, since later
+/// code reads the local again. Each keeps using both values, so a wrong move
+/// prints `no`, and a checked drain stops the program if a moved local's
+/// blocks are ended twice or left out. Each check prints `yes` when it holds.
+package lastReads;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
+	return Unit();
+}
+
+Bool if(ok Bool, body @concepts$Block[Unit]) {
+	@controlflow$branch(ok, body);
+	return ok;
+}
+
+Unit else(this Bool, body @concepts$Block[Unit]) {
+	@controlflow$branch(@operators$not(this), body);
+	return Unit();
+}
+
+/// Runs `body` and ends the block around the call when `done`.
+Unit guard(done Bool, body @concepts$Block[Unit]) {
+	@controlflow$branch(done, {
+		@controlflow$branch(true, body);
+		@controlflow$exitFromCall();
+	});
+	return Unit();
+}
+
+/// 1 through `n`.
+List[Int] counted(n Int) {
+	made List[Int] = @primitives$List(Int);
+	@controlflow$repeat(n, { (i); made!push(i); });
+	return made;
+}
+
+/// The sum of `values`, multiplied by 10 at each element, so that their order
+/// counts too.
+Int digits(values List[Int]) {
+	total Int(0);
+	@controlflow$repeat(values:size(), { (i); total = @operators$add(@operators$multiply(total, Int(10)), values[i]); });
+	return total;
+}
+
+/// Whether both hold.
+Bool all(a Bool, b Bool) => @operators$conjoin(a, b);
+
+/// Whether `values` reads as the digits of `n`.
+Bool reads(values List[Int], n Int) => @operators$equal(digits(values), n);
+
+type Holder = #struct {
+	n Int;
+	values List[Int];
+}
+
+/// Moved: the field is the last read, after a call that wrote the local and
+/// a field that read it.
+Holder(n Int) {
+	values List[Int] = counted(n);
+	values!push(Int(9));
+	return init{ n = values:size(); values; }
+}
+
+type Pair = struct {
+	a List[Int];
+	b List[Int];
+}
+
+/// The first field copies and the second moves.
+Pair(n Int) {
+	values List[Int] = counted(n);
+	return init{ a = values; b = values; }
+}
+
+/// Reads its parameter before it stores it, so a caller's last read of an
+/// argument moves in.
+Pair(a List[Int], b List[Int]) {
+	first Int = a:size();
+	@controlflow$branch(@operators$lessThan(first, Int(0)), { first = b:size(); });
+	return init{ a; b; }
+}
+
+/// Moved in each branch, since only one of them runs.
+Pair either(first Bool, n Int) {
+	values List[Int] = counted(n);
+	made Pair = Pair(Int(1));
+	taken Bool = if(first) { made.a = values; }
+	taken:else() { made.b = values; }
+	return made;
+}
+
+/// Moved on the way into the branch that runs, and left for the drain on the
+/// other.
+Int sometimes(keep Bool, n Int) {
+	kept List[Int] = @primitives$List(Int);
+	values List[Int] = counted(n);
+	@controlflow$branch(keep, { kept = values; });
+	return digits(kept);
+}
+
+/// Moved on each round: the next round reads the value the round gave.
+List[Int] grown(rounds Int) {
+	last List[Int] = counted(Int(1));
+	current List[Int] = @primitives$List(Int);
+	@controlflow$repeat(rounds, {
+		(i);
+		current = last;
+		current!push(@operators$add(i, Int(1)));
+		last = current;
+	});
+	return last;
+}
+
+/// Pushed onto a list of lists, whose block takes the values.
+List[List[Int]] rows(n Int) {
+	made List[List[Int]] = @primitives$List(List[Int]);
+	@controlflow$repeat(n, {
+		(i);
+		row List[Int] = counted(i);
+		made!push(row);
+	});
+	return made;
+}
+
+/// One member moves while the other is still read.
+Int member(n Int) {
+	p Pair = Pair(n);
+	p.b!push(Int(7));
+	h List[Int] = p.a;
+	h!push(Int(8));
+	return @operators$add(digits(h), digits(p.b));
+}
+
+/// The rest: each of these reads the local again.
+
+/// The next round reads the local.
+Int again(rounds Int) {
+	values List[Int] = counted(Int(2));
+	total Int(0);
+	@controlflow$repeat(rounds, {
+		copy List[Int] = values;
+		copy!push(Int(3));
+		total = @operators$add(total, digits(copy));
+	});
+	return total;
+}
+
+/// The other branch does not run, but the code after both does.
+Bool after(first Bool) {
+	values List[Int] = counted(Int(2));
+	other List[Int] = @primitives$List(Int);
+	taken Bool = if(first) { other = values; }
+	taken:else() { other = values; }
+	other!push(Int(5));
+	return all(reads(values, Int(12)), reads(other, Int(125)));
+}
+
+/// The flag changes between the two branches, so both run.
+Bool both() {
+	values List[Int] = counted(Int(2));
+	a List[Int] = @primitives$List(Int);
+	b List[Int] = @primitives$List(Int);
+	taken Bool = if(true) { a = values; }
+	taken = false;
+	taken:else() { b = values; }
+	a!push(Int(3));
+	return all(reads(a, Int(123)), reads(b, Int(12)));
+}
+
+/// A binder that borrows the local, read after the local's last mention.
+Bool bound() {
+	values List[Int] = counted(Int(2));
+	other List[Int] = @primitives$List(Int);
+	same Bool = false;
+	@controlflow$run(values, {
+		(v);
+		other = v;
+		other!push(Int(4));
+		same = reads(v, Int(12));
+	});
+	return all(same, reads(other, Int(124)));
+}
+
+/// An earlier operand still holds the local when a later operand copies it.
+Int twice(a List[Int], b Pair) => @operators$add(digits(a), digits(b.b));
+
+Bool operands() {
+	values List[Int] = counted(Int(2));
+	empty List[Int] = @primitives$List(Int);
+	return @operators$equal(twice(values, Pair(empty, values)), Int(24));
+}
+
+/// The same local given twice to a verb that stores both.
+Bool shared() {
+	values List[Int] = counted(Int(2));
+	p Pair = Pair(values, values);
+	p.a!push(Int(1));
+	p.b!push(Int(2));
+	return all(reads(p.a, Int(121)), reads(p.b, Int(122)));
+}
+
+/// A local copied into a value that then replaces it.
+Bool replaced() {
+	values List[Int] = counted(Int(2));
+	p Pair = Pair(values, values);
+	p.b!push(Int(3));
+	p = Pair(p.b, p.a);
+	values = p.b;
+	return all(reads(p.a, Int(123)), reads(values, Int(12)));
+}
+
+/// A spawned call may read the local until it is joined, so the local keeps
+/// its value; a local the call is not given moves.
+Bool spawned() {
+	lent List[Int] = counted(Int(3));
+	free List[Int] = counted(Int(2));
+	total Int = spawn digits(lent);
+	a List[Int] = lent;
+	b List[Int] = free;
+	a!push(Int(4));
+	b!push(Int(3));
+	return all(@operators$equal(total, Int(123)), @operators$equal(@operators$add(digits(a), digits(b)), Int(1357)));
+}
+
+/// A binder borrows a member of a local that a spawned call may still read,
+/// so what the binder reads is copied, while another local moves.
+Bool lentMember() {
+	p Pair = Pair(Int(2));
+	free List[Int] = counted(Int(2));
+	other List[Int] = @primitives$List(Int);
+	total Int = spawn digits(p.a);
+	@controlflow$run(p.a, {
+		(v);
+		other = v;
+		other!push(Int(4));
+	});
+	b List[Int] = free;
+	b!push(Int(3));
+	return all(reads(other, Int(124)), @operators$equal(@operators$add(total, digits(b)), Int(135)));
+}
+
+type Name = struct {
+	text String;
+}
+
+Name(text String) => init{ text; }
+Bool ==(left Name, right Name) => @operators$equal(left.text, right.text);
+
+/// Reads the entries only in a condition.
+Bool single(entries @concepts$Map[Name, String]) {
+	found Bool = false;
+	@controlflow$branch(@operators$equal(@primitives$List.values(entries):size(), Int(1)), { found = true; });
+	return found;
+}
+
+/// The second entry replaces the first, so the branch inside the condition
+/// that would move the first value does not run, and the drain ends it.
+Bool skipped() => single({
+	Name(String("a")), @operators$concat(String("x"), String(Int(1)));
+	Name(String("a")), @operators$concat(String("y"), String(Int(2)));
+});
+
+/// Read by a block that ends the round early, and by the rest of the round.
+Int early(rounds Int) {
+	total Int(0);
+	kept List[Int] = @primitives$List(Int);
+	@controlflow$repeat(rounds, {
+		(i);
+		values List[Int] = counted(i);
+		guard(@operators$equal(i, Int(2))) {
+			kept = values;
+		}
+		total = @operators$add(total, digits(values));
+	});
+	return @operators$add(total, digits(kept));
+}
+
+Unit main(console @capabilities$Console) {
+	out Out(console);
+	h Holder = Holder(Int(3));
+	out!check(all(@operators$equal(h.n, Int(4)), reads(h.values, Int(1239))));
+	p Pair = Pair(Int(2));
+	p.a!push(Int(3));
+	out!check(all(reads(p.a, Int(123)), reads(p.b, Int(12))));
+	q Pair = either(true, Int(3));
+	r Pair = either(false, Int(3));
+	out!check(all(reads(q.a, Int(123)), reads(q.b, Int(1))));
+	out!check(all(reads(r.a, Int(1)), reads(r.b, Int(123))));
+	out!check(@operators$equal(sometimes(true, Int(3)), Int(123)));
+	out!check(@operators$equal(sometimes(false, Int(3)), Int(0)));
+	out!check(reads(grown(Int(3)), Int(1234)));
+	made List[List[Int]] = rows(Int(3));
+	out!check(all(reads(made[Int(2)], Int(12)), reads(made[Int(3)], Int(123))));
+	out!check(@operators$equal(member(Int(2)), Int(255)));
+
+	out!check(@operators$equal(again(Int(3)), Int(369)));
+	out!check(all(after(true), after(false)));
+	out!check(both());
+	out!check(bound());
+	out!check(operands());
+	out!check(shared());
+	out!check(replaced());
+	out!check(spawned());
+	out!check(lentMember());
+	out!check(skipped());
+	out!check(@operators$equal(early(Int(3)), Int(136)));
+	return Unit();
+}

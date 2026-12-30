@@ -10,8 +10,9 @@
 /// block that moves one into a function value. A function that gives its
 /// owner away and then holds a new one in the same slot, which it drops,
 /// keeps its arena. A value
-/// parameter the body copies once into its result takes a fresh argument as
-/// it is, and a place is copied for it where the call is. A function that
+/// parameter whose last read copies it into the body's result takes a fresh
+/// argument, or a local the caller does not read again, as it is, and any
+/// other place is copied for it where the call is. A function that
 /// lends one of its slots to a callee with an arena of its own keeps its
 /// arena. A spawned call that keeps what it is given makes its result over
 /// the spawning context's blocks. A checked drain stops the program if a block outlived its owner.

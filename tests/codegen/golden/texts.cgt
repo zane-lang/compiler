@@ -155,9 +155,9 @@
     │       ├── body[7] > hold:
     │       │   ├── local: #15
     │       │   ├── scope: %5
-    │       │   ├── value > copy:
+    │       │   ├── value > take:
     │       │   │   ├── type: handle
-    │       │   │   ├── value: local #8 : handle
+    │       │   │   ├── address: address of #8 : ptr
     │       │   │   └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[8] > eval > call:
@@ -607,26 +607,19 @@
     │       │       │   │   │       │       ├── index: 0
     │       │       │   │   │       │       └── value: local #70 : <handle | handle | void>
     │       │       │   │   │       ├── cases[0] > case 0[1]: leave @68
-    │       │       │   │   │       └── cases[1] > case 1[0] > scope:
-    │       │       │   │   │           ├── id: %72
-    │       │       │   │   │           ├── body[0] > hold:
-    │       │       │   │   │           │   ├── local: #71
-    │       │       │   │   │           │   ├── scope: %72
-    │       │       │   │   │           │   ├── value > payload:
-    │       │       │   │   │           │   │   ├── type: handle
-    │       │       │   │   │           │   │   ├── index: 1
-    │       │       │   │   │           │   │   └── value: local #70 : <handle | handle | void>
-    │       │       │   │   │           │   └── layout: %primitives$String
-    │       │       │   │   │           ├── body[1] > assign:
-    │       │       │   │   │           │   ├── place: #69
-    │       │       │   │   │           │   └── value > escape:
-    │       │       │   │   │           │       ├── exit: @68
-    │       │       │   │   │           │       ├── value > take:
-    │       │       │   │   │           │       │   ├── type: handle
-    │       │       │   │   │           │       │   ├── address: address of #71 : ptr
-    │       │       │   │   │           │       │   └── layout: %primitives$String
-    │       │       │   │   │           │       └── layout: %primitives$String
-    │       │       │   │   │           └── body[2]: leave @68
+    │       │       │   │   │       ├── cases[1] > case 1[0] > let:
+    │       │       │   │   │       │   ├── local: #71
+    │       │       │   │   │       │   └── value > payload:
+    │       │       │   │   │       │       ├── type: handle
+    │       │       │   │   │       │       ├── index: 1
+    │       │       │   │   │       │       └── value: local #70 : <handle | handle | void>
+    │       │       │   │   │       ├── cases[1] > case 1[1] > assign:
+    │       │       │   │   │       │   ├── place: #69
+    │       │       │   │   │       │   └── value > escape:
+    │       │       │   │   │       │       ├── exit: @68
+    │       │       │   │   │       │       ├── value: local #71 : handle
+    │       │       │   │   │       │       └── layout: %primitives$String
+    │       │       │   │   │       └── cases[1] > case 1[2]: leave @68
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1] > held:
     │       │       │       ├── local: #74
