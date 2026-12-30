@@ -51,6 +51,12 @@ Int berths(values @concepts$Array[^T #Type, n @concepts$Int]) {
 	return docks:size();
 }
 
+/// Statements over references, for a spawned call.
+Int moored(values @concepts$Array[&T #Type, n @concepts$Int]) {
+	ports @primitives$ListRef[&T] = @primitives$ListRef.refs(values);
+	return ports:size();
+}
+
 /// A string whose bytes are only known when the program runs.
 String joined(n Int) {
 	return @operators$concat(String(n), String("a"));
@@ -95,6 +101,11 @@ Unit main(out Out, arguments @capabilities$Arguments) {
 	out!say(docks[Int(1)].name);
 	out!say(docks[Int(2)].name);
 
+	owned @primitives$ListRef[^Port] = docksOf([Port(k), Port(Int(12))]);
+	owned[Int(1)].n = Int(11);
+	out!say(String(owned[Int(1)].n));
+	out!say(String(owned[Int(2)].n));
+
 	seconds @primitives$ListRef[^Dock] = secondOf([Dock(joined(Int(4)))]);
 	out!say(seconds[Int(1)].name);
 
@@ -102,5 +113,7 @@ Unit main(out Out, arguments @capabilities$Arguments) {
 	out!say(String(later));
 	berthed Int = spawn berths([Dock(joined(k)), Dock(joined(Int(5)))]);
 	out!say(String(berthed));
+	mooredCount Int = spawn moored([port, port]);
+	out!say(String(mooredCount));
 	return Unit();
 }

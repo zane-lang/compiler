@@ -73,16 +73,16 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
           (* Each element is copied once, and the list owns the copy. The push copies a value it reads from
              a place, so a value's local names the element where the array holds it. The push moves an
              owner instead, so an owner's local holds a copy: the array keeps its own elements, which the
-             body may read again and which a spawned call only borrows. *)
+             body may read again and which a spawned call only borrows. Reading an owner that owns no
+             block already copies all of it. *)
           let element k =
             let at = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ base; int k; int n; int (stride st span e) ] }) in
             let id = fresh st in
             let binding, value =
               if owned st e then
-                let t = ty st span e in
-                let read = { Expr.node = Expr.Deref at; ty = t } in
+                let read = { Expr.node = Expr.Deref at; ty = ty st span e } in
                 let copy = Expr.Copy { value = read; layout = layout st span e } in
-                (Type_layout.slot st e id, if owns st span e then { Expr.node = copy; ty = t } else read)
+                (Type_layout.slot st e id, if owns st span e then { read with Expr.node = copy } else read)
               else ((if ref_slot e then Ref_slot id else Pointer id), at)
             in
             let l = { T.Local.id = -id; name = "element"; ty = e; span } in
