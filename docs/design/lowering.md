@@ -970,7 +970,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--reached OUT` | writes the identities of the packages the build reaches, a line each, and builds nothing ([`separate-compilation.md`](separate-compilation.md) sep-C13) |
 | `--root-kind OUT` | writes `program` when the root package declares a function `main`, or else `plugin`, even for a root with no export, which the build that follows refuses; reads the packages' Zane files alone, and builds nothing, so `zane` learns whether to give `--build` or `--library`; with a root only |
 | `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)) |
-| `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
+| `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, in two halves with each branch on a negated compare made a branch on the compare between them ("The passes", §9), with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
 | `--fixed-region BYTES` | the size of the main context's range of frames, a whole number of MiB, 256 MiB when absent (§9) |
 | `--spawned-fixed-region BYTES` | the size of each spawned call's range of frames, a whole number of MiB, 8 MiB when absent (§9) |
 | `--pack-aggregates` | passes an aggregate that fits in the registers a call gives it as packed 8-byte words rather than as itself or by address; off by default, an option to measure (§9) |
@@ -2133,7 +2133,15 @@ test passing.
   loop instead. The unoptimized passes therefore merge blocks without
   making selects before they thread, and the optimized passes thread at the
   end of `-O2`'s first function simplification, once each function's
-  locals are in registers and before the inliner's passes run. Promoting
+  locals are in registers and before the inliner's passes run. Just before
+  that jump threading, a branch on a negation branches on the value negated,
+  its two ways swapped (`lib/codegen/negated_branches.ml`, run between the
+  halves `Passes.halves` cuts the pipeline into): `a <= b` is `~(b < a)` in
+  `core`, and LLVM derives the facts jump threading uses about an edge only
+  from the value its branch tests, so an `if` on a negated comparison left the `elif` after
+  it testing the comparison again; instruction combining makes the same
+  swap, but only after this jump threading, and the jump threading after
+  the inliner gives up on an `if` body that holds a loop. Promoting
   the locals in a pass of their own ahead of `-O2` would also do, but
   leaves `-O2` a different order of values to allocate registers for,
   which cost tier 1 of `tests/perf` `floats` 2.7%.
@@ -2368,7 +2376,12 @@ test passing.
     on one path become one check of the lowest and one of the highest,
     and in a strip-mined loop an exit test the loop's own counter can
     never meet, below the lowest end the loop's stop tests give it, is
-    removed (`Range_checks`).
+    removed (`Range_checks`); a loop header's check of `t - 1`, with `t` a
+    value the loop carries round, such as a worker's stack height, is made
+    on the way into the loop alone when every edge back round brings `t`
+    into `[1, bound]` by checks the loop makes on its way, such as a
+    push's check of the old height, or by the edge's own test that `t` is
+    above zero (`Carried_checks`).
 
   A failed check stops the program after flushing its output, so moving
   a stop earlier on a path where no call writes output in between is not

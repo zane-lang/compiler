@@ -1,0 +1,106 @@
+/// A worker that keeps its own stack in three lists of six cells, as plb2's
+/// bedcov does (zane-lang/compiler#397), walks a tree two levels deep three
+/// times. On the third walk each step removes a cell from the first list
+/// and prints the stack's height before it pops, so the list's size falls
+/// below the height on the third step, and that step's pop reads past the
+/// list's end and stops with a failing status, after what it wrote so far. The list's size changes inside the loop, so no build makes
+/// the pop's check on the way into the loop alone (Carried_checks;
+/// docs/design/lowering.md §9, "After the passes").
+package stackShrink;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
+	@controlflow$branch(condition, body);
+	return condition;
+}
+
+Unit elif(this Bool, condition Bool, body @concepts$Block[@primitives$Unit]) mut {
+	@controlflow$branch(@operators$conjoin(@operators$not(this), condition), body);
+	this = @operators$disjoin(this, condition);
+	return Unit();
+}
+
+Unit else(this Bool, body @concepts$Block[@primitives$Unit]) {
+	@controlflow$branch(@operators$not(this), body);
+	return Unit();
+}
+
+Unit work(this S Type, step [Bool|this S] mut) mut {
+	this!@controlflow$work(step);
+	return Unit();
+}
+
+Int plus(a Int, b Int) => @operators$add(a, b);
+Int minus(a Int, b Int) => @operators$add(a, @operators$negate(b));
+Bool atMost(a Int, b Int) => @operators$not(@operators$lessThan(b, a));
+
+type Walk = struct {
+	sx List[Int];
+	sk List[Int];
+	sw List[Int];
+	t Int;
+	total Int;
+	shrink Bool;
+}
+
+Walk(sx List[Int], sk List[Int], sw List[Int]) => init{ sx; sk; sw; t = Int(0); total = Int(0); shrink = @operators$lessThan(Int(1), Int(0)); }
+
+Unit pushCell(this Walk, x Int, k Int, w Int) mut {
+	this.t = plus(this.t, Int(1));
+	this.sx[this.t] = x;
+	this.sk[this.t] = k;
+	this.sw[this.t] = w;
+	return Unit();
+}
+
+/// Visits every leaf of a full binary tree `levels` deep, depth first, and
+/// adds up their numbers. The stack holds up to `levels + 1` cells; a walk
+/// of no levels pushes no root.
+Unit walk(this Walk, levels Int) mut {
+	this.t = Int(0);
+	@controlflow$branch(@operators$lessThan(Int(0), levels), {
+		this!pushCell(Int(1), levels, Int(0));
+	});
+	this!work(Bool(this Walk) mut {
+		@controlflow$branch(this.shrink, {
+			gone Int = this.sx!swapRemove(Int(1));
+		});
+		x Int = this.sx[this.t];
+		k Int = this.sk[this.t];
+		w Int = this.sw[this.t];
+		this.t = minus(this.t, Int(1));
+		leaf Bool = if(atMost(k, Int(0))) {
+			this.total = plus(this.total, x);
+		}
+		leaf!elif(@operators$equal(w, Int(0))) {
+			this!pushCell(x, k, Int(1));
+			this!pushCell(@operators$multiply(x, Int(2)), minus(k, Int(1)), Int(0));
+		}
+		leaf:else() {
+			this!pushCell(plus(@operators$multiply(x, Int(2)), Int(1)), minus(k, Int(1)), Int(0));
+		}
+		return @operators$lessThan(Int(0), this.t);
+	});
+	return Unit();
+}
+
+Unit main(console @capabilities$Console) {
+	sx List[Int] = @primitives$List(Int);
+	sk List[Int] = @primitives$List(Int);
+	sw List[Int] = @primitives$List(Int);
+	sx!push(Int(0)); sx!push(Int(0)); sx!push(Int(0)); sx!push(Int(0)); sx!push(Int(0)); sx!push(Int(0));
+	sk!push(Int(0)); sk!push(Int(0)); sk!push(Int(0)); sk!push(Int(0)); sk!push(Int(0)); sk!push(Int(0));
+	sw!push(Int(0)); sw!push(Int(0)); sw!push(Int(0)); sw!push(Int(0)); sw!push(Int(0)); sw!push(Int(0));
+	w Walk = Walk(sx, sk, sw);
+	@controlflow$repeat(Int(3), {
+		w!walk(Int(2));
+		console!print(@operators$concat(String(w.total), String.escaped("\n")));
+		w.shrink = @operators$lessThan(Int(30), w.total);
+	});
+	return Unit();
+}

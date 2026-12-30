@@ -806,18 +806,44 @@ in the one block leading to it) and is entered only when that end is at
 least one (a guard on the edge into the loop, or above a preheader), can
 never hold and is removed, wherever it would lead.
 
+### A carried height's check made on the way into its loop
+
+- **Builds:** optimized only, and tier 1
+- **Where:** `lib/codegen/carried_checks.ml`
+- **Design:** [`design/lowering.md`](design/lowering.md), "After the
+  passes"; [`control-flow.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/control-flow.md#52-a-position-outside-its-sequence-stops-the-program) §5.2
+- **Effect:** `tests/perf` `stacks`, 5.9% fewer estimated cycles optimized.
+  plb2's bedcov (n = 200,000) runs 3% more instructions with it, from how
+  registers fall out in its larger loop, and the same wall time
+
+A worker that keeps a stack in lists pops `sx[t]` at the top of each step,
+with the height `t` a value its loop carries round, and LLVM checks
+`t - 1` against the lists' count on every step. Where every edge back round
+the loop brings `t` into `[1, count]`, by a check the loop made on its way
+(the header's own, for `t` and `t - 1`, and a push's check of the old
+height, for `t + 1`) or by the edge's own test that `t` is above zero, the
+check holds on every step after the first by induction over the steps. It
+is then made once, at the end of each block that enters the loop, on the
+entering height, and the header's check goes. A program that enters with a
+height out of range stops on the step that enters, as before, and every
+push still checks its own index.
+
 ### LLVM's `-O2` pipeline
 
 - **Builds:** optimized only
-- **Where:** `lib/codegen/passes.ml` (`optimized`, `run`),
-  `lib/codegen/build.ml` (`prepare`, `level`)
+- **Where:** `lib/codegen/passes.ml` (`optimized`, `halves`),
+  `lib/codegen/negated_branches.ml`, `lib/codegen/build.ml` (`prepare`, `level`)
 - **Design:** [`design/optimization.md`](design/optimization.md) opt-O11, opt-O12
 - **Effect:** not measured
 
 The module goes through LLVM's `default<O2>` pipeline: inlining, constant
 folding, dead-code removal, common subexpressions, loop hoisting,
 unrolling and vectorization, with the passes the next entries name added
-to it. The runtime is compiled with `-O2` too, and so is the runtime linked by
+to it. The pipeline runs in two halves, cut before the jump threading it
+adds, and between them `Negated_branches` makes each branch on a negated
+compare a branch on the compare itself ("An `elif` joined to the `if`
+before it" below). The runtime is compiled with `-O2` too, and so is the
+runtime linked by
 tier 0 of a tiered build, since tier 1 calls it
 ([`design/tiers.md`](design/tiers.md) tier-T5). The
 compiler implements a transformation itself only where it rests on a Zane
@@ -942,10 +968,15 @@ which do not on a large value array, are left out.
 ### An `elif` joined to the `if` before it
 
 - **Builds:** every build
-- **Where:** `lib/codegen/passes.ml` (`optimized`, `unoptimized`),
-  `lib/llvm/config/discover.ml`
+- **Where:** `lib/codegen/passes.ml` (`optimized`, `unoptimized`,
+  `halves`), `lib/llvm/config/discover.ml`,
+  `lib/codegen/negated_branches.ml`
 - **Design:** [`design/lowering.md`](design/lowering.md) §9, "The passes"
-- **Effect:** the particle simulation of
+- **Effect:** for the branch on the value negated, `tests/perf` `stacks`
+  9.6% fewer estimated cycles optimized, `paths` 4.0% optimized and 2.6%
+  tiered, and plb2's bedcov (n = 200,000) 536.0M → 445.3M instructions
+  under Valgrind ([zane-lang/compiler#397](https://github.com/zane-lang/compiler/issues/397)).
+  The particle simulation of
   [zane-lang/compiler#292](https://github.com/zane-lang/compiler/issues/292)
   (100,000 particles bounced off four walls for 4,000 frames): optimized,
   18.1G → 12.1G instructions under Valgrind and run 1.74 s → 1.2 s;
@@ -957,7 +988,12 @@ both of its halves reach LLVM as code. Jump threading, run while each
 `elif` is still as written, sends the `if`'s body straight past the
 `elif`, which makes the two one chain as C's `else if` is. Otherwise LLVM
 turns a cheap `if` body into selects, and both bodies run every time round
-a loop.
+a loop. In an optimized build, a branch on a negation, as an `if` on `a <= b`
+(`~(b < a)` in `core`) makes, first branches on the value negated with its
+ways swapped: LLVM derives the facts jump threading uses about an edge only
+from the value its branch tests, so the `elif` after such an `if` tested the
+comparison again, and when the `if`'s body holds a loop no later pass makes
+up for it.
 
 ### A sum's case picked without a branch
 

@@ -13,6 +13,8 @@ import unittest
 
 ZANEC = str(Path(sys.argv.pop(1)).resolve())
 FACTS = Path(__file__).resolve().parent / "fixtures/facts"
+PERF = Path(__file__).resolve().parent.parent / "perf"
+CODEGEN = Path(__file__).resolve().parent.parent / "codegen/fixtures"
 STAMP = "v1.0%0123456789abcdef%"
 SNAPSHOT = re.compile(r"load atomic|@zane_snapshot\(")
 # A call that may read a frame: any but an LLVM intrinsic other than the
@@ -563,6 +565,55 @@ class FactsTests(unittest.TestCase):
         for optimize in [[], ["--optimize"]]:
             ir = run(ZANEC, "--ll", *optimize, *packages("bounce"))
             self.assertNotRegex(ir, r"select i1 [^,]*, double", optimize)
+
+    def test_an_elif_after_a_negated_test_joins_the_if(self):
+        # `atMost(k, 2)` reaches LLVM as the negation of `2 < k`, and the
+        # `if`'s body runs a loop; the branch on the negation is made a
+        # branch on the compare before jump threading reads it
+        # (Negated_branches), so the `elif` and the `else` after it do not
+        # test the compare again, and neither is made a select of it.
+        ir = run(ZANEC, "--ll", "--optimize", "--package", str(PERF / "stacks"))
+        main = re.search(r"^define [^\n]*@zane_main\(.*?^}$", ir, re.S | re.M).group()
+        tests = re.findall(r"^\s*(%[\w.]+) = icmp (?:sgt i64 %[\w.]+, 2|slt i64 %[\w.]+, 3)$", main, re.M)
+        self.assertTrue(tests)
+        for test in tests:
+            self.assertNotRegex(main, r"= (?:and|or|select) i1 [^\n]*" + re.escape(test) + r"\b")
+
+    def popped_heights(self, package):
+        # Each pop in `zane_main` of [package]'s optimized build, at `t - 1`
+        # for a height `t` that a loop carries round, as whether the block
+        # that computes `t - 1` branches on its check.
+        ir = run(ZANEC, "--ll", "--optimize", "--package", str(package))
+        main = re.search(r"^define [^\n]*@zane_main\(.*?^}$", ir, re.S | re.M).group()
+        phis = set(re.findall(r"^\s*(%[\w.]+) = phi i64 ", main, re.M))
+        found = []
+        for block in main.split("\n\n"):
+            for minus in re.findall(r"^\s*(%[\w.]+) = add (?:nsw )?i64 (%[\w.]+), -1$", block, re.M):
+                if minus[1] in phis:
+                    checks = re.findall(r"^\s*(%[\w.]+) = icmp ult i64 " + re.escape(minus[0]) + r",", block, re.M)
+                    branch = re.search(r"^\s*br i1 (%[\w.]+),", block, re.M)
+                    found.append(bool(branch and branch.group(1) in checks))
+        return found
+
+    def test_a_popped_height_is_checked_on_the_way_into_the_loop(self):
+        # The worker in `walk` pops its stack at the top of each step, at
+        # `t - 1` for the height `t` that the loop carries round, and each
+        # push that raises `t` is itself checked against the same count. So
+        # each back edge brings `t` back within [1, count], and the loop's
+        # header branches on no check of `t - 1`; the check is made once on
+        # the way in (Carried_checks). tests/codegen's stackPush and
+        # stackPop fixtures stop out of range in this shape.
+        found = self.popped_heights(PERF / "stacks")
+        self.assertTrue(found)
+        self.assertNotIn(True, found)
+
+    def test_a_pop_from_a_list_the_loop_shrinks_is_checked_in_the_loop(self):
+        # stackShrink's worker removes a cell from its first list before
+        # each pop, so the pop's check compares `t - 1` with a size computed
+        # inside the loop, which Carried_checks takes as no bound, and the
+        # check stays in the loop; the program stops out of range at a pop
+        # (tests/codegen's stackShrink).
+        self.assertIn(True, self.popped_heights(CODEGEN / "stackShrink"))
 
     def test_a_packed_sums_case_is_picked_without_a_branch(self):
         # Each health is packed as a one-byte tag and eight bytes. Its
