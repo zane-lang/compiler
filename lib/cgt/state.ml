@@ -53,15 +53,19 @@ type verb = {
    block argument. A `mut` subject, a borrowed owner and a large value read
    where the caller keeps it (Lower_calls.lends_large), for an expanded verb or
    for a call that runs its arguments first, are each a [Pointer]: a
-   slot holding the address of the caller's place (low-L6). A local bound to a spawned call's result is a
+   slot holding the address of the caller's place (low-L6). So are a match
+   binder, by its payload's address, and an element of a held array literal
+   that a list is made from, by its address in the array
+   (Lower_data.listed). A local bound to a spawned call's result is a
    [Future]: the code that waits for the call and settles how it ended, and
    the address of its result, which is absent when the result is `Unit`. *)
 type binding =
   | Slot of int
   | Pointer of int
   (* A pointer to a reference in its 32-bit form (Type_layout.ref_slot):
-     a match binds an `&` payload to its slot, so a read decodes it and a
-     write encodes it there. *)
+     a match binds an `&` payload to its slot, and a list made from a held
+     array literal reads each `&` element from its slot, so a read decodes
+     it and a write encodes it there. *)
   | Ref_slot of int
   (* Experimental: a pointer to a pooled variant's node, or to a payload
      inside a node, laid out as Type_layout.node_ty describes. *)

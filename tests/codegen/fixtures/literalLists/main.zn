@@ -1,0 +1,119 @@
+/// A list made from an array literal by a verb written out where it is
+/// called, whose elements own blocks: a string joined when the program runs,
+/// a list, and a struct that holds a string. The list owns the only copy of
+/// each element, so a checked build ends every block at the drain. Literals of
+/// scalars, of references and of owners become lists the same way, and so does
+/// a literal given to a spawned call.
+package literalLists;
+
+alias Int = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
+	return Unit();
+}
+
+type Named = struct { name String; n Int; }
+Named(name String, n Int) => init{ name; n; }
+
+type Port = #struct { n Int; }
+Port(n Int) => init{ n; }
+
+/// Expression verbs, written out where they are called, which pass the
+/// literal on to the list's own constructor.
+List[T] listOf(values @concepts$Array[T, n @concepts$Int], T Type) => @primitives$List(values);
+List[T] again(values @concepts$Array[T, n @concepts$Int], T Type) => listOf(values, T);
+^@primitives$ListRef[&T] refsOf(values @concepts$Array[&T #Type, n @concepts$Int]) => @primitives$ListRef.refs(values);
+
+/// An owner that holds a string.
+type Dock = #struct { name String; }
+Dock(name String) => init{ name; }
+^@primitives$ListRef[^T] docksOf(values @concepts$Array[^T #Type, n @concepts$Int]) => @primitives$ListRef.roaming(values);
+
+/// Reads its literal twice: the first list leaves the elements in place.
+^@primitives$ListRef[^T] secondOf(values @concepts$Array[^T #Type, n @concepts$Int]) {
+	first @primitives$ListRef[^T] = @primitives$ListRef.roaming(values);
+	return @primitives$ListRef.roaming(values);
+}
+
+/// Statements over owners, for a spawned call, which borrows the array.
+Int berths(values @concepts$Array[^T #Type, n @concepts$Int]) {
+	docks @primitives$ListRef[^T] = @primitives$ListRef.roaming(values);
+	return docks:size();
+}
+
+/// Statements over references, for a spawned call.
+Int moored(values @concepts$Array[&T #Type, n @concepts$Int]) {
+	ports @primitives$ListRef[&T] = @primitives$ListRef.refs(values);
+	return ports:size();
+}
+
+/// A string whose bytes are only known when the program runs.
+String joined(n Int) {
+	return @operators$concat(String(n), String("a"));
+}
+
+/// Statements, so a spawned call runs it with the literal's array.
+Int counted(values @concepts$Array[String, n @concepts$Int]) {
+	items List[String] = @primitives$List(values);
+	items!push(String("more"));
+	return items:size();
+}
+
+Unit main(out Out, arguments @capabilities$Arguments) {
+	k Int = arguments:arguments():size();
+	words List[String] = listOf([joined(k), joined(@operators$add(k, Int(1)))], String);
+	out!say(words[Int(1)]);
+	out!say(words[Int(2)]);
+
+	passed List[String] = again([joined(k)], String);
+	passed[Int(1)] = joined(Int(7));
+	out!say(passed[Int(1)]);
+
+	nested List[List[String]] = listOf([listOf([joined(k)], String), words], List[String]);
+	nested[Int(2)]!push(joined(Int(9)));
+	out!say(nested[Int(1)][Int(1)]);
+	out!say(nested[Int(2)][Int(3)]);
+	out!say(String(words:size()));
+
+	structs List[Named] = listOf([Named(joined(k), Int(5))], Named);
+	out!say(structs[Int(1)].name);
+
+	numbers List[Int] = listOf([k, Int(8)], Int);
+	out!say(String(numbers[Int(2)]));
+
+	port Port(Int(4));
+	ports @primitives$ListRef[&Port] = refsOf([port]);
+	port.n = Int(6);
+	out!say(String(ports[Int(1)].n));
+
+	docks @primitives$ListRef[^Dock] = docksOf([Dock(joined(k)), Dock(joined(Int(2)))]);
+	docks[Int(1)].name = joined(Int(0));
+	out!say(docks[Int(1)].name);
+	out!say(docks[Int(2)].name);
+
+	owned @primitives$ListRef[^Port] = docksOf([Port(k), Port(Int(12))]);
+	owned[Int(1)].n = Int(11);
+	out!say(String(owned[Int(1)].n));
+	out!say(String(owned[Int(2)].n));
+
+	seconds @primitives$ListRef[^Dock] = secondOf([Dock(joined(Int(4)))]);
+	out!say(seconds[Int(1)].name);
+
+	later Int = spawn counted([joined(k), joined(Int(3))]);
+	out!say(String(later));
+	berthed Int = spawn berths([Dock(joined(k)), Dock(joined(Int(5)))]);
+	out!say(String(berthed));
+	mooredCount Int = spawn moored([port, port]);
+	out!say(String(mooredCount));
+	return Unit();
+}

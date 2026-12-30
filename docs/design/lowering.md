@@ -357,7 +357,9 @@ constructor's entry (`Lower_data.store_entry`) and a spawned call
 
 - a block, which is spliced in;
 - an array literal of stored elements, which is made into its array where
-  the call is written;
+  the call is written. A list made from it (`Lower_data.listed`) owns one
+  copy of each element, and the array keeps its own elements, which the body
+  may read again;
 - a literal held in a slot already, an array that an earlier call made,
   which the parameter names in its place;
 - any other literal, which stands for itself.
