@@ -97,13 +97,12 @@ let func ctx f =
       if List.memq v seen || List.length seen > 16 then None
       else
         let into = Llvm.instr_parent v in
-        List.fold_left
-          (fun acc (x, from) ->
-            match acc with
-            | None -> None
-            | Some low -> (
-                match bounded h bound (v :: seen) x from into with Some low' -> Some (low && low') | None -> None))
-          (Some true) (Llvm.incoming v)
+        let rec all low = function
+          | [] -> Some low
+          | (x, from) :: rest -> (
+              match bounded h bound (v :: seen) x from into with Some low' -> all (low && low') rest | None -> None)
+        in
+        all true (Llvm.incoming v)
     else passed bound v src dst
   in
   Llvm.iter_blocks

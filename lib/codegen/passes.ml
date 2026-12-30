@@ -128,7 +128,8 @@ let llvm_options =
 let halves pipeline =
   let marker = ",early-cse<>,jump-threading)" in
   let n = String.length marker and len = String.length pipeline in
-  let rec find i = if i + n > len then None else if String.sub pipeline i n = marker then Some i else find (i + 1) in
+  let rec at i j = j = n || (pipeline.[i + j] = marker.[j] && at i (j + 1)) in
+  let rec find i = if i + n > len then None else if at i 0 then Some i else find (i + 1) in
   Option.map
     (fun i ->
       let cut = i + String.length ",early-cse<>" in
