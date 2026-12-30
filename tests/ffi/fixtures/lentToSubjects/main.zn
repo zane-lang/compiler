@@ -1,0 +1,169 @@
+/// Conversions whose result is lent to a call that has a subject
+/// (docs/design/lowering.md low-L11, "lent conversions"). In
+/// lentToSubjects.cgt, the functions of the first part hold no `copy` and
+/// no `scope`: `put` is one call of the foreign verb. Each function of the
+/// second part passes a place that its `!` call may write, and holds a
+/// `copy`, so the callee reads the text the call was given.
+package lentToSubjects;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Text = struct { _value String; }
+
+Text(value String) => init{ _value = value; }
+implicit String(text Text) => text._value;
+
+type Network = #extern{ cType = "net_server"; global = "net_here"; }
+
+Unit _put(this Network, text String) mut foreign "net_put";
+I64 sent(this Network) foreign "net_sent";
+I64 _length(this Network, text String) foreign "text_length";
+
+type Doc = #struct { text Text; }
+
+Doc(text Text) => init{ text; }
+
+/// A value subject, and one that holds a reference.
+type Label = struct { text Text; }
+
+Label(text Text) => init{ text; }
+
+Unit twice(this Label, text String) mut {
+	this.text = Text(String.escaped("[changed] "));
+	this.text = Text(@operators$concat(this.text._value, text));
+	return Unit();
+}
+
+type Editor = #struct { doc &Doc; }
+
+Editor(doc &Doc) => init{ doc; }
+
+Unit twice(this Doc, text String) mut {
+	this.text = Text(String.escaped("[changed] "));
+	this.text = Text(@operators$concat(this.text._value, text));
+	return Unit();
+}
+
+Unit twice(this Editor, text String) mut {
+	this.doc!twice(text);
+	return Unit();
+}
+
+type State = variant {
+	busy Label;
+	done I64;
+}
+
+type Holder = struct { state State; }
+
+Holder(state State) => init{ state; }
+implicit State(holder Holder) => holder.state;
+
+/// Writes `this`, then appends what `other` holds.
+Unit absorb(this Label, other State) mut {
+	this.text = Text(String.escaped("[changed] "));
+	return match (other) {
+		l busy {
+			this.text = Text(@operators$concat(this.text._value, l.text._value));
+			return Unit();
+		}
+		n done => Unit();
+	}
+}
+
+// Lent.
+
+Unit put(this Network, text Text) mut {
+	this!_put(text);
+	return Unit();
+}
+
+I64 length(this Network, text Text) {
+	return this:_length(text);
+}
+
+/// An owner's member, and a subject that reaches no reference.
+Unit putDoc(this Network, doc Doc) mut {
+	this!_put(doc.text);
+	return Unit();
+}
+
+/// A value local, and a subject that reaches a reference.
+Unit edit(this Editor, text Text) mut {
+	this!twice(text);
+	return Unit();
+}
+
+/// A subject that is an element, which the call locates after its arguments.
+Text edited(labels @primitives$List[Label], text Text) {
+	copies @primitives$List[Label] = labels;
+	copies[I64(1)]!twice(text);
+	return copies[I64(1)].text;
+}
+
+// Copied.
+
+/// The source is in the subject.
+Text ofItself() {
+	label Label(Text(String.escaped("label")));
+	label!twice(label.text);
+	return label.text;
+}
+
+/// The subject reaches the source through a reference.
+Text throughReference() {
+	doc Doc(Text(String.escaped("doc")));
+	editor Editor(doc);
+	editor!twice(doc.text);
+	return doc.text;
+}
+
+/// The subject is a match binder, which names storage inside the source.
+Holder throughBinder() {
+	holder Holder(State.busy(Label(Text(String.escaped("binder")))));
+	return match (holder.state) {
+		l busy {
+			l!absorb(holder);
+			return holder;
+		}
+		n done => holder;
+	}
+}
+
+String textOf(state State) => match (state) {
+	l busy => l.text._value;
+	n done => String(n);
+}
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(network Network, out Out) {
+	text Text(String.escaped("hello"));
+	doc Doc(Text(String.escaped("a document")));
+	network!put(text);
+	network!putDoc(doc);
+	out!show(String(network:sent()));
+	out!show(String(network:length(text)));
+	editor Editor(doc);
+	editor!edit(text);
+	out!show(doc.text);
+	out!show(ofItself());
+	out!show(throughReference());
+	out!show(textOf(throughBinder()));
+	labels @primitives$List[Label] = @primitives$List(Label);
+	labels!push(Label(text));
+	out!show(edited(labels, text));
+	return Unit();
+}

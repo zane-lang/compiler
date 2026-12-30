@@ -3001,6 +3001,140 @@
   (diff golden/lentStrings.out lentStrings.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/lentToSubjects))
+ (action
+  (with-stdout-to
+   lentToSubjects.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/lentToSubjects))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.cgt lentToSubjects.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/lentToSubjects))
+ (targets lentToSubjects.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentToSubjects.exe --package fixtures/lentToSubjects)))
+
+(rule
+ (deps (source_tree fixtures/lentToSubjects))
+ (targets lentToSubjects.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentToSubjects.optimized.exe --optimize --package fixtures/lentToSubjects)))
+
+(rule
+ (deps (source_tree fixtures/lentToSubjects))
+ (targets lentToSubjects.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build lentToSubjects.tiered.exe --tiered --package fixtures/lentToSubjects)))
+
+(rule
+ (deps (source_tree fixtures/lentToSubjects))
+ (targets lentToSubjects.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up lentToSubjects.tier1 --package fixtures/lentToSubjects)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentToSubjects.checked.out.actual
+    (run ./lentToSubjects.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentToSubjects.unchecked.out.actual
+    (run ./lentToSubjects.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentToSubjects.optimized.checked.out.actual
+    (run ./lentToSubjects.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentToSubjects.optimized.unchecked.out.actual
+    (run ./lentToSubjects.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.optimized.unchecked.out.actual)))
+
+(rule
+ (deps lentToSubjects.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lentToSubjects.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    lentToSubjects.tiered.checked.out.actual
+    (run ./lentToSubjects.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.tiered.checked.out.actual)))
+
+(rule
+ (deps lentToSubjects.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./lentToSubjects.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    lentToSubjects.tiered.unchecked.out.actual
+    (run ./lentToSubjects.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/lentToSubjects.out lentToSubjects.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/longSpan))
  (targets longSpan.exe)
  (action

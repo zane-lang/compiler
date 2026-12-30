@@ -502,22 +502,46 @@ have checked for `f(x._value)`:
 - the call is a direct call that is not spawned: a spawned call reads its
   arguments while the caller goes on, and may write `x` (concurrency.md
   §4.4);
-- the callee is no `mut` method, so its subject cannot be `x`, and takes
-  only value parameters, none an `&T`, `^T`, reference-type borrow or
-  pooled variant, so it writes nothing it was given;
-- every other argument of the call, and of the conversion, is inert: a
-  read of a local or a constant and its members, a literal with nothing
-  interpolated, or an operator, math intrinsic, primitive constructor or
-  lent conversion of inert operands. A block argument, a `!` call or any
+- the callee takes no `^T` and no pooled variant. A callee that takes an
+  owner may end it, and `x` may be inside that owner. A borrow or an `&T`
+  parameter is read-only in the callee, with everything it reaches
+  ([`effects.md`](https://github.com/zane-lang/spec/blob/71f5a27/spec/effects.md)
+  §4.1), so only the subject of a `mut` method is written;
+- the subject of a `mut` method is apart from `x`, as the next paragraph
+  describes;
+- every other argument of the call but that subject, and every other
+  argument of the conversion, is inert: a read of a local or a constant and
+  its members, a literal with nothing interpolated, or an operator, math
+  intrinsic, primitive constructor or lent conversion of inert operands. A block argument, a `!` call or any
   other call may write `x`, so a call with one keeps the copy, and so does
   one reading a local bound to a spawned call: the read settles the call,
   which runs the handler written at the spawn;
 - the conversion is no `mut` method, declares no abort, takes only value
   parameters, and its body is one `return` of a parameter's member path;
 - `x` is no such local, and it and every member on the path are value
-  types reached through no reference, owner, `^T`, subscript or case read,
-  so nothing outside the caller's own slot can reach them. A conversion of a conversion is taken
+  types reached through no reference, `^T`, subscript or case read. A member
+  of an owner a local holds is lent too, unless a spawned call may write it
+  back (`Lower_calls.owner_path`). A conversion of a conversion is taken
   apart the same way, the inner conversion's path becoming the outer's root.
+
+A `!` call writes its subject's place and every object the subject reaches
+through references, so `this!_put(text)` reads `text._value` in place only
+where `Lower_calls.written_apart` finds that neither can hold `text`:
+
+- the subject is `this`, a local with a slot of its own, or a field or
+  element of either. A `match` binder is refused, since it names storage
+  inside its scrutinee, which the conversion may read too, as in
+  `match (x.state) { l busy { l!absorb(x); } ... }`;
+- `x` is reached from another local than the subject. Where both are
+  parameters, the caller keeps them apart (§2.9.1). A block's binder and a
+  `match` binder borrow what they name, and the checker refuses a write to
+  that place in the block or the arm;
+- when `x` is reached through an owner, as `doc.text` is, neither the
+  subject's path nor its type reaches a reference, which might name `doc`.
+  A value local or a value parameter needs no such check: a reference names
+  only an owner, and a value local lies inside none.
+
+A package constant is written by nothing, so any subject is apart from it.
 
 A verb written out where it is called is left as it is: the conversion's
 result is a fresh value there, which binds a slot of its own, and the rules
