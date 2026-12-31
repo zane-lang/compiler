@@ -151,23 +151,29 @@ indices.
 ### Conversions lent rather than copied
 
 - **Builds:** every build
-- **Where:** `lib/cgt/lower_calls.ml` (`lent`, `lent_arguments`)
+- **Where:** `lib/cgt/lower_calls.ml` (`lent`, `lent_arguments`,
+  `written_apart`)
 - **Design:** [`design/lowering.md`](design/lowering.md) low-L11, "Lent
   conversions"
 - **Effect:** a loop reading every byte of a string through a wrapper's
   implicit conversion into a foreign verb, as LangArena's `byte(text, i)`
   does, goes from quadratic to linear: at 64 KiB, 4.32 billion
   instructions to 0.73 million; at 512 KiB, 6.4 s to 2 ms, optimized and
-  plain alike. No perf program or golden tree changes
+  plain alike. A loop making 200,000 calls of a `mut` wrapper that passes a
+  `core` `String` to a foreign method, as `network!put(text)` does, runs
+  6.2 million instructions rather than 28.9 million, optimized
 
 A call whose argument is a verb returning one of its parameters' members,
 such as `core`'s `implicit @primitives$String(v String) => v._value`, is
 given the member where the caller keeps it rather than a copy, when the
 argument only lends it to a borrow parameter and nothing in the call can
-write the source: the call is direct and unspawned, the callee writes
-none of its parameters, and every other argument is a plain read.
-A value has no identity and a borrow is read-only, so only time and
-allocation change.
+write the source: the call is direct and unspawned, it takes no owner, and
+every other argument is a plain read. A verb writes no parameter but the
+subject of a `mut` method (spec effects.md §4.1), so a `!` call lends the
+member too when its subject cannot hold the source: the two are reached
+from different locals, and the subject is no `match` binder. The caller then
+makes no copy, and opens no scope to hold one. A value has no identity and
+a borrow is read-only, so only time and allocation change.
 
 ### Conversions lent from an owner's member
 
@@ -181,10 +187,10 @@ allocation change.
 
 A lent conversion's place may also be a member of an owner, a
 reference-type instance a local holds, as `parse(this.text)` reads
-`this.text`. The call it lends to writes nothing through its parameters
-and its other arguments read nothing that could reach the owner, so the
-member is read where it is; a place a spawned call may write back is
-still copied.
+`this.text`. The call's other arguments are plain reads, and the subject of
+a `!` call must reach no reference, which might name the owner, so nothing
+writes the member while the call reads it. A place a spawned call may write
+back is still copied.
 
 ### A value local moved at its last read
 

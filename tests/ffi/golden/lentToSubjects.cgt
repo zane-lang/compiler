@@ -1,0 +1,905 @@
+└── program:
+    ├── entry: zane.start
+    ├── layouts[0] > layout:
+    │   ├── type: lentToSubjects$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
+    │   ├── type: %primitives$String
+    │   └── positions[0]: text @0
+    ├── layouts[2] > layout:
+    │   ├── type: lentToSubjects$Text
+    │   └── positions[0]: text @0
+    ├── layouts[3] > layout:
+    │   ├── type: lentToSubjects$Doc
+    │   └── positions[0]: text @0
+    ├── layouts[4] > layout:
+    │   ├── type: lentToSubjects$Editor
+    │   └── positions:
+    ├── layouts[5] > layout:
+    │   ├── type: lentToSubjects$Holder
+    │   └── positions[0]: text @1 when [0]=0 (a byte)
+    ├── layouts[6] > layout:
+    │   ├── type: lentToSubjects$State
+    │   └── positions[0]: text @1 when [0]=0 (a byte)
+    ├── layouts[7] > layout:
+    │   ├── type: lentToSubjects$Label
+    │   └── positions[0]: text @0
+    ├── layouts[8] > layout:
+    │   ├── type: %primitives$List[lentToSubjects$Label]
+    │   └── positions[0]: list @0 of lentToSubjects$Label (24 bytes apart)
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: lentToSubjects$%c$net_here : i64, imported
+    ├── thunks[0] > thunk:
+    │   ├── symbol: lentToSubjects$sent(this lentToSubjects$Network).ffi
+    │   ├── package: lentToSubjects
+    │   ├── calls: net_sent
+    │   ├── params[0]: address
+    │   ├── result: i64
+    │   └── reaches: a capability
+    ├── thunks[1] > thunk:
+    │   ├── symbol: lentToSubjects$_length(this lentToSubjects$Network, %primitives$String).ffi
+    │   ├── package: lentToSubjects
+    │   ├── calls: text_length
+    │   ├── params[0]: address
+    │   ├── params[1]: view
+    │   ├── result: i64
+    │   └── reaches: a capability
+    ├── thunks[2] > thunk:
+    │   ├── symbol: lentToSubjects$_put(this lentToSubjects$Network, %primitives$String).ffi
+    │   ├── package: lentToSubjects
+    │   ├── calls: net_put
+    │   ├── params[0]: address
+    │   ├── params[1]: view
+    │   ├── result: void
+    │   └── reaches: a capability
+    ├── funcs[0] > func:
+    │   ├── symbol: zane.start
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > eval > call:
+    │       ├── type: void
+    │       ├── fn: lentToSubjects$main()
+    │       └── args:
+    ├── funcs[1] > func:
+    │   ├── symbol: lentToSubjects$main()
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: lentToSubjects$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: lentToSubjects$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #7
+    │       │   ├── scope: %5
+    │       │   ├── value > call:
+    │       │   │   ├── type: handle
+    │       │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+    │       │   │   └── args[0]: "hello" : handle
+    │       │   └── layout: lentToSubjects$Text
+    │       ├── body[2] > hold:
+    │       │   ├── local: #10
+    │       │   ├── scope: %5
+    │       │   ├── value > call:
+    │       │   │   ├── type: {handle}
+    │       │   │   ├── fn: lentToSubjects$Doc(lentToSubjects$Text)
+    │       │   │   └── args[0] > call:
+    │       │   │       ├── type: handle
+    │       │   │       ├── fn: lentToSubjects$Text(%primitives$String)
+    │       │   │       └── args[0]: "a document" : handle
+    │       │   └── layout: lentToSubjects$Doc
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$put(this lentToSubjects$Network, lentToSubjects$Text)
+    │       │   ├── args[0]: global lentToSubjects$%c$net_here
+    │       │   └── args[1]: local #7 : handle
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$putDoc(this lentToSubjects$Network, lentToSubjects$Doc)
+    │       │   ├── args[0]: global lentToSubjects$%c$net_here
+    │       │   └── args[1]: address of #10 : ptr
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #11
+    │       │       ├── scope: %5
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: lentToSubjects$sent(this lentToSubjects$Network)
+    │       │       │       └── args[0]: global lentToSubjects$%c$net_here
+    │       │       └── layout: %primitives$String
+    │       ├── body[6] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #15
+    │       │       ├── scope: %5
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > expand:
+    │       │       │       ├── type: i64
+    │       │       │       ├── label: @13
+    │       │       │       ├── result: #14
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #12
+    │       │       │       │   └── value: global lentToSubjects$%c$net_here
+    │       │       │       ├── body[1] > assign:
+    │       │       │       │   ├── place: #14
+    │       │       │       │   └── value > call:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── fn: lentToSubjects$_length(this lentToSubjects$Network, %primitives$String)
+    │       │       │       │       ├── args[0]: local #12 : ptr
+    │       │       │       │       └── args[1]: local #7 : handle
+    │       │       │       └── body[2]: leave @13
+    │       │       └── layout: %primitives$String
+    │       ├── body[7] > hold:
+    │       │   ├── local: #19
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @17
+    │       │   │   ├── result: #18
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #16
+    │       │   │   │   └── value: address of #10 : ptr
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #18
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @17
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #16 : ptr
+    │       │   │   │       └── layout: lentToSubjects$Editor
+    │       │   │   └── body[2]: leave @17
+    │       │   └── layout: lentToSubjects$Editor
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$edit(this lentToSubjects$Editor, lentToSubjects$Text)
+    │       │   ├── args[0]: address of #19 : ptr
+    │       │   └── args[1]: local #7 : handle
+    │       ├── body[9] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #23
+    │       │       ├── scope: %5
+    │       │       ├── value > expand:
+    │       │       │   ├── type: handle
+    │       │       │   ├── label: @21
+    │       │       │   ├── result: #22
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #20
+    │       │       │   │   └── value > deref:
+    │       │       │   │       ├── type: handle
+    │       │       │   │       └── ptr > offset:
+    │       │       │   │           ├── within: {handle}
+    │       │       │   │           ├── path: 0
+    │       │       │   │           └── base: address of #10 : ptr
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #22
+    │       │       │   │   └── value > escape:
+    │       │       │   │       ├── exit: @21
+    │       │       │   │       ├── value > copy:
+    │       │       │   │       │   ├── type: handle
+    │       │       │   │       │   ├── value: local #20 : handle
+    │       │       │   │       │   └── layout: %primitives$String
+    │       │       │   │       └── layout: %primitives$String
+    │       │       │   └── body[2]: leave @21
+    │       │       └── layout: %primitives$String
+    │       ├── body[10] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #25
+    │       │       ├── scope: %5
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: lentToSubjects$%primitives$String(lentToSubjects$Text)
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: handle
+    │       │       │       ├── fn: lentToSubjects$ofItself()
+    │       │       │       └── args:
+    │       │       └── layout: %primitives$String
+    │       ├── body[11] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #27
+    │       │       ├── scope: %5
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: lentToSubjects$%primitives$String(lentToSubjects$Text)
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: handle
+    │       │       │       ├── fn: lentToSubjects$throughReference()
+    │       │       │       └── args:
+    │       │       └── layout: %primitives$String
+    │       ├── body[12] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #30
+    │       │       ├── scope: %5
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: lentToSubjects$textOf(lentToSubjects$State)
+    │       │       │   └── args[0] > held:
+    │       │       │       ├── local: #29
+    │       │       │       ├── scope: %5
+    │       │       │       ├── value > call:
+    │       │       │       │   ├── type: packed <handle | i64>
+    │       │       │       │   ├── fn: lentToSubjects$State(lentToSubjects$Holder)
+    │       │       │       │   └── args[0] > call:
+    │       │       │       │       ├── type: packed <handle | i64>
+    │       │       │       │       ├── fn: lentToSubjects$throughBinder()
+    │       │       │       │       └── args:
+    │       │       │       └── layout: lentToSubjects$State
+    │       │       └── layout: %primitives$String
+    │       ├── body[13] > hold:
+    │       │   ├── local: #31
+    │       │   ├── scope: %5
+    │       │   ├── value > runtime:
+    │       │   │   ├── type: handle16
+    │       │   │   ├── fn: zane_list_new
+    │       │   │   └── args:
+    │       │   └── layout: %primitives$List[lentToSubjects$Label]
+    │       ├── body[14] > eval > push:
+    │       │   ├── list: address of #31 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: handle
+    │       │   │   ├── label: @32
+    │       │   │   ├── result: #33
+    │       │   │   ├── body[0] > assign:
+    │       │   │   │   ├── place: #33
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @32
+    │       │   │   │       ├── value > copy:
+    │       │   │   │       │   ├── type: handle
+    │       │   │   │       │   ├── value: local #7 : handle
+    │       │   │   │       │   └── layout: lentToSubjects$Text
+    │       │   │   │       └── layout: lentToSubjects$Label
+    │       │   │   └── body[1]: leave @32
+    │       │   ├── stride: 24
+    │       │   └── layout: lentToSubjects$Label
+    │       ├── body[15] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #35
+    │       │       ├── scope: %5
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: lentToSubjects$%primitives$String(lentToSubjects$Text)
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: handle
+    │       │       │       ├── fn: lentToSubjects$edited(%primitives$List[lentToSubjects$Label], lentToSubjects$Text)
+    │       │       │       ├── args[0]: local #31 : handle16
+    │       │       │       └── args[1]: local #7 : handle
+    │       │       └── layout: %primitives$String
+    │       └── body[16] > return: unit : void
+    ├── funcs[2] > func:
+    │   ├── symbol: lentToSubjects$Text(%primitives$String)
+    │   ├── params[0]: local #1 : handle
+    │   ├── ret: handle
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value: local #1 : handle
+    │       └── layout: lentToSubjects$Text
+    ├── funcs[3] > func:
+    │   ├── symbol: lentToSubjects$Doc(lentToSubjects$Text)
+    │   ├── params[0]: local #1 : handle
+    │   ├── ret: {handle}
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value > record:
+    │       │   ├── type: {handle}
+    │       │   └── members[0] > member 0: local #1 : handle
+    │       └── layout: lentToSubjects$Doc
+    ├── funcs[4] > func:
+    │   ├── symbol: lentToSubjects$put(this lentToSubjects$Network, lentToSubjects$Text)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   ├── body[0] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: lentToSubjects$_put(this lentToSubjects$Network, %primitives$String)
+    │   │   ├── args[0]: local #1 : ptr
+    │   │   └── args[1]: local #2 : handle
+    │   └── body[1] > return: unit : void
+    ├── funcs[5] > func:
+    │   ├── symbol: lentToSubjects$putDoc(this lentToSubjects$Network, lentToSubjects$Doc)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: lentToSubjects$_put(this lentToSubjects$Network, %primitives$String)
+    │   │   ├── args[0]: local #1 : ptr
+    │   │   └── args[1] > deref:
+    │   │       ├── type: handle
+    │   │       └── ptr > offset:
+    │   │           ├── within: {handle}
+    │   │           ├── path: 0
+    │   │           └── base: local #2 : ptr
+    │   └── body[1] > return: unit : void
+    ├── funcs[6] > func:
+    │   ├── symbol: lentToSubjects$sent(this lentToSubjects$Network)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: lentToSubjects$sent(this lentToSubjects$Network).ffi
+    │       └── args[0]: local #1 : ptr
+    ├── funcs[7] > func:
+    │   ├── symbol: lentToSubjects$show(this lentToSubjects$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   └── body[0] > scope:
+    │       ├── id: %4
+    │       ├── body[0] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: local #2 : handle
+    │       ├── body[1] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0] > held:
+    │       │       ├── local: #3
+    │       │       ├── scope: %4
+    │       │       ├── value: "\n" : handle
+    │       │       └── layout: %primitives$String
+    │       └── body[2] > return: unit : void
+    ├── funcs[8] > func:
+    │   ├── symbol: lentToSubjects$_length(this lentToSubjects$Network, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: i64
+    │   └── body[0] > return > foreign call:
+    │       ├── type: i64
+    │       ├── fn: lentToSubjects$_length(this lentToSubjects$Network, %primitives$String).ffi
+    │       ├── args[0]: local #1 : ptr
+    │       └── args[1]: local #2 : handle
+    ├── funcs[9] > func:
+    │   ├── symbol: lentToSubjects$edit(this lentToSubjects$Editor, lentToSubjects$Text)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   ├── body[0] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: lentToSubjects$twice(this lentToSubjects$Editor, %primitives$String)
+    │   │   ├── args[0]: local #1 : ptr
+    │   │   └── args[1]: local #2 : handle
+    │   └── body[1] > return: unit : void
+    ├── funcs[10] > func:
+    │   ├── symbol: lentToSubjects$ofItself()
+    │   ├── params:
+    │   ├── ret: handle
+    │   └── body[0] > scope:
+    │       ├── id: %2
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %2
+    │       │   ├── value > call:
+    │       │   │   ├── type: handle
+    │       │   │   ├── fn: lentToSubjects$Label(lentToSubjects$Text)
+    │       │   │   └── args[0] > call:
+    │       │   │       ├── type: handle
+    │       │   │       ├── fn: lentToSubjects$Text(%primitives$String)
+    │       │   │       └── args[0]: "label" : handle
+    │       │   └── layout: lentToSubjects$Label
+    │       ├── body[1] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$twice(this lentToSubjects$Label, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %2
+    │       │       ├── value > expand:
+    │       │       │   ├── type: handle
+    │       │       │   ├── label: @6
+    │       │       │   ├── result: #7
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #5
+    │       │       │   │   └── value: local #4 : handle
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #7
+    │       │       │   │   └── value > escape:
+    │       │       │   │       ├── exit: @6
+    │       │       │   │       ├── value > copy:
+    │       │       │   │       │   ├── type: handle
+    │       │       │   │       │   ├── value: local #5 : handle
+    │       │       │   │       │   └── layout: %primitives$String
+    │       │       │   │       └── layout: %primitives$String
+    │       │       │   └── body[2]: leave @6
+    │       │       └── layout: %primitives$String
+    │       └── body[2] > return > escape:
+    │           ├── exit: function
+    │           ├── value > take:
+    │           │   ├── type: handle
+    │           │   ├── address: address of #4 : ptr
+    │           │   └── layout: lentToSubjects$Text
+    │           └── layout: lentToSubjects$Text
+    ├── funcs[11] > func:
+    │   ├── symbol: lentToSubjects$%primitives$String(lentToSubjects$Text)
+    │   ├── params[0]: local #1 : handle
+    │   ├── ret: handle
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value: local #1 : handle
+    │       └── layout: %primitives$String
+    ├── funcs[12] > func:
+    │   ├── symbol: lentToSubjects$throughReference()
+    │   ├── params:
+    │   ├── ret: handle
+    │   └── body[0] > scope:
+    │       ├── id: %2
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %2
+    │       │   ├── value > call:
+    │       │   │   ├── type: {handle}
+    │       │   │   ├── fn: lentToSubjects$Doc(lentToSubjects$Text)
+    │       │   │   └── args[0] > call:
+    │       │   │       ├── type: handle
+    │       │   │       ├── fn: lentToSubjects$Text(%primitives$String)
+    │       │   │       └── args[0]: "doc" : handle
+    │       │   └── layout: lentToSubjects$Doc
+    │       ├── body[1] > hold:
+    │       │   ├── local: #8
+    │       │   ├── scope: %2
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @6
+    │       │   │   ├── result: #7
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #5
+    │       │   │   │   └── value: address of #4 : ptr
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #7
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @6
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #5 : ptr
+    │       │   │   │       └── layout: lentToSubjects$Editor
+    │       │   │   └── body[2]: leave @6
+    │       │   └── layout: lentToSubjects$Editor
+    │       ├── body[2] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lentToSubjects$twice(this lentToSubjects$Editor, %primitives$String)
+    │       │   ├── args[0]: address of #8 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #12
+    │       │       ├── scope: %2
+    │       │       ├── value > expand:
+    │       │       │   ├── type: handle
+    │       │       │   ├── label: @10
+    │       │       │   ├── result: #11
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #9
+    │       │       │   │   └── value > deref:
+    │       │       │   │       ├── type: handle
+    │       │       │   │       └── ptr > offset:
+    │       │       │   │           ├── within: {handle}
+    │       │       │   │           ├── path: 0
+    │       │       │   │           └── base: address of #4 : ptr
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #11
+    │       │       │   │   └── value > escape:
+    │       │       │   │       ├── exit: @10
+    │       │       │   │       ├── value > copy:
+    │       │       │   │       │   ├── type: handle
+    │       │       │   │       │   ├── value: local #9 : handle
+    │       │       │   │       │   └── layout: %primitives$String
+    │       │       │   │       └── layout: %primitives$String
+    │       │       │   └── body[2]: leave @10
+    │       │       └── layout: %primitives$String
+    │       └── body[3] > return > escape:
+    │           ├── exit: function
+    │           ├── value > copy:
+    │           │   ├── type: handle
+    │           │   ├── value > deref:
+    │           │   │   ├── type: handle
+    │           │   │   └── ptr > offset:
+    │           │   │       ├── within: {handle}
+    │           │   │       ├── path: 0
+    │           │   │       └── base: address of #4 : ptr
+    │           │   └── layout: lentToSubjects$Text
+    │           └── layout: lentToSubjects$Text
+    ├── funcs[13] > func:
+    │   ├── symbol: lentToSubjects$throughBinder()
+    │   ├── params:
+    │   ├── ret: packed <handle | i64>
+    │   └── body[0] > scope:
+    │       ├── id: %2
+    │       ├── body[0] > hold:
+    │       │   ├── local: #5
+    │       │   ├── scope: %2
+    │       │   ├── value > call:
+    │       │   │   ├── type: packed <handle | i64>
+    │       │   │   ├── fn: lentToSubjects$Holder(lentToSubjects$State)
+    │       │   │   └── args[0] > case:
+    │       │   │       ├── type: packed <handle | i64>
+    │       │   │       ├── index: 0
+    │       │   │       └── payload > call:
+    │       │   │           ├── type: handle
+    │       │   │           ├── fn: lentToSubjects$Label(lentToSubjects$Text)
+    │       │   │           └── args[0] > call:
+    │       │   │               ├── type: handle
+    │       │   │               ├── fn: lentToSubjects$Text(%primitives$String)
+    │       │   │               └── args[0]: "binder" : handle
+    │       │   └── layout: lentToSubjects$Holder
+    │       └── body[1] > return > escape:
+    │           ├── exit: function
+    │           ├── value > expand:
+    │           │   ├── type: packed <handle | i64>
+    │           │   ├── label: @6
+    │           │   ├── result: #7
+    │           │   ├── body[0] > let:
+    │           │   │   ├── local: #8
+    │           │   │   └── value: address of #5 : ptr
+    │           │   └── body[1] > switch:
+    │           │       ├── value > deref:
+    │           │       │   ├── type: packed <handle | i64>
+    │           │       │   └── ptr: local #8 : ptr
+    │           │       ├── cases[0] > case 0[0] > let:
+    │           │       │   ├── local: #9
+    │           │       │   └── value > offset:
+    │           │       │       ├── within: packed <handle | i64>
+    │           │       │       ├── path: 0
+    │           │       │       └── base: local #8 : ptr
+    │           │       ├── cases[0] > case 0[1] > scope:
+    │           │       │   ├── id: %13
+    │           │       │   ├── body[0] > eval > call:
+    │           │       │   │   ├── type: void
+    │           │       │   │   ├── fn: lentToSubjects$absorb(this lentToSubjects$Label, lentToSubjects$State)
+    │           │       │   │   ├── args[0]: local #9 : ptr
+    │           │       │   │   └── args[1] > held:
+    │           │       │   │       ├── local: #12
+    │           │       │   │       ├── scope: %13
+    │           │       │   │       ├── value > expand:
+    │           │       │   │       │   ├── type: packed <handle | i64>
+    │           │       │   │       │   ├── label: @10
+    │           │       │   │       │   ├── result: #11
+    │           │       │   │       │   ├── body[0] > assign:
+    │           │       │   │       │   │   ├── place: #11
+    │           │       │   │       │   │   └── value > escape:
+    │           │       │   │       │   │       ├── exit: @10
+    │           │       │   │       │   │       ├── value > copy:
+    │           │       │   │       │   │       │   ├── type: packed <handle | i64>
+    │           │       │   │       │   │       │   ├── value: local #5 : packed <handle | i64>
+    │           │       │   │       │   │       │   └── layout: lentToSubjects$State
+    │           │       │   │       │   │       └── layout: lentToSubjects$State
+    │           │       │   │       │   └── body[1]: leave @10
+    │           │       │   │       └── layout: lentToSubjects$State
+    │           │       │   ├── body[1] > assign:
+    │           │       │   │   ├── place: #7
+    │           │       │   │   └── value > escape:
+    │           │       │   │       ├── exit: @6
+    │           │       │   │       ├── value > take:
+    │           │       │   │       │   ├── type: packed <handle | i64>
+    │           │       │   │       │   ├── address: address of #5 : ptr
+    │           │       │   │       │   └── layout: lentToSubjects$Holder
+    │           │       │   │       └── layout: lentToSubjects$Holder
+    │           │       │   └── body[2]: leave @6
+    │           │       ├── cases[1] > case 1[0] > let:
+    │           │       │   ├── local: #14
+    │           │       │   └── value > offset:
+    │           │       │       ├── within: packed <handle | i64>
+    │           │       │       ├── path: 1
+    │           │       │       └── base: local #8 : ptr
+    │           │       ├── cases[1] > case 1[1] > assign:
+    │           │       │   ├── place: #7
+    │           │       │   └── value > escape:
+    │           │       │       ├── exit: @6
+    │           │       │       ├── value > take:
+    │           │       │       │   ├── type: packed <handle | i64>
+    │           │       │       │   ├── address: address of #5 : ptr
+    │           │       │       │   └── layout: lentToSubjects$Holder
+    │           │       │       └── layout: lentToSubjects$Holder
+    │           │       └── cases[1] > case 1[2]: leave @6
+    │           └── layout: lentToSubjects$Holder
+    ├── funcs[14] > func:
+    │   ├── symbol: lentToSubjects$State(lentToSubjects$Holder)
+    │   ├── params[0]: local #1 : packed <handle | i64>
+    │   ├── ret: packed <handle | i64>
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value: local #1 : packed <handle | i64>
+    │       └── layout: lentToSubjects$State
+    ├── funcs[15] > func:
+    │   ├── symbol: lentToSubjects$textOf(lentToSubjects$State)
+    │   ├── params[0]: local #1 : packed <handle | i64>
+    │   ├── ret: handle
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value > expand:
+    │       │   ├── type: handle
+    │       │   ├── label: @2
+    │       │   ├── result: #3
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #4
+    │       │   │   └── value: address of #1 : ptr
+    │       │   └── body[1] > switch:
+    │       │       ├── value > deref:
+    │       │       │   ├── type: packed <handle | i64>
+    │       │       │   └── ptr: local #4 : ptr
+    │       │       ├── cases[0] > case 0[0] > let:
+    │       │       │   ├── local: #5
+    │       │       │   └── value > offset:
+    │       │       │       ├── within: packed <handle | i64>
+    │       │       │       ├── path: 0
+    │       │       │       └── base: local #4 : ptr
+    │       │       ├── cases[0] > case 0[1] > assign:
+    │       │       │   ├── place: #3
+    │       │       │   └── value > escape:
+    │       │       │       ├── exit: @2
+    │       │       │       ├── value > copy:
+    │       │       │       │   ├── type: handle
+    │       │       │       │   ├── value > deref:
+    │       │       │       │   │   ├── type: handle
+    │       │       │       │   │   └── ptr: local #5 : ptr
+    │       │       │       │   └── layout: %primitives$String
+    │       │       │       └── layout: %primitives$String
+    │       │       ├── cases[0] > case 0[2]: leave @2
+    │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │   ├── local: #6
+    │       │       │   └── value > offset:
+    │       │       │       ├── within: packed <handle | i64>
+    │       │       │       ├── path: 1
+    │       │       │       └── base: local #4 : ptr
+    │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │   ├── place: #3
+    │       │       │   └── value > escape:
+    │       │       │       ├── exit: @2
+    │       │       │       ├── value > runtime:
+    │       │       │       │   ├── type: handle
+    │       │       │       │   ├── fn: zane_text_i64
+    │       │       │       │   └── args[0] > deref:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       └── ptr: local #6 : ptr
+    │       │       │       └── layout: %primitives$String
+    │       │       └── cases[1] > case 1[2]: leave @2
+    │       └── layout: %primitives$String
+    ├── funcs[16] > func:
+    │   ├── symbol: lentToSubjects$edited(%primitives$List[lentToSubjects$Label], lentToSubjects$Text)
+    │   ├── params[0]: local #1 : handle16
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: handle
+    │   └── body[0] > scope:
+    │       ├── id: %4
+    │       ├── body[0] > hold:
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
+    │       │   ├── value > copy:
+    │       │   │   ├── type: handle16
+    │       │   │   ├── value: local #1 : handle16
+    │       │   │   └── layout: %primitives$List[lentToSubjects$Label]
+    │       │   └── layout: %primitives$List[lentToSubjects$Label]
+    │       ├── body[1] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @7
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #5
+    │       │   │   └── value: 1 : i64
+    │       │   ├── body[1] > let:
+    │       │   │   ├── local: #6
+    │       │   │   └── value: local #2 : handle
+    │       │   └── body[2] > eval > call:
+    │       │       ├── type: void
+    │       │       ├── fn: lentToSubjects$twice(this lentToSubjects$Label, %primitives$String)
+    │       │       ├── args[0] > runtime:
+    │       │       │   ├── type: ptr
+    │       │       │   ├── fn: zane_list_at
+    │       │       │   ├── args[0]: address of #3 : ptr
+    │       │       │   ├── args[1]: local #5 : i64
+    │       │       │   └── args[2]: 24 : i64
+    │       │       └── args[1]: local #6 : handle
+    │       └── body[2] > return > escape:
+    │           ├── exit: function
+    │           ├── value > copy:
+    │           │   ├── type: handle
+    │           │   ├── value > deref:
+    │           │   │   ├── type: handle
+    │           │   │   └── ptr > runtime:
+    │           │   │       ├── type: ptr
+    │           │   │       ├── fn: zane_list_at
+    │           │   │       ├── args[0]: address of #3 : ptr
+    │           │   │       ├── args[1]: 1 : i64
+    │           │   │       └── args[2]: 24 : i64
+    │           │   └── layout: lentToSubjects$Text
+    │           └── layout: lentToSubjects$Text
+    ├── funcs[17] > func:
+    │   ├── symbol: lentToSubjects$_put(this lentToSubjects$Network, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   └── body[0] > eval > foreign call:
+    │       ├── type: void
+    │       ├── fn: lentToSubjects$_put(this lentToSubjects$Network, %primitives$String).ffi
+    │       ├── args[0]: local #1 : ptr
+    │       └── args[1]: local #2 : handle
+    ├── funcs[18] > func:
+    │   ├── symbol: lentToSubjects$twice(this lentToSubjects$Editor, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   ├── body[0] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: lentToSubjects$twice(this lentToSubjects$Doc, %primitives$String)
+    │   │   ├── args[0] > convert:
+    │   │   │   ├── type: ptr
+    │   │   │   └── value > member:
+    │   │   │       ├── type: ref
+    │   │   │       ├── index: 0
+    │   │   │       └── value > deref:
+    │   │   │           ├── type: {ref}
+    │   │   │           └── ptr: local #1 : ptr
+    │   │   └── args[1]: local #2 : handle
+    │   └── body[1] > return: unit : void
+    ├── funcs[19] > func:
+    │   ├── symbol: lentToSubjects$Label(lentToSubjects$Text)
+    │   ├── params[0]: local #1 : handle
+    │   ├── ret: handle
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value: local #1 : handle
+    │       └── layout: lentToSubjects$Label
+    ├── funcs[20] > func:
+    │   ├── symbol: lentToSubjects$twice(this lentToSubjects$Label, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
+    │   ├── ret: void
+    │   ├── body[0] > overwrite:
+    │   │   ├── address: local #1 : ptr
+    │   │   ├── value > call:
+    │   │   │   ├── type: handle
+    │   │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+    │   │   │   └── args[0]: "[changed] " : handle
+    │   │   └── layout: lentToSubjects$Text
+    │   ├── body[1] > overwrite:
+    │   │   ├── address: local #1 : ptr
+    │   │   ├── value > call:
+    │   │   │   ├── type: handle
+    │   │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+    │   │   │   └── args[0] > runtime:
+    │   │   │       ├── type: handle
+    │   │   │       ├── fn: zane_text_join
+    │   │   │       ├── args[0] > deref:
+    │   │   │       │   ├── type: handle
+    │   │   │       │   └── ptr: local #1 : ptr
+    │   │   │       └── args[1]: local #2 : handle
+    │   │   └── layout: lentToSubjects$Text
+    │   └── body[2] > return: unit : void
+    ├── funcs[21] > func:
+    │   ├── symbol: lentToSubjects$Holder(lentToSubjects$State)
+    │   ├── params[0]: local #1 : packed <handle | i64>
+    │   ├── ret: packed <handle | i64>
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value: local #1 : packed <handle | i64>
+    │       └── layout: lentToSubjects$Holder
+    ├── funcs[22] > func:
+    │   ├── symbol: lentToSubjects$absorb(this lentToSubjects$Label, lentToSubjects$State)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : packed <handle | i64>
+    │   ├── ret: void
+    │   ├── body[0] > overwrite:
+    │   │   ├── address: local #1 : ptr
+    │   │   ├── value > call:
+    │   │   │   ├── type: handle
+    │   │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+    │   │   │   └── args[0]: "[changed] " : handle
+    │   │   └── layout: lentToSubjects$Text
+    │   └── body[1] > return > expand:
+    │       ├── type: void
+    │       ├── label: @5
+    │       ├── body[0] > let:
+    │       │   ├── local: #6
+    │       │   └── value: address of #2 : ptr
+    │       └── body[1] > switch:
+    │           ├── value > deref:
+    │           │   ├── type: packed <handle | i64>
+    │           │   └── ptr: local #6 : ptr
+    │           ├── cases[0] > case 0[0] > let:
+    │           │   ├── local: #7
+    │           │   └── value > offset:
+    │           │       ├── within: packed <handle | i64>
+    │           │       ├── path: 0
+    │           │       └── base: local #6 : ptr
+    │           ├── cases[0] > case 0[1] > overwrite:
+    │           │   ├── address: local #1 : ptr
+    │           │   ├── value > call:
+    │           │   │   ├── type: handle
+    │           │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+    │           │   │   └── args[0] > runtime:
+    │           │   │       ├── type: handle
+    │           │   │       ├── fn: zane_text_join
+    │           │   │       ├── args[0] > deref:
+    │           │   │       │   ├── type: handle
+    │           │   │       │   └── ptr: local #1 : ptr
+    │           │   │       └── args[1] > deref:
+    │           │   │           ├── type: handle
+    │           │   │           └── ptr: local #7 : ptr
+    │           │   └── layout: lentToSubjects$Text
+    │           ├── cases[0] > case 0[2] > eval: unit : void
+    │           ├── cases[0] > case 0[3]: leave @5
+    │           ├── cases[1] > case 1[0] > let:
+    │           │   ├── local: #10
+    │           │   └── value > offset:
+    │           │       ├── within: packed <handle | i64>
+    │           │       ├── path: 1
+    │           │       └── base: local #6 : ptr
+    │           ├── cases[1] > case 1[1] > eval: unit : void
+    │           └── cases[1] > case 1[2]: leave @5
+    └── funcs[23] > func:
+        ├── symbol: lentToSubjects$twice(this lentToSubjects$Doc, %primitives$String)
+        ├── params[0]: local #1 : ptr
+        ├── params[1]: local #2 : handle
+        ├── ret: void
+        ├── body[0] > overwrite:
+        │   ├── address > offset:
+        │   │   ├── within: {handle}
+        │   │   ├── path: 0
+        │   │   └── base: local #1 : ptr
+        │   ├── value > call:
+        │   │   ├── type: handle
+        │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+        │   │   └── args[0]: "[changed] " : handle
+        │   └── layout: lentToSubjects$Text
+        ├── body[1] > overwrite:
+        │   ├── address > offset:
+        │   │   ├── within: {handle}
+        │   │   ├── path: 0
+        │   │   └── base: local #1 : ptr
+        │   ├── value > call:
+        │   │   ├── type: handle
+        │   │   ├── fn: lentToSubjects$Text(%primitives$String)
+        │   │   └── args[0] > runtime:
+        │   │       ├── type: handle
+        │   │       ├── fn: zane_text_join
+        │   │       ├── args[0] > deref:
+        │   │       │   ├── type: handle
+        │   │       │   └── ptr > offset:
+        │   │       │       ├── within: {handle}
+        │   │       │       ├── path: 0
+        │   │       │       └── base: local #1 : ptr
+        │   │       └── args[1]: local #2 : handle
+        │   └── layout: lentToSubjects$Text
+        └── body[2] > return: unit : void

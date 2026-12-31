@@ -295,7 +295,7 @@ and place_path st ctx (e : T.Expr.t) =
 (* A lent conversion's place may also be a member of an owner (a
    reference-type instance) that a local holds, as `jsonParse(this.text)`
    reads `this.text`'s String in place rather than copying it. The call that
-   [lent_arguments] lends the place to writes nothing through its parameters,
+   [lent_arguments] lends the place to writes nothing that could be the owner,
    and its other arguments are [inert], so nothing reaches the owner while
    the call runs; a place that a spawned call may write back ([snapshots]) is
    still copied. *)
@@ -309,27 +309,91 @@ and owner_path st ctx (e : T.Expr.t) =
        not. *)
     | _ -> None
 
+(* The local that a place is reached from by fields, and by elements where
+   [elements], and whether the path passes a reference. Finding the element
+   runs its index, which must be [inert]. *)
+let rec rooted ~elements st ctx (e : T.Expr.t) =
+  let below target =
+    Option.map (fun (l, through) -> (l, through || Tty.is_ref e.T.Expr.ty)) (rooted ~elements st ctx target)
+  in
+  match e.T.Expr.node with
+  | T.Expr.Var (T.Name_ref.Local l) -> Some (l, Tty.is_ref l.T.Local.ty)
+  | T.Expr.Field { target; _ } -> below target
+  | T.Expr.Subscript { target; impl = { owner = S.Intrinsic _; _ }; args } when elements && List.for_all (inert st ctx) args ->
+      below target
+  (* Default: only a local, and a field or an element of a place, have a root local; any other
+     expression has none. *)
+  | _ -> None
+
+(* Whether a value of this type holds a reference, at any depth, through
+   which a `!` call on it could write another object. *)
+let reaches_reference st t =
+  let follow parent (m : Types.member) = m.Types.held = Types.Referent || Types.stored parent m in
+  List.exists Tty.is_ref (Types.reached st.types ~follow (Tty.strip_mode t))
+
+(* Whether a `!` call on [subject] writes nothing in the member path [path]
+   that [lent] returned. The checker compared [subject] with the
+   conversion's result, a temporary, so lowering compares it with the place
+   itself (memory.md §2.9.1). The call writes its subject's place and what
+   the subject reaches through references. The subject's root is `this` or a
+   local with a slot of its own, since a match binder names storage of its
+   scrutinee, which [path] may name too. A path from another local is
+   then apart from the subject's place: the caller keeps the borrowed
+   parameters apart from the subject, and a block or an arm writes no place
+   its binder borrows. A value local lies inside no object a reference
+   names; an owner may be such an object, so a path from one needs a subject
+   that reaches no reference. *)
+let written_apart st ctx (subject : T.Expr.t) path =
+  match (rooted ~elements:true st ctx subject, rooted ~elements:false st ctx path) with
+  | Some (written, through), Some (source, _) ->
+      let own =
+        String.equal written.T.Local.name "this"
+        || match Hashtbl.find_opt ctx.env written.T.Local.id with Some (Slot _) -> true | _ -> false
+      in
+      own && settled ctx written
+      && written.T.Local.id <> source.T.Local.id
+      && (plain_value st source.T.Local.ty || not (through || reaches_reference st subject.T.Expr.ty))
+  (* A constant is written by nothing. *)
+  | Some (written, _), None -> settled ctx written
+  | None, _ -> false
+
 (* The arguments of a direct, unspawned call to [v], each a lent
-   conversion's member path where [lent] finds one and the call can take
-   that path: [v] writes nothing through its parameters, being no `mut` method
-   and taking only value parameters, and every other argument is [inert],
-   so nothing in the call writes the place while it is lent (memory.md
-   §2.9.1). *)
+   conversion's member path where [lent] finds one and nothing in the call
+   writes the place while it is lent (memory.md §2.9.1): a verb writes no
+   parameter but a `mut` method's subject (effects.md §4.1), which is
+   [written_apart] from the place, and every other argument is [inert]. A
+   call that takes an owner (`^T`) may end the owner the place is in, so it
+   is given copies. *)
 let lent_arguments st ctx span (v : verb) args =
-  let lendable ((p : T.Parameter.t), _) =
-    plain_value st p.T.Parameter.local.T.Local.ty && not (by_address st v p.T.Parameter.local)
+  let ty_of ((p : T.Parameter.t), _) = p.T.Parameter.local.T.Local.ty in
+  let only_borrows pair =
+    let t = ty_of pair in
+    (not (Tty.is_roaming t))
+    && (not (Types.pooled st.types (Tty.strip_mode t)))
+    (* Default: only a concept type stands for code or a literal; every other type is passed as a
+       borrow or a reference. *)
+    && match t with Tty.Concept _ -> false | _ -> true
   in
-  let lent_at i a =
+  let subject, rest =
+    match args with
+    | T.Arg.Value s :: rest when v.signature.S.is_mut -> (Some s, rest)
+    | _ -> (None, args)
+  in
+  let apart path = match subject with Some s -> written_apart st ctx s path | None -> true in
+  let lent_at i ((_, a) as pair) =
     match a with
-    | T.Arg.Value e -> (
+    | T.Arg.Value e when plain_value st (ty_of pair) -> (
         match lent st ctx e with
-        | Some path when inert_args st ctx (List.filteri (fun j _ -> j <> i) args) ->
-            T.Arg.Value path
+        | Some path when apart path && inert_args st ctx (List.filteri (fun j _ -> j <> i) rest) -> T.Arg.Value path
         | _ -> a)
-    | T.Arg.Block _ -> a
+    | T.Arg.Value _ | T.Arg.Block _ -> a
   in
-  if v.signature.S.is_mut || not (List.for_all lendable (bound span v args)) then args
-  else List.mapi lent_at args
+  let pairs = bound span v args in
+  if not (List.for_all only_borrows pairs) then args
+  else
+    match subject with
+    | Some s -> T.Arg.Value s :: List.mapi lent_at (List.tl pairs)
+    | None -> List.mapi lent_at pairs
 
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
@@ -337,6 +401,7 @@ let rec call w st ctx span verb args handler ret : Expr.t =
   | Some v -> (
       match args with
       | T.Arg.Value subject :: rest when v.signature.S.is_mut && subscripted subject ->
+          let rest = if writes_out w st ctx span v args then rest else List.tl (lent_arguments st ctx span v args) in
           located_last w st ctx span v subject rest handler ret
       | args -> plain_call w st ctx span v args handler ret)
 
