@@ -247,8 +247,14 @@ let parse arguments =
           {
             build with
             view;
-            (* A Windows host builds for MinGW (Build.host_triple). *)
-            target = (match build.target with None when Sys.win32 -> Some Codegen.windows_host_triple | t -> t);
+            (* A Windows host builds for MinGW (Build.host_triple). `--targets`
+               chooses a target only when the flags name none, so it keeps
+               the difference. *)
+            target =
+              (match (build.target, view) with
+              | None, Targets _ -> None
+              | None, _ when Sys.win32 -> Some Codegen.windows_host_triple
+              | target, _ -> target);
             packages = List.rev build.packages;
             stamps = List.rev build.stamps;
             link = List.rev build.link;

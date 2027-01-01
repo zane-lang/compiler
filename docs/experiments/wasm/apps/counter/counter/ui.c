@@ -24,9 +24,8 @@ void counter_clicked(void *app, int32_t node);
 static void *app;
 
 __attribute__((export_name("init"))) void app_init(address url, address size) {
-	(void)size;
 	app = counter_new();
-	free((void *)(uintptr_t)url);
+	if (size) free((void *)(uintptr_t)url); /* an empty string has no memory */
 }
 
 /* `kind` is the event's case in the WIT, 0 a click. */

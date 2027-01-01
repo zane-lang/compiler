@@ -121,7 +121,8 @@ typedef struct {
 extern const zane_entry __start_zane_entries[] __attribute__((weak)), __stop_zane_entries[] __attribute__((weak));
 
 void *zane_callback_entry(void *value) {
-	for (const zane_entry *e = __start_zane_entries; e < __stop_zane_entries; e++)
+	/* Both addresses are null in a program that lists none. */
+	for (const zane_entry *e = __start_zane_entries; e != __stop_zane_entries; e++)
 		if (e->value == value) return e->entry;
 	zane_broken("C takes a function value no module lists");
 	return NULL;

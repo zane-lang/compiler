@@ -233,9 +233,7 @@ let parsed_file dir ~none read =
     match Coda.parse_file path with
     | Error e -> Error [ parse_problem path e ]
     | Ok doc ->
-        let result = read doc path in
-        Coda.free doc;
-        result
+        Fun.protect ~finally:(fun () -> Coda.free doc) (fun () -> read doc path)
 
 (* The targets that the package in [dir] runs on, as its `c.coda` lists them:
    each a target's name, or a pattern over a triple, which holds a `*`. A

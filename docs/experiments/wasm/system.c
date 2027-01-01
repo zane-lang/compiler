@@ -1,5 +1,6 @@
-/* What the C library and the component need of the system, in a Cambrian app
-   (README.md): there are no files, no environment and one way to print. */
+/* The system functions that the C library and the component call in a Cambrian
+   app (README.md). An app has no files and no environment, and prints to
+   Cambrian's console. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

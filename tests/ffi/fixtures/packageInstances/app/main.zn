@@ -41,6 +41,6 @@ Unit main(out Out, left s$Board, right clap[Drum]$Board) {
 	@controlflow$branch(@operators$equal(voicesOf(synth$Synth(Int(1))), Int(8)), { out!line(String.escaped("8 voices again")); });
 	first @primitives$I32 = left!pressed();
 	second @primitives$I32 = right!pressed();
-	@controlflow$branch(@operators$equal(@operators$add(first, second), @primitives$I32(3)), { out!line(String.escaped("one board")); });
+	@controlflow$branch(@operators$equal(@operators$add(first, second), @primitives$I32(23)), { out!line(String.escaped("one board")); });
 	return Unit();
 }

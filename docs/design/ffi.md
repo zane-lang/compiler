@@ -315,7 +315,7 @@ compiler was given. An `archive` row's URL names no such path (ffi-F4). A
 path that leaves it, or a `source` pattern that matches nothing, is an error
 naming the file and the row.
 
-The file also holds two things that `zane` needs before a build starts: the
+`zane` needs two parts of the file before a build starts: the
 targets the package runs on (`packages.md` §2.7) and the extension of a dynamic
 library (`ffi.md` §2.3). `zane` cannot read them itself, because both depend on
 the packages a build reaches. `--targets OUT` therefore takes the `--package`,

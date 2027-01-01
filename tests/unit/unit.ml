@@ -507,11 +507,13 @@ let runtime_abi () =
      `zane_tier_up` the function codegen calls without a node of the tree:
      tier 0 of a tiered build calls it first (docs/design/tiers.md), and
      `zane_workers_free` a worker pool's free thunk, which a drain calls
-     through the pool's layout (Type_layout.pool_free). *)
+     through the pool's layout (Type_layout.pool_free). Codegen calls
+     `zane_callback_entry` itself, on WebAssembly alone
+     (Codegen.Callback_entries). *)
   List.iter
     (fun (name, _, _) ->
       check (name ^ " in zane.h is a function the compiler knows")
-        (name = "zane_main" || name = "zane_tier_up" || name = Cgt__Type_layout.pool_free
+        (name = "zane_main" || name = "zane_tier_up" || name = "zane_callback_entry" || name = Cgt__Type_layout.pool_free
         || List.exists (fun fn -> R.name fn = name) R.all))
     declared
 

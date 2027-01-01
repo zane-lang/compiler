@@ -53,8 +53,8 @@ and text fields.
 
 The tools are Emscripten 4.0.9 from conda-forge, which brings clang 21 and
 `wasm-ld`, Binaryen 126 and wasm-tools 1.240.0 from their GitHub releases, and a
-checkout of Cambrian. conda-forge's Binaryen refuses 64-bit tables, so the newer
-one must come first on the `PATH`. Emscripten builds its C library once:
+checkout of Cambrian. conda-forge's Binaryen refuses 64-bit tables, so Binaryen 126
+must come first on the `PATH`. Emscripten builds its C library once:
 
 ```bash
 embuilder build --wasm64 libc libdlmalloc libstandalonewasm-nocatch-memgrow libcompiler_rt

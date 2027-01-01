@@ -89,7 +89,7 @@ let c_code ?target ?archives packages =
   match (Targets.check ?target packages, Codegen.target_cpu ?target ()) with
   | Error { Foreign.diagnostics; sources }, _ -> fail ~sources diagnostics
   | _, Error message -> fail [ Diagnostic.about_invocation message ]
-  | Ok (), Ok _ when String.starts_with ~prefix:"wasm" (Foreign.triple target) && Sys.getenv_opt "ZANE_CC" = None ->
+  | Ok (), Ok _ when String.starts_with ~prefix:"wasm" (Foreign.triple target) && Switches.get Switches.cc = None ->
       fail
         [
           Diagnostic.about_invocation
@@ -186,14 +186,7 @@ let write_list ~what ~output text =
    import path that names no package is an error, since a list without that
    package would hide the mistake from the build `zane` runs with the list. *)
 let reached_packages packages output =
-  let unresolved (p : Assembly.package) =
-    List.map
-      (fun path ->
-        Diagnostic.about_invocation
-          (Printf.sprintf "the package `%s` imports `%s`, which names no package of the build" p.Assembly.id path))
-      (Assembly.unresolved_paths packages p)
-  in
-  match List.concat_map unresolved packages with
+  match List.concat_map (Targets.unresolved packages) packages with
   | [] ->
       write_list ~what:"the list of reached packages" ~output
         (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))

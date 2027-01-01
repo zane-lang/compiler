@@ -1417,14 +1417,8 @@ let offer_in_module ~triple ~optimize ~link offered m =
   else if not optimize then Error "a WebAssembly build needs `--optimize` (docs/experiments/wasm)"
   else if link <> [] then Error "a WebAssembly build links no prebuilt objects (docs/experiments/wasm)"
   else begin
-    let global_prefix = Walks.global_prefix (Llvm.data_layout m) in
-    let give v =
-      Option.iter
-        (fun name -> Llvm.set_value_name name v)
-        (Foreign_c.offered_symbol ~triple ~global_prefix offered (Llvm.value_name v))
-    in
-    Llvm.iter_functions give m;
-    Llvm.iter_globals give m;
+    (* A name in the module carries no global prefix. *)
+    Foreign_c.offer_globals m offered;
     Ok []
   end
 

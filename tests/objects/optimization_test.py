@@ -341,6 +341,7 @@ class OptimizationTests(unittest.TestCase):
         self.assertIn("the package `page` runs only on `wasm`", targets(*linux, "--root", *flags["app"], *flags["page"], *flags["window"]))
         self.assertEqual(targets(*linux, "--no-root", *flags["page"], *flags["window"]), "- - page\nx86_64-linux-gnu - window\n")
         self.assertEqual(targets(*windows, "--no-root", *flags["format"], *flags["window"]), "x86_64-windows-gnu - format\n- - window\n")
+        self.assertIn("the package `web` imports `page`, which names no package of the build", targets("--root", *flags["web"]))
         (self.out / "synth/c.coda").write_text("c [\n    setting value target\n    extension other *\n]\n", encoding="utf-8")
         self.assertIn("the packages it is built from give `fmt`, `other`", targets(*linux, *synth))
         for broken, problem in [("targets wasm\n", "`targets` is a list of targets"),

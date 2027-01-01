@@ -78,8 +78,9 @@ int zane_commit_range(char *at, size_t bytes) {
    C heap, usable from the start. */
 char *zane_reserve_aligned(size_t bytes, char **raw) {
 #ifdef __wasm__
-	char *block = aligned_alloc(ZANE_CHUNK, bytes);
-	if (block) memset(block, 0, bytes);
+	size_t whole = (bytes + ZANE_CHUNK - 1) / ZANE_CHUNK * ZANE_CHUNK;
+	char *block = aligned_alloc(ZANE_CHUNK, whole);
+	if (block) memset(block, 0, whole);
 	*raw = block;
 	return block;
 #else
@@ -105,9 +106,10 @@ void zane_release_addresses(char *raw, char *base, size_t bytes) {
 	(void)bytes;
 	VirtualFree(raw, 0, MEM_RELEASE);
 #elif defined(__wasm__)
-	(void)base;
+	/* `raw` may be null, and the block starts at `base`. */
+	(void)raw;
 	(void)bytes;
-	free(raw);
+	free(base);
 #else
 	(void)raw;
 	munmap(base, bytes);

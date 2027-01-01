@@ -70,6 +70,13 @@ let named packages (p : Assembly.package) path =
       if p.keyed then List.assoc_opt path p.imports = Some other.id else String.equal other.name path)
     packages
 
+(* The errors for the import paths of [p] that name none of [packages]. *)
+let unresolved packages (p : Assembly.package) =
+  List.map
+    (fun path ->
+      Diagnostic.about_invocation (Printf.sprintf "the package `%s` imports `%s`, which names no package of the build" p.id path))
+    (Assembly.unresolved_paths packages p)
+
 (* [p] and every package it reaches. *)
 let closure packages p =
   let rec reach found (p : Assembly.package) =
@@ -79,8 +86,8 @@ let closure packages p =
   List.rev (reach [] p)
 
 (* The extension of the dynamic library that the plugin package [root] builds
-   for [target]: the one that the `extension` rows of [root] and of the
-   libraries it exports give, or else the system's own. *)
+   for [target]: the extension in the `extension` rows of [root] and of the
+   libraries it exports, or else the system's own. *)
 let extension ?target packages (root : Assembly.package) =
   let triple = Foreign.triple target in
   let exporting = root :: List.concat_map (named packages root) (Assembly.export_paths root) in
@@ -110,14 +117,21 @@ let extension ?target packages (root : Assembly.package) =
       Error { Foreign.diagnostics = List.map diagnostic given; sources = [] }
 
 (* A line `TARGET EXTENSION PACKAGE...` for each build that `zane` may make
-   of [packages]: with [root], the build of the first one, and otherwise one
-   for each package, as a build that starts from it. TARGET is the target to
+   of [packages]: with [root], the build of the first package, and otherwise a
+   line for each package, as a build that starts from it. TARGET is the target to
    build for, `host` for a build that names none, or `-` when the package does
    not run on [target]; EXTENSION is `-` for a library package. PACKAGE is the
-   first package and each that it reaches. *)
+   first package and each that it reaches. An import path that names no
+   package is an error, since a line without that package could name a target
+   it does not run on. *)
 let lines ?target ~root packages =
   let one (p : Assembly.package) =
     let reached = closure packages p in
+    let* () =
+      match List.concat_map (unresolved packages) reached with
+      | [] -> Ok ()
+      | diagnostics -> Error { Foreign.diagnostics; sources = [] }
+    in
     let* listed = Foreign.combine (List.map listed reached) in
     let ids = String.concat " " (List.map (fun (p : Assembly.package) -> p.id) reached) in
     let line target extension = Printf.sprintf "%s %s %s\n" (Option.value ~default:"host" target) extension ids in
