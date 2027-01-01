@@ -82,7 +82,7 @@ browser-app run counter.wasm --events apps/counter/events.txt
 - Pointers stay 8 bytes wide, so values that hold pointers take more memory than
   a true 32-bit layout would. A 32-bit layout in `zanec` would also make the
   lowering unnecessary.
-- `zane build --target wasm64-unknown-emscripten` makes an app when `ZANE_COMPILER`
+- `zane build --target wasm` makes an app when `ZANE_COMPILER`
   names this compiler and `ZANE_CC` and `ZANE_BITCODE_CC` name `wasm-cc`. A compiler
   release holds none of the tools that `wasm-cc` runs, and CI does not test an app.
 - The component model's calls are written by hand in C for each app.

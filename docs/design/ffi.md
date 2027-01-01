@@ -315,6 +315,29 @@ compiler was given. An `archive` row's URL names no such path (ffi-F4). A
 path that leaves it, or a `source` pattern that matches nothing, is an error
 naming the file and the row.
 
+The file also holds two things that `zane` needs before a build starts: the
+targets the package runs on (`packages.md` §2.7) and the extension of a dynamic
+library (`ffi.md` §2.3). `zane` cannot read them itself, because both depend on
+the packages a build reaches. `--targets OUT` therefore takes the `--package`,
+`--import` and `--root` or `--no-root` flags of a build, and `--target` when the
+user gave one, and writes a line for each build to `OUT`:
+
+    TARGET EXTENSION PACKAGE...
+
+- With `--root`, the one line is for the build of the first package. With
+  `--no-root`, each package has a line, as the start of a build of its own.
+- `TARGET` is the target the build is for, as `--target` takes it, or `host`.
+  In a `--no-root` line, `-` marks a package that does not run on the target.
+- `EXTENSION` is the dynamic library's, with its dot. In a `--no-root` line it
+  is `-`.
+- `PACKAGE...` names the first package and every package that it reaches.
+
+`--targets` runs no C compiler (`lib/driver/targets.ml`). It fails when no
+target suits a root, and when two packages give different extensions. Every other
+run that reads a package's C checks the targets again, so a build for a target
+that a package does not run on is refused whoever starts it. `--target wasm` is
+short for `--target wasm64-unknown-emscripten`.
+
 ---
 
 ## 2. Checking foreign verbs
