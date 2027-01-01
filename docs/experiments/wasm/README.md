@@ -45,7 +45,9 @@ sum twice.
 `tasklist` unchanged and draws their primitives in one Cambrian `surface`.
 
 **Results.** The task list starts, draws and answers clicks. Its log in tessera
-has the numbers and the limits of drawing in a surface.
+has the numbers and the limits of drawing in a surface. The same log has a second
+app, `nodes`, which shows the task list with Cambrian's own boxes, texts and text
+fields.
 
 ## Setup
 
