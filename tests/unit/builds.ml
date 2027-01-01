@@ -211,8 +211,8 @@ let linked_in_process () =
     let unfound _ = Error "ld.lld: error: unable to find library -lzane_gone\n" in
     let libraries =
       [
-        { Codegen__Foreign_c.name = "zane"; framework = false; row = "row 1 of `c.coda`" };
-        { name = "zane_gone"; framework = false; row = "row 2 of `c.coda`" };
+        { Codegen__Foreign_c.name = "zane"; framework = false; row = "row 1 of `link` in `package.coda`" };
+        { name = "zane_gone"; framework = false; row = "row 2 of `link` in `package.coda`" };
       ]
     in
     check "each linker's wording for a framework it cannot find is read"
@@ -245,7 +245,7 @@ let linked_in_process () =
     check "a `system` library neither link finds is an error naming its row, not a row whose name begins it"
       (missing unfinding
       = Error
-          "row 2 of `c.coda` names the system library `zane_gone`, which the linker cannot find for the \
+          "row 2 of `link` in `package.coda` names the system library `zane_gone`, which the linker cannot find for the \
            build's target (ffi.md §2.4)");
     check "but not when the C compiler fails for another reason, which its own error shows"
       (match missing failing with

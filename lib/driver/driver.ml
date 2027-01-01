@@ -82,7 +82,7 @@ let show_warnings (p : Assembly.package) f =
     List.iter (fun d -> prerr_string (Diagnostic.render_in sources d)) warnings
 
 (* Each package's C (spec ffi.md §2), compiled for [target] by the linked
-   clang, with its `c.coda` read and checked (docs/design/ffi.md §1).
+   clang, with its `package.coda` read and checked (docs/design/ffi.md §1).
    [archives] is the directory of the downloaded archives. *)
 let c_code ?target ?archives packages =
   let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
@@ -202,8 +202,8 @@ let write_targets ?target ~root packages output =
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each
    package named by its path after its stamp, or by its directory's name.
-   This reads each package's `c.coda` and nothing else, so it checks itself
-   that each directory is there: one without a `c.coda` has no rows. *)
+   This reads each package's `package.coda` and nothing else, so it checks itself
+   that each directory is there: one without a `package.coda` has no rows. *)
 let url_archives ?target ?(stamps = []) requests output =
   let missing (r : Assembly.request) = not (Sys.file_exists r.directory && Sys.is_directory r.directory) in
   match with_stamps stamps requests with
@@ -805,7 +805,7 @@ let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone
       in
       (* A package's C outside its module: the objects assembled from its
          sources that hold assembly, its archives, and its `system`
-         libraries, each library named by its row in `c.coda`. *)
+         libraries, each library named by its row in `package.coda`. *)
       let apart (f : Foreign.package) =
         let coda = Source.Files.in_directory f.Foreign.dir Foreign.Settings.file_name in
         ( List.map
@@ -817,7 +817,7 @@ let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone
             f.Foreign.archives,
           List.map
             (fun (l : Foreign.library) ->
-              { Codegen.name = l.name; framework = l.framework; row = Printf.sprintf "row %d of `%s`" l.number coda })
+              { Codegen.name = l.name; framework = l.framework; row = Printf.sprintf "row %d of `link` in `%s`" l.number coda })
             f.Foreign.libraries )
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),

@@ -155,7 +155,7 @@ glue, with the files the package's C was read from.
 
 **Design.** `zane` ran `--root-kind`, `--reached` and `--url-archives` before the
 build, one after another. It now recognizes a program by its `main`, keeps each
-package's list of downloaded archives by the text of its `c.coda`, and reads the
+package's list of downloaded archives by the text of its `package.coda`, and reads the
 packages the build reaches from `FILE.reached`, which `--link-after FILE` writes.
 For a package with no kept list, `zane` runs the commands first. `zane`
 starts tier 1 once tier 0 is done, so the two do not compete for the processor.

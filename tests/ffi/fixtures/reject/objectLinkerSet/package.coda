@@ -1,0 +1,4 @@
+link [
+    setting  value    target
+    archive  hooks.a  *
+]

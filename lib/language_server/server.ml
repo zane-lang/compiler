@@ -584,14 +584,14 @@ let watch st =
                      `Assoc
                        [
                          ( "watchers",
-                           `List (List.map glob [ "**/zane.coda"; "**/zane-lock.coda"; "**/*.zn"; "**/*.c"; "**/*.h"; "**/c.coda" ]) );
+                           `List (List.map glob [ "**/zane.coda"; "**/zane-lock.coda"; "**/*.zn"; "**/*.c"; "**/*.h"; "**/package.coda" ]) );
                        ] );
                  ];
              ] );
        ])
 
 let is_c_file path =
-  List.exists (Filename.check_suffix path) [ ".c"; ".h" ] || String.equal (Filename.basename path) "c.coda"
+  List.exists (Filename.check_suffix path) [ ".c"; ".h" ] || String.equal (Filename.basename path) "package.coda"
 
 (* A file changed on disk: a manifest reloads its project's builds, C code
    recompiles its builds' C, and a source file makes its builds stale, unless

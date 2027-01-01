@@ -21,7 +21,7 @@ let is_file path =
   match Unix.stat path with { Unix.st_kind = S_REG; _ } -> true | _ -> false | exception Unix.Unix_error _ -> false
 
 (* The directory [path] and those below it, each with whether a source file
-   is in it, and the `c.coda` files, which name the C archives to download. *)
+   is in it, and the `package.coda` files, which name the C archives to download. *)
 let rec directories path =
   match Sys.readdir path with
   | exception Sys_error _ -> []
@@ -30,7 +30,7 @@ let rec directories path =
       let below = List.map (Filename.concat path) names in
       let directories_below = List.filter is_directory below in
       let has_sources = List.exists (fun p -> Filename.check_suffix p ".zn" && is_file p) below in
-      let manifests = if List.mem "c.coda" names then [ file (Filename.concat path "c.coda") ] else [] in
+      let manifests = if List.mem "package.coda" names then [ file (Filename.concat path "package.coda") ] else [] in
       (Directory { path; has_sources } :: manifests) @ List.concat_map directories directories_below
 
 let project root =

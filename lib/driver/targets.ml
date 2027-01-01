@@ -110,7 +110,7 @@ let extension ?target packages (root : Assembly.package) =
   | several ->
       let diagnostic ((p : Assembly.package), value) =
         Diagnostic.in_file (coda p)
-          (Cite.spec "ffi.md" [ "2.3" ]
+          (Cite.spec "packages.md" [ "2.8" ]
           @@ Printf.sprintf "the package `%s` gives the dynamic library the extension `%s`, and the packages it is built from give %s"
                p.name value (quoted several))
       in

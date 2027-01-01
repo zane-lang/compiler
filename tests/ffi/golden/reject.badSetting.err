@@ -1,2 +1,2 @@
-File "fixtures/reject/badSetting/c.coda":
-Error: row 1: `library` is not a setting; the settings are `source`, `include`, `define`, `archive`, `system` and `extension`
+File "fixtures/reject/badSetting/package.coda":
+Error: row 1 of `c`: `library` is not a setting; the settings of `c` are `source`, `include`, `define`

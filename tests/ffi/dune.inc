@@ -5699,6 +5699,20 @@
   (diff golden/reject.contexts.err reject.contexts.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/earlierName))
+ (action
+  (with-stderr-to
+   reject.earlierName.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/earlierName)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.earlierName.err reject.earlierName.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/escapes))
  (action
   (with-stderr-to
@@ -6047,6 +6061,20 @@
  (alias runtest)
  (action
   (diff golden/reject.windowsInt.err reject.windowsInt.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/wrongTable))
+ (action
+  (with-stderr-to
+   reject.wrongTable.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/wrongTable)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.wrongTable.err reject.wrongTable.err.actual)))
 
 (rule
  (deps (source_tree fixtures/retained))

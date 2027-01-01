@@ -1,5 +1,5 @@
 (* The C interface's front half (lib/foreign/, docs/design/ffi.md §1): a
-   package's `c.coda`, the include directories a C compiler names, the
+   package's `package.coda`, the include directories a C compiler names, the
    cache key of a compiled source, and the linked clang compiling one. *)
 
 open Support
@@ -276,7 +276,7 @@ let compile_commands () =
       Sys.mkdir dir 0o755;
       Sys.mkdir (Filename.concat dir "inc") 0o755;
       write_all (Filename.concat dir "a.c") "int f(void) { return 1; }\n";
-      write_all (Filename.concat dir "c.coda")
+      write_all (Filename.concat dir "package.coda")
         "c [\n    setting  value   target\n    include  inc     *\n    define   X=1     *\n]\n";
       let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       match Foreign.compile_commands ~cache:(Some (Filename.concat base "cache")) ~cc ~cpu:"" ~target:None [ dir ] with
@@ -335,8 +335,8 @@ let frameworks () =
     Sys.mkdir (Filename.concat sdk "Cocoa.framework") 0o755;
     Sys.mkdir (Filename.concat sdk "LDAP.framework") 0o755;
     Sys.mkdir dir 0o755;
-    let rows = "c [\n    setting  value  target\n    system   Cocoa  *\n    system   z      *\n    system   ldap   *\n]\n" in
-    write_all (Filename.concat dir "c.coda") rows;
+    let rows = "link [\n    setting  value  target\n    system   Cocoa  *\n    system   z      *\n    system   ldap   *\n]\n" in
+    write_all (Filename.concat dir "package.coda") rows;
     write_all cc
       (Printf.sprintf
          "#!/bin/sh\n\
@@ -351,10 +351,10 @@ let frameworks () =
     in
     check "an Apple target links a framework of the row's name, in its own case"
       (linked ~cc "aarch64-apple-macos" = [ (1, "Cocoa", true); (2, "z", false); (3, "ldap", false) ]);
-    write_all (Filename.concat dir "c.coda") "c [\n    setting  value  target\n    system   Cocoa  *-apple-*\n]\n";
+    write_all (Filename.concat dir "package.coda") "link [\n    setting  value  target\n    system   Cocoa  *-apple-*\n]\n";
     check "a row for Apple's systems applies to a target that leaves the vendor out"
       (linked ~cc "aarch64-macos" = [ (1, "Cocoa", true) ] && linked ~cc "x86_64-linux-gnu" = []);
-    write_all (Filename.concat dir "c.coda") rows;
+    write_all (Filename.concat dir "package.coda") rows;
     check "another target links plain libraries, and asks no C compiler"
       (linked ~cc:"no-such-cc" "x86_64-unknown-linux-gnu" = [ (1, "Cocoa", false); (2, "z", false); (3, "ldap", false) ])
   end
@@ -376,8 +376,8 @@ let downloads () =
       let package name rows =
         let dir = Filename.concat base name in
         Sys.mkdir dir 0o755;
-        write_all (Filename.concat dir "c.coda")
-          (String.concat "" ([ "c [\n    setting  value  target\n" ] @ List.map (fun r -> "    " ^ r ^ "\n") rows @ [ "]\n" ]));
+        write_all (Filename.concat dir "package.coda")
+          (String.concat "" ([ "link [\n    setting  value  target\n" ] @ List.map (fun r -> "    " ^ r ^ "\n") rows @ [ "]\n" ]));
         dir
       in
       let row target = Printf.sprintf "archive  \"%s#sha256=%s\"  %s" url upper target in
@@ -466,7 +466,7 @@ let interface_header () =
       Sys.mkdir dir 0o755;
       Sys.mkdir (Filename.concat dir "vendor") 0o755;
       write_all (Filename.concat dir "vendor/inner.h") "int inner(void);\n#define MAKE(n) int n(void);\n";
-      write_all (Filename.concat dir "c.coda") "c [\n    setting value target\n    include vendor *\n]\n";
+      write_all (Filename.concat dir "package.coda") "c [\n    setting value target\n    include vendor *\n]\n";
       write_all (Filename.concat dir "api.h")
         "#include <stdint.h>\n\
          #include <inner.h>\n\

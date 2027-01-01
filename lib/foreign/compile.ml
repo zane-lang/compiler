@@ -2,7 +2,7 @@
    §2.2, docs/design/ffi.md ffi-F2, ffi-F3).
 
    Every C source is compiled with the fixed flags first, then the
-   package's `include` and `define` rows in the order its `c.coda` writes
+   package's `include` and `define` rows in the order its `package.coda` writes
    them. The module comes out of the front end unoptimized but optimizable:
    `-O2` with LLVM's passes disabled, since `-O0` would mark every function
    `noinline`.

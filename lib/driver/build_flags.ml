@@ -41,7 +41,7 @@ type regions = { fixed : int option; spawned : int option }
    are the whole result. `--compile-commands OUT` writes the compilation
    database of the C sources of the packages without a stamp, for an
    editor's C language server, and checks nothing (docs/design/ffi.md ffi-F2).
-   `--url-archives OUT` writes the archives that the packages' `c.coda` files
+   `--url-archives OUT` writes the archives that the packages' `package.coda` files
    have downloaded for the target, and reads no other file; `--reached OUT`
    writes the packages the build reaches, and reads their Zane files alone
    (docs/design/separate-compilation.md sep-C13); `--root-kind OUT`

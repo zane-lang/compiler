@@ -1,2 +1,2 @@
-File "fixtures/reject/noMatch/c.coda":
-Error: row 1: `vendor/*.c` matches no file
+File "fixtures/reject/noMatch/package.coda":
+Error: row 1 of `c`: `vendor/*.c` matches no file

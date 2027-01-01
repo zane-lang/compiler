@@ -219,7 +219,7 @@ class OptimizationTests(unittest.TestCase):
 
     def test_a_program_links_only_the_packages_it_reaches(self):
         # `native`'s C calls a function that nothing defines, and its
-        # `c.coda` names an archive that a build without `--archives` has
+        # `package.coda` names an archive that a build without `--archives` has
         # not got, so a build that takes in any of `native` fails.
         stamp = "v1.0%0123456789abcdef%"
         plain, native = f"{stamp}plain", f"{stamp}native"
@@ -303,7 +303,7 @@ class OptimizationTests(unittest.TestCase):
         sources = {
             "page": ("package page;\n", "targets [\n    wasm\n]\n"),
             "window": ("package window;\n", "targets [\n    *-linux-*\n    *-apple-*\n]\n"),
-            "format": ("package format;\n", "c [\n    setting value target\n    extension fmt *-linux-*\n]\n"),
+            "format": ("package format;\n", "package [\n    setting value target\n    extension fmt *-linux-*\n]\n"),
             "app": ("package app;\nimport window;\nexport page;\n", None),
             "web": ("package web;\nexport page;\n", None),
             "synth": ("package synth;\nexport format;\n", None),
@@ -314,7 +314,7 @@ class OptimizationTests(unittest.TestCase):
             directory.mkdir()
             (directory / f"{name}.zn").write_text(zane, encoding="utf-8")
             if coda:
-                (directory / "c.coda").write_text(coda, encoding="utf-8")
+                (directory / "package.coda").write_text(coda, encoding="utf-8")
             flags[name] = ["--package", directory]
         listed = self.out / "targets"
 
@@ -342,11 +342,11 @@ class OptimizationTests(unittest.TestCase):
         self.assertEqual(targets(*linux, "--no-root", *flags["page"], *flags["window"]), "- - page\nx86_64-linux-gnu - window\n")
         self.assertEqual(targets(*windows, "--no-root", *flags["format"], *flags["window"]), "x86_64-windows-gnu - format\n- - window\n")
         self.assertIn("the package `web` imports `page`, which names no package of the build", targets("--root", *flags["web"]))
-        (self.out / "synth/c.coda").write_text("c [\n    setting value target\n    extension other *\n]\n", encoding="utf-8")
-        self.assertIn("the packages it is built from give `fmt`, `other`", targets(*linux, *synth))
+        (self.out / "synth/package.coda").write_text("package [\n    setting value target\n    extension other.v1 *\n]\n", encoding="utf-8")
+        self.assertIn("the packages it is built from give `fmt`, `other.v1`", targets(*linux, *synth))
         for broken, problem in [("targets wasm\n", "`targets` is a list of targets"),
-                                ("c [\n    setting value target\n    extension .fmt *\n]\n", "`.fmt` is not a file extension")]:
-            (self.out / "format/c.coda").write_text(broken, encoding="utf-8")
+                                ("package [\n    setting value target\n    extension .fmt *\n]\n", "`.fmt` is not a file extension")]:
+            (self.out / "format/package.coda").write_text(broken, encoding="utf-8")
             self.assertIn(problem, targets(*linux, *synth))
 
     def test_the_kind_of_the_root_is_written(self):

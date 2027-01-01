@@ -1,5 +1,5 @@
 /// A library package whose C calls a function that nothing defines, and
-/// whose `c.coda` names an archive.
+/// whose `package.coda` names an archive.
 package native;
 
 import plain;

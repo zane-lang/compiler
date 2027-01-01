@@ -23,7 +23,7 @@ date, or when a file cites a label no note defines.
 - **ffi-F2** Every C source is compiled with fixed flags first, then the package's settings.
 - **ffi-F3** One package's C is one module, cached by what it was made from.
 - **ffi-F4** Archives and system libraries go to the link.
-- **ffi-F5** `zanec` reads a package's `c.coda` itself.
+- **ffi-F5** `zanec` reads a package's `package.coda` itself.
 - **ffi-F6** Interface declarations are read from clang's AST, not parsed by the compiler.
 - **ffi-F7** The TST knows foreign verbs, handles and foreign capabilities.
 - **ffi-F8** Generated C does every call, so the compiler implements no C ABI.
