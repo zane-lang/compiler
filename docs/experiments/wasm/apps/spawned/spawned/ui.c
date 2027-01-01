@@ -30,9 +30,9 @@ __attribute__((export_name("init"))) void app_init(address url, address size) {
 }
 
 /* `kind` is the event's case in the WIT, 0 a click. */
-__attribute__((export_name("on-event"))) void app_event(int32_t node, int32_t kind, int32_t a, int32_t b) {
-	(void)a;
-	(void)b;
+__attribute__((export_name("on-event"))) void app_event(int32_t node, int32_t kind, int32_t a, int32_t b, int32_t c, int32_t d, int32_t e,
+	int32_t shift, int32_t control, int32_t alt, int32_t command) {
+	(void)a, (void)b, (void)c, (void)d, (void)e, (void)shift, (void)control, (void)alt, (void)command;
 	if (kind == 0) counter_clicked(app, node);
 }
 
