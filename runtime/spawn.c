@@ -52,8 +52,13 @@ static int64_t zane_blocked;
    library ends: it then keeps no thread (zane_pool_stop). */
 static int zane_stopping;
 
-/* How many threads the pool keeps now. */
+/* How many threads the pool keeps now. A WebAssembly program has one thread,
+   so there the pool keeps none, and a spawned call runs when it is joined. */
+#ifdef __wasm__
+static int64_t zane_target(void) { return 0; }
+#else
 static int64_t zane_target(void) { return zane_stopping ? 0 : zane_wanted + zane_blocked; }
+#endif
 
 /* A queued call taken out of its deque to run; the deque's lock is held.
    It leaves the count as it leaves the deque, so a thread that reads a

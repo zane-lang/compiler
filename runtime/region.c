@@ -36,7 +36,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__wasm__)
 #include <signal.h>
 #include <sys/mman.h>
 #endif
@@ -45,6 +45,9 @@
 __attribute__((unused)) static char *zane_reserve_addresses(size_t bytes) {
 #ifdef _WIN32
 	return VirtualAlloc(NULL, bytes, MEM_RESERVE, PAGE_NOACCESS);
+#elif defined(__wasm__)
+	(void)bytes;
+	return NULL;
 #else
 	void *at = mmap(NULL, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 	return at == MAP_FAILED ? NULL : at;
@@ -56,6 +59,10 @@ __attribute__((unused)) static char *zane_reserve_addresses(size_t bytes) {
 int zane_commit_range(char *at, size_t bytes) {
 #ifdef _WIN32
 	return VirtualAlloc(at, bytes, MEM_COMMIT, PAGE_READWRITE) != NULL;
+#elif defined(__wasm__)
+	(void)at;
+	(void)bytes;
+	return 1;
 #else
 	return mprotect(at, bytes, PROT_READ | PROT_WRITE) == 0;
 #endif
@@ -65,8 +72,17 @@ int zane_commit_range(char *at, size_t bytes) {
    them can be listed alone in the chunk map, or null. The reservation is
    1 MiB larger to find one. A POSIX system gives back what is left over at
    either end; Windows releases a reservation only whole, so there it stays
-   reserved and unused, and `*raw` is where the whole reservation starts. */
+   reserved and unused, and `*raw` is where the whole reservation starts.
+   WebAssembly's linear memory has no addresses without memory behind them
+   (docs/experiments/wasm), so there a reservation is a zeroed block of the
+   C heap, usable from the start. */
 char *zane_reserve_aligned(size_t bytes, char **raw) {
+#ifdef __wasm__
+	char *block = aligned_alloc(ZANE_CHUNK, bytes);
+	if (block) memset(block, 0, bytes);
+	*raw = block;
+	return block;
+#else
 	char *at = zane_reserve_addresses(bytes + ZANE_CHUNK);
 	if (!at) return NULL;
 	char *base = (char *)(((uintptr_t)at + ZANE_CHUNK - 1) / ZANE_CHUNK * ZANE_CHUNK);
@@ -78,6 +94,7 @@ char *zane_reserve_aligned(size_t bytes, char **raw) {
 #endif
 	*raw = at;
 	return base;
+#endif
 }
 
 /* A reservation `zane_reserve_aligned` made, `bytes` from `base`, given
@@ -87,6 +104,10 @@ void zane_release_addresses(char *raw, char *base, size_t bytes) {
 	(void)base;
 	(void)bytes;
 	VirtualFree(raw, 0, MEM_RELEASE);
+#elif defined(__wasm__)
+	(void)base;
+	(void)bytes;
+	free(raw);
 #else
 	(void)raw;
 	munmap(base, bytes);
@@ -102,6 +123,9 @@ void zane_release_addresses(char *raw, char *base, size_t bytes) {
 int zane_decommit_range(char *at, size_t bytes) {
 #ifdef _WIN32
 	return VirtualFree(at, bytes, MEM_DECOMMIT) != 0;
+#elif defined(__wasm__)
+	memset(at, 0, bytes);
+	return 1;
 #elif defined(__linux__)
 	return madvise(at, bytes, MADV_DONTNEED) == 0;
 #else
@@ -434,6 +458,9 @@ void zane_reserve(zane_context *c, int64_t size) {
 		if (!zane_commit_range(base, (size_t)size)) zane_commit_failed();
 		c->committed = base + size;
 	}
+#ifdef __wasm__
+	c->committed = base + size;
+#endif
 	c->limit = base + size;
 	c->size = size;
 	c->top = NULL;
@@ -563,6 +590,19 @@ void zane_thread_stop(void) {}
 
 void zane_regions_start(void) {
 	if (!AddVectoredExceptionHandler(1, zane_fault)) zane_broken("no handler for faults");
+}
+
+#elif defined(__wasm__)
+
+/* WebAssembly has no handler for faults: an access outside the linear memory
+   and a full machine stack each end the program in its host. So nothing
+   stops a frame that runs past its context's range by less than the guard
+   after it (docs/experiments/wasm). */
+void zane_thread_start(void) {}
+void zane_thread_stop(void) {}
+void zane_regions_start(void) {
+	(void)zane_stack_full;
+	(void)zane_fault_at;
 }
 
 #else

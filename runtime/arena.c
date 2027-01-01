@@ -673,8 +673,13 @@ static size_t zane_span_bytes(int64_t size) {
 }
 
 /* How many times a list's oversized block may grow in place, in bytes, over
-   the size it is first made at. */
+   the size it is first made at. WebAssembly's reservations take memory
+   (region.c), so there a list's is the span alone. */
+#ifdef __wasm__
+enum { ZANE_HEADROOM = 1 };
+#else
 enum { ZANE_HEADROOM = 64 };
+#endif
 
 /* An oversized block the region was given back, whose reservation holds
    `reserved` addresses, taken from the top of its stack, or null (memory.md

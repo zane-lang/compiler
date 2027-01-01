@@ -1,0 +1,49 @@
+/// A counter on Cambrian's own nodes, with no package but the language: the
+/// smallest app that keeps state between two calls of its host.
+package counter;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias I32 = @primitives$I32;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Unit create(node I32, shape I32) foreign "ui_create";
+Unit write(node I32, words String) foreign "ui_text";
+Unit append(parent I32, child I32) foreign "ui_append";
+Unit listen(node I32, event I32) foreign "ui_listen";
+Unit commit() foreign "ui_commit";
+
+type Counter = #struct {
+	count I64;
+	seen List[I64];
+}
+
+Counter() => init{ count = I64(0); seen = @primitives$List(I64); }
+
+Unit show(this Counter) {
+	write(I32(2), String(this.count));
+	commit();
+	return Unit();
+}
+
+make ^Counter() {
+	create(I32(1), I32(0));
+	create(I32(2), I32(1));
+	create(I32(3), I32(1));
+	append(I32(0), I32(1));
+	append(I32(1), I32(2));
+	append(I32(1), I32(3));
+	write(I32(3), @primitives$String("Add one"));
+	listen(I32(3), I32(0));
+	counter ^Counter = Counter();
+	counter:show();
+	return counter;
+} export "counter_new";
+
+clicked Unit(this Counter, node I32) mut {
+	this.seen!push(this.count);
+	this.count = @operators$add(this.seen:size(), I64(0));
+	this:show();
+	return Unit();
+} export "counter_clicked";

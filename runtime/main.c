@@ -16,7 +16,7 @@
 #else
 #include <fcntl.h>
 #include <sys/socket.h>
-#ifdef ZANE_LIBRARY
+#if defined(ZANE_LIBRARY) && !defined(__wasm__)
 #include <dlfcn.h>
 #endif
 #endif
@@ -300,7 +300,9 @@ static char *zane_no_arguments[1];
    told to keep it: Windows by pinning the module, the others with
    `RTLD_NODELETE`. */
 static void zane_library_pin(void) {
-#ifdef _WIN32
+#if defined(__wasm__)
+	/* A WebAssembly module is never unloaded apart from its memory. */
+#elif defined(_WIN32)
 	HMODULE self;
 	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
 	                        (LPCWSTR)(void *)&zane_library_pin, &self))

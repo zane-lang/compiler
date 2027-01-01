@@ -135,11 +135,14 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
       (* An export record's entry is reached by its export's name only. *)
       if c.Callback.here && not c.Callback.export then
         let fn, _ = Hashtbl.find env.funcs c.Callback.symbol in
-        let held = Llvm.define_global (c.Callback.entry ^ ".address") (Walks.thunk ctx m c.Callback.entry) m in
-        Llvm.set_linkage Llvm.Linkage.Internal held;
-        Llvm.set_global_constant true held;
-        let at v = Llvm.const_ptrtoint v env.i64 in
-        set_prefix_data fn (Llvm.const_trunc (Llvm.const_sub (at held) (at fn)) (Llvm.i32_type ctx)))
+        let entry = Walks.thunk ctx m c.Callback.entry in
+        if Build.wasm triple then Callback_entries.list m ~value:fn ~entry
+        else
+          let held = Llvm.define_global (c.Callback.entry ^ ".address") entry m in
+          Llvm.set_linkage Llvm.Linkage.Internal held;
+          Llvm.set_global_constant true held;
+          let at v = Llvm.const_ptrtoint v env.i64 in
+          set_prefix_data fn (Llvm.const_trunc (Llvm.const_sub (at held) (at fn)) (Llvm.i32_type ctx)))
     p.Program.callbacks;
   count_call_sites ~tiered p.Program.funcs;
   List.iter

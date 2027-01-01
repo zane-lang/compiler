@@ -624,6 +624,8 @@ and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
   let i8 = Llvm.i8_type env.ctx in
   let functions = Option.value ~default:[] (Hashtbl.find_opt env.entries thunk) in
   let entry v =
+    if Callback_entries.listed env.m then Callback_entries.find env.m b v
+    else
     let i32 = Llvm.i32_type env.ctx in
     let at = Llvm.build_gep i8 v [| Llvm.const_int env.i64 (-4) |] "" b in
     let offset = Llvm.build_load i32 at "" b in

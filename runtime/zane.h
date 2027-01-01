@@ -270,4 +270,8 @@ void zane_scope_drain(zane_mark *scope);
 struct zane_tier0;
 void zane_tier_up(const struct zane_tier0 *tier);
 
+#ifdef __wasm__
+void *zane_callback_entry(void *value);
+#endif
+
 #endif
