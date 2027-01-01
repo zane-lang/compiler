@@ -34,4 +34,52 @@ with `wasm-ld`, lowers the memory and makes the component. `system.c` stands in
 for the operating system.
 
 **Results.** `apps/counter` starts, and counts the clicks of `events.txt` in
-Cambrian's own host without a window. The component has 297 KB.
+Cambrian's own host without a window. The component has 297 KB. `apps/spawned`
+adds up two lists in spawned calls, one of 200,000 numbers, and gets the right
+sum twice.
+
+## Step 2: tessera's task list
+
+**Design.** The app is in tessera's repository, in
+`docs/experiments/cambrian/tasks`. It runs the packages `gui`, `layout` and
+`tasklist` unchanged and draws their primitives in one Cambrian `surface`.
+
+**Results.** The task list starts, draws and answers clicks. Its log in tessera
+has the numbers and the limits of drawing in a surface.
+
+## Setup
+
+The tools are Emscripten 4.0.9 from conda-forge, which brings clang 21 and
+`wasm-ld`, Binaryen 126 and wasm-tools 1.240.0 from their GitHub releases, and a
+checkout of Cambrian. conda-forge's Binaryen refuses 64-bit tables, so the newer
+one must come first on the `PATH`. Emscripten builds its C library once:
+
+```bash
+embuilder build --wasm64 libc libdlmalloc libstandalonewasm-nocatch-memgrow libcompiler_rt
+```
+
+`build APP` builds `apps/APP` to `APP.wasm` here, with the variables that
+`wasm-cc` lists set. Cambrian runs the result without a window:
+
+```bash
+browser-app run counter.wasm --events apps/counter/events.txt
+```
+
+## What remains
+
+- A build needs `--optimize`, because an unoptimized build gives C names back in
+  object files, which `lib/foreign` cannot rewrite for WebAssembly.
+- A call chain that overruns its frame region is not caught: WebAssembly has no
+  protected pages, so the overrun writes over other memory.
+- A program has one thread. A pool's workers and spawned calls run one after
+  another.
+- A frame region takes its memory at the start. The builds here ask for 8 MiB
+  and 1 MiB with `--fixed-region` and `--spawned-fixed-region`.
+- A list that outgrows its memory is copied, because no addresses are reserved
+  after it.
+- Pointers stay 8 bytes wide, so values that hold pointers take more memory than
+  a true 32-bit layout would. A 32-bit layout in `zanec` would also make the
+  lowering unnecessary.
+- `zanec` has no standard build for the target: `zane build` cannot make an app,
+  and CI does not test one.
+- The component model's calls are written by hand in C for each app.

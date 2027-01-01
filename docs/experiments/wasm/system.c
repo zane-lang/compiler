@@ -64,3 +64,17 @@ int __wasi_fd_fdstat_get(int fd, void *status) {
 
 /* Told after the linear memory grew, which nothing here follows. */
 void emscripten_notify_memory_growth(size_t memory) { (void)memory; }
+
+/* No file is open but the outputs, and no clock is offered. */
+int __wasi_fd_close(int fd) {
+	(void)fd;
+	return 8;
+}
+int __wasi_fd_seek(int fd, int64_t by, int whence, uint64_t *at) {
+	(void)fd, (void)by, (void)whence, (void)at;
+	return 8;
+}
+int __wasi_clock_time_get(int clock, uint64_t precision, uint64_t *time) {
+	(void)clock, (void)precision, (void)time;
+	return 52; /* nosys */
+}
