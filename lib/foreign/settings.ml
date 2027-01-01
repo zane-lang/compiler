@@ -1,4 +1,5 @@
-(* A package's `c.coda` (spec ffi.md §2.3): its C build settings, one per
+(* A package's `c.coda` (spec ffi.md §2.3): the targets the package runs on,
+   in its `targets` list, and its build settings, one per
    row of its `c` table, each for the targets a pattern matches. The file
    lives in the package's directory, so `zanec` reads it from each
    `--package` directory itself (docs/design/ffi.md ffi-F5).
@@ -8,14 +9,15 @@
    with a row is reported against the file, naming the row by its number,
    counted from one below the header. *)
 
-type setting = Source | Include | Define | Archive | System
+type setting = Source | Include | Define | Archive | System | Extension
 
 type row = { number : int; setting : setting; value : string }
 
 let file_name = "c.coda"
 
 let setting_names =
-  [ ("source", Source); ("include", Include); ("define", Define); ("archive", Archive); ("system", System) ]
+  [ ("source", Source); ("include", Include); ("define", Define); ("archive", Archive); ("system", System);
+    ("extension", Extension) ]
 
 (* Whether [text] matches [pattern], in which `*` matches any run of
    characters and every other character itself. *)
@@ -143,6 +145,10 @@ let download value =
     then Some (Ok { url = String.sub value 0 start; sha256 = String.lowercase_ascii (after (start + digits)) })
     else refused "does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits"
 
+(* A target's name as `--target` and a `targets` list write it, as the triple
+   it stands for: `wasm` is the one short name. *)
+let target_named = function "wasm" -> "wasm64-unknown-emscripten" | name -> name
+
 let problem path row message = Diagnostic.in_file path (Printf.sprintf "row %d: %s" row message)
 
 (* The rows of the `c` table, in the order they are written, or the
@@ -151,10 +157,11 @@ let rows_of doc path =
   let root = Coda.root doc in
   let unknown =
     List.init (Coda.map_len doc root) (Coda.map_key_at doc root)
-    |> List.filter (fun k -> k <> "c")
-    |> List.map (fun k -> Diagnostic.in_file path (Printf.sprintf "`%s` is not a table of `c.coda`; its one table is `c`" k))
+    |> List.filter (fun k -> k <> "c" && k <> "targets")
+    |> List.map (fun k -> Diagnostic.in_file path (Printf.sprintf "`%s` is not a part of `c.coda`, which holds the list `targets` and the table `c`" k))
   in
   match Coda.map_get doc root "c" with
+  | None when unknown = [] && Coda.map_get doc root "targets" <> None -> Ok []
   | None -> Error (Diagnostic.in_file path "`c.coda` holds no `c` table" :: unknown)
   | Some table when Coda.node_kind doc table <> Coda.NodeTable ->
       Error (Diagnostic.in_file path "`c` is a table whose header is `setting value target`" :: unknown)
@@ -179,7 +186,7 @@ let checked path (number, setting, value, target) =
   | None ->
       Error
         (problem
-           (Printf.sprintf "`%s` is not a setting; the settings are `source`, `include`, `define`, `archive` and `system`"
+           (Printf.sprintf "`%s` is not a setting; the settings are `source`, `include`, `define`, `archive`, `system` and `extension`"
               setting))
   | Some setting -> (
       let check =
@@ -193,6 +200,9 @@ let checked path (number, setting, value, target) =
         | System ->
             if value <> "" && String.for_all (function ' ' | '\t' | '/' | '\\' -> false | _ -> true) value then Ok ()
             else Error (Printf.sprintf "`%s` is not a library name" value)
+        | Extension ->
+            if value <> "" && String.for_all (function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' -> true | _ -> false) value then Ok ()
+            else Error (Printf.sprintf "`%s` is not a file extension: write its letters and digits without a dot, as in `clap`" value)
       in
       match check with Ok () -> Ok (target, { number; setting; value }) | Error why -> Error (problem why))
 
@@ -215,6 +225,34 @@ let parse_problem path (e : Coda.error) =
   | Some p -> Diagnostic.error (Source.Span.of_loc (p, p)) message
   | None -> Diagnostic.in_file path message
 
+(* What [read] makes of [dir]'s `c.coda`, or [none] when there is no such file. *)
+let parsed_file dir ~none read =
+  let path = Source.Files.in_directory dir file_name in
+  if not (Sys.file_exists path) then Ok none
+  else
+    match Coda.parse_file path with
+    | Error e -> Error [ parse_problem path e ]
+    | Ok doc ->
+        let result = read doc path in
+        Coda.free doc;
+        result
+
+(* The targets that the package in [dir] runs on, as its `c.coda` lists them:
+   each a target's name, or a pattern over a triple, which holds a `*`. A
+   package that lists none runs on every target. *)
+let targets dir =
+  parsed_file dir ~none:[] @@ fun doc path ->
+  match Coda.map_get doc (Coda.root doc) "targets" with
+  | None -> Ok []
+  | Some list when Coda.node_kind doc list <> Coda.NodeArray ->
+      Error [ Diagnostic.in_file path "`targets` is a list of targets, one on each line" ]
+  | Some list ->
+      let nodes = List.init (Coda.array_len doc list) (Coda.array_get doc list) in
+      if nodes = [] then Error [ Diagnostic.in_file path "`targets` lists no target; leave it out for a package that runs on every target" ]
+      else if List.exists (fun n -> Coda.node_kind doc n <> Coda.NodeString || Coda.string_get doc n = "") nodes then
+        Error [ Diagnostic.in_file path "each entry of `targets` is a target's name, such as `wasm`, or a pattern, such as `*-linux-*`" ]
+      else Ok (List.map (Coda.string_get doc) nodes)
+
 (* The rows of [dir]'s `c.coda` that apply to a build for [triple], in the
    order they are written: none when the package has no `c.coda`. *)
 let read ~triple dir =
@@ -226,13 +264,7 @@ let read ~triple dir =
         Ok (List.filter_map (function Ok (target, row) when glob_matches target triple -> Some row | _ -> None) results)
     | problems -> Error problems
   in
-  let parsed doc =
-    let rows = rows_of doc path in
-    Coda.free doc;
-    Result.bind rows applying
-  in
-  if not (Sys.file_exists path) then Ok []
-  else match Coda.parse_file path with Error e -> Error [ parse_problem path e ] | Ok doc -> parsed doc
+  parsed_file dir ~none:[] (fun doc path -> Result.bind (rows_of doc path) applying)
 
 (* Whether [path] is a directory, or a file, as far as it can be read: an
    entry that cannot be, such as a dangling symlink, is neither. A file is

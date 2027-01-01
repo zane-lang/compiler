@@ -480,9 +480,9 @@ let stamp_of id =
   let home = home_of id in
   match String.rindex_opt home '%' with Some i -> String.sub home 0 (i + 1) | None -> ""
 
-(* The import paths that the files of [p] write, in their imports and
-   export lines (packages.md §3.1, §8.3). *)
-let import_paths (p : package) =
+(* The import paths that the files of [p] write in their imports, when
+   [imports], and in their export lines (packages.md §3.1, §8.3). *)
+let paths ~imports (p : package) =
   let path library (package : Sst.Nodes.Name.t) =
     match library with
     | Some (l : Sst.Nodes.Name.t) -> l.Sst.Nodes.Name.text ^ "." ^ package.Sst.Nodes.Name.text
@@ -490,7 +490,7 @@ let import_paths (p : package) =
   in
   let of_decl (d : Sst.Nodes.Decl.t) =
     match d.Sst.Nodes.Decl.node with
-    | Sst.Nodes.Decl.Import { import; _ } ->
+    | Sst.Nodes.Decl.Import { import; _ } when imports ->
         let library, package = Cst.Nodes.Import.path import.Cst.Nodes.Import.node in
         Some (path library package)
     | Sst.Nodes.Decl.ExportLine { library; package; _ } -> Some (path library package)
@@ -498,6 +498,11 @@ let import_paths (p : package) =
     | _ -> None
   in
   List.concat_map (fun f -> List.filter_map of_decl f.sst.Sst.Nodes.Package.decls) p.files
+
+let import_paths = paths ~imports:true
+
+(* The import paths of [p]'s export lines alone. *)
+let export_paths = paths ~imports:false
 
 (* The import paths of [p] that name none of [packages], the packages of the
    build. *)

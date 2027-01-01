@@ -126,7 +126,7 @@ let package_flags dir (rows : Settings.row list) =
       match row.setting with
       | Settings.Include -> [ "-I"; Source.Files.in_directory dir row.value ]
       | Settings.Define -> [ "-D"; row.value ]
-      | Settings.Source | Settings.Archive | Settings.System -> [])
+      | Settings.Source | Settings.Archive | Settings.System | Settings.Extension -> [])
     rows
 
 (* [maps] with each directory mapped by its real path too, where that

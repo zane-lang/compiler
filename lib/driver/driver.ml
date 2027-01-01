@@ -86,9 +86,17 @@ let show_warnings (p : Assembly.package) f =
    [archives] is the directory of the downloaded archives. *)
 let c_code ?target ?archives packages =
   let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
-  match Codegen.target_cpu ?target () with
-  | Error message -> fail [ Diagnostic.about_invocation message ]
-  | Ok cpu -> (
+  match (Targets.check ?target packages, Codegen.target_cpu ?target ()) with
+  | Error { Foreign.diagnostics; sources }, _ -> fail ~sources diagnostics
+  | _, Error message -> fail [ Diagnostic.about_invocation message ]
+  | Ok (), Ok _ when String.starts_with ~prefix:"wasm" (Foreign.triple target) && Sys.getenv_opt "ZANE_CC" = None ->
+      fail
+        [
+          Diagnostic.about_invocation
+            "a build for WebAssembly needs a C compiler, a linker and a C library for it, and this release has none; \
+             `docs/experiments/wasm/README.md` in the compiler's repository lists the tools, and `ZANE_CC` names its `wasm-cc`";
+        ]
+  | Ok (), Ok cpu -> (
       match Foreign.compile_packages ?archives ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
       | Ok c ->
           List.iter2 show_warnings packages c;
@@ -190,6 +198,13 @@ let reached_packages packages output =
       write_list ~what:"the list of reached packages" ~output
         (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))
   | problems -> fail problems
+
+(* Writes to [output] the target and the file extension of each build that
+   `zane` may make of [packages] ([Targets.lines]). *)
+let write_targets ?target ~root packages output =
+  match Targets.lines ?target ~root packages with
+  | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
+  | Ok text -> write_list ~what:"the list of targets" ~output text
 
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each

@@ -54,6 +54,11 @@ val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) re
     root. *)
 val write_root_kind : Tst.Assembly.package list -> string -> (unit, failure) result
 
+(** Writes, for each build that `zane` may make of the packages, the target it
+    is for and its dynamic library's file extension to the given file (docs/design/ffi.md
+    ffi-F5). *)
+val write_targets : ?target:string -> root:bool -> Tst.Assembly.package list -> string -> (unit, failure) result
+
 (** Writes the archives that the packages' `c.coda` files have downloaded
     for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
     and reads no other file of the packages (docs/design/ffi.md ffi-F4). *)

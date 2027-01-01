@@ -92,7 +92,7 @@ let triple target =
           (if arch = "arm64" then "aarch64" else arch) ^ "-macos"
       | _ -> default
   in
-  let normal = Clang.normalize (match target with Some t -> t | None -> host ()) in
+  let normal = Clang.normalize (match target with Some t -> Settings.target_named t | None -> host ()) in
   match String.split_on_char '-' normal with
   | arch :: "unknown" :: system when Clang.is_apple normal -> String.concat "-" (arch :: "apple" :: system)
   | _ -> normal
