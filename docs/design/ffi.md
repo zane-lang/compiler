@@ -2032,7 +2032,9 @@ running program makes.
   `fixtures/genericContexts` passes `Running[I64]` and `Running[String]`
   to one foreign method generic over its context, and uses two instances
   of a parameterized package whose foreign method's context holds the
-  package's parameter; `fixtures/reject/genericContexts` refuses a type
+  package's parameter; `fixtures/packageInstances` uses the foreign capability
+  of a parameterized package through two instances, which reach one C global;
+  `fixtures/reject/genericContexts` refuses a type
   parameter as a parameter's type, as a result and as a function value's
   parameter, and a package parameter passed to C by value, bare and
   through an alias.

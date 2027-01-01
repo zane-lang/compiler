@@ -28,7 +28,7 @@ Unit line(this Out, text String) mut {
 
 Int voicesOf(app T s$AppKind) => clap[Drum]$voicesOf(app);
 
-Unit main(out Out) {
+Unit main(out Out, left s$Board, right clap[Drum]$Board) {
 	out!line(s$name());
 	out!line(clap[Drum]$name());
 	@controlflow$branch(@operators$equal(s$countdown(Int(5)), Int(0)), { out!line(String.escaped("counted")); });
@@ -39,5 +39,8 @@ Unit main(out Out) {
 	@controlflow$branch(@operators$equal(w.width, Int(320)), { out!line(String.escaped("320 wide")); });
 	@controlflow$branch(@operators$equal(clap[Drum]$slots(), Int(16)), { out!line(String.escaped("16 slots")); });
 	@controlflow$branch(@operators$equal(voicesOf(synth$Synth(Int(1))), Int(8)), { out!line(String.escaped("8 voices again")); });
+	first @primitives$I32 = left!pressed();
+	second @primitives$I32 = right!pressed();
+	@controlflow$branch(@operators$equal(@operators$add(first, second), @primitives$I32(3)), { out!line(String.escaped("one board")); });
 	return Unit();
 }

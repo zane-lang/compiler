@@ -26,3 +26,8 @@ Int countdown(n Int) {
 	@controlflow$branch(@operators$equal(n, Int(0)), { return Int(0); });
 	return countdown(@operators$add(n, @operators$negate(Int(1))));
 }
+
+/// The C of the package is compiled once, so every instance's capability is
+/// the one global of that C.
+type Board = #extern{ cType = "clap_board"; global = "clap_board_one"; }
+@primitives$I32 pressed(this Board) mut foreign "clap_board_pressed";

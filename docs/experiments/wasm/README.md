@@ -45,9 +45,9 @@ sum twice.
 `tasklist` unchanged and draws their primitives in one Cambrian `surface`.
 
 **Results.** The task list starts, draws and answers clicks. Its log in tessera
-has the numbers and the limits of drawing in a surface. The same log has a second
-app, `nodes`, which shows the task list with Cambrian's own boxes, texts and text
-fields.
+has the numbers and the limits of drawing in a surface. tessera's package
+`cambrian` runs any widget as an app, and shows it with Cambrian's own boxes, texts
+and text fields.
 
 ## Setup
 
@@ -82,6 +82,7 @@ browser-app run counter.wasm --events apps/counter/events.txt
 - Pointers stay 8 bytes wide, so values that hold pointers take more memory than
   a true 32-bit layout would. A 32-bit layout in `zanec` would also make the
   lowering unnecessary.
-- `zanec` has no standard build for the target: `zane build` cannot make an app,
-  and CI does not test one.
+- `zane build --target wasm64-unknown-emscripten` makes an app when `ZANE_COMPILER`
+  names this compiler and `ZANE_CC` and `ZANE_BITCODE_CC` name `wasm-cc`. A compiler
+  release holds none of the tools that `wasm-cc` runs, and CI does not test an app.
 - The component model's calls are written by hand in C for each app.
