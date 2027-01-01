@@ -35,7 +35,7 @@ val assemble :
   (Tst.Assembly.package list, failure) result
 
 (** Each package's C compiled for [target], or for the host when [target]
-    is absent: the package's `c.coda` is read, and its C sources are
+    is absent: the package's `package.coda` is read, and its C sources are
     compiled by the linked clang (docs/design/ffi.md §1). [archives] is the
     directory of the archives `zane` downloaded for its URL rows. *)
 val c_code : ?target:string -> ?archives:string -> Tst.Assembly.package list -> (Foreign.package list, failure) result
@@ -54,7 +54,12 @@ val reached_packages : Tst.Assembly.package list -> string -> (unit, failure) re
     root. *)
 val write_root_kind : Tst.Assembly.package list -> string -> (unit, failure) result
 
-(** Writes the archives that the packages' `c.coda` files have downloaded
+(** Writes, for each build that `zane` may make of the packages, the target it
+    is for and its dynamic library's file extension to the given file (docs/design/ffi.md
+    ffi-F5). *)
+val write_targets : ?target:string -> root:bool -> Tst.Assembly.package list -> string -> (unit, failure) result
+
+(** Writes the archives that the packages' `package.coda` files have downloaded
     for [target] to the given file, a line `SHA256 URL PACKAGE` for each,
     and reads no other file of the packages (docs/design/ffi.md ffi-F4). *)
 val url_archives :

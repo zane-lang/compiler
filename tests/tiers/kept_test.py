@@ -98,7 +98,7 @@ class Kept(unittest.TestCase):
     def test_a_header_added_earlier_on_the_search_path_is_read(self):
         coda = "c [\n\tsetting  value   target\n\tinclude  first   *\n\tinclude  second  *\n]\n"
         source = SOURCE.replace('"api.h"', "<api.h>")
-        app = self.package("p", {"main.zn": MAIN, "api.c": source, "c.coda": coda, "show.h": "int show(int extra);\n", "second/api.h": header(3),
+        app = self.package("p", {"main.zn": MAIN, "api.c": source, "package.coda": coda, "show.h": "int show(int extra);\n", "second/api.h": header(3),
                                  "first/other.h": ""})
         self.assertEqual(self.printed(app), "3\n")
         self.package("p", {"first/api.h": header(4)})
@@ -141,7 +141,7 @@ class Kept(unittest.TestCase):
     def test_a_link_to_another_header_is_followed(self):
         coda = "c [\n\tsetting  value  target\n\tinclude  inc    *\n]\n"
         source = SOURCE.replace('"api.h"', "<api.h>")
-        app = self.package("p", {"main.zn": MAIN, "api.c": source, "c.coda": coda, "show.h": "int show(int extra);\n",
+        app = self.package("p", {"main.zn": MAIN, "api.c": source, "package.coda": coda, "show.h": "int show(int extra);\n",
                                  "one/api.h": header(3), "two/api.h": header(4), "three/api.h": header(5), "inc/other.h": ""})
         (app / "inc" / "api.h").symlink_to("../one/api.h")
         time.sleep(0.1)

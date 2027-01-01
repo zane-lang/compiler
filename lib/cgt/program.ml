@@ -437,11 +437,15 @@ let constants_in_order (p : T.Program.t) =
     (List.rev p.T.Program.packages)
 
 (* The calls of the build's start-up functions (spec ffi.md §5.1), made
-   once before the first entry point runs. *)
+   once before the first entry point runs. The instances of a parameterized
+   package share its C globals, so each global's function is called once,
+   however many instances' capabilities the entry points receive. *)
 let startups st (p : T.Program.t) =
-  List.map
-    (fun (s : T.Startup.t) -> startup_call st ~package:s.T.Startup.package ~symbol:s.T.Startup.symbol ~init:s.T.Startup.init)
-    p.T.Program.startups
+  let add calls (s : T.Startup.t) =
+    let call = startup_call st ~package:s.T.Startup.package ~symbol:s.T.Startup.symbol ~init:s.T.Startup.init in
+    if List.mem call calls then calls else call :: calls
+  in
+  List.rev (List.fold_left add [] p.T.Program.startups)
 
 (* A dynamic library's start-up function, which its runtime calls once as
    the library is loaded, once the constants' region exists and before any

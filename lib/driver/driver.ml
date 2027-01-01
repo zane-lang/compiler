@@ -82,13 +82,21 @@ let show_warnings (p : Assembly.package) f =
     List.iter (fun d -> prerr_string (Diagnostic.render_in sources d)) warnings
 
 (* Each package's C (spec ffi.md §2), compiled for [target] by the linked
-   clang, with its `c.coda` read and checked (docs/design/ffi.md §1).
+   clang, with its `package.coda` read and checked (docs/design/ffi.md §1).
    [archives] is the directory of the downloaded archives. *)
 let c_code ?target ?archives packages =
   let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
-  match Codegen.target_cpu ?target () with
-  | Error message -> fail [ Diagnostic.about_invocation message ]
-  | Ok cpu -> (
+  match (Targets.check ?target packages, Codegen.target_cpu ?target ()) with
+  | Error { Foreign.diagnostics; sources }, _ -> fail ~sources diagnostics
+  | _, Error message -> fail [ Diagnostic.about_invocation message ]
+  | Ok (), Ok _ when String.starts_with ~prefix:"wasm" (Foreign.triple target) && Switches.get Switches.cc = None ->
+      fail
+        [
+          Diagnostic.about_invocation
+            "a build for WebAssembly needs a C compiler, a linker and a C library for it, and this release has none; \
+             `docs/experiments/wasm/README.md` in the compiler's repository lists the tools, and `ZANE_CC` names its `wasm-cc`";
+        ]
+  | Ok (), Ok cpu -> (
       match Foreign.compile_packages ?archives ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
       | Ok c ->
           List.iter2 show_warnings packages c;
@@ -178,24 +186,24 @@ let write_list ~what ~output text =
    import path that names no package is an error, since a list without that
    package would hide the mistake from the build `zane` runs with the list. *)
 let reached_packages packages output =
-  let unresolved (p : Assembly.package) =
-    List.map
-      (fun path ->
-        Diagnostic.about_invocation
-          (Printf.sprintf "the package `%s` imports `%s`, which names no package of the build" p.Assembly.id path))
-      (Assembly.unresolved_paths packages p)
-  in
-  match List.concat_map unresolved packages with
+  match List.concat_map (Targets.unresolved packages) packages with
   | [] ->
       write_list ~what:"the list of reached packages" ~output
         (String.concat "" (List.map (fun (p : Assembly.package) -> p.Assembly.id ^ "\n") packages))
   | problems -> fail problems
 
+(* Writes to [output] the target and the file extension of each build that
+   `zane` may make of [packages] ([Targets.lines]). *)
+let write_targets ?target ~root packages output =
+  match Targets.lines ?target ~root packages with
+  | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
+  | Ok text -> write_list ~what:"the list of targets" ~output text
+
 (* Writes to [output] the archives that the packages of [requests] have
    downloaded for a build for [target] (docs/design/ffi.md ffi-F4), each
    package named by its path after its stamp, or by its directory's name.
-   This reads each package's `c.coda` and nothing else, so it checks itself
-   that each directory is there: one without a `c.coda` has no rows. *)
+   This reads each package's `package.coda` and nothing else, so it checks itself
+   that each directory is there: one without a `package.coda` has no rows. *)
 let url_archives ?target ?(stamps = []) requests output =
   let missing (r : Assembly.request) = not (Sys.file_exists r.directory && Sys.is_directory r.directory) in
   match with_stamps stamps requests with
@@ -797,7 +805,7 @@ let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone
       in
       (* A package's C outside its module: the objects assembled from its
          sources that hold assembly, its archives, and its `system`
-         libraries, each library named by its row in `c.coda`. *)
+         libraries, each library named by its row in `package.coda`. *)
       let apart (f : Foreign.package) =
         let coda = Source.Files.in_directory f.Foreign.dir Foreign.Settings.file_name in
         ( List.map
@@ -809,7 +817,7 @@ let c_modules ?target ?(link = lazy []) ?(hashes = []) ?(plugin = false) ?(alone
             f.Foreign.archives,
           List.map
             (fun (l : Foreign.library) ->
-              { Codegen.name = l.name; framework = l.framework; row = Printf.sprintf "row %d of `%s`" l.number coda })
+              { Codegen.name = l.name; framework = l.framework; row = Printf.sprintf "row %d of `link` in `%s`" l.number coda })
             f.Foreign.libraries )
       in
       (* The C names that the `--link` objects define (Foreign.Objects.read),

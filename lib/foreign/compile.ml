@@ -2,7 +2,7 @@
    §2.2, docs/design/ffi.md ffi-F2, ffi-F3).
 
    Every C source is compiled with the fixed flags first, then the
-   package's `include` and `define` rows in the order its `c.coda` writes
+   package's `include` and `define` rows in the order its `package.coda` writes
    them. The module comes out of the front end unoptimized but optimizable:
    `-O2` with LLVM's passes disabled, since `-O0` would mark every function
    `noinline`.
@@ -126,7 +126,7 @@ let package_flags dir (rows : Settings.row list) =
       match row.setting with
       | Settings.Include -> [ "-I"; Source.Files.in_directory dir row.value ]
       | Settings.Define -> [ "-D"; row.value ]
-      | Settings.Source | Settings.Archive | Settings.System -> [])
+      | Settings.Source | Settings.Archive | Settings.System | Settings.Extension -> [])
     rows
 
 (* [maps] with each directory mapped by its real path too, where that

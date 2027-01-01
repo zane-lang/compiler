@@ -244,7 +244,7 @@ that writes `FILE` may still refuse the program (tier-T16).
 
 **tier-T15. A build lists the files its program was made from.** With `--inputs FILE`,
 `--build` writes a line to `FILE` for each path the program was made from: the
-compiler, the Zane sources, each `c.coda`, C source, header and archive, and
+compiler, the Zane sources, each `package.coda`, C source, header and archive, and
 the objects linked. It also lists each path where a header added later would be
 read in place of one the build read, or would answer a `__has_include`
 ([`ffi.md`](ffi.md) ffi-F3), so a listed path may name no file. While every

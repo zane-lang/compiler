@@ -1,0 +1,6 @@
+File "fixtures/reject/wrongTable/package.coda":
+Error: row 2 of `package`: `define` is a setting of the table `c`; write the row there
+File "fixtures/reject/wrongTable/package.coda":
+Error: row 1 of `link`: `include` is a setting of the table `c`; write the row there
+File "fixtures/reject/wrongTable/package.coda":
+Error: row 1 of `c`: `system` is a setting of the table `link`; write the row there

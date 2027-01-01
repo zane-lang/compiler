@@ -83,7 +83,7 @@ program linked from several objects wrote.
   links one copy of each function and constant of the two instances.
 - `reached` holds two packages of one library, `plain` without C, and
   `native`, whose C calls a function that nothing defines and whose
-  `c.coda` names an archive by URL. The program `light` imports `plain`
+  `package.coda` names an archive by URL. The program `light` imports `plain`
   alone, so `--reached` lists no `native` for it, and it links beside
   `native`'s objects without that archive. The program `heavy` imports
   `native`, so its link fails. The program `argued` gives a type of `plain`

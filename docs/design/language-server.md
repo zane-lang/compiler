@@ -59,7 +59,7 @@ manifest itself. An editor without `zane` can name the builds instead, in the
 ```
 
 The server lists a project's builds again when what `zane builds` read
-changes on disk: the project's `zane.coda` or `zane-lock.coda`, a `c.coda`, or
+changes on disk: the project's `zane.coda` or `zane-lock.coda`, a `package.coda`, or
 the directories in `lib/`, `bin/` and `test/`. So a new package can be
 imported once its first source file is saved. The same holds for the projects it
 depends on, whose packages may lie in a directory the user edits. The server
@@ -192,7 +192,7 @@ code than the server has.
 of its foreign declarations, and compiling it takes much longer than a check.
 The server compiles a build's C the first time it checks the build, again
 when the build reaches other packages (lsp-D19), and again after a `.c`
-file, a `.h` file or the `c.coda` of one of the build's
+file, a `.h` file or the `package.coda` of one of the build's
 packages changes on disk, never on an edit to a Zane file.
 
 **lsp-D13. Semantic tokens mark identifiers only.** Tree-sitter highlights

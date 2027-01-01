@@ -41,11 +41,13 @@ type regions = { fixed : int option; spawned : int option }
    are the whole result. `--compile-commands OUT` writes the compilation
    database of the C sources of the packages without a stamp, for an
    editor's C language server, and checks nothing (docs/design/ffi.md ffi-F2).
-   `--url-archives OUT` writes the archives that the packages' `c.coda` files
+   `--url-archives OUT` writes the archives that the packages' `package.coda` files
    have downloaded for the target, and reads no other file; `--reached OUT`
    writes the packages the build reaches, and reads their Zane files alone
    (docs/design/separate-compilation.md sep-C13); `--root-kind OUT`
    writes whether the root is a program or a plugin (packages.md §2.1);
+   `--targets OUT` writes the target that each build is for and its dynamic
+   library's extension (docs/design/ffi.md ffi-F5);
    `--archives DIR`
    names the directory that holds them for every other build (ffi-F4).
    `--write-backs OUT` writes the places that a program's spawned calls
@@ -69,6 +71,7 @@ type view =
   | Url_archives of string
   | Reached of string
   | Root_kind of string
+  | Targets of string
   | Write_backs of string
 
 (* Whether the build has a root package (packages.md §6.1): `--root` makes
@@ -244,8 +247,14 @@ let parse arguments =
           {
             build with
             view;
-            (* A Windows host builds for MinGW (Build.host_triple). *)
-            target = (match build.target with None when Sys.win32 -> Some Codegen.windows_host_triple | t -> t);
+            (* A Windows host builds for MinGW (Build.host_triple). `--targets`
+               chooses a target only when the flags name none, so it keeps
+               the difference. *)
+            target =
+              (match (build.target, view) with
+              | None, Targets _ -> None
+              | None, _ when Sys.win32 -> Some Codegen.windows_host_triple
+              | target, _ -> target);
             packages = List.rev build.packages;
             stamps = List.rev build.stamps;
             link = List.rev build.link;
@@ -257,7 +266,7 @@ let parse arguments =
     | "--root" :: rest when build.root = None -> packages view { build with root = Some true } rest
     | "--no-root" :: rest when build.root = None -> packages view { build with root = Some false } rest
     | "--target" :: target :: rest when build.target = None && is_value target ->
-        packages view { build with target = Some target } rest
+        packages view { build with target = Some (Foreign.Settings.target_named target) } rest
     | "--optimize" :: rest when not build.optimize ->
         packages view { build with optimize = true } rest
     | "--pack-aggregates" :: rest when not build.pack -> packages view { build with pack = true } rest
@@ -279,6 +288,8 @@ let parse arguments =
         packages (Some (Reached output)) build rest
     | "--root-kind" :: output :: rest when view = None && is_value output ->
         packages (Some (Root_kind output)) build rest
+    | "--targets" :: output :: rest when view = None && is_value output ->
+        packages (Some (Targets output)) build rest
     | "--archives" :: dir :: rest when build.archives = None && is_value dir ->
         packages view { build with archives = Some dir } rest
     | "--write-backs" :: output :: rest when view = None && is_value output ->
@@ -357,7 +368,7 @@ let parse arguments =
 let starts = function
   | ( "--package" | "--root" | "--no-root" | "--target" | "--optimize" | "--build" | "--library" | "--object" | "--stamp"
     | "--link" | "--link-after" | "--inputs" | "--c-hashes" | "--import" | "--build-argument" | "--fixed-region" | "--spawned-fixed-region" | "--pack-aggregates" | "--no-memoize" | "--check"
-    | "--compile-commands" | "--url-archives" | "--reached" | "--root-kind" | "--archives" | "--write-backs" | "--program-write-backs" | "--for-library"
+    | "--compile-commands" | "--url-archives" | "--reached" | "--root-kind" | "--targets" | "--archives" | "--write-backs" | "--program-write-backs" | "--for-library"
     | "--tiered" | "--tier-up" | "--comptime-readings"
     | "--decls" | "--tst" | "--cgt" | "--ll" ) -> true
   | _ -> false

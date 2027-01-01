@@ -1,0 +1,55 @@
+/// Two spawned calls on one thread, each run when its result is used.
+package spawned;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias I32 = @primitives$I32;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Unit create(node I32, shape I32) foreign "ui_create";
+Unit write(node I32, words String) foreign "ui_text";
+Unit append(parent I32, child I32) foreign "ui_append";
+Unit listen(node I32, event I32) foreign "ui_listen";
+Unit commit() foreign "ui_commit";
+
+type Counter = #struct { clicks I64; }
+
+Counter() => init{ clicks = I64(0); }
+
+// The sum of the numbers from 1 to `last`, through a list that grows past
+// the megabyte where a reservation of addresses would hold it.
+I64 sum(last I64) {
+	seen List[I64] = @primitives$List(I64);
+	@controlflow$repeat(last, {
+		seen!push(@operators$add(seen:size(), I64(1)));
+	});
+	total I64 = I64(0);
+	at I64 = I64(0);
+	@controlflow$repeat(last, {
+		at = @operators$add(at, I64(1));
+		total = @operators$add(total, seen[at]);
+	});
+	return total;
+}
+
+make ^Counter() {
+	create(I32(1), I32(0));
+	create(I32(2), I32(1));
+	append(I32(0), I32(1));
+	append(I32(1), I32(2));
+	write(I32(2), @primitives$String("Add up"));
+	listen(I32(2), I32(0));
+	commit();
+	counter ^Counter = Counter();
+	return counter;
+} export "counter_new";
+
+clicked Unit(this Counter, node I32) mut {
+	this.clicks = @operators$add(this.clicks, I64(1));
+	first I64 = spawn sum(I64(200000));
+	second I64 = spawn sum(I64(100));
+	write(I32(2), String(@operators$add(first, second)));
+	commit();
+	return Unit();
+} export "counter_clicked";

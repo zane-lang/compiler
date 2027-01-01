@@ -12,7 +12,7 @@
 > at run time (ffi-F12); function
 > values as C functions, with a foreign method's subject as their context (ffi-F11); lists of
 > C-compatible structs and structs that hold lists, converted for C by a
-> plan (ffi-F10); and `c.coda`'s `archive` and `system`
+> plan (ffi-F10); and `package.coda`'s `archive` and `system`
 > rows, an `archive` row naming a file or a URL, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
 > release (ffi-F15); release archives' hashes of their C modules, with
@@ -150,7 +150,7 @@ of the program. Since the compile is for the program's processor, a body that lo
 the stamp is emitted for the processor it was compiled for; one whose
 features that processor lacks keeps them, and so does a function given a
 processor of its own by `__attribute__((target))`. The package's
-`include` and `define` rows come after, in the order its `c.coda` writes them
+`include` and `define` rows come after, in the order its `package.coda` writes them
 (`ffi.md` §2.3). A setting that names one of the fixed flags is an error
 naming the row: a `define` of a macro those flags set, `__FAST_MATH__`,
 `__FINITE_MATH_ONLY__`, `__ROUNDING_MATH__`, `__NO_MATH_ERRNO__`,
@@ -167,7 +167,7 @@ package without a stamp, the package's directory, the source's path, and
 the flags above with the package's rows and `-Wall`, its directories
 spelled as they are, with neither ffi-F3's maps nor the two flags that only
 shape the module, `-O2 -Xclang -disable-llvm-passes`. It reads the
-`c.coda` files and checks nothing else, and the headers it names are the
+`package.coda` files and checks nothing else, and the headers it names are the
 cache's, which it writes as a build does. `zane check` writes one at the
 project's root.
 
@@ -270,7 +270,7 @@ an error naming the package and the row: the linker's own words for it,
 `unable to find library -lX` from LLD, `library not found for -lX` from
 `ld64` and `cannot find -lX` from GNU `ld`, or `framework not found X`,
 are read from what the link
-writes, and the error names the row of the `c.coda` that names the
+writes, and the error names the row of the `package.coda` that names the
 library in their place. A C function a foreign verb names that nothing
 linked defines, declared by an interface header and given by no source,
 archive or system library, is read from the link's words the same way:
@@ -286,7 +286,7 @@ flags. `--url-archives OUT` writes the archives that the build's packages
 have downloaded for its target, a line `SHA256 URL PACKAGE` for each: the
 hash in lower case, the URL without its fragment, and the package by its
 path after its stamp, or by its directory's name when its `--package` flag
-gives no path. It reads each package's `c.coda` and no other file, so `zane`
+gives no path. It reads each package's `package.coda` and no other file, so `zane`
 can run it before the archives are there; `zane` gives it only the packages
 that the build reaches ([`separate-compilation.md`](separate-compilation.md)
 sep-C13). It leaves out a line that repeats
@@ -299,11 +299,12 @@ file whose hash is not the row's, naming the row, the URL and the file
 download reaches no link. A run that compiles the package's C without the
 flag, or without the file, is an error at the row; `--compile-commands`
 reads no archive and needs neither. A value holding `://` that is not such a
-URL is an error in every run that reads the `c.coda`, whatever the row's
+URL is an error in every run that reads the `package.coda`, whatever the row's
 target (`Foreign.Settings.download`).
 
-**ffi-F5. `zanec` reads a package's `c.coda` itself.** The settings live in the
-package's directory (`ffi.md` §2.3), beside the `.c` and `.h` files the
+**ffi-F5. `zanec` reads a package's `package.coda` itself.** The settings live in the
+package's directory (`packages.md` §2.8), in tables named `package`, `link` and
+`c`, beside the `.c` and `.h` files the
 compiler already reads from each `--package` directory, so they need no flags
 and nothing from the `zane` CLI. The compiler parses the file, keeps the rows
 whose `target` pattern matches the build's target, expands `source` patterns
@@ -313,7 +314,32 @@ not a C source and is skipped; a `*` matches within one directory name, as
 package's directory (`ffi.md` §2.3), which is the `--package` directory the
 compiler was given. An `archive` row's URL names no such path (ffi-F4). A
 path that leaves it, or a `source` pattern that matches nothing, is an error
-naming the file and the row.
+naming the file, the table and the row. A directory that holds a `c.coda`, the
+file's earlier name, is an error too, since a build that passed over the file
+would leave its settings out.
+
+`zane` needs two parts of the file before a build starts: the
+targets the package runs on (`packages.md` §2.7) and the extension of a dynamic
+library (`packages.md` §2.8). `zane` cannot read them itself, because both depend on
+the packages a build reaches. `--targets OUT` therefore takes the `--package`,
+`--import` and `--root` or `--no-root` flags of a build, and `--target` when the
+user gave one, and writes a line for each build to `OUT`:
+
+    TARGET EXTENSION PACKAGE...
+
+- With `--root`, the one line is for the build of the first package. With
+  `--no-root`, each package has a line, as the start of a build of its own.
+- `TARGET` is the target the build is for, as `--target` takes it, or `host`.
+  In a `--no-root` line, `-` marks a package that does not run on the target.
+- `EXTENSION` is the dynamic library's, with its dot. In a `--no-root` line it
+  is `-`.
+- `PACKAGE...` names the first package and every package that it reaches.
+
+`--targets` runs no C compiler (`lib/driver/targets.ml`). It fails when no
+target suits a root, and when two packages give different extensions. Every other
+run that reads a package's C checks the targets again, so a build for a target
+that a package does not run on is refused whoever starts it. `--target wasm` is
+short for `--target wasm64-unknown-emscripten`.
 
 ---
 
@@ -1760,7 +1786,7 @@ A linker marks a library that takes from it with `STATIC_TLS`. The reserve
 of glibc 2.39 held four plugins that draw with tessera, and `dlopen` refused
 the fifth. A library's Zane code declares the runtime's variables hidden,
 since the library defines them itself, so LLVM looks the library's block up
-once for several reads. An archive that a package's `c.coda` names keeps the
+once for several reads. An archive that a package's `package.coda` names keeps the
 model it was compiled with, and may still take from the reserve.
 
 The lookup made the gain plugin of clap about 0.1 microseconds slower for a
@@ -2032,7 +2058,9 @@ running program makes.
   `fixtures/genericContexts` passes `Running[I64]` and `Running[String]`
   to one foreign method generic over its context, and uses two instances
   of a parameterized package whose foreign method's context holds the
-  package's parameter; `fixtures/reject/genericContexts` refuses a type
+  package's parameter; `fixtures/packageInstances` uses the foreign capability
+  of a parameterized package through two instances, which reach one C global;
+  `fixtures/reject/genericContexts` refuses a type
   parameter as a parameter's type, as a result and as a function value's
   parameter, and a package parameter passed to C by value, bare and
   through an alias.
@@ -2054,7 +2082,7 @@ running program makes.
 
 ## 8. The order it is built in
 
-1. Reading `c.coda` and filtering its rows by target (ffi-F5), then the clang
+1. Reading `package.coda` and filtering its rows by target (ffi-F5), then the clang
    front end in process, with the C compiler's include directories kept in
    the cache, compiling a C file with the package's `include` and `define`
    rows to a module of the compiler's context (ffi-F1, ffi-F2, ffi-F3).
@@ -2066,7 +2094,7 @@ running program makes.
    type arguments and results (ffi-F8, ffi-F9, ffi-F10, ffi-F13, ffi-F14).
 5. Handles: free and set thunks, walks, null results (ffi-F12).
 6. Function values as C functions, with their C entries in prefix data (ffi-F11).
-7. `c.coda`'s `archive` and `system` rows, `--url-archives` and `--archives`
+7. `package.coda`'s `archive` and `system` rows, `--url-archives` and `--archives`
    (ffi-F4).
 8. Release archives and dependencies' C, retained for inlining (ffi-F13, ffi-F15).
 9. `c_eval.ml`, its classes in stage 5, and the crossing between the two

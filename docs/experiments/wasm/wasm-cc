@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""The C compiler `zanec` runs for a WebAssembly build (README.md): set
+`ZANE_CC` to this file and build with `--target wasm64-unknown-emscripten
+--library OUT.wasm`.
+
+It compiles C with clang for 64-bit WebAssembly. To link, it runs wasm-ld,
+then Binaryen's `--memory64-lowering`, which turns the 64-bit memory into the
+32-bit memory that the component model needs, then `wasm-tools`, which makes
+the component that Cambrian runs.
+
+WASM_TOOLCHAIN  a directory whose bin/ holds clang 21 and wasm-ld
+WASM_SYSROOT    Emscripten's sysroot, with lib/wasm64-emscripten built
+WASM_WIT        the directory of Cambrian's wit/ui.wit
+WASM_STACK      the machine stack's bytes, 1 MiB unless set
+WASM_KEEP       a directory to keep each step's module in
+"""
+import os, shutil, subprocess, sys, tempfile
+
+TARGET = "--target=wasm64-unknown-emscripten"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def tool(name):
+    return os.path.join(os.environ["WASM_TOOLCHAIN"], "bin", name)
+
+
+def run(*command):
+    code = subprocess.run(command).returncode
+    if code:
+        sys.exit(code)
+
+
+def clang():
+    return [tool("clang"), TARGET, "--sysroot=" + os.environ["WASM_SYSROOT"]]
+
+
+def dropped(a):
+    return a.startswith("--target=") or a in ("-pthread", "-fPIC")
+
+
+def link(args):
+    output = args[args.index("-o") + 1]
+    inputs = [a for a in args if a.endswith((".o", ".a")) and a != output]
+    lib = os.path.join(os.environ["WASM_SYSROOT"], "lib", "wasm64-emscripten")
+    with tempfile.TemporaryDirectory() as work:
+        keep = os.environ.get("WASM_KEEP") or work
+        os.makedirs(keep, exist_ok=True)
+        at = lambda name: os.path.join(keep, name)
+        run(*clang(), "-O2", "-c", os.path.join(HERE, "system.c"), "-o", at("system.o"))
+        run(tool("wasm-ld"), "-mwasm64", "--no-entry", "--gc-sections", "--stack-first",
+            "-z", "stack-size=" + os.environ.get("WASM_STACK", str(1 << 20)),
+            "--export=_initialize", "--export=cabi_realloc",
+            at("system.o"), *inputs, "-L" + lib, "-lstandalonewasm-nocatch-memgrow", "-lc", "-ldlmalloc", "-lcompiler_rt",
+            "-o", at("linked64.wasm"))
+        run("wasm-opt", at("linked64.wasm"), "--enable-memory64", "--enable-bulk-memory",
+            "--enable-sign-ext", "--enable-mutable-globals",
+            "--enable-nontrapping-float-to-int", "--enable-multivalue", "--enable-reference-types",
+            "--memory64-lowering", "-O2", "-g", "-o", at("lowered32.wasm"))
+        run("wasm-tools", "component", "embed", os.environ["WASM_WIT"], "--world", "app",
+            at("lowered32.wasm"), "-o", at("embedded.wasm"))
+        run("wasm-tools", "component", "new", at("embedded.wasm"), "-o", at("app.wasm"))
+        shutil.copyfile(at("app.wasm"), output)
+
+
+def main():
+    args = sys.argv[1:]
+    if "-dumpmachine" in args:
+        print("wasm64-unknown-emscripten")
+        return
+    linking = "-shared" in args and "-###" not in args
+    for name in ["WASM_TOOLCHAIN", "WASM_SYSROOT"] + ["WASM_WIT"] * linking:
+        if name not in os.environ:
+            sys.exit(f"wasm-cc: set {name}, which README.md describes")
+    if linking:
+        link(args)
+    else:
+        command = clang() + [a for a in args if not dropped(a)]
+        os.execv(command[0], command)
+
+
+main()

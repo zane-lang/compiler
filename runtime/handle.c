@@ -111,3 +111,20 @@ void zane_handle_set(char *at, char *with, zane_thunk set_thunk) {
 	memcpy(with, at, sizeof object + sizeof stamp);
 	zane_handle_release((zane_handle_job){ stamp, set_thunk, object, replacement });
 }
+
+#ifdef __wasm__
+/* The C entry of the function value `value`, which a module of the program
+   lists in the section `zane_entries` (lib/codegen/callback_entries.ml). */
+typedef struct {
+	void *value, *entry;
+} zane_entry;
+extern const zane_entry __start_zane_entries[] __attribute__((weak)), __stop_zane_entries[] __attribute__((weak));
+
+void *zane_callback_entry(void *value) {
+	/* Both addresses are null in a program that lists none. */
+	for (const zane_entry *e = __start_zane_entries; e != __stop_zane_entries; e++)
+		if (e->value == value) return e->entry;
+	zane_broken("C takes a function value no module lists");
+	return NULL;
+}
+#endif

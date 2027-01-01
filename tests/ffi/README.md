@@ -95,7 +95,7 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `longSpan` | A `zane_span` of 2^32 + 2 elements that C passes a function value, more than a list holds (memory.md §3.6), which stops the program before the lambda runs or anything reads an element; C turns the abort into status 1 |
 | `longSpanField` | The same for a span in a struct, which the glue converts by its plan (`docs/design/ffi.md` ffi-F10) |
 | `crowded` | C that takes every free address within 17 GiB of the program's image once the program runs, as macOS may place its own mappings there, before the program needs a dynamic chunk: the chunk comes from the window the runtime reserved as the program started, near the image (`docs/design/platforms.md`) |
-| `vendored` | A `c.coda` whose rows apply in order: a `source` pattern over a vendored tree (skipping a file that is not C), an `include` directory, a `define`, and a `define` for another target that does not apply |
+| `vendored` | A `package.coda` whose rows apply in order: a `source` pattern over a vendored tree (skipping a file that is not C), an `include` directory, a `define`, and a `define` for another target that does not apply |
 | `reject/cStrings` | A string crossing as a `const char *` result, as a `char *` C may write, and as a `const unsigned char *`, each refused |
 | `reject/comptimeWrites` | A call marked `comptime` that can call a `mut` method on a foreign capability, on a branch its evaluation never takes, refused at its call before it runs (docs/design/comptime.md ct-K7) |
 | `reject/callbacks` | A function value C would pass a string as a `const char *`, a handle as another type's pointer, a capability, and a `&` parameter, each refused |
@@ -116,6 +116,8 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `reject/absolute` | An absolute path in a row |
 | `reject/badHeader` | A `c` table whose header is not `setting value target` |
 | `reject/badSetting` | A setting that does not exist |
+| `reject/wrongTable` | A setting in each table that belongs in another |
+| `reject/earlierName` | A `c.coda`, the earlier name of `package.coda` |
 | `reject/cError` | A C source that does not compile, reported at its line |
 | `reject/escapes` | Paths that leave the package's directory through `..`, each reported |
 | `reject/headerError` | An interface header that does not compile, reported at its line |
@@ -149,4 +151,4 @@ relocation needs, by `llvm-strip` (`STRIP` when set).
 | `reject/headerAssembly` | An interface header holding assembly, which reaches the glue and which the compiler refuses |
 | `reject/undefinedC` | A foreign verb whose C function an interface header declares and no C source defines, which the compiler refuses at the link, naming the verb and the function |
 | `reject/systemMissing` | A `system` row naming a library the linker cannot find, which the compiler refuses at the link, naming the row |
-| `reject/notCoda` | A `c.coda` that is not Coda, reported where the parser stopped |
+| `reject/notCoda` | A `package.coda` that is not Coda, reported where the parser stopped |

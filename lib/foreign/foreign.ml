@@ -1,5 +1,5 @@
 (* The C interface's front half (docs/design/ffi.md §1): each package's
-   `c.coda`, and its C sources compiled for the build's target by the
+   `package.coda`, and its C sources compiled for the build's target by the
    linked clang. *)
 
 module Cite = Diagnostic.Cite
@@ -43,7 +43,7 @@ let libraries ~frameworks rows =
       else None)
     rows
 
-(* What a package's C build is: the rows of its `c.coda` that apply to the
+(* What a package's C build is: the rows of its `package.coda` that apply to the
    build, its interface headers and what they declare, its C sources
    compiled, those holding assembly apart, its archives read, and the system
    libraries it links. *)
@@ -80,7 +80,7 @@ type failure = Compile.failure = { diagnostics : Diagnostic.t list; sources : So
    as Build.spelled_as_target reads it: conda-forge's `conda` vendor as
    `unknown`, and its `arm64-apple-darwin20.0.0` as `aarch64-macos`. An
    Apple system's vendor is `apple` even where the target leaves it out, as
-   `aarch64-macos` does, so a `c.coda` row for `*-apple-*` applies to it. *)
+   `aarch64-macos` does, so a `package.coda` row for `*-apple-*` applies to it. *)
 let triple target =
   let host () =
     if Sys.win32 then "x86_64-windows-gnu"
@@ -92,7 +92,7 @@ let triple target =
           (if arch = "arm64" then "aarch64" else arch) ^ "-macos"
       | _ -> default
   in
-  let normal = Clang.normalize (match target with Some t -> t | None -> host ()) in
+  let normal = Clang.normalize (match target with Some t -> Settings.target_named t | None -> host ()) in
   match String.split_on_char '-' normal with
   | arch :: "unknown" :: system when Clang.is_apple normal -> String.concat "-" (arch :: "apple" :: system)
   | _ -> normal
@@ -129,7 +129,7 @@ let both a b =
   | Error e, Ok _ | Ok _, Error e -> Error e
   | Error a, Error b -> Error { diagnostics = a.diagnostics @ b.diagnostics; sources = a.sources @ b.sources }
 
-(* [dir]'s `c.coda`, the rows that apply to a build for [triple]. *)
+(* [dir]'s `package.coda`, the rows that apply to a build for [triple]. *)
 let read_settings ~triple dir =
   let coda = Source.Files.in_directory dir Settings.file_name in
   let sources () = match Cache.read coda with Some text -> [ (coda, text) ] | None -> [] in
@@ -335,7 +335,7 @@ let archive_file ?archives dir (row : Settings.row) =
 let archive ?archives ~triple dir (row : Settings.row) =
   let ( let* ) = Result.bind in
   let coda = Source.Files.in_directory dir Settings.file_name in
-  let at_row message = Error { diagnostics = [ Settings.problem coda row.number message ]; sources = [] } in
+  let at_row message = Error { diagnostics = [ Settings.problem coda ~table:(Settings.table_of row.setting) row.number message ]; sources = [] } in
   let* path, bytes = match archive_file ?archives dir row with Ok file -> Ok file | Error why -> at_row why in
   let* members =
     match Objects.members bytes with

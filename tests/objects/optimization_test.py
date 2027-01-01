@@ -219,7 +219,7 @@ class OptimizationTests(unittest.TestCase):
 
     def test_a_program_links_only_the_packages_it_reaches(self):
         # `native`'s C calls a function that nothing defines, and its
-        # `c.coda` names an archive that a build without `--archives` has
+        # `package.coda` names an archive that a build without `--archives` has
         # not got, so a build that takes in any of `native` fails.
         stamp = "v1.0%0123456789abcdef%"
         plain, native = f"{stamp}plain", f"{stamp}native"
@@ -295,6 +295,59 @@ class OptimizationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("broken.zn", result.stderr)
         self.assertFalse(listed.exists())
+
+    def test_the_target_and_the_extension_of_each_build_are_written(self):
+        # The program-like plugin `app` exports `page`, which runs on `wasm`
+        # alone, and the plugin `synth` exports `format`, whose Linux library
+        # has an extension of its own.
+        sources = {
+            "page": ("package page;\n", "targets [\n    wasm\n]\n"),
+            "window": ("package window;\n", "targets [\n    *-linux-*\n    *-apple-*\n]\n"),
+            "format": ("package format;\n", "package [\n    setting value target\n    extension fmt *-linux-*\n]\n"),
+            "app": ("package app;\nimport window;\nexport page;\n", None),
+            "web": ("package web;\nexport page;\n", None),
+            "synth": ("package synth;\nexport format;\n", None),
+        }
+        flags = {}
+        for name, (zane, coda) in sources.items():
+            directory = self.out / name
+            directory.mkdir()
+            (directory / f"{name}.zn").write_text(zane, encoding="utf-8")
+            if coda:
+                (directory / "package.coda").write_text(coda, encoding="utf-8")
+            flags[name] = ["--package", directory]
+        listed = self.out / "targets"
+
+        def targets(*arguments):
+            command = [ZANEC, "--targets", listed, *arguments]
+            result = subprocess.run([str(a) for a in command], capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT)
+            return listed.read_text() if result.returncode == 0 else result.stderr
+
+        linux, windows = ["--target", "x86_64-linux-gnu"], ["--target", "x86_64-windows-gnu"]
+        web = ["--root", *flags["web"], *flags["page"]]
+        synth = ["--root", *flags["synth"], *flags["format"]]
+        self.assertEqual(targets(*web), "wasm .wasm web page\n")
+        self.assertEqual(targets("--target", "wasm", *web), "wasm64-unknown-emscripten .wasm web page\n")
+        self.assertEqual(targets(*linux, *synth), "x86_64-linux-gnu .fmt synth format\n")
+        self.assertEqual(targets(*windows, *synth), "x86_64-windows-gnu .dll synth format\n")
+        refused = "the package `page` runs only on `wasm`, and this build is for `x86_64-unknown-linux-gnu`; build for it with `--target wasm`"
+        self.assertIn(refused, targets(*linux, *web))
+        # Every build refuses such a target, before it reads any C.
+        check = subprocess.run([str(a) for a in [ZANEC, "--check", *linux, *web]], capture_output=True, text=True,
+                               encoding="utf-8", timeout=BUILD_TIMEOUT)
+        self.assertEqual(check.returncode, 1)
+        self.assertIn(refused, check.stderr)
+        # No target suits both packages that `app` reaches.
+        self.assertIn("the package `page` runs only on `wasm`", targets(*linux, "--root", *flags["app"], *flags["page"], *flags["window"]))
+        self.assertEqual(targets(*linux, "--no-root", *flags["page"], *flags["window"]), "- - page\nx86_64-linux-gnu - window\n")
+        self.assertEqual(targets(*windows, "--no-root", *flags["format"], *flags["window"]), "x86_64-windows-gnu - format\n- - window\n")
+        self.assertIn("the package `web` imports `page`, which names no package of the build", targets("--root", *flags["web"]))
+        (self.out / "synth/package.coda").write_text("package [\n    setting value target\n    extension other.v1 *\n]\n", encoding="utf-8")
+        self.assertIn("the packages it is built from give `fmt`, `other.v1`", targets(*linux, *synth))
+        for broken, problem in [("targets wasm\n", "`targets` is a list of targets"),
+                                ("package [\n    setting value target\n    extension .fmt *\n]\n", "`.fmt` is not a file extension")]:
+            (self.out / "format/package.coda").write_text(broken, encoding="utf-8")
+            self.assertIn(problem, targets(*linux, *synth))
 
     def test_the_kind_of_the_root_is_written(self):
         kind = self.out / "kind"

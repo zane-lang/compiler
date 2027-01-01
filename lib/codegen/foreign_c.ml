@@ -71,6 +71,7 @@ let nothing_apart = { objects = []; archives = [] }
 external rename : Llvm.llmodule -> string -> string -> string list -> string list -> string list
   = "zane_rename_c_globals"
 
+external offer_globals : Llvm.llmodule -> string list -> unit = "zane_offer_c_globals"
 external constructors : Llvm.llmodule -> string list = "zane_c_constructors"
 external drop_pie_level : Llvm.llmodule -> unit = "zane_drop_pie_level"
 external drop_defined : Llvm.llmodule -> Llvm.llmodule -> string list -> unit = "zane_drop_defined"

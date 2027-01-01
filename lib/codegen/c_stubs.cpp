@@ -562,6 +562,25 @@ template <typename Defined> static void declare_defined(llvm::Module *g, Defined
   }
 }
 
+/* Each global of the module [mod], an alias among them, whose name starts
+   with one of [prefixes], given the C name that follows the prefix
+   ([zane_rename_c_globals] undone). */
+extern "C" value zane_offer_c_globals(value mod, value prefixes) {
+  CAMLparam2(mod, prefixes);
+  std::vector<std::pair<llvm::GlobalValue *, std::string>> offered;
+  for (llvm::GlobalValue &g : module_of(mod)->global_values()) {
+    std::string name = g.getName().str();
+    for (value l = prefixes; l != Val_emptylist; l = Field(l, 1)) {
+      std::string prefix = String_val(Field(l, 0));
+      if (name.rfind(prefix, 0) != 0) continue;
+      offered.push_back({&g, name.substr(prefix.size())});
+      break;
+    }
+  }
+  for (auto &[global, name] : offered) global->setName(name);
+  CAMLreturn(Val_unit);
+}
+
 extern "C" value zane_drop_defined(value glue, value before, value run) {
   CAMLparam3(glue, before, run);
   llvm::Module *g = module_of(glue), *b = module_of(before);

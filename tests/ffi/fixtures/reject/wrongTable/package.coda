@@ -1,0 +1,15 @@
+package [
+    setting    value  target
+    extension  z      *
+    define     A=1    *
+]
+
+link [
+    setting  value  target
+    include  inc    *
+]
+
+c [
+    setting  value  target
+    system   z      *
+]

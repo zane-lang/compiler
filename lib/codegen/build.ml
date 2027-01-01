@@ -118,6 +118,9 @@ let macho triple =
   in
   List.exists contains [ "-apple-"; "darwin"; "macos"; "-ios" ]
 
+(* Whether [triple] is WebAssembly's (docs/experiments/wasm). *)
+let wasm = Callback_entries.wasm
+
 (* Every copy of a shared function, a generic instance or a lambda's
    adapter (docs/design/ffi.md ffi-F11), and of a shared variable, a package
    constant's, is kept to one by the linker
@@ -144,7 +147,7 @@ let shared_in_comdats triple m =
    `__chkstk` its C library supplies, and LLVM reads the attribute there as
    the name of a function to call in its place. *)
 let probe_stack triple m =
-  if not (List.mem "windows" (String.split_on_char '-' triple)) then begin
+  if not (wasm triple || List.mem "windows" (String.split_on_char '-' triple)) then begin
     let probe = Llvm.create_string_attr (Llvm.module_context m) "probe-stack" "inline-asm" in
     Llvm.iter_functions
       (fun f -> if not (Llvm.is_declaration f) then Llvm.add_function_attr f probe Llvm.AttrIndex.Function)
@@ -1404,6 +1407,21 @@ let c_object ?target ?cache ?(library = false) m dir =
           let files = joined { no_c_files with objects = c } apart in
           Ok (match stem with Some stem -> keep_c_files stem files | None -> files))
 
+(* On WebAssembly, whose objects [Rewrite] does not read, [m]'s globals take
+   the C names the build offers before [m] is emitted, so the C must all be
+   linked into [m], as an optimized build of whole packages links it
+   (docs/experiments/wasm). The packages still to offer after that come
+   back. *)
+let offer_in_module ~triple ~optimize ~link offered m =
+  if not (wasm triple) then Ok offered
+  else if not optimize then Error "a WebAssembly build needs `--optimize` (docs/experiments/wasm)"
+  else if link <> [] then Error "a WebAssembly build links no prebuilt objects (docs/experiments/wasm)"
+  else begin
+    (* A name in the module carries no global prefix. *)
+    Foreign_c.offer_globals m offered;
+    Ok []
+  end
+
 (* The program's object [obj] and [c], with the objects of [link] among
    [c]'s, for the link. When the build offers the C names of the packages whose
    C prefixes [offered] holds, each object that names one of their globals is
@@ -1568,6 +1586,7 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
   | Error _ as error -> error
   | Ok (triple, tm, _, apart) -> (
       Foreign_c.drop_pie_level m;
+      Result.bind (offer_in_module ~triple ~optimize ~link offered m) @@ fun offered ->
       let cc = cc () in
       let level = library_level ~optimize and system = library_system_libraries target in
       let flags = target_flag target @ level @ library_link triple in

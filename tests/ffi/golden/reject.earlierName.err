@@ -1,0 +1,2 @@
+File "fixtures/reject/earlierName/c.coda":
+Error: a package's settings are in `package.coda`: rename the file, and move its `extension` rows to a table `package` and its `archive` and `system` rows to a table `link`
