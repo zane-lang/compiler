@@ -37,12 +37,16 @@ ZANE_IMPORT("wasi:random/random@0.2.0", "get-random-u64") uint64_t zane_host_ran
 void __wasm_call_ctors(void);
 __attribute__((visibility("default"))) void _initialize(void) { __wasm_call_ctors(); }
 
-/* The memory of a list or string that the host passes. */
+/* The memory of a list or string that the host passes. For no bytes the host
+   gets `align`, an address of no block, and may pass it back as `old`. */
 __attribute__((visibility("default"))) zane_address cabi_realloc(zane_address old, zane_address old_size,
                                                                   zane_address align, zane_address size) {
-	(void)old_size;
-	if (!size) return align;
-	void *p = realloc((void *)(uintptr_t)old, size);
+	void *block = old_size ? (void *)(uintptr_t)old : NULL;
+	if (!size) {
+		free(block);
+		return align;
+	}
+	void *p = realloc(block, size);
 	if (!p) __builtin_trap();
 	return ZANE_ADDRESS(p);
 }
