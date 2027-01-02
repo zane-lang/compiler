@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run the exports of the app that check-archive builds from fixtures/wasm/sums,
+# with WASMTIME, in the memory that Cambrian gives an app.
+set -euo pipefail
+wasmtime=${1:?usage: run-app WASMTIME APP}
+app=${2:?usage: run-app WASMTIME APP}
+call() { "$wasmtime" run -W max-memory-size=268435456 --invoke "$1" "$app"; }
+# Each ends with the call's own result, `()` for none.
+diff <(printf 'Hello, Zane\n()\n') <(call 'greet("Zane")')
+diff <(echo 20000105050) <(call 'total(200000)')
+diff <(echo true) <(call 'host()')

@@ -98,6 +98,9 @@ let arguments () =
         File (stage, read source)
     | _ -> usage ()
   in
+  let compiled_target target =
+    try Driver.Build_flags.compiled_target target with Driver.Build_flags.Usage why -> raise (Usage why)
+  in
   match command_line () with
   | [ "--rewrite"; stamp; input; output ] when List.for_all is_value [ stamp; input; output ] ->
       Rewrite { stamp; input; output }
@@ -105,14 +108,14 @@ let arguments () =
     when List.for_all is_value [ from; to_; input; output ] ->
       Remap { from; to_; input; output }
   | [ "--bundle-runtime"; dir; "--target"; target ] when List.for_all is_value [ dir; target ] ->
-      Bundle_runtime { dir; target; optimize = false }
+      Bundle_runtime { dir; target = compiled_target target; optimize = false }
   | [ "--bundle-runtime"; dir; "--target"; target; "--optimize" ] when List.for_all is_value [ dir; target ] ->
-      Bundle_runtime { dir; target; optimize = true }
+      Bundle_runtime { dir; target = compiled_target target; optimize = true }
   | [ "--switches" ] -> Switches
   | [ "--lsp" ] -> Lsp None
   | [ "--lsp"; "--zane"; zane ] when is_value zane -> Lsp (Some zane)
   | flag :: _ as rest when Driver.Build_flags.starts flag -> (
-      try Packages (Driver.Build_flags.parse rest) with Driver.Build_flags.Usage -> usage ())
+      try Packages (Driver.Build_flags.parse rest) with Driver.Build_flags.Usage why -> raise (Usage why))
   | rest -> go Cst rest
 
 let run_file stage (filename, input) =

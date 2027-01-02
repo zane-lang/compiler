@@ -69,7 +69,7 @@ zanec --target x86_64-windows-gnu --build hello.exe --root --package hello=path/
 A plugin package, a `bin/` package without `main` that carries an export
 line or declares an exported lambda, builds into a dynamic library a host
 loads, at the path `--library` names; name it for the target, as `.so`,
-`.dylib` or `.dll`:
+`.dylib`, `.dll` or, for WebAssembly, `.wasm`:
 
 ```sh
 zanec --library libsynth.so --root --package synth=path/to/project/bin/synth --package core=path/to/std/lib/core
@@ -102,7 +102,7 @@ archive by hand, and for how releases are published, see
 | `editors/` | Generated Tree-sitter and Typst grammars; Neovim support is the [`zane-nvim`](https://github.com/zane-lang/zane-nvim) plugin |
 | `formal/` | The Lean proof that the grammar is unambiguous |
 | `tools/` | Developer tools: the ambiguity checker, grammar generator, `inspect`, nesting check, and the code map, which also writes the match-site list `docs/match-sites.md` ([`docs/development.md`](docs/development.md#code-map)) |
-| `dev/` | The pixi environment's commands (`dev/bin/`), setup scripts, release packaging and the maintained benchmarks (`dev/bench/`) |
+| `dev/` | The pixi environment's commands (`dev/bin/`), setup scripts, release packaging with the tools it pins (`dev/toolchains/`), the C library for WebAssembly builds (`dev/wasm/`) and the maintained benchmarks (`dev/bench/`) |
 | `vendor/coda` | The [Coda](https://github.com/zane-lang/coda) parser, as a Git submodule |
 
 ## Contributing

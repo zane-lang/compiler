@@ -92,7 +92,7 @@ let triple target =
           (if arch = "arm64" then "aarch64" else arch) ^ "-macos"
       | _ -> default
   in
-  let normal = Clang.normalize (match target with Some t -> Settings.target_named t | None -> host ()) in
+  let normal = Clang.normalize (match target with Some t -> Settings.compiled_triple t | None -> host ()) in
   match String.split_on_char '-' normal with
   | arch :: "unknown" :: system when Clang.is_apple normal -> String.concat "-" (arch :: "apple" :: system)
   | _ -> normal
@@ -538,7 +538,7 @@ let object_defined p =
 
 (* Every package's C, once the target's include directories are known
    from [cc]. *)
-let compile_all ?cache ?archives ~work ~cc ~cpu ~triple ~target packages =
+let compile_all ?cache ?archives ?system_headers ~work ~cc ~cpu ~triple ~target packages =
   (* A cache that cannot be written is no cache: the headers go in the
      build's own directory, and nothing is kept. *)
   let headers, cache =
@@ -546,7 +546,7 @@ let compile_all ?cache ?archives ~work ~cc ~cpu ~triple ~target packages =
     | Some c -> ( try (Compile.headers (Filename.concat c "foreign"), Some c) with Sys_error _ -> (Compile.headers work, None))
     | None -> (Compile.headers work, None)
   in
-  match Probe.include_dirs ?cache ~dir:work ~cc ~triple target with
+  match Probe.include_dirs ?cache ?headers:system_headers ~dir:work ~cc ~triple target with
   | Error message -> Error { diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
   | Ok include_dirs ->
       let fixed = Compile.fixed_flags ~triple ~cpu ~headers ~include_dirs in
@@ -587,13 +587,13 @@ let has_framework ~triple (_, rows, _) =
    the build tunes for. A package with no C needs nothing of [cc], but
    for an Apple target's frameworks, so a build with neither never runs it. [archives] is the directory of
    the downloaded archives. *)
-let compile_packages ?(cache = Cache.dir ()) ?archives ~cc ~cpu ~target dirs =
+let compile_packages ?(cache = Cache.dir ()) ?archives ?system_headers ~cc ~cpu ~target dirs =
   let triple = triple target in
   let ( let* ) = Result.bind in
   let* packages = combine (List.map (read_settings ~triple) dirs) in
   let* packages = combine (List.map with_sources packages) in
   if List.exists (fun p -> has_c p || has_framework ~triple p) packages then
-    compile_all ?cache ?archives ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
+    compile_all ?cache ?archives ?system_headers ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
   else Ok (List.map (no_c ~triple) packages)
 
 (* The downloads that the [packages]' `archive` rows name for a build for
@@ -619,7 +619,7 @@ let url_archives ~target packages =
    package's directory spelled as it is rather than mapped, and none of
    the flags that only shape the module made of it. The headers it names
    are the cache's, where a build writes them. *)
-let compile_commands ?(cache = Cache.dir ()) ~cc ~cpu ~target dirs =
+let compile_commands ?(cache = Cache.dir ()) ?system_headers ~cc ~cpu ~target dirs =
   let triple = triple target in
   (* The database's paths are read against each entry's directory, the
      package's, so a relative cache is made absolute against this one. *)
@@ -646,7 +646,7 @@ let compile_commands ?(cache = Cache.dir ()) ~cc ~cpu ~target dirs =
     | Some c -> ( try Ok (Compile.headers (Filename.concat c "foreign")) with Sys_error m -> unkept ("the cache cannot keep them: " ^ m))
     | None -> unkept "there is no cache directory to keep them in"
   in
-  match Probe.include_dirs ?cache ~dir:work ~cc ~triple target with
+  match Probe.include_dirs ?cache ?headers:system_headers ~dir:work ~cc ~triple target with
   | Error message -> refused message
   | Ok include_dirs ->
       let rec editable = function

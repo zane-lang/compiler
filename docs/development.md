@@ -88,6 +88,37 @@ declare one elsewhere, and `just check-central-modules` fails on a read of
 a `ZANE_*` variable anywhere else. A test gives a switch a value with
 `Switches.with_values [ Switches.set Switches.verbose (Some "1") ]`.
 
+## WebAssembly
+
+A build for WebAssembly needs a C library and two tools that the environment does not
+bring. A release holds them in `share/wasm/`, so set `ZANE_WASM` to that
+directory of an installed release:
+
+```sh
+export ZANE_WASM=~/.zane/toolchains/<version>/share/wasm
+```
+
+To lay the directory out from scratch on x86-64 Linux, compile the C library and
+fetch the tools as the release's packaging does:
+
+```sh
+pixi run --manifest-path dev/wasm/pixi.toml dev/wasm/build-library wasm-library
+mkdir -p /tmp/wasm-files
+RUNNER_TEMP=/tmp/wasm-files GITHUB_ENV=/tmp/wasm-files/env .github/scripts/install-wasm wasm-library x86_64-linux
+export ZANE_WASM=/tmp/wasm-files/wasm
+```
+
+`tests/release/fixtures/wasm/sums` is an app that uses every host interface the
+runtime calls. Each package job builds it with the finished archive
+(`dev/release/check-archive`), and the Linux job runs it in Wasmtime
+(`tests/release/run-app`). After a change to `sums.wit`, generate its
+`interface.c` again:
+
+```sh
+cd tests/release/fixtures/wasm
+WASM_TOOLS="$ZANE_WASM/bin/wasm-tools" ../../../../dev/wasm/component-type sums.wit app sums > sums/interface.c
+```
+
 ## What each OS runs
 
 `just test` passes on all three. CI runs `just test-compiler` natively on

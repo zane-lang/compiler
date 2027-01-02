@@ -51,9 +51,14 @@ int main(int argc, char **argv) {
             (zig_dir / "lib").mkdir()
             (zig_dir / "lib/marker").write_text("Zig library")
             (zig_dir / "unrelated-binary").write_text("must not be packaged")
+            wasm = scratch / "wasm"
+            for name in ("include/stdio.h", "lib/libc.a", "licenses/library.txt", "bin/wasm-opt", "bin/wasm-tools"):
+                (wasm / name).parent.mkdir(parents=True, exist_ok=True)
+                (wasm / name).write_text(name)
+            (wasm / "include/linked.h").symlink_to("stdio.h")
             commit = "a" * 40
             manifest = PROJECT / "dev/toolchains/zig-x86_64-linux.json"
-            archive = packager.package(binary, zig, manifest, scratch / "dist", "v0.1", commit)
+            archive = packager.package(binary, zig, manifest, wasm, scratch / "dist", "v0.1", commit)
             extracted = scratch / "extract"
             with tarfile.open(archive) as tar:
                 # This is the archive we just created, never a downloaded one.
@@ -67,6 +72,7 @@ int main(int argc, char **argv) {
             environment.pop("ZANE_CC", None)
             environment.pop("ZIG", None)
             environment.pop("ZANE_RUNTIME_OBJECTS", None)
+            environment.pop("ZANE_WASM", None)
             # The wrapper only runs the compiler with the bundled loader and
             # libraries, passing its arguments as given: the compiler finds
             # the toolchain itself (lib/codegen/build.ml, `released`), so the
@@ -86,7 +92,13 @@ int main(int argc, char **argv) {
             self.assertTrue(all(cc.endswith(f"/{root.name}/bin/zig-cc") for cc, _, _ in calls))
             self.assertEqual([(target, optimize) for _, target, optimize in calls], [
                 (target, optimize) for target in packager.common.RUNTIME_TARGETS for optimize in ("-", "--optimize")
-            ])
+            ] + [(packager.common.WASM_TARGET, "--optimize")])
+            self.assertTrue((relocated / "share/wasm/bin/wasm-opt").is_file())
+            # `wasm-tools` runs with the bundled C library, as the compiler does.
+            self.assertEqual((relocated / "libexec/wasm-tools").read_text(), "bin/wasm-tools")
+            self.assertIn('"$root/libexec/wasm-tools"', (relocated / "share/wasm/bin/wasm-tools").read_text())
+            # `zane` refuses an archive that holds links.
+            self.assertFalse((relocated / "share/wasm/include/linked.h").is_symlink())
             result = subprocess.check_output(
                 [str(relocated / "bin/zig-cc"), "--target=x86_64-windows-gnu", "file with spaces.c"],
                 env=environment, text=True,
@@ -112,11 +124,11 @@ int main(int argc, char **argv) {
             binary.touch()
             zig.touch()
             with self.assertRaisesRegex(ValueError, "standalone distribution"):
-                packager.package(binary, zig, binary, root / "dist", "v0.1", "a" * 40)
+                packager.package(binary, zig, binary, root, root / "dist", "v0.1", "a" * 40)
 
     def test_invalid_version_or_commit_is_rejected_before_file_access(self):
         for version in ("../v0.1", "v01.0", "v0.1.0", "v0.1;echo bad", "v0.1\n"):
             with self.subTest(version=version), self.assertRaises(ValueError):
-                packager.package(Path("missing"), Path("missing"), Path("missing"), Path("unused"), version, "a" * 40)
+                packager.package(Path("missing"), Path("missing"), Path("missing"), Path("missing"), Path("unused"), version, "a" * 40)
         with self.assertRaises(ValueError):
-            packager.package(Path("missing"), Path("missing"), Path("missing"), Path("unused"), "v0.1", "main")
+            packager.package(Path("missing"), Path("missing"), Path("missing"), Path("missing"), Path("unused"), "v0.1", "main")

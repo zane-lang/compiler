@@ -10,7 +10,8 @@
    `struct_element_types` and `function_attrs` allocate an empty array as a
    block of no size in the minor heap, which the collector does not allow
    and which corrupts the heap, so a process that builds many programs
-   crashes. These give OCaml's own empty array. The bindings carry an LLVM
+   crashes. These give OCaml's own empty array. The bindings' `section` reads
+   a null string for a global in no explicit section, and this one gives "". The bindings carry an LLVM
    pointer with its low bit set; their `from_val` undoes that, and `to_val`
    sets it. The C API is declared here rather than included, so the build
    needs no LLVM headers beyond the bindings it already links. */
@@ -43,6 +44,7 @@ extern void LLVMDisposeMessage(char *message);
 extern void LLVMSetOrdering(LLVMValueRef access, int ordering);
 extern int LLVMGetOrdering(LLVMValueRef access);
 extern int LLVMGetNUW(LLVMValueRef arith);
+extern const char *LLVMGetSection(LLVMValueRef global);
 extern LLVMTypeRef LLVMGetGEPSourceElementType(LLVMValueRef gep);
 extern unsigned LLVMGetEnumAttributeKindForName(const char *name, size_t length);
 extern LLVMAttributeRef LLVMGetEnumAttributeAtIndex(LLVMValueRef f, unsigned index, unsigned kind);
@@ -320,4 +322,9 @@ value zane_llvm_options(value args) {
     LLVMParseCommandLineOptions(argc, argv, "");
   }
   CAMLreturn(Val_unit);
+}
+
+value zane_section(value global) {
+  const char *section = LLVMGetSection(from_val(global));
+  return caml_copy_string(section ? section : "");
 }

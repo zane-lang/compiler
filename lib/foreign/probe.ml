@@ -166,8 +166,12 @@ let search_variables = [ "CPATH"; "C_INCLUDE_PATH"; "SDKROOT" ]
    runs, its version, the target, and [search_variables]. The file it runs
    is part of the key because a bare command such as `gcc` names whichever
    one `PATH` finds first, and so is the `zig` on `PATH`, which a `zig cc`
-   wrapper runs. *)
-let include_dirs ?cache ~dir ~cc ~triple target =
+   wrapper runs. [headers] names the directory instead of *cc* when the
+   compiler brings the target's C library itself, as for WebAssembly. *)
+let include_dirs ?cache ?headers ~dir ~cc ~triple target =
+  match headers with
+  | Some headers -> Ok [ System headers ]
+  | None ->
   let version =
     match cache with
     (* The cache keeps the answer under the file *cc* names, which for `zig cc`

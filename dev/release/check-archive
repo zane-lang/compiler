@@ -39,14 +39,16 @@ cp -R "$source/tests/codegen/fixtures/hello" "$out/hello"
 # tiered build keeps (docs/design/tiers.md) and the parsed files every build
 # does (docs/design/lowering.md §7). Neither ZANE_CC nor ZIG is set, so the compiler
 # takes the archive's own toolchain.
-unset ZANE_CC ZIG ZANE_RUNTIME_OBJECTS
+unset ZANE_CC ZIG ZANE_RUNTIME_OBJECTS ZANE_WASM
 export ZANE_CACHE_DIR="$out/cache" ZIG_GLOBAL_CACHE_DIR="$out/zig-cache" ZIG_LOCAL_CACHE_DIR="$out/zig-cache"
 # A program's runtime and a plugin's dynamic library's, for each target
-# and level (docs/design/ffi.md ffi-F21).
-test "$(find "$root/share/runtime" -maxdepth 1 -name '*.o' | wc -l)" -eq 24
+# and level (docs/design/ffi.md ffi-F21), and a WebAssembly app's.
+test "$(find "$root/share/runtime" -maxdepth 1 -name '*.o' | wc -l)" -eq 25
 # The optimized runtime's bitcode for each target, which an optimized build
 # links whole into its module (docs/design/lowering.md §7).
-test "$(find "$root/share/runtime" -maxdepth 1 -name '*.bc' -size +0 | wc -l)" -eq 6
+test "$(find "$root/share/runtime" -maxdepth 1 -name '*.bc' -size +0 | wc -l)" -eq 7
+# `zane` refuses an archive that holds links.
+test -z "$(find "$root" -type l)"
 # A program's link and a plugin's dynamic library's for each target and
 # level, and an optimized shared library's for each target, tier 1's.
 test "$(find "$root/share/runtime/link" -maxdepth 1 -type f | wc -l)" -eq 30
@@ -89,5 +91,14 @@ test -s "$out/synth-plain$library"
 test -s "$out/synth-optimized$library"
 unexpected=$(find "$plugin_cache" -mindepth 1 -maxdepth 1 ! -name foreign ! -name values)
 [[ -z "$unexpected" ]] || { printf 'check-archive: the plugin cache holds %s\n' "$unexpected" >&2; false; }
+# A WebAssembly app, built into a component with the bundled C library, LLD and
+# tools. Its regions fit the memory that a host gives an app.
+app_cache="$out/app-cache"
+cp -R "$source/tests/release/fixtures/wasm/sums" "$out/sums"
+ZANE_CACHE_DIR="$app_cache" "$zanec" --target wasm32 --optimize --fixed-region 8388608 --spawned-fixed-region 1048576 \
+	--library "$out/sums.wasm" --root --package "$out/sums"
+"$root/share/wasm/bin/wasm-tools$exe" validate "$out/sums.wasm"
+unexpected=$(find "$app_cache" -mindepth 1 -maxdepth 1 ! -name foreign ! -name values)
+[[ -z "$unexpected" ]] || { printf 'check-archive: the app cache holds %s\n' "$unexpected" >&2; false; }
 test ! -e "$out/zig-cache"
-echo "Relocated compiler built and ran plain, optimized and tiered programs, and built a plugin plain and optimized, with its bundled runtimes and links, running no C compiler"
+echo "Relocated compiler built and ran plain, optimized and tiered programs, built a plugin plain and optimized, and built a WebAssembly app, with its bundled runtimes and links, running no C compiler"

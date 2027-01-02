@@ -145,9 +145,27 @@ let download value =
     then Some (Ok { url = String.sub value 0 start; sha256 = String.lowercase_ascii (after (start + digits)) })
     else refused "does not end in the archive's SHA-256, which is `#sha256=` and 64 hexadecimal digits"
 
-(* A target's name as `--target` and a `targets` list write it, as the triple
-   it stands for: `wasm` is the one short name. *)
-let target_named = function "wasm" -> "wasm64-unknown-emscripten" | name -> name
+(* The target of a WebAssembly app (spec packages.md §2.7), a component with a
+   32-bit memory, and the triple that LLVM compiles it for, whose pointers
+   have the 8 bytes that every layout gives them (docs/design/lowering.md §7).
+   Only the compiler uses the triple: no command or `package.coda` may. *)
+let wasm32 = "wasm32"
+
+let wasm32_triple = "wasm64-unknown-emscripten"
+
+(* The triple that LLVM compiles [target] for. *)
+let compiled_triple target = if target = wasm32 then wasm32_triple else target
+
+(* The spelling of [triple] that a command and a `package.coda` use. *)
+let shown_target triple = if triple = wasm32_triple then wasm32 else triple
+
+(* Why [target], as a command or a `targets` list writes it, names no target:
+   `wasm32` is the one WebAssembly target. Any other unknown name is left for
+   LLVM to refuse. *)
+let target_problem target =
+  if String.starts_with ~prefix:"wasm" target && target <> wasm32 then
+    Some (Printf.sprintf "`%s` is not a target; the target of a WebAssembly app is `%s`" target wasm32)
+  else None
 
 (* The table of the file that holds the rows of a setting. *)
 let table_of = function Extension -> "package" | Archive | System -> "link" | Source | Include | Define -> "c"
@@ -269,6 +287,9 @@ let parsed_file dir ~none read =
     | Ok doc ->
         Fun.protect ~finally:(fun () -> Coda.free doc) (fun () -> read doc path)
 
+(* Whether an entry of `targets` is a pattern over a triple. *)
+let is_pattern entry = String.contains entry '*'
+
 (* The targets that the package in [dir] runs on, as its `package.coda` lists them:
    each a target's name, or a pattern over a triple, which holds a `*`. A
    package that lists none runs on every target. *)
@@ -282,18 +303,22 @@ let targets dir =
       let nodes = List.init (Coda.array_len doc list) (Coda.array_get doc list) in
       if nodes = [] then Error [ Diagnostic.in_file path "`targets` lists no target; leave it out for a package that runs on every target" ]
       else if List.exists (fun n -> Coda.node_kind doc n <> Coda.NodeString || Coda.string_get doc n = "") nodes then
-        Error [ Diagnostic.in_file path "each entry of `targets` is a target's name, such as `wasm`, or a pattern, such as `*-linux-*`" ]
-      else Ok (List.map (Coda.string_get doc) nodes)
+        Error [ Diagnostic.in_file path "each entry of `targets` is a target's name, such as `wasm32`, or a pattern, such as `*-linux-*`" ]
+      else
+        let entries = List.map (Coda.string_get doc) nodes in
+        match List.filter_map (fun e -> if is_pattern e then None else target_problem e) entries with
+        | [] -> Ok entries
+        | problems -> Error (List.map (Diagnostic.in_file path) problems)
 
 (* The rows of [dir]'s `package.coda` that apply to a build for [triple], in the
    order they are written: none when the package has no `package.coda`. *)
 let read ~triple dir =
-  let path = Source.Files.in_directory dir file_name in
+  let path = Source.Files.in_directory dir file_name and target_name = shown_target triple in
   let applying rows =
     let results = List.map (checked path) rows in
     match List.filter_map (function Error p -> Some p | Ok _ -> None) results with
     | [] ->
-        Ok (List.filter_map (function Ok (target, row) when glob_matches target triple -> Some row | _ -> None) results)
+        Ok (List.filter_map (function Ok (target, row) when glob_matches target target_name -> Some row | _ -> None) results)
     | problems -> Error problems
   in
   parsed_file dir ~none:[] (fun doc path -> Result.bind (rows_of doc path) applying)

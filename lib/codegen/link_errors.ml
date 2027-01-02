@@ -207,3 +207,19 @@ let without_system_version_warnings text =
     && List.exists (fun prefix -> holds prefix line) [ "warning: /usr/lib/"; "warning: /System/Library/" ]
   in
   String.concat "\n" (List.filter (fun line -> not (system line)) (String.split_on_char '\n' text))
+
+(* A failed link as its error, from the [written] errors of the linker: the
+   row whose library the linker cannot find, the foreign verbs whose C
+   symbols it found nowhere, or [unexplained]. What the linker wrote is
+   printed unless the error repeats it all. *)
+let failed_link ~libraries ~underscored ~unexplained written =
+  match library_error libraries written with
+  | Some error -> error
+  | None -> (
+      match undefined_error ~underscored written with
+      | Some (error, every) ->
+          if (not every) || other_link_errors written then prerr_string written;
+          error
+      | None ->
+          prerr_string written;
+          unexplained)

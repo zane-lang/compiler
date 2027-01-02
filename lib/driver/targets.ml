@@ -17,14 +17,12 @@ let listed (p : Assembly.package) =
       let sources = match Cache.read (coda p) with Some text -> [ (coda p, text) ] | None -> [] in
       Error { Foreign.diagnostics; sources }
 
-let is_pattern entry = String.contains entry '*'
-
 (* Whether a package that lists [targets] runs on [triple]. *)
 let runs_on triple targets =
   targets = []
   || List.exists
        (fun entry ->
-         if is_pattern entry then Settings.glob_matches entry triple else String.equal (Foreign.triple (Some entry)) triple)
+         if Settings.is_pattern entry then Settings.glob_matches entry (Settings.shown_target triple) else String.equal (Foreign.triple (Some entry)) triple)
        targets
 
 let quoted entries = String.concat ", " (List.map (Printf.sprintf "`%s`") entries)
@@ -39,7 +37,7 @@ let chosen ?target packages =
   else
     let named =
       List.concat_map snd packages
-      |> List.filter (fun entry -> (not (is_pattern entry)) && all (Foreign.triple (Some entry)))
+      |> List.filter (fun entry -> (not (Settings.is_pattern entry)) && all (Foreign.triple (Some entry)))
       |> List.sort_uniq (fun a b -> compare (Foreign.triple (Some a)) (Foreign.triple (Some b)))
     in
     match (target, named) with
@@ -52,7 +50,7 @@ let chosen ?target packages =
             Some
               (Diagnostic.in_file (coda p)
                  (Cite.spec "packages.md" [ "2.7" ]
-                 @@ Printf.sprintf "the package `%s` runs only on %s, and this build is for `%s`%s" p.name (quoted targets) triple hint))
+                 @@ Printf.sprintf "the package `%s` runs only on %s, and this build is for `%s`%s" p.name (quoted targets) (Settings.shown_target triple) hint))
         in
         Error { Foreign.diagnostics = List.filter_map refused packages; sources = [] }
 
@@ -134,7 +132,7 @@ let lines ?target ~root packages =
     in
     let* listed = Foreign.combine (List.map listed reached) in
     let ids = String.concat " " (List.map (fun (p : Assembly.package) -> p.id) reached) in
-    let line target extension = Printf.sprintf "%s %s %s\n" (Option.value ~default:"host" target) extension ids in
+    let line target extension = Printf.sprintf "%s %s %s\n" (Option.fold ~none:"host" ~some:Settings.shown_target target) extension ids in
     match chosen ?target listed with
     | Ok chosen when root -> Result.map (line chosen) (extension ?target:chosen packages p)
     | Ok chosen -> Ok (line chosen "-")

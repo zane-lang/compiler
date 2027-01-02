@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Download the release a manifest in dev/toolchains/ pins, check it against the
+# manifest's hash, unpack it into DESTINATION without its top directory, and
+# print its version. Python, which every runner has, checks and unpacks it, so
+# a zip and a tarball are unpacked alike on every system.
+set -euo pipefail
+manifest=${1:?usage: fetch-tool MANIFEST DESTINATION}
+destination=${2:?usage: fetch-tool MANIFEST DESTINATION}
+: "${RUNNER_TEMP:?must be set}"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+python=$(command -v python3 || command -v python)
+# A native Windows Python ends its lines with CRLF.
+metadata=$("$python" "$here/archive.py" fields "$manifest" | tr -d '\r')
+version=$(printf '%s\n' "$metadata" | sed -n '1p')
+url=$(printf '%s\n' "$metadata" | sed -n '2p')
+sha256=$(printf '%s\n' "$metadata" | sed -n '3p')
+archive="$RUNNER_TEMP/${url##*/}"
+
+curl -fsSL --retry 3 "$url" -o "$archive"
+"$python" "$here/archive.py" check "$archive" "$sha256"
+mkdir -p "$destination"
+"$python" "$here/archive.py" unpack "$archive" "$destination"
+rm "$archive"
+printf '%s\n' "$version"

@@ -1,0 +1,12 @@
+# The environment that compiles the C library a release brings for
+# WebAssembly builds (build-library). Emscripten stays at a release whose
+# clang is of the LLVM version the compiler links, whose linker must read the
+# objects.
+
+[workspace]
+name = "zane-wasm-library"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+emscripten = "4.0.9.*"

@@ -1,0 +1,11 @@
+package zane:sums;
+
+world app {
+	// Writes a greeting for `name` to stdout.
+	export greet: func(name: string);
+	// The sum of 1 to `last` plus the sum of 1 to 100, which two spawned
+	// calls work out.
+	export total: func(last: u32) -> u64;
+	// Whether the host's clock runs and its random numbers differ.
+	export host: func() -> bool;
+}

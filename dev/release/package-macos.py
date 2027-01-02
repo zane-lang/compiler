@@ -125,13 +125,13 @@ def collect_closure(images):
     return libraries, edges, contexts
 
 
-def package(binary, zig, zig_manifest, output, version, commit):
+def package(binary, zig, zig_manifest, wasm, output, version, commit):
     common.check_label(version, commit)
     if platform.system() != "Darwin":
         raise ValueError("package-macos.py must run on macOS")
 
     binary, zig = binary.resolve(strict=True), common.check_zig(zig)
-    zig_manifest = zig_manifest.resolve(strict=True)
+    zig_manifest, wasm = zig_manifest.resolve(strict=True), common.check_wasm(wasm)
     zig_description = json.loads(zig_manifest.read_text())
     if not all(key in zig_description for key in ("version", "url", "sha256")):
         raise ValueError("Zig manifest must contain version, url and sha256")
@@ -150,7 +150,7 @@ def package(binary, zig, zig_manifest, output, version, commit):
 
     with tempfile.TemporaryDirectory(prefix="zane-release-") as temporary:
         root = common.make_root(temporary, version, f"macos-{arch}")
-        common.add_toolchain(root, zig, zig_manifest, version, commit)
+        common.add_toolchain(root, zig, zig_manifest, wasm, version, commit)
         (root / "lib").mkdir()
         compiler = root / "bin/zanec"
         zig_binary = root / "zig/zig"
@@ -198,8 +198,9 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--zig", type=Path, required=True)
     parser.add_argument("--zig-manifest", type=Path, required=True)
+    parser.add_argument("--wasm", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
     args = parser.parse_args()
-    print(package(args.binary, args.zig, args.zig_manifest, args.output, args.version, args.commit))
+    print(package(args.binary, args.zig, args.zig_manifest, args.wasm, args.output, args.version, args.commit))

@@ -15,7 +15,7 @@ to a 32-bit memory. Pointers stay 8 bytes wide inside the program. The app is
 a plugin library (`--library`): Cambrian calls its exports, and the app keeps
 its state in a C-held object.
 
-What changed for a `wasm` target, and for no other:
+What changed for a WebAssembly target, and for no other:
 
 - `lib/codegen/callback_entries.ml`: a function's C entry is found in a table in
   the section `zane_entries`, since a WebAssembly function has no code address
@@ -29,12 +29,12 @@ What changed for a `wasm` target, and for no other:
   joined.
 - `runtime/arena.c`: a long list reserves only the memory it uses.
 
-`wasm-cc` is the C compiler for these builds. It compiles C with clang, links
-with `wasm-ld`, lowers the memory and makes the component. `system.c` stands in
-for the operating system.
+A script, `wasm-cc`, was the C compiler for these builds. It compiled C with
+clang, linked with `wasm-ld`, lowered the memory and made the component. The
+steps are now in `zanec` (step 3).
 
-**Results.** `apps/counter` starts, and counts the clicks of `events.txt` in
-Cambrian's own host without a window. The component has 297 KB. `apps/spawned`
+**Results.** A counter starts, and counts clicks in
+Cambrian's own host without a window. The component has 297 KB. A second app
 adds up two lists in spawned calls, one of 200,000 numbers, and gets the right
 sum twice.
 
@@ -49,40 +49,22 @@ has the numbers and the limits of drawing in a surface. tessera's package
 `cambrian` runs any widget as an app, and shows it with Cambrian's own boxes, texts
 and text fields.
 
-## Setup
+## Step 3: the tools in the compiler
 
-The tools are Emscripten 4.0.9 from conda-forge, which brings clang 21 and
-`wasm-ld`, Binaryen 126 and wasm-tools 1.240.0 from their GitHub releases, and a
-checkout of Cambrian. conda-forge's Binaryen refuses 64-bit tables, so Binaryen 126
-must come first on the `PATH`. Emscripten builds its C library once:
+**Design.** `zanec` links with the LLD built into it and runs `wasm-opt` and
+`wasm-tools` itself, and a release holds these tools and the C library.
+[`lowering.md`](../../design/lowering.md) §7 describes the build and its limits.
+An app's packages give its interface in their C
+([`ffi.md`](../../design/ffi.md) ffi-F21), so no build names a `.wit` file. An app writes its
+output to WASI's `stdout` instead of Cambrian's console interface.
 
-```bash
-embuilder build --wasm64 libc libdlmalloc libstandalonewasm-nocatch-memgrow libcompiler_rt
-```
-
-`build APP` builds `apps/APP` to `APP.wasm` here, with the variables that
-`wasm-cc` lists set. Cambrian runs the result without a window:
-
-```bash
-browser-app run counter.wasm --events apps/counter/events.txt
-```
+**Results.** The app `tests/release/fixtures/wasm/sums` builds in half a second
+without a C compiler, and runs in Wasmtime in 256 MiB. Its component has 48 KB,
+since the link now drops the C library's debug information.
 
 ## What remains
 
-- A build needs `--optimize`, because an unoptimized build gives C names back in
-  object files, which `lib/foreign` cannot rewrite for WebAssembly.
-- A call chain that overruns its frame region is not caught: WebAssembly has no
-  protected pages, so the overrun writes over other memory.
-- A program has one thread. A pool's workers and spawned calls run one after
-  another.
-- A frame region takes its memory at the start. The builds here ask for 8 MiB
-  and 1 MiB with `--fixed-region` and `--spawned-fixed-region`.
-- A list that outgrows its memory is copied, because no addresses are reserved
-  after it.
 - Pointers stay 8 bytes wide, so values that hold pointers take more memory than
-  a true 32-bit layout would. A 32-bit layout in `zanec` would also make the
-  lowering unnecessary.
-- `zane build --target wasm` makes an app when `ZANE_COMPILER`
-  names this compiler and `ZANE_CC` and `ZANE_BITCODE_CC` name `wasm-cc`. A compiler
-  release holds none of the tools that `wasm-cc` runs, and CI does not test an app.
-- The component model's calls are written by hand in C for each app.
+  a 32-bit layout would.
+- An unoptimized build would need `Rewrite` to read WebAssembly objects.
+- The component model's calls are written by hand in C for each interface.

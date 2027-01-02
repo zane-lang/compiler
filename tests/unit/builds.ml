@@ -427,6 +427,36 @@ let released_toolchain () =
          Build.released ~executable ~cc:None ~zig:None)
     = Some { zig_cc = Some zig_cc; runtimes = Some runtimes })
 
+(* An app's interface leaves its memory for a custom section of the module,
+   and is no longer among the globals LLVM keeps; a module without one is
+   refused. A build finds the files for WebAssembly where `ZANE_WASM` names
+   them, and a compiler outside a release has none without it. *)
+let wasm_apps () =
+  let module Wasm = Codegen__Wasm_link in
+  let refused = function Error message -> contains message | Ok _ -> fun _ -> false in
+  let place ir =
+    let context = Llvm.create_context () in
+    Fun.protect ~finally:(fun () -> Llvm.dispose_context context) @@ fun () ->
+    let m = Llvm_irreader.parse_ir context (Llvm.MemoryBuffer.of_string ir) in
+    Result.map (fun () -> Llvm.string_of_llmodule m) (Wasm.place_interfaces m)
+  in
+  (match
+     place
+       {|@kept = internal constant i8 1
+@interface = internal constant [3 x i8] c"\00ab", section "component-type:clock"
+@llvm.used = appending global [2 x ptr] [ptr @interface, ptr @kept], section "llvm.metadata"|}
+   with
+  | Error message -> check message false
+  | Ok text ->
+      check "an app's interface is in a custom section" (contains text {|!{!"component-type:clock", !"\00ab"}|});
+      check "and no longer in its memory" (not (contains text "@interface"));
+      check "where another kept global stays" (contains text "[1 x ptr] [ptr @kept]"));
+  check "an app without an interface is refused" (refused (place "@kept = internal constant i8 1") "component-type:NAME");
+  let given dir = Switches.with_values [ Switches.set Switches.wasm_files dir ] Wasm.files in
+  check "ZANE_WASM names the files for WebAssembly" (given (Some "/files") = Ok "/files");
+  check "from any directory, when it is relative" (given (Some "files") = Ok (Filename.concat (Sys.getcwd ()) "files"));
+  check "without which a compiler outside a release has none" (refused (given None) "`ZANE_WASM`")
+
 (* An optimized build takes the bodies of the runtime's functions it calls
    from the runtime's bitcode, compiled once for each C compiler and kept;
    a C compiler that makes none is asked once. A body is kept only where

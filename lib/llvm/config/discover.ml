@@ -161,7 +161,7 @@ let clang_static =
   [ "clangCodeGen"; "clangFrontend"; "clangDriver"; "clangParse"; "clangSema"; "clangSerialization"; "clangAnalysis";
     "clangAPINotes"; "clangEdit"; "clangAST"; "clangASTMatchers"; "clangLex"; "clangBasic"; "clangSupport"; "clangRewrite" ]
 
-let lld_static = [ "lldCOFF"; "lldELF"; "lldMachO"; "lldMinGW"; "lldCommon" ]
+let lld_static = [ "lldCOFF"; "lldELF"; "lldMachO"; "lldMinGW"; "lldWasm"; "lldCommon" ]
 
 (* A static library in [dir], under the file name the platform uses for
    static libraries. *)
