@@ -942,11 +942,11 @@ none compiles for the processor it runs on. A build for any other target, or
 with another C compiler or Zig, compiles its runtime and keeps it in the
 cache, and asks the C compiler for its linker command in the same way.
 
-A build for WebAssembly (`--target wasm`) makes a component, the form in which a
+A build for WebAssembly (`--target wasm32`) makes a component, the form in which a
 host such as Cambrian loads an app. An app is a plugin package
 ([`ffi.md`](ffi.md) ffi-F21), and the component model gives it a 32-bit memory,
-while every layout here is for 8-byte pointers. So `zanec` compiles the app for
-`wasm64-unknown-emscripten`, and `Wasm_link` makes the component in four steps:
+while every layout here is for 8-byte pointers. So LLVM compiles the app for
+`wasm64-unknown-emscripten`, a triple that only the compiler uses, and `Wasm_link` makes the component in four steps:
 
 1. The `wasm-ld` in the compiler links the module's object, the packages'
    archives, the runtime and the C library into one module with a 64-bit memory.
@@ -1040,7 +1040,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--reached OUT` | writes the identities of the packages the build reaches, a line each, and builds nothing ([`separate-compilation.md`](separate-compilation.md) sep-C13) |
 | `--root-kind OUT` | writes `program` when the root package declares a function `main`, or else `plugin`, even for a root with no export, which the build that follows refuses; reads the packages' Zane files alone, and builds nothing, so `zane` learns whether to give `--build` or `--library`; with a root only |
 | `--targets OUT` | writes the target and the dynamic library's extension of each build that its packages allow, and builds nothing ([`ffi.md`](ffi.md) ffi-F5) |
-| `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)); `wasm` is short for `wasm64-unknown-emscripten` |
+| `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)); `wasm32` makes a WebAssembly app |
 | `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, in two halves with each branch on a negated compare made a branch on the compare between them ("The passes", §9), with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
 | `--fixed-region BYTES` | the size of the main context's range of frames, a whole number of MiB, 256 MiB when absent (§9) |
 | `--spawned-fixed-region BYTES` | the size of each spawned call's range of frames, a whole number of MiB, 8 MiB when absent (§9) |

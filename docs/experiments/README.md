@@ -44,7 +44,7 @@ whether its switches still exist.
 | [`subject-regions/`](subject-regions/README.md) | Whether a context's regions can go without a lock | Kept: subject regions are the only design |
 | [`tight-layouts/`](tight-layouts/README.md) | Whether dropping tail padding pays | The `niche` layout is the only layout; switches removed |
 | [`unroll-thresholds/`](unroll-thresholds/README.md) | The unroll budgets `Passes.llvm_options` sets | Kept: `-unroll-threshold=250`, `-unroll-partial-threshold=100` |
-| [`wasm/`](wasm/README.md) | Whether a Zane program can run as a WebAssembly app in Cambrian | Kept: `--target wasm`, [`lowering.md`](../design/lowering.md) §7 |
+| [`wasm/`](wasm/README.md) | Whether a Zane program can run as a WebAssembly app in Cambrian | Kept: `--target wasm32`, [`lowering.md`](../design/lowering.md) §7 |
 
 ## Elsewhere
 

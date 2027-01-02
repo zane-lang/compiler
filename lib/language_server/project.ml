@@ -128,7 +128,7 @@ let text_of t path =
 
 let make_build label flags =
   match Driver.Build_flags.parse flags with
-  | exception Driver.Build_flags.Usage -> None
+  | exception Driver.Build_flags.Usage _ -> None
   | flags ->
       let dirs = List.map (fun (r : Assembly.request) -> canonical_dir r.Assembly.directory) flags.Driver.Build_flags.packages in
       let packages = List.map2 (fun (r : Assembly.request) dir -> { r with Assembly.directory = dir }) flags.packages dirs in

@@ -217,8 +217,8 @@ locale intact. The runtime writes a float's text itself, with the digit
 search of Ryū (`runtime/ryu.c`), so the text depends on no C library.
 
 A target is spelled as `zig cc` reads it, such as `x86_64-windows-gnu`, and
-`wasm` is short for `wasm64-unknown-emscripten`
-([`lowering.md`](lowering.md) §7 describes that target). The
+`wasm32` names a WebAssembly app, a component with a 32-bit memory
+([`lowering.md`](lowering.md) §7). The
 compiler hands LLVM that triple's normal form, `x86_64-unknown-windows-gnu`,
 and the C compiler the triple as written. A build on a Windows host without
 `--target` is for `x86_64-windows-gnu`, since the host's own triple is

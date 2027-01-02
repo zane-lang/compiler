@@ -95,7 +95,7 @@ unexpected=$(find "$plugin_cache" -mindepth 1 -maxdepth 1 ! -name foreign ! -nam
 # tools. Its regions fit the memory that a host gives an app.
 app_cache="$out/app-cache"
 cp -R "$source/tests/release/fixtures/wasm/sums" "$out/sums"
-ZANE_CACHE_DIR="$app_cache" "$zanec" --target wasm --optimize --fixed-region 8388608 --spawned-fixed-region 1048576 \
+ZANE_CACHE_DIR="$app_cache" "$zanec" --target wasm32 --optimize --fixed-region 8388608 --spawned-fixed-region 1048576 \
 	--library "$out/sums.wasm" --root --package "$out/sums"
 "$root/share/wasm/bin/wasm-tools$exe" validate "$out/sums.wasm"
 unexpected=$(find "$app_cache" -mindepth 1 -maxdepth 1 ! -name foreign ! -name values)

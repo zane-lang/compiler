@@ -47,7 +47,7 @@ RUNTIME_TARGETS = (
 
 # The target of a WebAssembly app, which is a library that only an optimized
 # build makes, so a release bundles that one runtime for it, and no link.
-WASM_TARGET = "wasm64-unknown-emscripten"
+WASM_TARGET = "wasm32"
 
 WINDOWS = sys.platform == "win32"
 

@@ -338,8 +338,10 @@ user gave one, and writes a line for each build to `OUT`:
 `--targets` runs no C compiler (`lib/driver/targets.ml`). It fails when no
 target suits a root, and when two packages give different extensions. Every other
 run that reads a package's C checks the targets again, so a build for a target
-that a package does not run on is refused whoever starts it. `--target wasm` is
-short for `--target wasm64-unknown-emscripten`.
+that a package does not run on is refused whoever starts it. The
+target of a WebAssembly app is named `wasm32`, which a command, a `targets` list
+and the patterns of a `package.coda` all use; `zanec` refuses any other name that
+starts with `wasm`.
 
 ---
 

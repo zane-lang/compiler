@@ -4,9 +4,9 @@
    language server always read the same build from the same flags. *)
 
 (* The flags form no build. *)
-exception Usage
+exception Usage of string option
 
-let usage () = raise Usage
+let usage () = raise (Usage None)
 
 (* The size in bytes of the range each context reserves for its frames:
    the main context's, from `--fixed-region`, and each spawned call's, from
@@ -208,6 +208,13 @@ let import_request argument =
       else None
   | _ -> None
 
+(* The triple to compile for, when a command names [target]. Raises [Usage]
+   for a name that is no target. *)
+let compiled_target target =
+  match Foreign.Settings.target_problem target with
+  | Some why -> raise (Usage (Some why))
+  | None -> Foreign.Settings.compiled_triple target
+
 (* A build's flags, in any order. Raises [Usage] when they form no build. *)
 let parse arguments =
   (* A package build takes its options in any order, each at most once, and at
@@ -266,7 +273,7 @@ let parse arguments =
     | "--root" :: rest when build.root = None -> packages view { build with root = Some true } rest
     | "--no-root" :: rest when build.root = None -> packages view { build with root = Some false } rest
     | "--target" :: target :: rest when build.target = None && is_value target ->
-        packages view { build with target = Some (Foreign.Settings.target_named target) } rest
+        packages view { build with target = Some (compiled_target target) } rest
     | "--optimize" :: rest when not build.optimize ->
         packages view { build with optimize = true } rest
     | "--pack-aggregates" :: rest when not build.pack -> packages view { build with pack = true } rest

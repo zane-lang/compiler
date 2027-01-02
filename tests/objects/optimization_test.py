@@ -297,11 +297,11 @@ class OptimizationTests(unittest.TestCase):
         self.assertFalse(listed.exists())
 
     def test_the_target_and_the_extension_of_each_build_are_written(self):
-        # The program-like plugin `app` exports `page`, which runs on `wasm`
+        # The program-like plugin `app` exports `page`, which runs on `wasm32`
         # alone, and the plugin `synth` exports `format`, whose Linux library
         # has an extension of its own.
         sources = {
-            "page": ("package page;\n", "targets [\n    wasm\n]\n"),
+            "page": ("package page;\n", "targets [\n    wasm32\n]\n"),
             "window": ("package window;\n", "targets [\n    *-linux-*\n    *-apple-*\n]\n"),
             "format": ("package format;\n", "package [\n    setting value target\n    extension fmt *-linux-*\n]\n"),
             "app": ("package app;\nimport window;\nexport page;\n", None),
@@ -326,11 +326,26 @@ class OptimizationTests(unittest.TestCase):
         linux, windows = ["--target", "x86_64-linux-gnu"], ["--target", "x86_64-windows-gnu"]
         web = ["--root", *flags["web"], *flags["page"]]
         synth = ["--root", *flags["synth"], *flags["format"]]
-        self.assertEqual(targets(*web), "wasm .wasm web page\n")
-        self.assertEqual(targets("--target", "wasm", *web), "wasm64-unknown-emscripten .wasm web page\n")
+        self.assertEqual(targets(*web), "wasm32 .wasm web page\n")
+        self.assertEqual(targets("--target", "wasm32", *web), "wasm32 .wasm web page\n")
         self.assertEqual(targets(*linux, *synth), "x86_64-linux-gnu .fmt synth format\n")
         self.assertEqual(targets(*windows, *synth), "x86_64-windows-gnu .dll synth format\n")
-        refused = "the package `page` runs only on `wasm`, and this build is for `x86_64-unknown-linux-gnu`; build for it with `--target wasm`"
+        # `wasm32` is the one name of its target, in a command and in a list, and
+        # a pattern is matched against that name.
+        for name in ("wasm", "wasm64", "wasm64-unknown-emscripten", "wasm32-unknown-emscripten"):
+            self.assertEqual(targets("--target", name, *web), f"`{name}` is not a target; the target of a WebAssembly app is `wasm32`\n")
+        page = self.out / "page/package.coda"
+        page.write_text("targets [\n    wasm64\n]\n", encoding="utf-8")
+        self.assertIn("`wasm64` is not a target; the target of a WebAssembly app is `wasm32`", targets(*web))
+        for pattern, runs in (("wasm*", True), ("wasm32*", True), ("wasm64*", False), ("*-emscripten", False)):
+            page.write_text(f"targets [\n    {pattern}\n]\n", encoding="utf-8")
+            answer = targets("--target", "wasm32", *web)
+            if runs:
+                self.assertEqual(answer, "wasm32 .wasm web page\n")
+            else:
+                self.assertIn(f"runs only on `{pattern}`, and this build is for `wasm32`", answer)
+        page.write_text(sources["page"][1], encoding="utf-8")
+        refused = "the package `page` runs only on `wasm32`, and this build is for `x86_64-unknown-linux-gnu`; build for it with `--target wasm32`"
         self.assertIn(refused, targets(*linux, *web))
         # Every build refuses such a target, before it reads any C.
         check = subprocess.run([str(a) for a in [ZANEC, "--check", *linux, *web]], capture_output=True, text=True,
@@ -338,7 +353,7 @@ class OptimizationTests(unittest.TestCase):
         self.assertEqual(check.returncode, 1)
         self.assertIn(refused, check.stderr)
         # No target suits both packages that `app` reaches.
-        self.assertIn("the package `page` runs only on `wasm`", targets(*linux, "--root", *flags["app"], *flags["page"], *flags["window"]))
+        self.assertIn("the package `page` runs only on `wasm32`", targets(*linux, "--root", *flags["app"], *flags["page"], *flags["window"]))
         self.assertEqual(targets(*linux, "--no-root", *flags["page"], *flags["window"]), "- - page\nx86_64-linux-gnu - window\n")
         self.assertEqual(targets(*windows, "--no-root", *flags["format"], *flags["window"]), "x86_64-windows-gnu - format\n- - window\n")
         self.assertIn("the package `web` imports `page`, which names no package of the build", targets("--root", *flags["web"]))

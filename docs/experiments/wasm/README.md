@@ -15,7 +15,7 @@ to a 32-bit memory. Pointers stay 8 bytes wide inside the program. The app is
 a plugin library (`--library`): Cambrian calls its exports, and the app keeps
 its state in a C-held object.
 
-What changed for a `wasm` target, and for no other:
+What changed for a WebAssembly target, and for no other:
 
 - `lib/codegen/callback_entries.ml`: a function's C entry is found in a table in
   the section `zane_entries`, since a WebAssembly function has no code address
