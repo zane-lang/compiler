@@ -74,7 +74,7 @@ int zane_commit_range(char *at, size_t bytes) {
    either end; Windows releases a reservation only whole, so there it stays
    reserved and unused, and `*raw` is where the whole reservation starts.
    WebAssembly's linear memory has no addresses without memory behind them
-   (docs/experiments/wasm), so there a reservation is a zeroed block of the
+   (docs/design/lowering.md §7), so there a reservation is a zeroed block of the
    C heap, usable from the start. */
 char *zane_reserve_aligned(size_t bytes, char **raw) {
 #ifdef __wasm__
@@ -599,7 +599,7 @@ void zane_regions_start(void) {
 /* WebAssembly has no handler for faults: an access outside the linear memory
    and a full machine stack each end the program in its host. So nothing
    stops a frame that runs past its context's range by less than the guard
-   after it (docs/experiments/wasm). */
+   after it (docs/design/lowering.md §7). */
 void zane_thread_start(void) {}
 void zane_thread_stop(void) {}
 void zane_regions_start(void) {

@@ -50,3 +50,6 @@ external function_attrs_at : Llvm.llvalue -> int -> Llvm.llattribute array = "za
 
 let function_attrs f (i : Llvm.AttrIndex.t) =
   function_attrs_at f (match i with Llvm.AttrIndex.Function -> -1 | Return -> 0 | Param n -> n + 1)
+
+(* The explicit section of a global, or "" when it has none. *)
+external section : Llvm.llvalue -> string = "zane_section"

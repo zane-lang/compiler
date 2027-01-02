@@ -1,0 +1,56 @@
+// The host interfaces that the runtime's system functions call (system.c),
+// declared for the component that a WebAssembly build makes
+// (docs/design/lowering.md §7). `zanec` adds them to every app's own
+// interface, and the component imports only those that the app uses.
+package zane:runtime;
+
+world system {
+	import wasi:cli/stdout@0.2.0;
+	import wasi:cli/stderr@0.2.0;
+	import wasi:clocks/monotonic-clock@0.2.0;
+	import wasi:random/random@0.2.0;
+}
+
+package wasi:cli@0.2.0 {
+	interface stdout {
+		use wasi:io/streams@0.2.0.{output-stream};
+		get-stdout: func() -> output-stream;
+	}
+
+	interface stderr {
+		use wasi:io/streams@0.2.0.{output-stream};
+		get-stderr: func() -> output-stream;
+	}
+}
+
+package wasi:clocks@0.2.0 {
+	interface monotonic-clock {
+		type instant = u64;
+		now: func() -> instant;
+	}
+}
+
+package wasi:random@0.2.0 {
+	interface random {
+		get-random-u64: func() -> u64;
+	}
+}
+
+package wasi:io@0.2.0 {
+	interface error {
+		resource error;
+	}
+
+	interface streams {
+		use error.{error};
+
+		variant stream-error {
+			last-operation-failed(error),
+			closed,
+		}
+
+		resource output-stream {
+			blocking-write-and-flush: func(contents: list<u8>) -> result<_, stream-error>;
+		}
+	}
+}

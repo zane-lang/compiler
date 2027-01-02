@@ -236,6 +236,7 @@ let target_cpu ?target () =
     (Build.target_machine ?target ~optimize:true ())
 
 let c_compiler = Build.cc
+let system_headers = Wasm_link.headers
 
 type c_module = Foreign_c.c_module = { key : string; bitcode : string; files : string list }
 type c_archive = Foreign_c.archive = { digest : string; members : (string * string) list Lazy.t }

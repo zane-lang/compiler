@@ -58,7 +58,7 @@ jobs:
             this PR, because token-created PRs do not start other workflows.
           add-paths: |
             pixi.lock
-            dev/toolchains/zig-*.json
+            dev/toolchains/*.json
             dev/setup/bootstrap-toolchain
             formal/lean-toolchain
             dev/valgrind/release

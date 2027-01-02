@@ -51,6 +51,36 @@ def update_valgrind(root):
     release.write_text(content)
 
 
+def update_wasm(root):
+    """Pin the newest Binaryen, wasm-tools and Wasmtime for WebAssembly builds
+    (.github/scripts/install-wasm), each release's archives with the hashes that
+    GitHub lists for them. Packaging a release builds and runs an app with
+    them. Emscripten, which dev/wasm/pixi.toml pins, stays at the release
+    whose clang is the LLVM version the compiler links."""
+    everywhere = {target: target for target in ("x86_64-linux", "aarch64-macos", "x86_64-macos", "x86_64-windows")}
+    tools = [
+        ("binaryen", "WebAssembly/binaryen", r"version_([0-9]+)",
+         everywhere | {"aarch64-macos": "arm64-macos"}),
+        ("wasm-tools", "bytecodealliance/wasm-tools", r"v([0-9]+\.[0-9]+\.[0-9]+)", everywhere),
+        ("wasmtime", "bytecodealliance/wasmtime", r"v([0-9]+\.[0-9]+\.[0-9]+)", {"x86_64-linux": "x86_64-linux"}),
+    ]
+    for tool, repository, tag, targets in tools:
+        release = fetch(f"https://api.github.com/repos/{repository}/releases/latest")
+        version = re.fullmatch(tag, release["tag_name"])
+        if not version:
+            raise ValueError(f"Unexpected {tool} release tag")
+        for target, platform in targets.items():
+            named = [asset for asset in release["assets"] if re.search(rf"-{platform}\.(tar\.gz|tar\.xz|zip)$", asset["name"])]
+            if len(named) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", named[0]["digest"] or ""):
+                raise ValueError(f"{tool} {version[1]} has no single archive with a hash for {platform}")
+            data = {
+                "version": version[1],
+                "url": f"https://github.com/{repository}/releases/download/{release['tag_name']}/{named[0]['name']}",
+                "sha256": named[0]["digest"].removeprefix("sha256:"),
+            }
+            (root / f"dev/toolchains/{tool}-{target}.json").write_text(json.dumps(data, indent=2) + "\n")
+
+
 def stable_latest(versions):
     """Select the newest numeric release and ignore prerelease names."""
     return max((v for v in versions if re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", v)),
@@ -98,6 +128,7 @@ def main():
             raise ValueError("Unexpected Zig distribution URL")
         data = {"version": version, "url": source["tarball"], "sha256": source["shasum"]}
         (root / "dev/toolchains" / manifest).write_text(json.dumps(data, indent=2) + "\n")
+    update_wasm(root)
     # The other pins are written by now; a Valgrind release that cannot be
     # fetched or verified leaves dev/valgrind/release as it is and is reported,
     # so it does not hold back their pull request.

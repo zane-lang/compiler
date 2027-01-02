@@ -187,6 +187,11 @@ let runtime_objects =
     ~about:"the directory of runtimes made beforehand, for a compiler that is not a release's"
     ~default:"a release's own; none otherwise"
 
+let wasm_files =
+  text "ZANE_WASM" ~home:Tooling
+    ~about:"the directory of the C library and the tools for WebAssembly builds"
+    ~default:"a release's own; none otherwise"
+
 let cache_dir =
   text "ZANE_CACHE_DIR" ~home:Tooling
     ~about:"the directory that keeps compiled files between builds"

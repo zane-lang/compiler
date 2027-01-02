@@ -54,3 +54,9 @@ let types_table (entries : (string * Tst.Ty.param list * Tst.Types.definition * 
   let t = Tst.Types.create infos in
   Tst.Types.freeze t;
   t
+
+(* Whether [part] is in [text]. *)
+let contains text part =
+  let n = String.length part in
+  let rec go i = i + n <= String.length text && (String.sub text i n = part || go (i + 1)) in
+  go 0

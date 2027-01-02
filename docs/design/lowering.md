@@ -747,7 +747,7 @@ with what it builds from in the parts it includes (`emit_types.ml`,
 binds what they lack (`llvm_stubs.c`), and `build.ml` writes the object file
 and links it with the runtime, reading a failed link's errors with
 `link_errors.ml`. The
-runtime is written as fifteen parts in `runtime/` (`main.c`, `arena.c`,
+runtime is written as seventeen parts in `runtime/` (`main.c`, `arena.c`,
 `region.c`, `block.c` and so on), with `zane.h` as the ABI that emitted code calls,
 `zane_abi.h` as the offsets and sizes emitted code relies on, which codegen
 reads as `Abi`, and `zane_internal.h` as what the parts share. `runtime/dune` joins the parts in
@@ -869,7 +869,8 @@ flags and objects to link asks the C compiler, with `-###`, for the linker
 command it would run, keeps it in the cache under those, and every build
 runs that command with its own files put in, through the LLD linked into
 `zanec` (`lib/codegen/lld_stubs.cpp`): `ld.lld` for ELF, `ld64.lld` for
-Mach-O and `lld-link` for COFF. The C compiler's driver produces the
+Mach-O and `lld-link` for COFF. A build for WebAssembly writes the command for
+LLD's `wasm-ld` itself. The C compiler's driver produces the
 command it prints, and the driver finds the target's start-up files, C
 library and compiler runtime on this machine; LLD finds none of them. LLD runs the
 command whichever linker the C compiler would have run: GCC's `collect2`
@@ -940,6 +941,49 @@ the C compiler gives, asked for and kept as for any other target. A target is al
 none compiles for the processor it runs on. A build for any other target, or
 with another C compiler or Zig, compiles its runtime and keeps it in the
 cache, and asks the C compiler for its linker command in the same way.
+
+A build for WebAssembly (`--target wasm`) makes a component, the form in which a
+host such as Cambrian loads an app. An app is a plugin package
+([`ffi.md`](ffi.md) ffi-F21), and the component model gives it a 32-bit memory,
+while every layout here is for 8-byte pointers. So `zanec` compiles the app for
+`wasm64-unknown-emscripten`, and `Wasm_link` makes the component in four steps:
+
+1. The `wasm-ld` in the compiler links the module's object, the packages'
+   archives, the runtime and the C library into one module with a 64-bit memory.
+2. Binaryen's `wasm-opt --memory64-lowering` converts each address to 32 bits
+   where the module reads or writes its memory. A pointer stays 8 bytes wide in
+   the app's own data.
+3. `wasm-tools component embed` adds the runtime's interface
+   (`runtime/system.wit`) to the interfaces that the app's packages give
+   ([`ffi.md`](ffi.md) ffi-F21).
+4. `wasm-tools component new` makes the component. It imports only the host
+   interfaces that the app uses.
+
+A release holds what these steps need in `share/wasm/`: Emscripten's C library
+for a 64-bit memory (`dev/wasm/build-library`), `wasm-opt` and `wasm-tools`. The
+switch `ZANE_WASM` names such a directory for another compiler. The build takes the
+C headers from there too and asks no C compiler for them. A release also
+bundles the runtime that an app links, so such a build runs no C compiler.
+
+`runtime/system.c` stands in for the operating system under the C library. What
+an app prints, the monotonic clock and random bytes go through WASI's
+`wasi:cli/stdout`, `wasi:cli/stderr`, `wasi:clocks/monotonic-clock` and
+`wasi:random/random`. An app has no files, no environment variables and no time
+of day. When a package's C calls a system function that `runtime/system.c` does
+not define, such as `connect`, the link fails and names the function.
+
+WebAssembly differs from the other targets in these ways:
+
+- A build needs `--optimize` and takes no prebuilt objects. The build gives C
+  names back in the LLVM module, because `Rewrite` does not read WebAssembly
+  objects. For the same reason a package's C can hold no assembly.
+- An app has one thread. A spawned call runs when its result is used.
+- A reservation takes its memory at once, because no address lies outside the
+  memory. The default `fixed-region` of 256 MiB (§9) is therefore more than many
+  hosts give an app, and an app's manifest sets smaller sizes. A list that
+  outgrows its memory is copied.
+- No protected page follows a context's frames, so a chain of calls that
+  overruns them writes over other memory.
 
 Lowering starts at the root package's `main`, or, for a plugin package,
 which declares none, at its exported lambdas. Every build but one with

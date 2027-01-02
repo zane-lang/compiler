@@ -1710,8 +1710,8 @@ included, and passes none on as a function value.
 **ffi-F21. A plugin package builds into a dynamic library.** A root without
 `main` is a plugin's when it carries an export line or declares an
 exported lambda (`Driver.root_kind`), and `--library OUT` builds it into
-the dynamic library at the path `OUT`, whose extension (`.so`, `.dylib` or
-`.dll`) the caller chooses; a
+the dynamic library at the path `OUT`, whose extension (`.so`, `.dylib`,
+`.dll` or `.wasm`) the caller chooses; a
 program's root builds with `--build`, and each refuses the other's root.
 Lowering a plugin starts from its exports and has no entry, so no start
 function makes the package constants first: each constant's function
@@ -1819,6 +1819,23 @@ plugin may link either: with the flag, LLVM reads a thread-local variable
 of the module's own in the local-exec model.
 A release bundles the library runtime beside the program's
 (`Build.bundle_runtime`).
+
+For WebAssembly the dynamic library is a component (`lowering.md` §7), whose
+host calls the functions that the app's interface declares. The package whose C
+defines or calls those functions gives the interface in a constant:
+
+```c
+__attribute__((used, section("component-type:clock"))) static const unsigned char interface[] = {
+```
+
+Its bytes are the encoding of a WIT world that `wasm-tools` and `wit-bindgen`
+write, and `dev/wasm/component-type` generates the C file from a `.wit` file.
+`Wasm_link.place_interfaces` moves each such constant out of the app's memory
+into a custom section of the same name, where `wasm-tools` finds it. Several packages
+of one app may each give an interface, and the component has all of them. A build
+without any is an error. The package's C follows the component model's calling
+convention: it names an imported function with the attributes `import_module` and
+`import_name`, and an exported one with `export_name`.
 
 **ffi-F22. C holds an object in a top-level scope of its own.** An exported
 lambda may pass C-held objects (`packages.md` §8.5): objects of a

@@ -1377,11 +1377,6 @@ let rewriting_keeps_others_files () =
         (List.for_all Fun.id (List.mapi (fun i name -> read_all name = Some (string_of_int i)) taken));
       check "no output is written" (not (Sys.file_exists output)))
 
-let contains text part =
-  let n = String.length part in
-  let rec go i = i + n <= String.length text && (String.sub text i n = part || go (i + 1)) in
-  go 0
-
 (* A stamp given by package name is checked as `--rewrite`'s is, so a caller
    that is not `zanec` cannot name a package's symbols with a string
    lowering would not read as a stamp. *)
@@ -1742,6 +1737,7 @@ let () =
   Builds.bundled_runtime ();
   Builds.host_spelling ();
   Builds.released_toolchain ();
+  Builds.wasm_apps ();
   Builds.runtime_bodies ();
   Builds.unknown_architecture_stubs ();
   Builds.fatal_link ();

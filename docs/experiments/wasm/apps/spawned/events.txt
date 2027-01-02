@@ -1,5 +1,0 @@
-expect "Add up"
-click "Add up"
-expect "20000105050"
-click #2
-expect "20000105050"

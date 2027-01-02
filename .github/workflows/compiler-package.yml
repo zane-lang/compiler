@@ -17,7 +17,32 @@ permissions:
   contents: read
 
 jobs:
+  # The C library for WebAssembly builds, the same files for every platform
+  # (dev/wasm/build-library).
+  wasm-library:
+    name: WebAssembly C library for ${{ inputs.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          manifest-path: dev/wasm/pixi.toml
+          locked: true
+          cache: true
+      - name: Compile the C library
+        run: pixi run --manifest-path dev/wasm/pixi.toml dev/wasm/build-library wasm-library
+      - name: Keep the library
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-library-${{ inputs.platform }}
+          path: wasm-library
+          if-no-files-found: error
+
   package:
+    needs: wasm-library
     name: ${{ inputs.platform }}
     runs-on: ${{ fromJSON('{"linux-x86_64":"ubuntu-latest","windows-x86_64":"windows-latest","macos-aarch64":"macos-latest","macos-x86_64":"macos-15-intel"}')[inputs.platform] }}
     timeout-minutes: 60
@@ -45,6 +70,13 @@ jobs:
           ZIG_MANIFEST=dev/toolchains/zig-${PLATFORM#*-}-${PLATFORM%%-*}.json
           echo "ZIG_MANIFEST=$ZIG_MANIFEST" >> "$GITHUB_ENV"
           .github/scripts/install-zig "$ZIG_MANIFEST"
+      - name: Fetch the C library for WebAssembly builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-library-${{ inputs.platform }}
+          path: ${{ runner.temp }}/wasm-library
+      - name: Install the verified tools for WebAssembly builds
+        run: .github/scripts/install-wasm "$RUNNER_TEMP/wasm-library" "${PLATFORM#*-}-${PLATFORM%%-*}"
       - name: Build compiler and package toolchain
         env:
           SOURCE_SHA: ${{ github.sha }}
@@ -52,7 +84,7 @@ jobs:
           pixi run dune build bin/zanec/zanec.exe
           pixi run python "dev/release/package-${PLATFORM%%-*}.py" \
             --binary _build/default/bin/zanec/zanec.exe --zig "$ZIG" \
-            --zig-manifest "$ZIG_MANIFEST" --version "$VERSION" \
+            --zig-manifest "$ZIG_MANIFEST" --wasm "$ZANE_WASM" --version "$VERSION" \
             --commit "$SOURCE_SHA" --output dist
       # Neither the pixi environment nor the opam switch is used, so an
       # accidental dependency on the build machine fails here. On Linux the
@@ -68,6 +100,14 @@ jobs:
           else
             dev/release/check-archive "$ARCHIVE" "$RUNNER_TEMP/check" "$PWD"
           fi
+      # Wasmtime gives the app the host interfaces that the runtime calls
+      # (runtime/system.wit). The app is the same file whichever platform builds
+      # it.
+      - name: Run the WebAssembly app
+        if: runner.os == 'Linux'
+        run: |
+          .github/scripts/fetch-tool dev/toolchains/wasmtime-x86_64-linux.json "$RUNNER_TEMP/wasmtime"
+          tests/release/run-app "$RUNNER_TEMP/wasmtime/wasmtime" "$RUNNER_TEMP/check/sums.wasm"
       - name: Keep the archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

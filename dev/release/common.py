@@ -14,8 +14,9 @@ An archive is `zane-compiler-VERSION-PLATFORM/`, holding:
 - `zig/`: the standalone Zig release the platform's manifest pins, with its
   `lib/` and `LICENSE`.
 - `share/`: the licenses, the lock of the environment it was built in, the
-  Zig manifest, and `runtime/`, each target's runtime and link, compiled by
-  that Zig (docs/design/lowering.md §7).
+  Zig manifest, `runtime/`, each target's runtime and link, compiled by
+  that Zig, and `wasm/`, the C library and the tools for WebAssembly builds
+  (docs/design/lowering.md §7).
 - `VERSION` and `toolchain.coda`, which the `zane` CLI checks against the
   release it downloaded.
 """
@@ -44,6 +45,10 @@ RUNTIME_TARGETS = (
     "aarch64-macos",
 )
 
+# The target of a WebAssembly app, which is a library that only an optimized
+# build makes, so a release bundles that one runtime for it, and no link.
+WASM_TARGET = "wasm64-unknown-emscripten"
+
 WINDOWS = sys.platform == "win32"
 
 
@@ -65,6 +70,17 @@ def check_zig(zig):
     return zig
 
 
+def check_wasm(wasm):
+    """`wasm`, resolved, refused unless it is a directory of files for
+    WebAssembly builds (.github/scripts/install-wasm)."""
+    wasm = wasm.resolve(strict=True)
+    suffix = ".exe" if WINDOWS else ""
+    for name in ("include/stdio.h", "lib/libc.a", "licenses", f"bin/wasm-opt{suffix}", f"bin/wasm-tools{suffix}"):
+        if not (wasm / name).exists():
+            raise ValueError(f"the files for WebAssembly builds must hold {name} (.github/scripts/install-wasm)")
+    return wasm
+
+
 def make_root(directory, version, platform_name):
     root = Path(directory) / f"zane-compiler-{version}-{platform_name}"
     for name in ("bin", "share", "zig"):
@@ -72,9 +88,12 @@ def make_root(directory, version, platform_name):
     return root
 
 
-def add_toolchain(root, zig, zig_manifest, version, commit):
-    """Everything but the compiler and its libraries: Zig, `zig-cc`, the
-    licenses and the records."""
+def add_toolchain(root, zig, zig_manifest, wasm, version, commit):
+    """Everything but the compiler and its libraries: Zig, `zig-cc`, the files
+    for WebAssembly builds, the licenses and the records."""
+    # `zane` refuses an archive that holds links, so a link is copied as its
+    # file.
+    shutil.copytree(wasm, root / "share/wasm")
     shutil.copy2(zig, root / "zig" / zig.name)
     shutil.copy2(zig.parent / "LICENSE", root / "zig/LICENSE")
     shutil.copytree(zig.parent / "lib", root / "zig/lib")
@@ -119,15 +138,15 @@ def bundle_runtimes(root, compiler):
     no runtime is taken from the bundle being made. Their bitcode is
     compiled by the environment's clang, of the LLVM version zanec reads,
     with the headers Zig compiles each target with (bitcode-cc)."""
-    environment = {k: v for k, v in os.environ.items() if k not in ("ZIG", "ZANE_RUNTIME_OBJECTS")}
+    environment = {k: v for k, v in os.environ.items() if k not in ("ZIG", "ZANE_RUNTIME_OBJECTS", "ZANE_WASM")}
     environment["ZANE_CC"] = str(root / "bin" / ("zig-cc.cmd" if WINDOWS else "zig-cc"))
     environment["ZANE_BITCODE_CC"] = bitcode_cc()
-    for target in RUNTIME_TARGETS:
-        for optimize in ([], ["--optimize"]):
-            subprocess.run(
-                [*compiler, "--bundle-runtime", str(root / "share/runtime"), "--target", target, *optimize],
-                env=environment, check=True,
-            )
+    builds = [(target, optimize) for target in RUNTIME_TARGETS for optimize in ([], ["--optimize"])]
+    for target, optimize in [*builds, (WASM_TARGET, ["--optimize"])]:
+        subprocess.run(
+            [*compiler, "--bundle-runtime", str(root / "share/runtime"), "--target", target, *optimize],
+            env=environment, check=True,
+        )
 
 
 def write_archive(root, output):

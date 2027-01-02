@@ -86,18 +86,11 @@ let show_warnings (p : Assembly.package) f =
    [archives] is the directory of the downloaded archives. *)
 let c_code ?target ?archives packages =
   let dirs = List.map (fun (p : Assembly.package) -> p.Assembly.dir) packages in
-  match (Targets.check ?target packages, Codegen.target_cpu ?target ()) with
-  | Error { Foreign.diagnostics; sources }, _ -> fail ~sources diagnostics
-  | _, Error message -> fail [ Diagnostic.about_invocation message ]
-  | Ok (), Ok _ when String.starts_with ~prefix:"wasm" (Foreign.triple target) && Switches.get Switches.cc = None ->
-      fail
-        [
-          Diagnostic.about_invocation
-            "a build for WebAssembly needs a C compiler, a linker and a C library for it, and this release has none; \
-             `docs/experiments/wasm/README.md` in the compiler's repository lists the tools, and `ZANE_CC` names its `wasm-cc`";
-        ]
-  | Ok (), Ok cpu -> (
-      match Foreign.compile_packages ?archives ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
+  match (Targets.check ?target packages, Codegen.target_cpu ?target (), Codegen.system_headers (Foreign.triple target)) with
+  | Error { Foreign.diagnostics; sources }, _, _ -> fail ~sources diagnostics
+  | _, Error message, _ | _, _, Error message -> fail [ Diagnostic.about_invocation message ]
+  | Ok (), Ok cpu, Ok system_headers -> (
+      match Foreign.compile_packages ?archives ?system_headers ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs with
       | Ok c ->
           List.iter2 show_warnings packages c;
           Ok c
@@ -165,8 +158,11 @@ let compile_commands ?target packages output =
   match
     Result.bind
       (Result.map_error (fun message -> { Foreign.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] })
-         (Codegen.target_cpu ?target ()))
-      (fun cpu -> Foreign.compile_commands ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs)
+         (let ( let* ) = Result.bind in
+          let* cpu = Codegen.target_cpu ?target () in
+          let* system_headers = Codegen.system_headers (Foreign.triple target) in
+          Ok (cpu, system_headers)))
+      (fun (cpu, system_headers) -> Foreign.compile_commands ?system_headers ~cc:(Codegen.c_compiler ()) ~cpu ~target dirs)
   with
   | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics
   | Ok text -> (

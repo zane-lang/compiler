@@ -118,7 +118,7 @@ let macho triple =
   in
   List.exists contains [ "-apple-"; "darwin"; "macos"; "-ios" ]
 
-(* Whether [triple] is WebAssembly's (docs/experiments/wasm). *)
+(* Whether [triple] is WebAssembly's ([Wasm_link]). *)
 let wasm = Callback_entries.wasm
 
 (* Every copy of a shared function, a generic instance or a lambda's
@@ -167,16 +167,15 @@ type released = { zig_cc : string option; runtimes : string option }
    and when [zig], the value of `ZIG`, names no other `zig`; a directory of
    runtimes the environment names is never a released compiler's. *)
 let released ~executable ~cc ~zig =
-  let root = Filename.dirname (Filename.dirname executable) in
-  if not (Sys.file_exists (Filename.concat root "toolchain.coda")) then None
-  else
-    let own = cc = None in
-    let zig_cc = Filename.concat (Filename.concat root "bin") (if Sys.win32 then "zig-cc.cmd" else "zig-cc") in
-    Some
+  let own = cc = None in
+  Option.map
+    (fun root ->
+      let zig_cc = Filename.concat (Filename.concat root "bin") (if Sys.win32 then "zig-cc.cmd" else "zig-cc") in
       {
         zig_cc = (if own then Some zig_cc else None);
         runtimes = (if own && zig = None then Some (Filename.concat (Filename.concat root "share") "runtime") else None);
-      }
+      })
+    (Wasm_link.release_root executable)
 
 let release = lazy (released ~executable:Sys.executable_name ~cc:(Switches.get Switches.cc) ~zig:(Sys.getenv_opt "ZIG"))
 
@@ -227,14 +226,20 @@ let level ~optimize =
      else [])
   @ if Cgt.Ref32.bump () then [ "-DZANE_BUMP_REGIONS" ] else []
 
-let library_level ~optimize =
+let as_library f =
   let was = !Cgt.Ref32.library in
   Cgt.Ref32.library := true;
-  Fun.protect ~finally:(fun () -> Cgt.Ref32.library := was) (fun () -> level ~optimize)
+  Fun.protect ~finally:(fun () -> Cgt.Ref32.library := was) f
+
+let library_level ~optimize = as_library (fun () -> level ~optimize)
 
 (* The C compiler links for the target as it was written: `zig cc` reads
    its own short triples, and not every normal form. *)
 let target_flag = function Some target -> [ "--target=" ^ target ] | None -> []
+
+(* The flags that compile the runtime for [target], whose triple is
+   [triple], as [flags] ask for. *)
+let c_flags ~triple target flags = if wasm triple then Wasm_link.c_flags flags else target_flag target @ flags
 
 (* The name a runtime compiled by *cc*, which reports itself as [identity], with
    [flags] for [triple] is kept under: everything that changes the object is
@@ -650,21 +655,15 @@ let link_program ?(quick = false) ?cache ?bundled ?(lld = lld_run) ?(say = prerr
     (try Sys.remove errors with Sys_error _ -> ());
     (* Only *cc*'s own words name the row: what LLD wrote before it may be
        why LLD failed and not why *cc* did. *)
-    match (code, library_error libraries written) with
-    | 0, _ ->
+    match code with
+    | 0 ->
         prerr_string (without_system_version_warnings written);
         Ok ()
-    | _, Some error -> Error error
-    | n, None -> (
-        match undefined_error ~underscored:(underscored triple) written with
-        | Some (error, every) ->
-            (* What the linker wrote of any other symbol, or of anything
-               else, is still shown. *)
-            if (not every) || other_link_errors written then prerr_string written;
-            Error error
-        | None ->
-            prerr_string written;
-            Error (Printf.sprintf "`%s` exited with %d" (Filename.quote_command cc args) n))
+    | n ->
+        Error
+          (failed_link ~libraries ~underscored:(underscored triple)
+             ~unexplained:(Printf.sprintf "`%s` exited with %d" (Filename.quote_command cc args) n)
+             written)
   in
   let from_bundle file =
     match In_channel.with_open_bin file In_channel.input_all with
@@ -770,6 +769,8 @@ let library_flags ~triple =
    distribution clangs among them, and they cost the runtime's small, hot
    functions more than anything else in them (docs/optimizations.md). *)
 let tuning ~triple flags =
+  if wasm triple then [ "-fno-stack-protector"; "-fno-wrapv"; "-ftls-model=local-exec" ]
+  else
   let coff = List.mem "windows" (String.split_on_char '-' triple) in
   [ "-fzero-call-used-regs=skip"; "-fno-stack-protector"; "-fno-stack-clash-protection"; "-fno-wrapv" ]
   @ (if macho triple then [] else [ "-fomit-frame-pointer" ])
@@ -798,7 +799,7 @@ let compile ~cc ~triple flags dir output =
    build. *)
 let runtime_object ?bundled ?cache ?(library = false) ~cc ~triple ?target ~optimize dir =
   let level = level ~optimize @ if library then library_flags ~triple else [] in
-  let flags = target_flag target @ level in
+  let flags = c_flags ~triple target level in
   let fresh = Filename.concat dir "runtime.o" in
   match Option.map (fun bundled -> Filename.concat bundled (bundled_name ~triple level)) bundled with
   | Some object_ when Sys.file_exists object_ -> Ok object_
@@ -835,7 +836,7 @@ let in_work_dir f =
 
 let bitcode_flags ~triple target =
   let coff = List.mem "windows" (String.split_on_char '-' triple) in
-  target_flag target @ level ~optimize:true @ (if macho triple || coff then [] else [ "-fPIC" ]) @ [ "-emit-llvm" ]
+  c_flags ~triple target (level ~optimize:true @ (if macho triple || coff then [] else [ "-fPIC" ]) @ [ "-emit-llvm" ])
 
 let bundled_bitcode_name ~triple = Filename.chop_suffix (bundled_name ~triple (level ~optimize:true)) ".o" ^ ".bc"
 
@@ -1194,6 +1195,21 @@ let bundle_links ~cc ~target ~triple ~tm ~optimize ~library_level level dir work
   | exception Llvm_target.Error message ->
       Error (Printf.sprintf "cannot bundle the link: %s" message)
 
+(* The runtime of a WebAssembly app compiled into [dir], and its bitcode
+   beside it, as [bundle_runtime] makes another target's. An app is a
+   library and its build optimizes ([offer_in_module]), so this is the one
+   runtime that the target has, and no link is kept, since [Wasm_link]
+   writes the command itself. *)
+let bundle_wasm_runtime ~triple ~target ~optimize dir work =
+  if not optimize then Error "a runtime for WebAssembly is bundled with `--optimize` alone"
+  else
+    let flags = library_level ~optimize @ library_flags ~triple in
+    let library = Filename.concat dir (bundled_name ~triple flags) in
+    Result.bind (Wasm_link.files ()) @@ fun _ ->
+    Result.map
+      (fun _ -> as_library (fun () -> bundle_bitcode ~cc:(bitcode_cc ()) ~triple ~target dir work))
+      (compile ~cc:(cc ()) ~triple (c_flags ~triple (Some target) flags) work library)
+
 (* The runtime compiled for [target], with or without optimizing, into
    [dir] under the name a build for that target looks for there
    ([bundled_name]), beside the runtime a plugin's dynamic library links
@@ -1210,6 +1226,7 @@ let bundle_runtime ~target ~optimize dir =
     Cache.make_dirs dir
   with
   | exception Sys_error message -> Error (Diagnostic.cannot_write "the runtime" message)
+  | () when wasm triple -> bundle_wasm_runtime ~triple ~target ~optimize dir work
   | () -> (
       let level = level ~optimize and cc = cc () in
       let runtime = Filename.concat dir (bundled_name ~triple level) in
@@ -1410,16 +1427,16 @@ let c_object ?target ?cache ?(library = false) m dir =
 (* On WebAssembly, whose objects [Rewrite] does not read, [m]'s globals take
    the C names the build offers before [m] is emitted, so the C must all be
    linked into [m], as an optimized build of whole packages links it
-   (docs/experiments/wasm). The packages still to offer after that come
+   (docs/design/lowering.md §7). The packages still to offer after that come
    back. *)
 let offer_in_module ~triple ~optimize ~link offered m =
   if not (wasm triple) then Ok offered
-  else if not optimize then Error "a WebAssembly build needs `--optimize` (docs/experiments/wasm)"
-  else if link <> [] then Error "a WebAssembly build links no prebuilt objects (docs/experiments/wasm)"
+  else if not optimize then Error "a build for WebAssembly needs `--optimize` (docs/design/lowering.md §7)"
+  else if link <> [] then Error "a build for WebAssembly links no prebuilt objects (docs/design/lowering.md §7)"
   else begin
     (* A name in the module carries no global prefix. *)
     Foreign_c.offer_globals m offered;
-    Ok []
+    Result.map (fun () -> []) (Wasm_link.place_interfaces m)
   end
 
 (* The program's object [obj] and [c], with the objects of [link] among
@@ -1513,6 +1530,8 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
   in
   match prepare_whole ?target ~optimize ?tier ~whole:(link <> []) ~separate_c:true m with
   | Error _ as error -> error
+  | Ok (triple, _, _, _) when wasm triple ->
+      Error "a program for WebAssembly is an app that its host calls: build a plugin package for it, with `--library`"
   | Ok (triple, tm, whole, apart) -> (
       let cc = cc () in
       let level = level ~optimize and system = system_libraries target in
@@ -1598,6 +1617,13 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
           (fun dir -> List.fold_left Filename.concat dir [ "link"; bundled_link_name ~triple (level @ library_link triple) system ])
           bundled
       in
+      let link_into dir obj c runtime =
+        if wasm triple then
+          Wasm_link.component ~lld:lld_run ~libraries ~work:dir ~inputs:((obj :: deps c) @ [ runtime ]) ~output
+        else
+          link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple ~args:(args c obj runtime) ~deps:(deps c) ~obj
+            ~runtime ~output dir
+      in
       in_work_dir @@ fun dir ->
       let obj = Filename.concat dir "library.o" in
       match
@@ -1616,8 +1642,7 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
           match (runtime, linked) with
           | (Error _ as error), _ | _, (Error _ as error) -> error
           | Ok runtime, Ok (obj, c) ->
-              link_program ?cache ?bundled:bundled_link ~libraries ~cc ~triple ~args:(args c obj runtime) ~deps:(deps c)
-                ~obj ~runtime ~output dir))
+              link_into dir obj c runtime))
 
 (* How many tier-1 libraries the cache keeps: the newest, so an edit loop
    does not fill the disk with every version it built. *)

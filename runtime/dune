@@ -6,14 +6,15 @@
 ; [Runtime_source] embeds it, so the compiler can build a program from
 ; anywhere: the three headers as they are, and the parts joined in a fixed
 ; order into one `zane.c`, which the C compiler builds as one translation
-; unit. The C tests in tests/runtime/ build the parts separately instead.
+; unit. `system.wit` declares the host functions that `system.c` calls in a
+; WebAssembly app. The C tests in tests/runtime/ build the parts separately instead.
 
 (library
  (name runtime_source))
 
 (rule
  (target zane.c)
- (deps main.c arena.c region.c ryu.c block.c value.c list.c slot.c handle.c spawn.c workers.c snapshot.c held.c access.c files.c tier.c)
+ (deps main.c arena.c region.c ryu.c block.c value.c list.c slot.c handle.c spawn.c workers.c snapshot.c held.c access.c files.c tier.c system.c)
  (action
   (with-stdout-to
    %{target}
@@ -33,11 +34,12 @@
     (cat held.c)
     (cat access.c)
     (cat files.c)
-    (cat tier.c)))))
+    (cat tier.c)
+    (cat system.c)))))
 
 (rule
  (target runtime_source.ml)
- (deps zane.h zane_abi.h zane_internal.h zane.c)
+ (deps zane.h zane_abi.h zane_internal.h zane.c system.wit)
  (action
   (with-stdout-to
    %{target}
@@ -50,4 +52,6 @@
     (cat zane_internal.h)
     (echo "|zane}\n\nlet text = {zane|")
     (cat zane.c)
+    (echo "|zane}\n\nlet interface = {zane|")
+    (cat system.wit)
     (echo "|zane}\n")))))

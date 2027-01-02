@@ -57,6 +57,18 @@ The archive also includes:
   retained with the distribution:
   https://ziglang.org/download/
 
+- The files for WebAssembly builds in `share/wasm/`, with their licenses in its
+  `licenses/`:
+  - the C library in `lib/` and `include/`, which an app's component contains,
+    compiled from Emscripten 4.0.9 (MIT or University of Illinois/NCSA):
+    https://github.com/emscripten-core/emscripten. It holds musl (MIT),
+    dlmalloc (public domain) and LLVM's compiler-rt (Apache-2.0 with LLVM
+    exceptions).
+  - Binaryen's `wasm-opt` (Apache-2.0, `share/licenses/Binaryen-LICENSE.txt`):
+    https://github.com/WebAssembly/binaryen
+  - `wasm-tools` (Apache-2.0 with LLVM exceptions):
+    https://github.com/bytecodealliance/wasm-tools
+
 The bundled libraries can be replaced where they are; on Linux the wrapper in
 `bin/zanec` runs the compiler with the loader and libraries in `lib/`.
 `ZANE_CC` selects a replacement C compiler wrapper, and `ZIG` selects a

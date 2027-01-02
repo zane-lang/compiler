@@ -13,8 +13,8 @@ x86_64, macOS on both Apple Silicon and Intel, and Windows x86_64, each with
 `share/zig.json`, pinned by the platform's `dev/toolchains/zig-*.json`). The
 macOS archives are added after the release is published, so a release can lack
 them ([below](#publishing-a-compiler-release)). Each archive
-builds Zane programs for Linux, Windows and macOS without installing OCaml,
-LLVM or a C compiler.
+builds Zane programs for Linux, Windows and macOS, and apps for WebAssembly,
+without installing OCaml, LLVM or a C compiler.
 
 Download the `.tar.gz` and `SHA256SUMS` from a
 [compiler release](https://github.com/zane-lang/compiler/releases), then verify
@@ -59,7 +59,10 @@ Linux, Windows and macOS, optimized and not, with the linker command and
 files that link a program with it, so a build for one of those runs no C
 compiler: `zanec` links it with the LLD built into it. A program
 whose packages name one of the system's own libraries is the exception, since only the C
-compiler knows where this machine keeps them. Set `ZANE_CC` to use
+compiler knows where this machine keeps them. For WebAssembly the archive holds a
+C library, `wasm-opt` and `wasm-tools` in `share/wasm/`, and `dev/toolchains/`
+pins the releases of both tools
+([`design/lowering.md`](design/lowering.md) §7). Set `ZANE_CC` to use
 another C compiler wrapper, or `ZIG` to use another Zig executable; either
 way the bundled runtime is not used, and the runtime that compiler compiles
 and the linker command it gives are cached under `~/.cache/zane` (or
@@ -90,8 +93,8 @@ branch first.
 
 The workflow tests the compiler and, on each platform, builds, packages and
 checks it by the same steps: the archive is extracted, moved to a path with
-spaces, and builds and runs a program plain, optimized and tiered, outside
-the build environment (on Linux in a clean Ubuntu 22.04 container). Only
+spaces, builds and runs a program plain, optimized and tiered, and builds a
+WebAssembly app, outside the build environment (on Linux in a clean Ubuntu 22.04 container). Only
 after the Linux and Windows checks pass does it create a tag at the tested commit
 and publish their archives and SHA-256 checksums. Build jobs
 have read-only repository access; only the jobs that publish the release and add

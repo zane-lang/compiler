@@ -110,6 +110,11 @@ val global_prefix : ?target:string -> unit -> (string, string) result
     it reports where a target's C headers are (docs/design/ffi.md ffi-F1). *)
 val c_compiler : unit -> string
 
+(* The directory of the C library's headers for a build for [triple] when
+   the compiler brings them itself, as it does for WebAssembly, or why it
+   has none; [None] when the C compiler is asked for its own. *)
+val system_headers : string -> (string option, string) result
+
 (** The module's text, as [prepare] left it, copied into an OCaml string
     that outlives the module. *)
 val ir : Llvm.llmodule -> string

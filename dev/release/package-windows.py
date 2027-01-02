@@ -68,17 +68,17 @@ def closure(binary):
     return found
 
 
-def package(binary, zig, zig_manifest, output, version, commit):
+def package(binary, zig, zig_manifest, wasm, output, version, commit):
     common.check_label(version, commit)
     if platform.system() != "Windows":
         raise ValueError("package-windows.py must run on Windows")
     binary, zig = binary.resolve(strict=True), common.check_zig(zig)
-    zig_manifest = zig_manifest.resolve(strict=True)
+    zig_manifest, wasm = zig_manifest.resolve(strict=True), common.check_wasm(wasm)
     libraries = closure(binary)
 
     with tempfile.TemporaryDirectory(prefix="zane-release-") as temporary:
         root = common.make_root(temporary, version, "windows-x86_64")
-        common.add_toolchain(root, zig, zig_manifest, version, commit)
+        common.add_toolchain(root, zig, zig_manifest, wasm, version, commit)
         # The loader looks beside the executable first, so the DLLs it
         # loads sit in bin/ with it, and no PATH of the user's reaches them.
         compiler = root / "bin/zanec.exe"
@@ -97,8 +97,9 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--zig", type=Path, required=True)
     parser.add_argument("--zig-manifest", type=Path, required=True)
+    parser.add_argument("--wasm", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
     args = parser.parse_args()
-    print(package(args.binary, args.zig, args.zig_manifest, args.output, args.version, args.commit))
+    print(package(args.binary, args.zig, args.zig_manifest, args.wasm, args.output, args.version, args.commit))

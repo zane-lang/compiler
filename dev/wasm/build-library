@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Compiles the C library for WebAssembly builds into OUTPUT, as `zanec` reads it
+# (lib/codegen/wasm_link.ml):
+#
+#   pixi run --manifest-path dev/wasm/pixi.toml dev/wasm/build-library OUTPUT
+#
+# - `include/`: the C library's headers.
+# - `lib/`: its archives for a 64-bit memory.
+# - `licenses/`: the licenses of both.
+#
+# The files are the same for every platform, so a Linux job compiles them for
+# each platform's package (.github/workflows/compiler-package.yml).
+set -euo pipefail
+output=${1:?usage: build-library OUTPUT}
+: "${CONDA_PREFIX:?run it in the environment dev/wasm/pixi.toml declares}"
+source=$(echo "$CONDA_PREFIX"/lib/emscripten-*)
+test -f "$source/embuilder.py"
+if [[ -e "$output" ]]; then
+	echo "build-library: $output exists already" >&2
+	exit 1
+fi
+
+EM_CACHE=$(mktemp -d)
+export EM_CACHE
+trap 'rm -rf "$EM_CACHE"' EXIT
+embuilder build --wasm64 libc libdlmalloc libstandalonewasm-nocatch-memgrow libcompiler_rt
+
+mkdir -p "$output/include" "$output/lib" "$output/licenses"
+for library in libc libdlmalloc libstandalonewasm-nocatch-memgrow libcompiler_rt; do
+	# A link drops the debug information (Wasm_link.component).
+	"$CONDA_PREFIX/bin/llvm-strip" --strip-debug \
+		-o "$output/lib/$library.a" "$EM_CACHE/sysroot/lib/wasm64-emscripten/$library.a"
+done
+# The rest of the sysroot is for browsers and for C++. An archive of a release
+# holds no links, which `zane` refuses, so links are followed.
+cp -L "$EM_CACHE"/sysroot/include/*.h "$output/include/"
+for directory in arpa bits emscripten net netinet netpacket scsi sys wasi webgl; do
+	cp -RL "$EM_CACHE/sysroot/include/$directory" "$output/include/"
+done
+cp "$source/LICENSE" "$output/licenses/Emscripten-LICENSE.txt"
+cp "$source/system/lib/libc/musl/COPYRIGHT" "$output/licenses/musl-COPYRIGHT.txt"
+cp "$source/system/lib/compiler-rt/LICENSE.TXT" "$output/licenses/compiler-rt-LICENSE.txt"

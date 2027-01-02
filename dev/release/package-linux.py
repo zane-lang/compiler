@@ -14,10 +14,10 @@ def command(*args):
     return subprocess.check_output(args, text=True)
 
 
-def package(binary, zig, zig_manifest, output, version, commit):
+def package(binary, zig, zig_manifest, wasm, output, version, commit):
     common.check_label(version, commit)
     binary, zig = binary.resolve(strict=True), common.check_zig(zig)
-    zig_manifest = zig_manifest.resolve(strict=True)
+    zig_manifest, wasm = zig_manifest.resolve(strict=True), common.check_wasm(wasm)
     headers = command("readelf", "-l", str(binary))
     match = re.search(r"Requesting program interpreter: ([^\]]+)", headers)
     if not match:
@@ -38,7 +38,7 @@ def package(binary, zig, zig_manifest, output, version, commit):
         shutil.copy2(loader, root / "lib/ld-linux-x86-64.so.2")
         for name, path in libraries:
             shutil.copy2(path, root / "lib" / name)
-        common.add_toolchain(root, zig, zig_manifest, version, commit)
+        common.add_toolchain(root, zig, zig_manifest, wasm, version, commit)
         (root / "share/runtime-libraries.txt").write_text(listing)
         # Invoke the bundled loader directly: the binary's interpreter and
         # RUNPATH still name the build environment's paths, which do not exist
@@ -64,8 +64,9 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--zig", type=Path, required=True)
     parser.add_argument("--zig-manifest", type=Path, required=True)
+    parser.add_argument("--wasm", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
     args = parser.parse_args()
-    print(package(args.binary, args.zig, args.zig_manifest, args.output, args.version, args.commit))
+    print(package(args.binary, args.zig, args.zig_manifest, args.wasm, args.output, args.version, args.commit))

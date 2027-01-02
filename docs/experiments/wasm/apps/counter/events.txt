@@ -1,7 +1,0 @@
-expect "0"
-expect "Add one"
-click "Add one"
-expect "1"
-click "Add one"
-click "Add one"
-expect "3"

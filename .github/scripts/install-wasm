@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Lay out the directory of files for WebAssembly builds that a release holds as
+# `share/wasm/` (lib/codegen/wasm_link.ml), and name it in ZANE_WASM for the steps
+# after: LIBRARY, the C library that dev/wasm/build-library compiled, with
+# `wasm-opt` and `wasm-tools` for TARGET, as Zig names it, from the releases that
+# dev/toolchains/ pins.
+set -euo pipefail
+: "${GITHUB_ENV:?must be set}"
+: "${RUNNER_TEMP:?must be set}"
+library=${1:?usage: install-wasm LIBRARY TARGET}
+target=${2:?usage: install-wasm LIBRARY TARGET}
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+toolchains=$here/../../dev/toolchains
+files="$RUNNER_TEMP/wasm"
+binaryen="$RUNNER_TEMP/binaryen" tools="$RUNNER_TEMP/wasm-tools"
+"$here/fetch-tool" "$toolchains/binaryen-$target.json" "$binaryen"
+"$here/fetch-tool" "$toolchains/wasm-tools-$target.json" "$tools"
+
+cp -R "$library" "$files"
+mkdir -p "$files/bin"
+exe=
+[[ "$target" != *-windows ]] || exe=.exe
+cp "$binaryen/bin/wasm-opt$exe" "$tools/wasm-tools$exe" "$files/bin/"
+# On macOS `wasm-opt` loads the rest of Binaryen from `../lib`.
+[[ "$target" != *-macos ]] || cp "$binaryen/lib/libbinaryen.dylib" "$files/lib/"
+# Binaryen's archive holds no license; dev/release/licenses/ does.
+cp "$tools/LICENSE-Apache-2.0_WITH_LLVM-exception" "$files/licenses/wasm-tools-LICENSE.txt"
+"$files/bin/wasm-opt$exe" --version
+"$files/bin/wasm-tools$exe" --version
+echo "ZANE_WASM=$files" >> "$GITHUB_ENV"

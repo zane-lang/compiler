@@ -1,0 +1,37 @@
+/// A WebAssembly app that a release's check builds and runs
+/// (dev/release/check-archive).
+package sums;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias List[T Type] = @primitives$List[T];
+
+Unit say(words String) foreign "sums_say";
+
+// The sum of the numbers from 1 to `last`, through a list that grows to hold
+// them all.
+I64 sum(last I64) {
+	seen List[I64] = @primitives$List(I64);
+	@controlflow$repeat(last, {
+		seen!push(@operators$add(seen:size(), I64(1)));
+	});
+	added I64 = I64(0);
+	at I64 = I64(0);
+	@controlflow$repeat(last, {
+		at = @operators$add(at, I64(1));
+		added = @operators$add(added, seen[at]);
+	});
+	return added;
+}
+
+greet Unit(name String) {
+	say(name);
+	return Unit();
+} export "sums_greet";
+
+total I64(last I64) {
+	first I64 = spawn sum(last);
+	second I64 = spawn sum(I64(100));
+	return @operators$add(first, second);
+} export "sums_total";

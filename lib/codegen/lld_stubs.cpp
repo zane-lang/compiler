@@ -2,7 +2,7 @@
    compiler and a linker as programs of their own: each of those loads
    LLVM's shared library again, which costs more than the link itself.
    [zane_lld_link] runs the linker its arguments name first (`ld.lld`,
-   `ld64.lld`, `lld-link`, or `ld.lld -m i386pep` for MinGW) and gives back
+   `ld64.lld`, `lld-link`, `wasm-ld`, or `ld.lld -m i386pep` for MinGW) and gives back
    its exit code, whether it can run again in this process, and what it
    wrote. `ld64.lld` reads the paths [replaced] names as the texts it holds
    beside them (sdk_stubs.ml). */
@@ -28,6 +28,7 @@ LLD_HAS_DRIVER(elf)
 LLD_HAS_DRIVER(coff)
 LLD_HAS_DRIVER(mingw)
 LLD_HAS_DRIVER(macho)
+LLD_HAS_DRIVER(wasm)
 
 /* The files the Mach-O linker has read, by path, which it looks in before
    the disk and empties when a link ends. LLD declares it in MachO/InputFiles.h,
@@ -63,7 +64,8 @@ extern "C" value zane_lld_link(value args, value replaced) {
                                     {{lld::Gnu, &lld::elf::link},
                                      {lld::WinLink, &lld::coff::link},
                                      {lld::MinGW, &lld::mingw::link},
-                                     {lld::Darwin, &lld::macho::link}});
+                                     {lld::Darwin, &lld::macho::link},
+                                     {lld::Wasm, &lld::wasm::link}});
   llvm::CrashRecoveryContext::Disable();
   out.flush();
   message = caml_copy_string(text.c_str());

@@ -7,7 +7,7 @@ builds for every target.
 
 ## Support
 
-Two tiers. A first-tier platform is one every change must keep working; a
+Two tiers of systems, and WebAssembly. A first-tier platform is one every change must keep working; a
 lower-tier one is built and tested the same way, but gets less attention,
 and a problem there may wait.
 
@@ -27,10 +27,14 @@ and a problem there may wait.
   as Windows ones are, and the same programs are built for `aarch64-macos`
   and `x86_64-macos` on Linux and run on macOS itself in CI, held as
   Windows' are.
+- **WebAssembly** is a target only, for apps that a host loads
+  ([`lowering.md`](lowering.md) §7). Each release's packaging builds one app for
+  it, and the test suites do not build for it.
 
 Each platform's released toolchain is built, packaged and checked on that
 platform by the same steps: a program built by the extracted archive runs
-there plain, optimized and tiered. A release is published once the Linux and
+there plain, optimized and tiered, and it builds a WebAssembly app, which
+Wasmtime runs on Linux. A release is published once the Linux and
 Windows archives pass, and each macOS archive is added to it when its own build
 passes ([`releasing.md`](../releasing.md)).
 
@@ -213,7 +217,8 @@ locale intact. The runtime writes a float's text itself, with the digit
 search of Ryū (`runtime/ryu.c`), so the text depends on no C library.
 
 A target is spelled as `zig cc` reads it, such as `x86_64-windows-gnu`, and
-`wasm` is short for `wasm64-unknown-emscripten`. The
+`wasm` is short for `wasm64-unknown-emscripten`
+([`lowering.md`](lowering.md) §7 describes that target). The
 compiler hands LLVM that triple's normal form, `x86_64-unknown-windows-gnu`,
 and the C compiler the triple as written. A build on a Windows host without
 `--target` is for `x86_64-windows-gnu`, since the host's own triple is
