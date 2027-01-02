@@ -454,6 +454,7 @@ let wasm_apps () =
   check "an app without an interface is refused" (refused (place "@kept = internal constant i8 1") "component-type:NAME");
   let given dir = Switches.with_values [ Switches.set Switches.wasm_files dir ] Wasm.files in
   check "ZANE_WASM names the files for WebAssembly" (given (Some "/files") = Ok "/files");
+  check "from any directory, when it is relative" (given (Some "files") = Ok (Filename.concat (Sys.getcwd ()) "files"));
   check "without which a compiler outside a release has none" (refused (given None) "`ZANE_WASM`")
 
 (* An optimized build takes the bodies of the runtime's functions it calls

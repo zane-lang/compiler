@@ -14,6 +14,18 @@ def command(*args):
     return subprocess.check_output(args, text=True)
 
 
+def write_wrapper(path, to_root, name):
+    """Write a script at `path` that runs `libexec/name` with the bundled loader
+    and libraries; `to_root` leads from the script's directory to the root."""
+    path.write_text(f'''#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/{to_root}" && pwd)
+unset LD_LIBRARY_PATH
+exec "$root/lib/ld-linux-x86-64.so.2" --library-path "$root/lib" "$root/libexec/{name}" "$@"
+''')
+    path.chmod(0o755)
+
+
 def package(binary, zig, zig_manifest, wasm, output, version, commit):
     common.check_label(version, commit)
     binary, zig = binary.resolve(strict=True), common.check_zig(zig)
@@ -48,13 +60,12 @@ def package(binary, zig, zig_manifest, wasm, output, version, commit):
         # --library-path is local to this process, so system sh and zig do not
         # inherit an LD_LIBRARY_PATH containing a different libc.
         wrapper = root / "bin/zanec"
-        wrapper.write_text('''#!/bin/sh
-set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-unset LD_LIBRARY_PATH
-exec "$root/lib/ld-linux-x86-64.so.2" --library-path "$root/lib" "$root/libexec/zanec" "$@"
-''')
-        wrapper.chmod(0o755)
+        write_wrapper(wrapper, "..", "zanec")
+        # `wasm-tools` needs a C library too, so it runs with the bundled C library.
+        # `wasm-opt` is linked statically.
+        tools = root / "share/wasm/bin/wasm-tools"
+        tools.rename(root / "libexec/wasm-tools")
+        write_wrapper(tools, "../../..", "wasm-tools")
         common.bundle_runtimes(root, [str(wrapper)])
         return common.write_archive(root, output)
 

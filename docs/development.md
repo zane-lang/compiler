@@ -116,7 +116,7 @@ runtime calls. Each package job builds it with the finished archive
 
 ```sh
 cd tests/release/fixtures/wasm
-../../../../dev/wasm/component-type sums.wit app sums > sums/interface.c
+WASM_TOOLS="$ZANE_WASM/bin/wasm-tools" ../../../../dev/wasm/component-type sums.wit app sums > sums/interface.c
 ```
 
 ## What each OS runs

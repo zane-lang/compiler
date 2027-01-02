@@ -65,7 +65,9 @@ The archive also includes:
     dlmalloc (public domain) and LLVM's compiler-rt (Apache-2.0 with LLVM
     exceptions).
   - Binaryen's `wasm-opt` (Apache-2.0, `share/licenses/Binaryen-LICENSE.txt`):
-    https://github.com/WebAssembly/binaryen
+    https://github.com/WebAssembly/binaryen. It includes FP16 (MIT,
+    `share/licenses/FP16-LICENSE.txt`), and on Linux mimalloc (MIT,
+    `share/licenses/mimalloc-LICENSE.txt`).
   - `wasm-tools` (Apache-2.0 with LLVM exceptions):
     https://github.com/bytecodealliance/wasm-tools
 

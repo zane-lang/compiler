@@ -94,6 +94,9 @@ int main(int argc, char **argv) {
                 (target, optimize) for target in packager.common.RUNTIME_TARGETS for optimize in ("-", "--optimize")
             ] + [(packager.common.WASM_TARGET, "--optimize")])
             self.assertTrue((relocated / "share/wasm/bin/wasm-opt").is_file())
+            # `wasm-tools` runs with the bundled C library, as the compiler does.
+            self.assertEqual((relocated / "libexec/wasm-tools").read_text(), "bin/wasm-tools")
+            self.assertIn('"$root/libexec/wasm-tools"', (relocated / "share/wasm/bin/wasm-tools").read_text())
             # `zane` refuses an archive that holds links.
             self.assertFalse((relocated / "share/wasm/include/linked.h").is_symlink())
             result = subprocess.check_output(

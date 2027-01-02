@@ -21,14 +21,16 @@ let release_root executable =
   let root = Filename.dirname (Filename.dirname executable) in
   if Sys.file_exists (Filename.concat root "toolchain.coda") then Some root else None
 
-(* The directory of the files for WebAssembly, or why there is none. *)
+(* The directory of the files for WebAssembly, or why there is none. Its path
+   is absolute, since a compilation database names its headers and an editor
+   reads each entry from the package's directory. *)
 let files () =
   let released root =
     let dir = Filename.concat (Filename.concat root "share") "wasm" in
     if Sys.file_exists dir then Some dir else None
   in
   match Switches.get Switches.wasm_files with
-  | Some dir -> Ok dir
+  | Some dir -> Ok (if Filename.is_relative dir then Filename.concat (Sys.getcwd ()) dir else dir)
   | None ->
       Option.to_result
         (Option.bind (release_root Sys.executable_name) released)

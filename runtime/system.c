@@ -30,6 +30,7 @@ ZANE_IMPORT("wasi:cli/stdout@0.2.0", "get-stdout") int32_t zane_host_stdout(void
 ZANE_IMPORT("wasi:cli/stderr@0.2.0", "get-stderr") int32_t zane_host_stderr(void);
 ZANE_IMPORT("wasi:io/streams@0.2.0", "[method]output-stream.blocking-write-and-flush")
 void zane_host_write(int32_t stream, zane_address at, zane_address size, zane_address result);
+ZANE_IMPORT("wasi:io/error@0.2.0", "[resource-drop]error") void zane_host_drop_error(int32_t error);
 ZANE_IMPORT("wasi:clocks/monotonic-clock@0.2.0", "now") uint64_t zane_host_now(void);
 ZANE_IMPORT("wasi:random/random@0.2.0", "get-random-u64") uint64_t zane_host_random(void);
 
@@ -70,10 +71,13 @@ __wasi_errno_t __wasi_fd_write(__wasi_fd_t fd, const __wasi_ciovec_t *parts, siz
 		for (size_t left = parts[p].buf_len; left;) {
 			size_t n = left < ZANE_WRITE_MOST ? left : ZANE_WRITE_MOST;
 			/* `result<_, stream-error>`: whether it is an error, then the
-			   error's case and its handle. */
+			   error's case, and the handle of a `last-operation-failed`. */
 			uint32_t result[3] = {0};
 			zane_host_write(streams[i], ZANE_ADDRESS(at), (zane_address)n, ZANE_ADDRESS(result));
-			if (result[0] & 0xff) return __WASI_ERRNO_IO;
+			if (result[0] & 0xff) {
+				if (!(result[1] & 0xff)) zane_host_drop_error((int32_t)result[2]);
+				return __WASI_ERRNO_IO;
+			}
 			at += n;
 			left -= n;
 			*written += n;
